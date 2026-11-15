@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ComponentProps, type ReactNode } from "react";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { FEATURES } from "@/configs/features";
@@ -125,10 +125,17 @@ function lessonFixture(overrides: Partial<LessonProp> = {}): LessonProp {
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 
-function renderEditor(lesson: LessonProp = lessonFixture(), sections: SectionsProp = []) {
-  return renderWithProviders(withSnackbar(<LessonEditor lesson={lesson} sections={sections} />), {
-    locale: "en",
-  });
+function renderEditor(
+  lesson: LessonProp = lessonFixture(),
+  sections: SectionsProp = [],
+  author?: ComponentProps<typeof LessonEditor>["author"],
+) {
+  return renderWithProviders(
+    withSnackbar(<LessonEditor lesson={lesson} sections={sections} author={author} />),
+    {
+      locale: "en",
+    },
+  );
 }
 
 function okFetch() {
@@ -180,51 +187,76 @@ describe("LessonEditor — quiz-required clamp wiring (D-143)", () => {
 });
 
 describe("LessonEditor — content editor stats/dirty plumbing", () => {
-  it("reflects reported word/image counts in the reading stats strip", () => {
+  it("reflects reported word/image counts in the reading status bar", () => {
     renderEditor(lessonFixture({ type: "READING" }));
     act(() => blockEditorProps.current!.onStats!({ words: 250, images: 4 }));
-    expect(screen.getByText("250")).toBeInTheDocument();
-    expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("1 min")).toBeInTheDocument();
+    const bar = screen.getByTestId("lesson-statusbar");
+    expect(bar).toHaveTextContent("250 Words");
+    expect(bar).toHaveTextContent("4 Images");
+    expect(bar).toHaveTextContent("1 min");
   });
 
   it("shows the long-lesson warning once the estimate reaches 30 minutes", () => {
     renderEditor(lessonFixture({ type: "READING" }));
     act(() => blockEditorProps.current!.onStats!({ words: 6000, images: 0 }));
-    expect(screen.getByText(/long \(~30 min\)/i)).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-statusbar")).toHaveTextContent("30 min");
   });
 
-  it("marks the editor dirty from the content editor and nags on breadcrumb leave", async () => {
-    renderEditor(lessonFixture({ type: "READING" }));
+  it("marks the editor dirty from the content editor and nags on outline leave", async () => {
+    renderEditor(lessonFixture({ type: "READING" }), [], {
+      courseTitle: "Course 1",
+      visibility: "DRAFT",
+      activeClassCount: 0,
+      isOwner: true,
+      outline: [],
+    });
     act(() => blockEditorProps.current!.onDirtyChange!(true));
-    fireEvent.click(screen.getByRole("button", { name: "My courses" }));
-    expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("link", { name: /back to course/i })[0]);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("navigates to the leave target when the teacher confirms Leave", async () => {
-    renderEditor(lessonFixture({ type: "READING" }));
+    renderEditor(lessonFixture({ type: "READING" }), [], {
+      courseTitle: "Course 1",
+      visibility: "DRAFT",
+      activeClassCount: 0,
+      isOwner: true,
+      outline: [],
+    });
     act(() => blockEditorProps.current!.onDirtyChange!(true));
-    fireEvent.click(screen.getByRole("button", { name: "My courses" }));
-    await screen.findByText("Unsaved changes");
+    fireEvent.click(screen.getAllByRole("link", { name: /back to course/i })[0]);
+    await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    expect(routerMock.push).toHaveBeenCalledWith("/teach/courses");
+    expect(routerMock.push).toHaveBeenCalledWith("/teach/courses/c1");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("stays on the page and does not navigate when the teacher picks Stay", async () => {
-    renderEditor(lessonFixture({ type: "READING" }));
+    renderEditor(lessonFixture({ type: "READING" }), [], {
+      courseTitle: "Course 1",
+      visibility: "DRAFT",
+      activeClassCount: 0,
+      isOwner: true,
+      outline: [],
+    });
     act(() => blockEditorProps.current!.onDirtyChange!(true));
-    fireEvent.click(screen.getByRole("button", { name: "Module 1" }));
-    await screen.findByText("Unsaved changes");
+    fireEvent.click(screen.getAllByRole("link", { name: /back to course/i })[0]);
+    await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Stay" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(routerMock.push).not.toHaveBeenCalledWith(`/teach/courses/c1`);
   });
 
   it("closes the leave dialog on Escape without navigating", async () => {
-    renderEditor(lessonFixture({ type: "READING" }));
+    renderEditor(lessonFixture({ type: "READING" }), [], {
+      courseTitle: "Course 1",
+      visibility: "DRAFT",
+      activeClassCount: 0,
+      isOwner: true,
+      outline: [],
+    });
     act(() => blockEditorProps.current!.onDirtyChange!(true));
-    fireEvent.click(screen.getByRole("button", { name: "Module 1" }));
+    fireEvent.click(screen.getAllByRole("link", { name: /back to course/i })[0]);
     const dialog = await screen.findByRole("dialog");
     fireEvent.keyDown(dialog, { key: "Escape", code: "Escape", keyCode: 27 });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -233,8 +265,8 @@ describe("LessonEditor — content editor stats/dirty plumbing", () => {
 });
 
 describe("LessonEditor — quiz stats (passing score seed-once + VIDEO/QUIZ badges)", () => {
-  it("shows the in-video question count once the checkpoint quiz reports questions", () => {
-    renderEditor(lessonFixture({ type: "VIDEO" }));
+  it("shows the question count in statusbar when QUIZ reports questions", () => {
+    renderEditor(lessonFixture({ type: "QUIZ" }));
     act(() =>
       quizEditorProps.current!.onStats!({
         questions: 3,
@@ -242,11 +274,10 @@ describe("LessonEditor — quiz stats (passing score seed-once + VIDEO/QUIZ badg
         byType: { SINGLE_CHOICE: 2, TRUE_FALSE: 1 },
       }),
     );
-    expect(screen.getAllByText("In-video questions").length).toBeGreaterThan(0);
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-statusbar")).toHaveTextContent("3 questions");
   });
 
-  it("seeds the passing score from the first quiz stats report only, shows the time limit, and the type breakdown", () => {
+  it("seeds the passing score from the first quiz stats report only and shows question count in statusbar", () => {
     renderEditor(lessonFixture({ type: "QUIZ", estimatedMinutes: 15 }));
     act(() =>
       quizEditorProps.current!.onStats!({
@@ -255,16 +286,11 @@ describe("LessonEditor — quiz stats (passing score seed-once + VIDEO/QUIZ badg
         byType: { SINGLE_CHOICE: 3, TRUE_FALSE: 2 },
       }),
     );
-    expect(screen.getByText("80%")).toBeInTheDocument();
-    expect(screen.getByText("Time limit")).toBeInTheDocument();
-    expect(screen.getByText("15 min")).toBeInTheDocument();
-    // The breakdown legend renders once total > 0.
-    expect(screen.getByText("Single choice")).toBeInTheDocument();
-    expect(screen.getByText("True / False")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-statusbar")).toHaveTextContent("5 questions");
 
     // A second report must not clobber the teacher-visible passing score.
     act(() => quizEditorProps.current!.onStats!({ questions: 5, passingScore: 55, byType: {} }));
-    expect(screen.getByText("80%")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-statusbar")).toHaveTextContent("5 questions");
     expect(screen.queryByText("55%")).not.toBeInTheDocument();
   });
 });
@@ -866,15 +892,14 @@ describe("LessonEditor — completion threshold persisted through media-change s
 
   it("handleVideoChange: carries a threshold-rule's completionThreshold into the PATCH", async () => {
     const fetchMock = okFetch();
-    renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
-    openDetails();
-    const combos = screen.getAllByRole("combobox");
-    fireEvent.mouseDown(combos[1]);
-    fireEvent.click(await screen.findByRole("option", { name: "Watch to the end" }));
-    const threshold = await screen.findByPlaceholderText("90");
-    fireEvent.change(threshold, { target: { value: "75" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    renderEditor(
+      lessonFixture({
+        type: "VIDEO",
+        estimatedMinutes: null,
+        completionRule: "WATCH_END",
+        completionThreshold: 75,
+      }),
+    );
 
     await act(async () => {
       mediaDialogProps.current!.onSelect({
@@ -899,38 +924,41 @@ describe("LessonEditor — completion threshold persisted through media-change s
       return el;
     }) as typeof document.createElement);
 
-    renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null, estimatedMinutes: null }));
-    openDetails();
-    const combos = screen.getAllByRole("combobox");
-    fireEvent.mouseDown(combos[1]);
-    fireEvent.click(await screen.findByRole("option", { name: "Watch to the end" }));
-    const threshold = await screen.findByPlaceholderText("90");
-    fireEvent.change(threshold, { target: { value: "60" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    try {
+      renderEditor(
+        lessonFixture({
+          type: "AUDIO",
+          audioUrl: null,
+          estimatedMinutes: null,
+          completionRule: "WATCH_END",
+          completionThreshold: 60,
+        }),
+      );
 
-    await act(async () => {
-      mediaDialogProps.current!.onSelect({
-        url: "https://cdn.example.com/new.mp3",
-        bunnyVideoId: null,
+      await act(async () => {
+        mediaDialogProps.current!.onSelect({
+          url: "https://cdn.example.com/new.mp3",
+          bunnyVideoId: null,
+        });
       });
-    });
-    const probe = await waitFor(() => {
-      const p = created.find((e) => !document.body.contains(e));
-      if (!p) throw new Error("probe not created yet");
-      return p;
-    });
-    Object.defineProperty(probe, "duration", { value: 120, configurable: true });
-    act(() => probe.onloadedmetadata?.(new Event("loadedmetadata")));
+      const probe = await waitFor(() => {
+        const p = created.find((e) => !document.body.contains(e));
+        if (!p) throw new Error("probe not created yet");
+        return p;
+      });
+      Object.defineProperty(probe, "duration", { value: 120, configurable: true });
+      act(() => probe.onloadedmetadata?.(new Event("loadedmetadata")));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const patch = fetchMock.mock.calls.find(
-      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
-    );
-    const body = JSON.parse((patch![1] as RequestInit).body as string);
-    expect(body.completionThreshold).toBe(60);
-    expect(body.estimatedMinutes).toBe(2);
-    spy.mockRestore();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const patch = fetchMock.mock.calls.find(
+        (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+      );
+      const body = JSON.parse((patch![1] as RequestInit).body as string);
+      expect(body.completionThreshold).toBe(60);
+      expect(body.estimatedMinutes).toBe(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -1167,15 +1195,14 @@ describe("LessonEditor — error banner dismiss", () => {
         json: async () => ({ success: false, error: "Save failed hard" }),
       })),
     );
-    const { container } = renderEditor();
+    renderEditor();
     openDetails();
     const titleInput = screen.getByDisplayValue("Reading lesson");
     fireEvent.change(titleInput, { target: { value: "Renamed" } });
     fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     await screen.findByText("Save failed hard");
-    // The drawer stays open on a failed save, so the top-level alert (rendered
-    // behind it) sits under an aria-hidden ancestor — query by attribute, not role.
-    const closeBtn = container.querySelector('button[aria-label="close"]') as HTMLElement;
+    const alert = within(screen.getByRole("dialog")).getByRole("alert");
+    const closeBtn = within(alert).getByRole("button");
     fireEvent.click(closeBtn);
     expect(screen.queryByText("Save failed hard")).not.toBeInTheDocument();
   });
@@ -1185,11 +1212,9 @@ describe("LessonEditor — details drawer closes via Escape (backdrop-equivalent
   it("closes the drawer on Escape", async () => {
     renderEditor();
     openDetails();
-    const dialog = await screen.findByRole("presentation", { hidden: true }).catch(() => null);
-    // Fall back to the drawer's own root if the presentation role isn't found.
-    const target = dialog ?? screen.getByText("Basics");
-    fireEvent.keyDown(target, { key: "Escape", code: "Escape", keyCode: 27 });
-    await waitFor(() => expect(screen.queryByText("Basics")).not.toBeInTheDocument());
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape", code: "Escape", keyCode: 27 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 

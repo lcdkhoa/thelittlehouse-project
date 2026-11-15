@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AppPage from "@/components/AppPage";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -63,9 +62,8 @@ export default async function MyLearningNotesPage() {
   }));
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("myLearning.tabs.notes")} subtitle={t("myLearning.notesSubtitle")} />
+    <AppPage title={t("myLearning.tabs.notes")} description={t("myLearning.notesSubtitle")}>
       <MyNotesList initialNotes={serialized} />
-    </PageContainer>
+    </AppPage>
   );
 }

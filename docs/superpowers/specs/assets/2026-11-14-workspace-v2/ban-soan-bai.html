@@ -1,0 +1,1094 @@
+<title>Bàn soạn bài</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: tài liệu duyệt một cột + một prototype bàn làm việc 1280px bấm được. Token lấy nguyên từ skin Nhà Nhỏ; app light-only (D-157) nên trang chỉ có giao diện sáng, mọi màu khai báo tường minh. */
+:root {
+  color-scheme: light;
+  --pine-50: #EEF5F0; --pine-100: #D9EAE0; --pine-400: #5C9C7C; --pine-600: #1F5C43; --pine-700: #174935; --pine-800: #113828;
+  --linen-0: #FFFFFF; --linen-50: #FAF7F2; --linen-100: #F2EEE6; --linen-200: #E7E1D6; --linen-300: #D3CCBD; --linen-400: #B0A997; --linen-600: #6B6557; --linen-700: #4E4A3F;
+  --ink: #24211B;
+  --son-50: #FBEEE9; --son-600: #B93E22;
+  --straw-50: #FBF4E4; --straw-200: #EDD298; --straw-500: #C99339; --straw-700: #82591D;
+  --leaf-50: #E9F6EE; --leaf-500: #23814B; --leaf-700: #1A5E38;
+  --crimson-50: #FAEBEE; --crimson-300: #DE7387; --crimson-500: #BE2E44;
+  --lake-50: #EAF2F8; --lake-500: #2E6D95; --lake-700: #22526F;
+  --bg: var(--linen-50); --paper: var(--linen-0); --raised: var(--linen-100);
+  --fg: var(--ink); --fg-2: var(--linen-600); --fg-3: var(--linen-400);
+  --line: var(--linen-200); --line-strong: var(--linen-300);
+  --action: var(--pine-600); --action-strong: var(--pine-700);
+  --hover: rgba(31,92,67,0.06); --selected: rgba(31,92,67,0.10);
+  --margin-rule: var(--crimson-300);
+  --shadow-rgb: 28,36,28;
+  --r-xs: 8px; --r-ctl: 10px; --r-sm: 12px; --r-md: 18px; --r-pill: 9999px;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --rail-c: 72px; --topbar-h: 64px; --ctl-h: 36px; --outline-w: 280px; --insp-w: 360px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.s14 { width: 14px; height: 14px; } .s16 { width: 16px; height: 16px; } .s20 { width: 20px; height: 20px; }
+.num { font-variant-numeric: tabular-nums; }
+code { font-family: var(--font-mono); font-size: 0.8125em; background: var(--raised); padding: 1px 5px; border-radius: 6px; color: var(--linen-700); }
+
+/* ─── Tài liệu ─── */
+.doc { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 96px; }
+.doc-head { display: grid; gap: 12px; max-width: 780px; }
+.doc-head h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 4.4vw, 2.75rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0; }
+.doc-head p { margin: 0; color: var(--fg-2); font-size: 1.0625rem; max-width: 66ch; }
+.doc-head p a { color: var(--pine-700); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 0.8125rem; font-weight: 600; background: var(--paper); border: 1px solid var(--line); color: var(--fg-2); }
+.tag.pine { background: var(--pine-50); border-color: var(--pine-100); color: var(--pine-700); }
+.tag.straw { background: var(--straw-50); border-color: var(--straw-200); color: var(--straw-700); }
+.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; margin: 28px 0 0; padding-block: 10px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--bg); }
+.toc a { flex: none; text-decoration: none; color: var(--fg-2); font-size: 0.875rem; font-weight: 500; padding: 6px 12px; border-radius: var(--r-ctl); }
+.toc a:hover { background: var(--hover); color: var(--fg); }
+section.block { padding-top: 52px; scroll-margin-top: 64px; }
+.block > h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.6875rem; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 6px; }
+.block > .lede { margin: 0 0 22px; color: var(--fg-2); max-width: 72ch; }
+h3.sub { font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; margin: 30px 0 12px; }
+
+.delta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.delta div { padding: 16px 20px; border-right: 1px solid var(--line); min-width: 0; }
+.delta div:last-child { border-right: 0; }
+.delta .k { font-size: 0.8125rem; color: var(--fg-2); }
+.delta .v { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-family: var(--font-display); font-weight: 600; font-size: 1.75rem; line-height: 1.2; }
+.delta .v s { font-size: 1.125rem; color: var(--fg-3); font-weight: 500; text-decoration-thickness: 1.5px; }
+.delta .h { font-size: 0.8125rem; color: var(--fg-2); }
+
+/* Thanh điều khiển prototype */
+.ctrl { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+.ctrl-group { display: flex; align-items: center; gap: 8px; }
+.ctrl-group > span { font-size: 0.8125rem; font-weight: 600; color: var(--fg-2); }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.seg button { border: 0; background: transparent; height: 30px; padding: 0 11px; border-radius: 7px; font-size: 0.8125rem; font-weight: 600; color: var(--fg-2); display: inline-flex; align-items: center; gap: 6px; }
+.seg button[aria-pressed="true"] { background: var(--action); color: #fff; }
+.frame-wrap { overflow-x: auto; border-radius: var(--r-md); border: 1px solid var(--line-strong); box-shadow: 0 18px 50px -24px rgba(var(--shadow-rgb), .35); background: var(--paper); }
+
+/* ─── App frame ─── */
+.app { width: 1280px; height: 820px; display: grid; grid-template-columns: var(--rail-c) minmax(0, 1fr); background: var(--linen-50); position: relative; overflow: hidden; font-size: 14px; line-height: 1.5; }
+.rail { background: var(--paper); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; }
+.rail-head { height: var(--topbar-h); width: 100%; display: grid; place-items: center; border-bottom: 1px solid var(--line); }
+.logo { width: 34px; height: 34px; border-radius: 10px; background: var(--pine-600); display: grid; place-items: center; }
+.logo svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.rail-nav { padding: 12px 0; display: grid; gap: 2px; width: 100%; justify-items: center; }
+.r-item { position: relative; width: 48px; height: 40px; display: grid; place-items: center; border-radius: var(--r-ctl); color: var(--linen-700); border: 0; background: transparent; }
+.r-item:hover { background: var(--hover); }
+.r-item.on { background: var(--selected); color: var(--pine-700); }
+.r-item.on::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pine-600); }
+.r-item .dot { position: absolute; top: 7px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--son-600); border: 2px solid var(--paper); }
+.r-div { width: 20px; height: 1px; background: var(--line-strong); margin: 8px 0; }
+.rail-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 10px 0 12px; width: 100%; display: grid; justify-items: center; gap: 2px; }
+.main { display: grid; grid-template-rows: var(--topbar-h) minmax(0, 1fr); min-width: 0; min-height: 0; }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); background: rgba(250,247,242,0.85); }
+.crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--fg-2); flex: 1; }
+.crumbs a { color: var(--fg-2); text-decoration: none; white-space: nowrap; }
+.crumbs a.long { overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.crumbs b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crumbs .sep { color: var(--fg-3); }
+.search { display: flex; align-items: center; gap: 8px; height: var(--ctl-h); width: 220px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); color: var(--fg-3); font-size: 13.5px; }
+.search kbd { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--fg-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.ctl { width: var(--ctl-h); height: var(--ctl-h); display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); color: var(--linen-700); flex: none; }
+.lang { display: inline-flex; height: var(--ctl-h); padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); }
+.lang span { min-width: 30px; display: grid; place-items: center; border-radius: 7px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--fg-2); }
+.lang span.on { background: var(--action); color: #fff; }
+.avatar { width: var(--ctl-h); height: var(--ctl-h); border-radius: 50%; background: var(--straw-50); border: 2px solid var(--straw-500); display: grid; place-items: center; font-weight: 700; color: var(--straw-700); font-size: 13px; }
+
+/* Bàn làm việc */
+.wb { display: grid; grid-template-columns: var(--ol) minmax(0, 1fr); --ol: var(--outline-w); min-height: 0; transition: grid-template-columns 200ms var(--ease); }
+.wb.no-outline { --ol: 0px; }
+@media (prefers-reduced-motion: reduce) { .wb { transition: none; } }
+.outline { border-right: 1px solid var(--line); background: var(--paper); overflow-y: auto; overflow-x: hidden; min-width: 0; display: flex; flex-direction: column; }
+.wb.no-outline .outline { visibility: hidden; }
+.ol-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; position: sticky; top: 0; background: var(--paper); z-index: 2; }
+.ol-head a { font-size: 12.5px; color: var(--fg-2); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.ol-head a:hover { color: var(--ink); }
+.ol-head b { font-size: 13.5px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ol-prog { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg-2); }
+.bar { flex: 1; height: 5px; border-radius: 3px; background: var(--linen-200); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--leaf-500); }
+.ol-sec { padding: 10px 8px 2px; }
+.ol-sec-h { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 4px 8px 6px; border: 0; background: transparent; text-align: left; border-radius: 8px; }
+.ol-sec-h:hover { background: var(--hover); }
+.ol-sec-h .ico { margin-top: 2px; color: var(--fg-2); transition: transform 150ms; }
+.ol-sec.closed .ol-sec-h .ico { transform: rotate(-90deg); }
+.ol-sec.closed .ol-body { display: none; }
+.ol-sec-h span { display: grid; min-width: 0; }
+.ol-sec-h small { font-size: 11.5px; font-weight: 600; color: var(--fg-2); }
+.ol-sec-h b { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.ol-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px 6px 28px; border: 0; background: transparent; border-radius: 8px; font-size: 13px; text-align: left; color: var(--linen-700); position: relative; }
+.ol-item:hover { background: var(--hover); }
+.ol-item[aria-current="true"] { background: var(--selected); color: var(--pine-800); font-weight: 600; }
+.ol-item em { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.ol-item .warn { width: 7px; height: 7px; border-radius: 50%; background: var(--straw-500); flex: none; }
+.ol-item .lock { color: var(--fg-3); }
+.ol-add { display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 28px; font-size: 12.5px; color: var(--fg-2); background: transparent; border: 0; border-radius: 8px; width: 100%; }
+.ol-add:hover { background: var(--hover); color: var(--ink); }
+.ol-foot { margin-top: auto; padding: 10px 12px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--paper); }
+.ti { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex: none; }
+.ti .ico { width: 13px; height: 13px; }
+.ti.lg { width: 34px; height: 34px; border-radius: 10px; }
+.ti.lg .ico { width: 18px; height: 18px; }
+.t-READING { background: var(--pine-50); color: var(--pine-700); }
+.t-VIDEO { background: var(--lake-50); color: var(--lake-700); }
+.t-AUDIO { background: var(--leaf-50); color: var(--leaf-700); }
+.t-QUIZ { background: var(--straw-50); color: var(--straw-700); }
+.t-DISCUSSION { background: var(--son-50); color: var(--son-600); }
+.t-ASSIGNMENT { background: var(--raised); color: var(--linen-700); }
+
+.col { display: grid; grid-template-rows: auto auto minmax(0, 1fr) 32px; min-width: 0; min-height: 0; }
+.lh { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--paper); min-height: 64px; }
+.lh .t { min-width: 0; flex: 1; }
+.lh h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lh p { margin: 1px 0 0; font-size: 12.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.save.saved { color: var(--leaf-500); }
+.save.saving { color: var(--fg-2); }
+.save.dirty { color: var(--straw-700); }
+.save.error { color: var(--crimson-500); }
+.spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--linen-300); border-top-color: var(--pine-600); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-top-color: var(--linen-300); } }
+.vsep { width: 1px; height: 24px; background: var(--line); flex: none; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl-h); padding: 0 13px; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--paper); font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; flex: none; text-decoration: none; }
+.btn:hover { background: var(--linen-50); }
+.btn.primary { background: var(--action); border-color: var(--action); color: #fff; }
+.btn.primary:hover { background: var(--action-strong); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--linen-700); }
+.btn.ghost:hover { background: var(--hover); }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 13px; gap: 6px; }
+.btn.icon { width: var(--ctl-h); padding: 0; justify-content: center; }
+.btn[aria-pressed="true"] { background: var(--selected); border-color: var(--pine-400); color: var(--pine-700); }
+.btn.danger { color: var(--crimson-500); border-color: transparent; background: transparent; }
+.btn.danger:hover { background: var(--crimson-50); }
+
+/* Thanh định dạng */
+.tb { display: flex; align-items: center; gap: 2px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--paper); position: relative; z-index: 5; }
+.tb[hidden] { display: none !important; }
+.tb button.b { height: 32px; min-width: 32px; padding: 0 7px; border: 0; background: transparent; border-radius: 7px; color: var(--linen-700); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.tb button.b:hover { background: var(--hover); }
+.tb button.b.on { background: var(--selected); color: var(--pine-700); }
+.tb button.dd { border: 1px solid var(--line); height: 30px; padding: 0 8px 0 10px; font-weight: 500; }
+.tb .sep { width: 1px; height: 20px; background: var(--line); margin: 0 6px; flex: none; }
+.tb .grow { flex: 1; }
+.tb-label { font-size: 11.5px; color: var(--fg-3); margin-right: 4px; }
+.pop { position: absolute; top: calc(100% + 4px); background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: 0 14px 34px -14px rgba(var(--shadow-rgb), .32); padding: 6px; z-index: 40; width: 236px; }
+.pop button { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; background: transparent; border-radius: 8px; font-size: 13.5px; text-align: left; color: var(--ink); }
+.pop button:hover { background: var(--hover); }
+.pop button kbd { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--fg-2); }
+.pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.pop .lock { margin-left: auto; color: var(--straw-700); }
+
+/* Giấy */
+.canvas { overflow-y: auto; background: var(--linen-100); padding: 24px 28px 40px; min-height: 0; }
+.paper { max-width: 960px; margin: 0 auto; background: var(--paper); border-radius: var(--r-sm); box-shadow: 0 1px 2px rgba(var(--shadow-rgb), .06), 0 8px 24px -16px rgba(var(--shadow-rgb), .25); padding: 40px 56px 40px; }
+.p-sec + .p-sec, .p-sec.att { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+.p-sec h3 { margin: 0 0 4px; font-family: var(--font-display); font-weight: 600; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.p-sec .hint { margin: 0 0 14px; font-size: 13px; color: var(--fg-2); }
+.mini-tb { display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--linen-50); }
+.mini-tb button { height: 28px; min-width: 28px; border: 0; background: transparent; border-radius: 6px; font-size: 12.5px; font-weight: 600; color: var(--linen-700); display: grid; place-items: center; }
+.mini-tb .sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+.mini-ed { border: 1px solid var(--line); border-radius: 0 0 10px 10px; padding: 14px 16px; font-size: 14.5px; line-height: 1.65; min-height: 84px; }
+.banner { border-radius: 22px; background: linear-gradient(135deg, #2350C8, #1B3FA6); color: #fff; padding: 26px 30px; }
+.banner small { font-size: 11.5px; font-weight: 600; opacity: .85; letter-spacing: .04em; }
+.banner h4 { margin: 6px 0 10px; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.1; }
+.banner span { display: inline-block; font-size: 12px; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
+.callout { margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; font-size: 15px; line-height: 1.6; }
+.callout b { color: #1B3FA6; }
+.body-txt { font-size: 15.5px; line-height: 1.75; margin: 18px 0 0; max-width: 72ch; }
+.body-txt + .body-txt { margin-top: 12px; }
+.caret { display: inline-block; width: 1.5px; height: 1.1em; background: var(--ink); vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+.player { aspect-ratio: 16 / 9; width: 100%; border-radius: 14px; background: linear-gradient(160deg, #1d2a24, #0f1714); display: grid; place-items: center; position: relative; overflow: hidden; }
+.player .play { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.92); display: grid; place-items: center; color: var(--ink); }
+.player .play .ico { width: 26px; height: 26px; fill: currentColor; stroke: none; margin-left: 4px; }
+.player .cap { position: absolute; left: 18px; bottom: 14px; color: rgba(255,255,255,.85); font-size: 13px; }
+.src-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
+.src-row .url { font-family: var(--font-mono); font-size: 12px; color: var(--linen-700); background: var(--raised); padding: 3px 8px; border-radius: 6px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 600; background: var(--raised); color: var(--linen-700); white-space: nowrap; }
+.chip.lake { background: var(--lake-50); color: var(--lake-700); }
+.chip.straw { background: var(--straw-50); color: var(--straw-700); }
+.chip.pine { background: var(--pine-50); color: var(--pine-700); }
+.timeline { position: relative; height: 34px; margin: 6px 0 10px; }
+.timeline .track { position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 2px; background: var(--linen-200); }
+.timeline .mk { position: absolute; top: 7px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--paper); border: 2px solid var(--lake-500); display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--lake-700); }
+.timeline .tk { position: absolute; top: 24px; font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-3); transform: translateX(-50%); }
+.qlist { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.qrow { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; border-top: 1px solid var(--line); }
+.qrow:first-child { border-top: 0; }
+.qrow .m { border-right: 2px solid var(--margin-rule); align-self: stretch; text-align: right; padding: 11px 12px 11px 0; font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); }
+.qrow .c { padding: 10px 14px; min-width: 0; }
+.qrow .c b { display: block; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qrow .c span { font-size: 12px; color: var(--fg-2); }
+.qrow .x { padding-right: 8px; display: flex; gap: 4px; }
+.add-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.audio { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--linen-50); }
+.audio .play { width: 40px; height: 40px; border-radius: 50%; background: var(--action); color: #fff; display: grid; place-items: center; flex: none; }
+.audio .play .ico { fill: currentColor; stroke: none; width: 16px; height: 16px; margin-left: 2px; }
+.wave { flex: 1; height: 36px; display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+.wave i { flex: 1; min-width: 2px; background: var(--pine-400); border-radius: 1px; }
+.wave i.rest { background: var(--linen-300); }
+.textarea { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; color: var(--linen-700); min-height: 96px; }
+.qcard { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; }
+.qcard + .qcard { margin-top: 10px; }
+.qcard .top { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fg-2); }
+.qcard .top b { color: var(--ink); font-weight: 700; }
+.qcard .top .r { margin-left: auto; display: flex; gap: 4px; }
+.qcard p { margin: 0; font-size: 14.5px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.opts span { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.opts span.ok { border-color: var(--leaf-500); background: var(--leaf-50); color: var(--leaf-700); font-weight: 600; }
+.info { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--lake-50); color: var(--lake-700); font-size: 13.5px; margin-top: 14px; }
+.cfg-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.cfg-sum div { padding: 12px 14px; border-right: 1px solid var(--line); font-size: 12.5px; color: var(--fg-2); }
+.cfg-sum div:last-child { border-right: 0; }
+.cfg-sum b { display: block; font-size: 14.5px; color: var(--ink); font-weight: 600; }
+.attach { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; font-size: 13.5px; color: var(--fg-2); }
+.attach .file { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--raised); color: var(--ink); font-size: 13px; }
+.next-les { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.next-les a { display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink); font-size: 13.5px; font-weight: 600; min-width: 0; max-width: 48%; }
+.next-les a small { font-size: 11.5px; font-weight: 500; color: var(--fg-2); display: inline-flex; align-items: center; gap: 4px; }
+.next-les a:last-child { text-align: right; justify-items: end; }
+.next-les a:hover { background: var(--linen-50); }
+.sb { display: flex; align-items: center; gap: 18px; padding: 0 20px; border-top: 1px solid var(--line); background: var(--paper); font-size: 12px; color: var(--fg-2); }
+.sb .r { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.sb .warn-txt { color: var(--straw-700); font-weight: 600; }
+
+/* Hộp thoại cấu hình */
+.scrim { position: absolute; inset: 0; z-index: 80; background: rgba(36,33,27,.42); display: grid; place-items: center; padding: 24px; }
+.scrim[hidden] { display: none !important; }
+.dlg { width: 780px; max-width: 100%; height: 640px; max-height: 100%; background: var(--paper); border-radius: var(--r-md); box-shadow: 0 30px 80px -20px rgba(var(--shadow-rgb), .5); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; animation: dlg-in 180ms var(--ease); }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .dlg { animation: none; } }
+.dlg-h { display: flex; align-items: flex-start; gap: 12px; padding: 18px 16px 16px 24px; border-bottom: 1px solid var(--line); }
+.dlg-h .t { flex: 1; min-width: 0; }
+.dlg-h h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.25; }
+.dlg-h p { margin: 4px 0 0; font-size: 13px; color: var(--fg-2); display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg-m { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; }
+.dlg-nav { border-right: 1px solid var(--line); background: var(--linen-50); padding: 12px 10px; display: grid; align-content: start; gap: 2px; }
+.dlg-nav button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border: 0; background: transparent; border-radius: var(--r-ctl); font-size: 13.5px; font-weight: 500; color: var(--linen-700); text-align: left; }
+.dlg-nav button:hover { background: var(--hover); }
+.dlg-nav button[aria-current="true"] { background: var(--paper); color: var(--pine-700); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.dlg-nav button .chg { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--straw-500); display: none; }
+.dlg-nav button.changed .chg { display: block; }
+.dlg-b { overflow-y: auto; padding: 0 28px 28px; position: relative; }
+.dsec { padding-top: 22px; }
+.dsec + .dsec { margin-top: 22px; border-top: 1px solid var(--line); }
+.dsec h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.dsec > p { margin: 0 0 14px; font-size: 12.5px; color: var(--fg-2); }
+.dsec .flds { display: grid; gap: 14px; }
+.dlg-f { display: flex; align-items: center; gap: 8px; padding: 14px 16px 14px 20px; border-top: 1px solid var(--line); background: var(--paper); }
+.dlg-f[hidden] { display: none !important; }
+.dlg-f .sp { flex: 1; }
+.dlg-f.ask { background: var(--straw-50); }
+.dlg-f .askmsg { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--straw-700); }
+.tog .sw, .radio span { cursor: pointer; }
+.fld { display: grid; gap: 5px; }
+.fld label, .fld .lb { font-size: 12.5px; font-weight: 600; color: var(--linen-700); display: flex; align-items: center; gap: 6px; }
+.inp { height: 38px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); padding: 0 12px; display: flex; align-items: center; font-size: 13.5px; background: var(--paper); justify-content: space-between; gap: 8px; }
+.inp .muted { color: var(--fg-2); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tog { display: flex; align-items: flex-start; gap: 12px; font-size: 13.5px; }
+.tog .sw { width: 34px; height: 20px; border-radius: 10px; background: var(--linen-300); position: relative; flex: none; margin-top: 1px; }
+.tog .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.tog .sw.on { background: var(--action); }
+.tog .sw.on::after { left: 16px; }
+.tog small { display: block; color: var(--fg-2); font-size: 12px; }
+.radio { display: grid; gap: 6px; }
+.radio span { display: flex; align-items: center; gap: 8px; font-size: 13.5px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.radio span.on { border-color: var(--pine-400); background: var(--pine-50); }
+.radio i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--linen-400); flex: none; }
+.radio span.on i { border: 4px solid var(--action); }
+.locked { display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--straw-50); color: var(--straw-700); font-size: 12.5px; }
+
+/* Ghi chú */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.note { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px 20px; min-width: 0; }
+.note h4 { margin: 0 0 10px; font-family: var(--font-display); font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.note .was { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--fg-2); }
+.tbl-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); }
+table.types { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 820px; }
+table.types th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--fg-2); background: var(--raised); padding: 10px 14px; }
+table.types td { padding: 11px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+table.types td:first-child { white-space: nowrap; font-weight: 600; }
+table.types td:first-child span { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Responsive schematic */
+.bps { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.6fr); gap: 16px; align-items: start; }
+.bp { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; min-width: 0; }
+.bp h4 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+.bp p { margin: 0 0 12px; font-size: 12.5px; color: var(--fg-2); }
+.sch { display: grid; gap: 4px; height: 190px; font-size: 10.5px; color: var(--linen-700); font-weight: 600; }
+.sch > div, .sch .z { border-radius: 6px; display: grid; place-items: center; text-align: center; padding: 4px; }
+.z-rail { background: var(--pine-100); }
+.z-ol { background: var(--raised); border: 1px solid var(--line); }
+.z-col { background: var(--paper); border: 1.5px solid var(--pine-400); }
+.z-ip { background: var(--straw-50); border: 1px solid var(--straw-200); }
+.z-ov { background: repeating-linear-gradient(135deg, var(--raised) 0 6px, var(--paper) 6px 12px); border: 1px dashed var(--line-strong); }
+.phone { width: 100%; max-width: 230px; margin: 0 auto; aspect-ratio: 390 / 760; border: 6px solid var(--ink); border-radius: 26px; overflow: hidden; display: grid; grid-template-rows: 30px 36px 26px 1fr 22px; background: var(--linen-100); font-size: 8.5px; }
+.phone > div { display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--paper); border-bottom: 1px solid var(--line); min-width: 0; }
+.phone .ph-paper { background: var(--paper); margin: 6px 0 0; display: block; padding: 8px; border: 0; overflow: hidden; }
+.phone .ph-sb { border-top: 1px solid var(--line); border-bottom: 0; color: var(--fg-2); justify-content: space-between; }
+.qs { display: grid; gap: 12px; padding: 0; margin: 0; }
+.qs li { list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 18px 14px 56px; position: relative; counter-increment: q; }
+.qs { counter-reset: q; }
+.qs li::before { content: "Q" counter(q); position: absolute; left: 16px; top: 14px; font-family: var(--font-display); font-weight: 700; color: var(--son-600); }
+.qs li b { display: block; }
+.qs li span { color: var(--fg-2); font-size: 0.875rem; }
+.risks { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9375rem; }
+
+@media (max-width: 900px) {
+  .delta { grid-template-columns: 1fr 1fr; }
+  .delta div:nth-child(2) { border-right: 0; }
+  .delta div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .bps { grid-template-columns: 1fr; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-4h4v4"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-6"/><path d="M13 17V7"/><path d="M18 17v-3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+    <symbol id="i-chev2" viewBox="0 0 24 24"><path d="m13 17 5-5-5-5"/><path d="m6 17 5-5-5-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+    <symbol id="i-panel-r" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-olist" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5H3v8h4c0 4-2 5-4 5z"/><path d="M14 21c3 0 7-1 7-8V5h-7v8h4c0 4-2 5-4 5z"/></symbol>
+    <symbol id="i-align" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h16"/></symbol>
+    <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 4H6l6 8-6 8h12"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-embed" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></symbol>
+    <symbol id="i-drag" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </defs>
+</svg>
+
+<main class="doc">
+  <header class="doc-head">
+    <h1>Bàn soạn bài</h1>
+    <p>Thiết kế lại trang <code>/teach/lessons/[id]</code> theo các quyết định owner chốt ngày 14/11. Khung chung, rail và token xem ở <a href="https://claude.ai/artifact/5csFd8S8sDmr6sGtNDXGDd">Khung làm việc Nhà Nhỏ</a>.</p>
+    <div class="tags">
+      <span class="tag pine"><svg class="ico s14"><use href="#i-check"/></svg>Rail mới cho cả 3 vai</span>
+      <span class="tag pine"><svg class="ico s14"><use href="#i-check"/></svg>Bỏ nút Công khai khoá khỏi trang này</span>
+      <span class="tag pine"><svg class="ico s14"><use href="#i-check"/></svg>Đăng nhập: bản A</span>
+      <span class="tag pine"><svg class="ico s14"><use href="#i-check"/></svg>Nhãn nhóm admin chữ thường</span>
+      <span class="tag straw"><svg class="ico s14"><use href="#i-clock"/></svg>Đang thử: Cấu hình bài học là hộp thoại</span>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Mục lục">
+    <a href="#thay-doi">Thay đổi</a>
+    <a href="#prototype">Prototype</a>
+    <a href="#vung">Từng vùng</a>
+    <a href="#loai-bai">6 loại bài</a>
+    <a href="#man-hinh">Theo màn hình</a>
+    <a href="#hanh-vi">Hành vi</a>
+    <a href="#cau-hoi">Câu hỏi</a>
+  </nav>
+
+  <section class="block" id="thay-doi">
+    <h2>Thay đổi đo được ở màn 1440px</h2>
+    <p class="lede">Số "trước" đọc từ code hiện tại (<code>LessonEditor.tsx</code>, <code>Toolbar.tsx</code>, <code>CourseOutlineRail.tsx</code>).</p>
+    <div class="delta">
+      <div><span class="k">Bề ngang ô soạn</span><span class="v"><s>≈820</s>960px</span><span class="h">Lên tới ≈1040px khi ẩn mục lục</span></div>
+      <div><span class="k">Tầng phía trên nội dung</span><span class="v"><s>5</s>2</span><span class="h">Đầu bài + thanh định dạng</span></div>
+      <div><span class="k">Nút trên thanh định dạng</span><span class="v"><s>28</s>16</span><span class="h">Một hàng; phần ít dùng vào menu</span></div>
+      <div><span class="k">Dòng cho mỗi bài trong mục lục</span><span class="v"><s>2–3</s>1</span><span class="h">Icon loại bài thay chip "Bài đọc"</span></div>
+    </div>
+  </section>
+
+  <section class="block" id="prototype">
+    <h2>Prototype</h2>
+    <p class="lede">Bấm <b>"Cấu hình"</b> trên đầu bài để mở hộp thoại. Bật vài công tắc rồi bấm Huỷ để thấy câu hỏi lại. Chọn loại "Bài kiểm tra" để thấy mục Chế độ thi. Khung thu nhỏ còn 1280px.</p>
+    <div class="ctrl">
+      <div class="ctrl-group"><span>Loại bài</span>
+        <div class="seg" id="type-seg" role="group" aria-label="Loại bài">
+          <button type="button" data-type="READING" aria-pressed="true">Bài đọc</button>
+          <button type="button" data-type="VIDEO" aria-pressed="false">Video</button>
+          <button type="button" data-type="AUDIO" aria-pressed="false">Audio</button>
+          <button type="button" data-type="QUIZ" aria-pressed="false">Bài kiểm tra</button>
+          <button type="button" data-type="DISCUSSION" aria-pressed="false">Thảo luận</button>
+          <button type="button" data-type="ASSIGNMENT" aria-pressed="false">Bài tập</button>
+        </div>
+      </div>
+      <div class="ctrl-group"><span>Trạng thái lưu</span>
+        <div class="seg" id="save-seg" role="group" aria-label="Trạng thái lưu">
+          <button type="button" data-save="saved" aria-pressed="true">Đã lưu</button>
+          <button type="button" data-save="saving" aria-pressed="false">Đang lưu</button>
+          <button type="button" data-save="dirty" aria-pressed="false">Chưa lưu</button>
+          <button type="button" data-save="error" aria-pressed="false">Lỗi</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="app" id="app">
+        <aside class="rail" aria-label="Điều hướng (thu gọn)">
+          <div class="rail-head"><span class="logo"><svg><use href="#i-logo"/></svg></span></div>
+          <nav class="rail-nav">
+            <button class="r-item" title="Hôm nay"><svg class="ico"><use href="#i-home"/></svg><span class="dot"></span></button>
+            <button class="r-item on" title="Khoá học"><svg class="ico"><use href="#i-book"/></svg></button>
+            <button class="r-item" title="Lớp học"><svg class="ico"><use href="#i-users"/></svg></button>
+            <span class="r-div"></span>
+            <button class="r-item" title="Ngân hàng câu hỏi"><svg class="ico"><use href="#i-bank"/></svg></button>
+            <button class="r-item" title="Thư viện media"><svg class="ico"><use href="#i-image"/></svg></button>
+            <span class="r-div"></span>
+            <button class="r-item" title="Mức sử dụng"><svg class="ico"><use href="#i-chart"/></svg></button>
+          </nav>
+          <div class="rail-foot">
+            <button class="r-item" title="Thư viện khoá học"><svg class="ico"><use href="#i-layers"/></svg></button>
+            <button class="r-item" title="Bảng giá"><svg class="ico"><use href="#i-card"/></svg></button>
+            <button class="r-item" title="Mở rộng"><svg class="ico"><use href="#i-chev2"/></svg></button>
+          </div>
+        </aside>
+
+        <div class="main">
+          <header class="topbar">
+            <div class="crumbs">
+              <a href="#prototype">Khoá học</a><span class="sep">/</span>
+              <a href="#prototype" class="long">Bài 8: Quyền và nghĩa vụ của công dân về kinh doanh và nộp thuế</a><span class="sep">/</span>
+              <b id="crumb-lesson">Hướng dẫn học tập</b>
+            </div>
+            <div class="search"><svg class="ico s16"><use href="#i-search"/></svg>Tìm khoá học<kbd>/</kbd></div>
+            <span class="ctl"><svg class="ico"><use href="#i-help"/></svg></span>
+            <span class="lang"><span class="on">VI</span><span>EN</span></span>
+            <span class="ctl"><svg class="ico"><use href="#i-bell"/></svg></span>
+            <span class="avatar">V</span>
+          </header>
+
+          <div class="wb" id="wb">
+            <!-- Mục lục -->
+            <aside class="outline" aria-label="Chương trình">
+              <div class="ol-head">
+                <a href="#prototype"><svg class="ico s14"><use href="#i-left"/></svg>Về trang khoá học</a>
+                <b>BÀI 8: QUYỀN VÀ NGHĨA VỤ CỦA CÔNG DÂN VỀ KINH DOANH VÀ NỘP THUẾ</b>
+                <div class="ol-prog"><span class="bar"><i style="width:88%"></i></span><span class="num">15/17 có nội dung</span></div>
+              </div>
+              <div class="ol-sec">
+                <button class="ol-sec-h" aria-expanded="true"><svg class="ico s14"><use href="#i-down"/></svg><span><small>Chương 1 · 4 bài</small><b>GIỚI THIỆU VÀ LẬP KẾ HOẠCH BÀI HỌC</b></span></button>
+                <div class="ol-body">
+                  <button class="ol-item" data-type="READING" aria-current="true"><span class="ti t-READING"><svg class="ico"><use href="#i-file"/></svg></span><em>Hướng dẫn học tập</em></button>
+                  <button class="ol-item"><span class="ti t-READING"><svg class="ico"><use href="#i-file"/></svg></span><em>Mục tiêu bài học</em></button>
+                  <button class="ol-item" data-type="DISCUSSION"><span class="ti t-DISCUSSION"><svg class="ico"><use href="#i-msg"/></svg></span><em>Tình huống khởi động</em></button>
+                  <button class="ol-item"><span class="ti t-DISCUSSION"><svg class="ico"><use href="#i-msg"/></svg></span><em>Kế hoạch tự học của em</em></button>
+                  <button class="ol-add"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button>
+                </div>
+              </div>
+              <div class="ol-sec">
+                <button class="ol-sec-h" aria-expanded="true"><svg class="ico s14"><use href="#i-down"/></svg><span><small>Chương 2 · 4 bài</small><b>NỘI DUNG BÀI HỌC</b></span></button>
+                <div class="ol-body">
+                  <button class="ol-item"><span class="ti t-DISCUSSION"><svg class="ico"><use href="#i-msg"/></svg></span><em>Phiếu đọc sách giáo khoa (tự chọn)</em></button>
+                  <button class="ol-item" data-type="VIDEO"><span class="ti t-VIDEO"><svg class="ico"><use href="#i-video"/></svg></span><em>Video: Thuế và ngân sách nhà nước</em></button>
+                  <button class="ol-item" data-type="AUDIO"><span class="ti t-AUDIO"><svg class="ico"><use href="#i-audio"/></svg></span><em>Nghe: Phỏng vấn chủ hộ kinh doanh</em><span class="warn" title="Chưa có nội dung"></span></button>
+                  <button class="ol-item"><span class="ti t-DISCUSSION"><svg class="ico"><use href="#i-msg"/></svg></span><em>Tra cứu văn bản pháp luật</em></button>
+                  <button class="ol-add"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button>
+                </div>
+              </div>
+              <div class="ol-sec">
+                <button class="ol-sec-h" aria-expanded="true"><svg class="ico s14"><use href="#i-down"/></svg><span><small>Chương 3 · 2 bài</small><b>LUYỆN TẬP VÀ VẬN DỤNG</b></span></button>
+                <div class="ol-body">
+                  <button class="ol-item" data-type="QUIZ"><span class="ti t-QUIZ"><svg class="ico"><use href="#i-bank"/></svg></span><em>Bài kiểm tra 15 phút</em><svg class="ico s14 lock"><use href="#i-lock"/></svg></button>
+                  <button class="ol-item" data-type="ASSIGNMENT"><span class="ti t-ASSIGNMENT"><svg class="ico"><use href="#i-task"/></svg></span><em>Bài tập: Lập kế hoạch kinh doanh nhỏ</em><span class="warn" title="Chưa có nội dung"></span></button>
+                  <button class="ol-add"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button>
+                </div>
+              </div>
+              <div class="ol-sec closed">
+                <button class="ol-sec-h" aria-expanded="false"><svg class="ico s14"><use href="#i-down"/></svg><span><small>Chương 4 · 3 bài</small><b>TỔNG KẾT</b></span></button>
+                <div class="ol-body"><button class="ol-item"><span class="ti t-READING"><svg class="ico"><use href="#i-file"/></svg></span><em>Sơ đồ tư duy bài 8</em></button></div>
+              </div>
+              <div class="ol-foot"><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm chương</button></div>
+            </aside>
+
+            <!-- Cột soạn -->
+            <div class="col">
+              <div class="lh">
+                <button class="btn ghost icon" type="button" id="ol-toggle" aria-pressed="true" aria-label="Ẩn hoặc hiện mục lục" title="Ẩn hoặc hiện mục lục"><svg class="ico"><use href="#i-panel"/></svg></button>
+                <span class="ti lg t-READING" id="lh-icon"><svg class="ico"><use href="#i-file"/></svg></span>
+                <div class="t">
+                  <h2 id="lh-title">Hướng dẫn học tập</h2>
+                  <p id="lh-sub">Bài đọc · Chương 1 · Giới thiệu và lập kế hoạch bài học</p>
+                </div>
+                <span class="save saved" id="save-status"><svg class="ico s14"><use href="#i-check"/></svg>Đã lưu lúc 14:25</span>
+                <button class="btn sm" type="button" id="save-btn">Lưu</button>
+                <span class="vsep"></span>
+                <a class="btn" href="#prototype"><svg class="ico s16"><use href="#i-eye"/></svg>Xem như học sinh</a>
+                <button class="btn" type="button" id="insp-toggle" aria-haspopup="dialog"><svg class="ico s16"><use href="#i-sliders"/></svg>Cấu hình</button>
+              </div>
+
+              <div class="tb" id="tb" aria-label="Thanh định dạng">
+                <button class="b" aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)"><svg class="ico s16"><use href="#i-undo"/></svg></button>
+                <button class="b" aria-label="Làm lại" title="Làm lại (Ctrl+Y)"><svg class="ico s16"><use href="#i-redo"/></svg></button>
+                <span class="sep"></span>
+                <button class="b dd" type="button">Đoạn văn<svg class="ico s14"><use href="#i-down"/></svg></button>
+                <span class="sep"></span>
+                <button class="b on" title="In đậm (Ctrl+B)">B</button>
+                <button class="b" title="In nghiêng (Ctrl+I)"><i style="font-family:Georgia,serif">I</i></button>
+                <button class="b" title="Gạch ngang"><s>S</s></button>
+                <button class="b" title="Mã trong dòng"><svg class="ico s16"><use href="#i-code"/></svg></button>
+                <button class="b" title="Màu chữ và tô nền"><span style="border-bottom:3px solid #B93E22;line-height:1;padding:0 1px">A</span><svg class="ico s14"><use href="#i-down"/></svg></button>
+                <button class="b" title="Công thức"><svg class="ico s16"><use href="#i-sigma"/></svg></button>
+                <span class="sep"></span>
+                <button class="b" title="Danh sách chấm"><svg class="ico s16"><use href="#i-list"/></svg></button>
+                <button class="b" title="Danh sách số"><svg class="ico s16"><use href="#i-olist"/></svg></button>
+                <button class="b" title="Trích dẫn"><svg class="ico s16"><use href="#i-quote"/></svg></button>
+                <button class="b" title="Căn lề"><svg class="ico s16"><use href="#i-align"/></svg><svg class="ico s14"><use href="#i-down"/></svg></button>
+                <span class="sep"></span>
+                <button class="b" title="Ảnh"><svg class="ico s16"><use href="#i-image"/></svg></button>
+                <div style="position:relative">
+                  <button class="b dd" type="button" id="insert-btn" aria-expanded="false"><svg class="ico s16"><use href="#i-plus"/></svg>Chèn<svg class="ico s14"><use href="#i-down"/></svg></button>
+                  <div class="pop" id="insert-pop" hidden style="left:0">
+                    <button type="button"><svg class="ico s16"><use href="#i-video"/></svg>Video</button>
+                    <button type="button"><svg class="ico s16"><use href="#i-table"/></svg>Bảng</button>
+                    <button type="button"><svg class="ico s16"><use href="#i-bulb"/></svg>Khung ghi chú</button>
+                    <button type="button"><svg class="ico s16"><use href="#i-code"/></svg>Khối mã</button>
+                    <button type="button"><svg class="ico s16"><use href="#i-sigma"/></svg>Công thức riêng dòng</button>
+                    <button type="button"><svg class="ico s16"><use href="#i-minus"/></svg>Đường kẻ ngang</button>
+                    <hr>
+                    <button type="button"><svg class="ico s16"><use href="#i-embed"/></svg>Nhúng nội dung ngoài<svg class="ico s14 lock"><use href="#i-lock"/></svg></button>
+                  </div>
+                </div>
+                <span class="grow"></span>
+                <button class="b" title="Chỉ số dưới, chỉ số trên, xoá định dạng" aria-label="Công cụ khác"><svg class="ico s16"><use href="#i-more"/></svg></button>
+              </div>
+
+              <div class="canvas" id="canvas">
+                <div class="paper">
+                  <!-- READING -->
+                  <div data-for="READING">
+                    <div class="banner"><small>BÀI 8 · QUYỀN VÀ NGHĨA VỤ CỦA CÔNG DÂN VỀ KINH DOANH VÀ NỘP THUẾ</small><h4>Hướng dẫn học tập</h4><span>Mục 1.1 · Đọc trong 1 phút</span></div>
+                    <div class="callout">Chào em! Bài này em tự học ở nhà khoảng <b>30 phút</b>, hoàn thành <b>TRƯỚC giờ lên lớp</b>. Em làm theo đúng thứ tự và bấm <b>"Đánh dấu hoàn thành"</b> sau mỗi mục.</div>
+                    <p class="body-txt">Trong bài này em sẽ tìm hiểu <b>quyền tự do kinh doanh</b> của công dân, nghĩa vụ nộp thuế, và vì sao thuế quay lại phục vụ chính cộng đồng nơi em sống.</p>
+                    <p class="body-txt">Trước khi đọc tiếp, em hãy nghĩ về một cửa hàng gần nhà: ai được mở cửa hàng đó, và họ cần làm gì với nhà nước?<span class="caret"></span></p>
+                  </div>
+                  <!-- VIDEO -->
+                  <div data-for="VIDEO" hidden>
+                    <div class="p-sec">
+                      <h3>Hướng dẫn</h3>
+                      <p class="hint">Học sinh đọc phần này trước khi xem video.</p>
+                      <div class="mini-tb"><button>B</button><button><i>I</i></button><span class="sep"></span><button><svg class="ico s14"><use href="#i-list"/></svg></button><button><svg class="ico s14"><use href="#i-image"/></svg></button><span class="sep"></span><button><svg class="ico s14"><use href="#i-more"/></svg></button></div>
+                      <div class="mini-ed">Xem video và ghi lại 3 khoản chi của ngân sách nhà nước mà em thấy ở địa phương mình.</div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Video</h3>
+                      <div class="player"><span class="play"><svg class="ico"><use href="#i-play"/></svg></span><span class="cap num">12:30</span></div>
+                      <div class="src-row"><span class="chip lake"><svg class="ico s14"><use href="#i-video"/></svg>YouTube</span><span class="url">https://www.youtube.com/watch?v=thue-va-ngan-sach</span><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-copy"/></svg>Sao chép</button><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-pen"/></svg>Đổi video</button></div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Câu hỏi trong video <span class="chip">3</span></h3>
+                      <p class="hint">Video tạm dừng ở các mốc này; học sinh trả lời đúng mới xem tiếp.</p>
+                      <div class="timeline"><span class="track"></span><span class="mk" style="left:11%">1</span><span class="mk" style="left:33%">2</span><span class="mk" style="left:61%">3</span><span class="tk" style="left:0%">0:00</span><span class="tk" style="left:100%;transform:translateX(-100%)">12:30</span></div>
+                      <div class="qlist">
+                        <div class="qrow"><div class="m num">01:20</div><div class="c"><b>Ngân sách nhà nước được hình thành chủ yếu từ nguồn nào?</b><span>Trắc nghiệm</span></div><div class="x"><button class="btn ghost icon sm" aria-label="Sửa"><svg class="ico s16"><use href="#i-pen"/></svg></button><button class="btn ghost icon sm" aria-label="Xoá"><svg class="ico s16"><use href="#i-trash"/></svg></button></div></div>
+                        <div class="qrow"><div class="m num">04:05</div><div class="c"><b>Thuế giá trị gia tăng do ai trả?</b><span>Đúng / Sai</span></div><div class="x"><button class="btn ghost icon sm" aria-label="Sửa"><svg class="ico s16"><use href="#i-pen"/></svg></button><button class="btn ghost icon sm" aria-label="Xoá"><svg class="ico s16"><use href="#i-trash"/></svg></button></div></div>
+                        <div class="qrow"><div class="m num">07:40</div><div class="c"><b>Điền tên một khoản chi của ngân sách cho giáo dục</b><span>Điền vào chỗ trống</span></div><div class="x"><button class="btn ghost icon sm" aria-label="Sửa"><svg class="ico s16"><use href="#i-pen"/></svg></button><button class="btn ghost icon sm" aria-label="Xoá"><svg class="ico s16"><use href="#i-trash"/></svg></button></div></div>
+                      </div>
+                      <div class="add-row"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm câu hỏi</button><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-bank"/></svg>Lấy từ ngân hàng</button></div>
+                    </div>
+                  </div>
+                  <!-- AUDIO -->
+                  <div data-for="AUDIO" hidden>
+                    <div class="p-sec">
+                      <h3>Hướng dẫn</h3>
+                      <p class="hint">Học sinh đọc phần này trước khi nghe.</p>
+                      <div class="mini-tb"><button>B</button><button><i>I</i></button><span class="sep"></span><button><svg class="ico s14"><use href="#i-list"/></svg></button><button><svg class="ico s14"><use href="#i-image"/></svg></button><span class="sep"></span><button><svg class="ico s14"><use href="#i-more"/></svg></button></div>
+                      <div class="mini-ed" style="color:var(--fg-3)">Viết hướng dẫn cho học sinh…</div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Tệp âm thanh</h3>
+                      <div class="audio"><span class="play"><svg class="ico"><use href="#i-play"/></svg></span><div class="wave" id="wave"></div><span class="num" style="font-size:12.5px;color:var(--fg-2)">0:00 / 6:12</span></div>
+                      <div class="src-row"><span class="chip">phong-van-chu-ho.mp3 · 5,8 MB</span><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-pen"/></svg>Thay tệp</button><button class="btn danger sm" type="button"><svg class="ico s14"><use href="#i-trash"/></svg>Gỡ</button></div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Lời thoại</h3>
+                      <p class="hint">Hiện cho học sinh bên dưới trình phát. Có thể để hệ thống tự tạo.</p>
+                      <div class="textarea">Phóng viên: Chào chị, chị mở cửa hàng tạp hoá này được bao lâu rồi?<br>Chị Lan: Dạ được gần năm năm rồi em…</div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Câu hỏi khi nghe <span class="chip">0</span></h3>
+                      <div class="add-row" style="margin-top:4px"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm câu hỏi</button><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-bank"/></svg>Lấy từ ngân hàng</button></div>
+                    </div>
+                  </div>
+                  <!-- QUIZ -->
+                  <div data-for="QUIZ" hidden>
+                    <div class="p-sec">
+                      <h3>Câu hỏi <span class="chip">10</span></h3>
+                      <p class="hint">Trình soạn câu hỏi giữ nguyên như hiện tại (<code>QuizEditor</code>); chỉ đổi khung bao quanh.</p>
+                      <div class="qcard"><div class="top"><svg class="ico s16" style="color:var(--fg-3)"><use href="#i-drag"/></svg><b>Câu 1</b><span class="chip pine">Trắc nghiệm</span>1 điểm<span class="r"><button class="btn ghost icon sm" aria-label="Sửa"><svg class="ico s16"><use href="#i-pen"/></svg></button><button class="btn ghost icon sm" aria-label="Thêm"><svg class="ico s16"><use href="#i-more"/></svg></button></span></div><p>Công dân có quyền tự do kinh doanh những ngành nghề nào?</p><div class="opts"><span>A. Mọi ngành nghề</span><span class="ok">B. Ngành nghề pháp luật không cấm</span><span>C. Chỉ ngành nghề được cấp phép đặc biệt</span><span>D. Ngành nghề do địa phương chọn</span></div></div>
+                      <div class="qcard"><div class="top"><svg class="ico s16" style="color:var(--fg-3)"><use href="#i-drag"/></svg><b>Câu 2</b><span class="chip pine">Đúng / Sai</span>1 điểm<span class="r"><button class="btn ghost icon sm" aria-label="Sửa"><svg class="ico s16"><use href="#i-pen"/></svg></button><button class="btn ghost icon sm" aria-label="Thêm"><svg class="ico s16"><use href="#i-more"/></svg></button></span></div><p>Hộ kinh doanh nhỏ không phải nộp bất kỳ loại thuế nào.</p></div>
+                      <div class="add-row"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm câu hỏi</button><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-bank"/></svg>Lấy từ ngân hàng</button><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-file"/></svg>Nhập JSON</button></div>
+                    </div>
+                  </div>
+                  <!-- DISCUSSION -->
+                  <div data-for="DISCUSSION" hidden>
+                    <h3 style="margin:0 0 4px;font-family:var(--font-display);font-weight:600;font-size:22px">Tình huống khởi động</h3>
+                    <p class="body-txt" style="margin-top:6px">Anh Minh mở một quán cà phê nhỏ nhưng không đăng ký kinh doanh vì nghĩ "quán nhỏ thì không cần". Theo em, anh Minh đúng hay sai? Vì sao?</p>
+                    <p class="body-txt">Em trả lời trong 3–5 câu, rồi đọc và phản hồi ít nhất một bạn khác.<span class="caret"></span></p>
+                    <div class="info"><svg class="ico s16"><use href="#i-msg"/></svg>Học sinh thấy nội dung này, rồi trả lời trong khung thảo luận ngay bên dưới.</div>
+                  </div>
+                  <!-- ASSIGNMENT -->
+                  <div data-for="ASSIGNMENT" hidden>
+                    <div class="p-sec">
+                      <h3>Hướng dẫn làm bài</h3>
+                      <div class="mini-tb"><button>B</button><button><i>I</i></button><span class="sep"></span><button><svg class="ico s14"><use href="#i-list"/></svg></button><button><svg class="ico s14"><use href="#i-image"/></svg></button><span class="sep"></span><button><svg class="ico s14"><use href="#i-more"/></svg></button></div>
+                      <div class="mini-ed">Lập kế hoạch cho một cửa hàng nhỏ em muốn mở: ngành nghề, giấy tờ cần có, và loại thuế phải nộp.</div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Nộp bài và chấm điểm</h3>
+                      <p class="hint">Bảng cấu hình bài tập giữ nguyên (<code>AssignmentConfigPanel</code>); ở đây chỉ hiện tóm tắt.</p>
+                      <div class="cfg-sum"><div><b>Tệp + văn bản</b>Cách nộp</div><div><b>10 điểm</b>Thang điểm, có rubric</div><div><b>20/11, 23:59</b>Hạn nộp</div></div>
+                    </div>
+                    <div class="p-sec">
+                      <h3>Câu hỏi <span class="chip">0</span></h3>
+                      <div class="add-row" style="margin-top:4px"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm câu hỏi</button><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-bank"/></svg>Lấy từ ngân hàng</button></div>
+                    </div>
+                  </div>
+
+                  <div class="p-sec att">
+                    <h3><svg class="ico s16"><use href="#i-clip"/></svg>Tệp đính kèm</h3>
+                    <div class="attach"><span class="file"><svg class="ico s14"><use href="#i-file"/></svg>phieu-hoc-tap-bai-8.pdf</span><span style="flex:1">Kéo tệp vào đây hoặc</span><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm tệp</button></div>
+                  </div>
+                  <div class="next-les">
+                    <a href="#prototype"><small><svg class="ico s14"><use href="#i-left"/></svg>Bài trước</small>Đầu khoá học</a>
+                    <a href="#prototype"><small>Bài sau<svg class="ico s14"><use href="#i-right"/></svg></small>Mục tiêu bài học</a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sb" id="sb"></div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Hộp thoại cấu hình -->
+        <div class="scrim" id="scrim" hidden>
+          <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title" id="dlg">
+            <div class="dlg-h">
+              <div class="t">
+                <h3 id="dlg-title">Cấu hình bài học</h3>
+                <p><span class="ti t-READING" id="dlg-icon"><svg class="ico"><use href="#i-file"/></svg></span><span id="dlg-sub">Hướng dẫn học tập · Bài đọc</span></p>
+              </div>
+              <button class="btn ghost icon" type="button" id="dlg-x" aria-label="Đóng"><svg class="ico"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="dlg-m">
+              <nav class="dlg-nav" aria-label="Mục cấu hình">
+                <button type="button" data-sec="d-basic" aria-current="true"><svg class="ico s16"><use href="#i-file"/></svg>Cơ bản<span class="chg"></span></button>
+                <button type="button" data-sec="d-exam" data-only="QUIZ"><svg class="ico s16"><use href="#i-clock"/></svg>Chế độ thi<span class="chg"></span></button>
+                <button type="button" data-sec="d-done"><svg class="ico s16"><use href="#i-check"/></svg>Hoàn thành<span class="chg"></span></button>
+                <button type="button" data-sec="d-access"><svg class="ico s16"><use href="#i-lock"/></svg>Truy cập<span class="chg"></span></button>
+                <button type="button" data-sec="d-auto"><svg class="ico s16"><use href="#i-redo"/></svg>Tự động lưu<span class="chg"></span></button>
+              </nav>
+              <div class="dlg-b" id="dlg-b">
+                <section class="dsec" id="d-basic">
+                  <h4>Cơ bản</h4><p>Tên, vị trí và thời lượng hiện cho học sinh.</p>
+                  <div class="flds">
+                    <div class="fld"><span class="lb">Tên bài học</span><div class="inp" id="insp-title" tabindex="0">Hướng dẫn học tập</div></div>
+                    <div class="row2">
+                      <div class="fld"><span class="lb">Chương</span><div class="inp" tabindex="0">Chương 1 · Giới thiệu và lập kế hoạch<svg class="ico s16"><use href="#i-down"/></svg></div></div>
+                      <div class="fld"><span class="lb">Loại bài</span><div class="inp" id="insp-type" tabindex="0">Bài đọc<svg class="ico s16"><use href="#i-down"/></svg></div></div>
+                    </div>
+                    <div class="row2">
+                      <div class="fld"><span class="lb">Thời lượng</span><div class="inp" tabindex="0">5<span class="muted">phút</span></div></div>
+                      <div></div>
+                    </div>
+                    <div class="tog"><span class="sw on" role="switch" aria-checked="true" aria-label="Tự tính thời lượng" tabindex="0"></span><span>Tự tính thời lượng<small>Theo số từ của bài đọc hoặc độ dài video.</small></span></div>
+                    <div class="tog"><span class="sw" role="switch" aria-checked="false" aria-label="Bài tuỳ chọn" tabindex="0"></span><span>Bài tuỳ chọn<small>Không tính vào tiến độ hoàn thành khoá.</small></span></div>
+                  </div>
+                </section>
+                <section class="dsec" id="d-exam" data-only="QUIZ">
+                  <h4>Chế độ thi</h4><p>Chỉ có ở bài kiểm tra.</p>
+                  <div class="flds">
+                    <div class="row2"><div class="fld"><span class="lb">Giới hạn thời gian</span><div class="inp" tabindex="0">15<span class="muted">phút</span></div></div><div class="fld"><span class="lb">Điểm đạt</span><div class="inp" tabindex="0">80<span class="muted">%</span></div></div></div>
+                    <div class="tog"><span class="sw on" role="switch" aria-checked="true" aria-label="Trộn thứ tự câu hỏi" tabindex="0"></span><span>Trộn thứ tự câu hỏi</span></div>
+                  </div>
+                </section>
+                <section class="dsec" id="d-done">
+                  <h4>Hoàn thành</h4><p>Khi nào bài này được tính là học xong.</p>
+                  <div class="flds">
+                    <div class="radio" role="radiogroup" aria-label="Quy tắc hoàn thành"><span class="on" role="radio" aria-checked="true" tabindex="0"><i></i>Học sinh tự đánh dấu</span><span role="radio" aria-checked="false" tabindex="0"><i></i>Bắt buộc đọc đủ thời gian</span></div>
+                  </div>
+                </section>
+                <section class="dsec" id="d-access">
+                  <h4>Truy cập</h4><p>Khoá riêng bài này, áp cho mọi học sinh.</p>
+                  <div class="flds">
+                    <div class="tog"><span class="sw" role="switch" aria-checked="false" aria-label="Khoá bằng mật khẩu" tabindex="0"></span><span>Khoá bằng mật khẩu</span></div>
+                    <div class="tog"><span class="sw" role="switch" aria-checked="false" aria-label="Mở theo lịch" tabindex="0"></span><span>Mở theo lịch</span></div>
+                  </div>
+                </section>
+                <section class="dsec" id="d-auto">
+                  <h4>Tự động lưu</h4><p>Lựa chọn của riêng bạn, áp cho mọi bài bạn soạn.</p>
+                  <div class="flds">
+                    <div class="tog"><span class="sw on" role="switch" aria-checked="true" aria-label="Tự động lưu khi soạn" tabindex="0"></span><span>Tự động lưu khi soạn</span></div>
+                    <div class="row2"><div class="fld"><span class="lb">Lưu sau mỗi</span><div class="inp" tabindex="0">30<span class="muted">giây</span></div></div><div></div></div>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div class="dlg-f" id="dlg-f">
+              <button class="btn danger sm" type="button"><svg class="ico s14"><use href="#i-trash"/></svg>Xoá bài học</button>
+              <span class="sp"></span>
+              <button class="btn" type="button" id="dlg-cancel"><svg class="ico s16"><use href="#i-x"/></svg>Huỷ</button>
+              <button class="btn primary" type="button" id="dlg-save"><svg class="ico s16"><use href="#i-check"/></svg>Lưu cấu hình</button>
+            </div>
+            <div class="dlg-f ask" id="dlg-ask" hidden>
+              <span class="askmsg"><svg class="ico s16"><use href="#i-alert"/></svg>Có thay đổi chưa lưu.</span>
+              <span class="sp"></span>
+              <button class="btn" type="button" id="ask-keep"><svg class="ico s16"><use href="#i-pen"/></svg>Tiếp tục sửa</button>
+              <button class="btn danger" type="button" id="ask-discard" style="border-color:var(--crimson-300)"><svg class="ico s14"><use href="#i-trash"/></svg>Bỏ thay đổi</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="vung">
+    <h2>Từng vùng</h2>
+    <p class="lede">Bốn vùng từ trái qua phải. Rail app luôn thu gọn ở trang này; lựa chọn đã lưu của giáo viên giữ nguyên cho các trang khác.</p>
+    <div class="notes">
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-panel"/></svg>Mục lục khoá · 280px</h4>
+        <ul>
+          <li>Cuộn riêng, đầu và đáy dính. Ẩn được bằng nút trên đầu bài.</li>
+          <li>Đầu mục lục: "Về trang khoá học", tên khoá (tối đa 2 dòng), thanh "15/17 có nội dung".</li>
+          <li>Chương gập được; nhãn "Chương 1 · 4 bài" nhỏ ở trên, tên chương ở dưới.</li>
+          <li>Mỗi bài một dòng: icon màu loại bài, tên cắt bằng "…", chấm rơm nếu chưa có nội dung, ổ khoá nếu bài bị khoá.</li>
+        </ul>
+        <div class="was">Trước: gutter 72px cho số thứ tự, chip loại bài rớt xuống dòng riêng, tên bài chỉ còn ≈196px nên gãy 2–3 dòng.</div>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-file"/></svg>Đầu bài · cao 64px</h4>
+        <ul>
+          <li>Trái: nút ẩn mục lục, ô icon loại bài, tên bài (một dòng) và dòng "Loại · Chương".</li>
+          <li>Phải: trạng thái lưu, nút Lưu, "Xem như học sinh", "Cấu hình".</li>
+          <li>Không còn thanh tiêu đề khoá, slug, "Cài đặt khoá" hay "Công khai khoá"; đường dẫn khoá nằm trên thanh trên cùng.</li>
+        </ul>
+        <div class="was">Trước: thanh khoá (3 nút) + tiêu đề bài + dải thống kê + tiêu đề "Nội dung bài học" + thanh công cụ = 5 tầng.</div>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-pen"/></svg>Thanh định dạng + giấy</h4>
+        <ul>
+          <li>Một hàng, dính ở đầu cột. Kiểu chữ H1–H3 gộp vào "Đoạn văn ▾", màu chữ và tô nền gộp một nút, căn lề gộp một nút.</li>
+          <li>"Chèn ▾" gom video, bảng, khung ghi chú, khối mã, công thức riêng dòng, đường kẻ, nhúng. Ảnh giữ ngoài vì dùng nhiều nhất.</li>
+          <li>Giấy trắng tối đa 960px trên nền lanh đậm hơn, để giáo viên thấy khổ nội dung học sinh sẽ đọc.</li>
+          <li>Cuối giấy: tệp đính kèm, rồi lối sang bài trước / bài sau.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-sliders"/></svg>Hộp thoại cấu hình · 780 × 640px</h4>
+        <ul>
+          <li>Thay ngăn kéo phủ (<code>ModernFormDrawer</code>) bằng <code>ModernDialog</code> có sẵn. Giấy giữ nguyên bề ngang vì hộp thoại không chiếm cột.</li>
+          <li>Cột trái 196px liệt kê năm mục như hiện tại: Cơ bản, Chế độ thi (chỉ bài kiểm tra), Hoàn thành, Truy cập, Tự động lưu. Bấm mục thì cuộn tới mục đó; cuộn tay thì mục sáng theo.</li>
+          <li>Mục có thay đổi chưa lưu hiện chấm rơm ở cột trái.</li>
+          <li>Chân hộp thoại: "Xoá bài học" bên trái; "Huỷ" và "Lưu cấu hình" bên phải. Nút lưu không bị khoá; lỗi hiện dưới ô sai và cuộn tới mục chứa ô đó.</li>
+          <li>Đóng bằng ×, Huỷ, Esc hoặc bấm ra ngoài. Còn thay đổi thì chân hộp thoại đổi thành "Có thay đổi chưa lưu · Tiếp tục sửa · Bỏ thay đổi", không mở thêm hộp thoại chồng.</li>
+          <li>Đóng xong, focus quay về nút "Cấu hình". Dưới 600px hộp thoại thành toàn màn hình, cột trái thành hàng tab cuộn ngang.</li>
+        </ul>
+        <div class="was">Được: giấy không bị hẹp, tập trung vào một việc. Mất: không nhìn được nội dung bài khi đang chỉnh thời lượng hay quy tắc hoàn thành.</div>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-chart"/></svg>Thanh trạng thái · 32px</h4>
+        <ul>
+          <li>Số liệu từng loại bài chuyển xuống đây: số từ, thời gian đọc, số ảnh; thời lượng video; số câu, điểm đạt…</li>
+          <li>Cảnh báo "bài đọc dài" hiện ở đây bằng chữ rơm, không chèn hộp cảnh báo lên giấy.</li>
+        </ul>
+        <div class="was">Trước: dải thống kê là một thẻ to chiếm ≈90px phía trên ô soạn.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="loai-bai">
+    <h2>Sáu loại bài trên cùng một khung</h2>
+    <p class="lede">Khung không đổi theo loại bài; chỉ phần trên giấy, thanh trạng thái và mục riêng trong ngăn cấu hình đổi.</p>
+    <div class="tbl-wrap">
+      <table class="types">
+        <thead><tr><th>Loại bài</th><th>Trên giấy</th><th>Thanh định dạng</th><th>Thanh trạng thái</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          <tr><td><span><span class="ti t-READING"><svg class="ico"><use href="#i-file"/></svg></span>Bài đọc</span></td><td>Nội dung bài đọc</td><td>Dính đầu cột</td><td>Số từ · thời gian đọc · số ảnh</td><td>Cảnh báo bài dài chuyển xuống thanh trạng thái</td></tr>
+          <tr><td><span><span class="ti t-VIDEO"><svg class="ico"><use href="#i-video"/></svg></span>Video</span></td><td>Hướng dẫn · trình phát 16:9 · câu hỏi trong video có trục thời gian</td><td>Thanh nhỏ trong ô Hướng dẫn</td><td>Thời lượng · nguồn · số câu hỏi</td><td>Bỏ giới hạn 640px của ô nguồn video</td></tr>
+          <tr><td><span><span class="ti t-AUDIO"><svg class="ico"><use href="#i-audio"/></svg></span>Audio</span></td><td>Hướng dẫn · trình phát · lời thoại · câu hỏi khi nghe</td><td>Thanh nhỏ trong ô Hướng dẫn</td><td>Thời lượng · có lời thoại hay chưa</td><td>Bỏ giới hạn 640px</td></tr>
+          <tr><td><span><span class="ti t-QUIZ"><svg class="ico"><use href="#i-bank"/></svg></span>Bài kiểm tra</span></td><td>Danh sách câu hỏi (<code>QuizEditor</code> giữ nguyên)</td><td>Không có</td><td>Số câu · điểm đạt · giới hạn thời gian</td><td>Hộp thoại cấu hình có thêm mục Chế độ thi</td></tr>
+          <tr><td><span><span class="ti t-DISCUSSION"><svg class="ico"><use href="#i-msg"/></svg></span>Thảo luận</span></td><td>Đề thảo luận + dòng giải thích</td><td>Dính đầu cột</td><td>Số từ</td><td></td></tr>
+          <tr><td><span><span class="ti t-ASSIGNMENT"><svg class="ico"><use href="#i-task"/></svg></span>Bài tập</span></td><td>Hướng dẫn làm bài · tóm tắt cách nộp · câu hỏi</td><td>Thanh nhỏ trong ô Hướng dẫn</td><td>Số câu · thang điểm · hạn nộp</td><td><code>AssignmentConfigPanel</code> giữ nguyên</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" id="man-hinh">
+    <h2>Theo bề rộng màn hình</h2>
+    <p class="lede">Ba mốc. Vùng gạch chéo là ngăn trượt phủ lên, mở bằng nút.</p>
+    <div class="bps">
+      <div class="bp">
+        <h4>Từ 1280px</h4>
+        <p>Mục lục dính bên trái. Cấu hình mở thành hộp thoại 780px giữa màn.</p>
+        <div class="sch" style="grid-template-columns: 22px 1.6fr 5fr;">
+          <div class="z-rail">rail</div><div class="z-ol">mục lục 280</div><div class="z-col">đầu bài<br>thanh định dạng<br>giấy ≤960</div>
+        </div>
+      </div>
+      <div class="bp">
+        <h4>900–1279px</h4>
+        <p>Chỉ cột soạn dính. Mục lục trượt ra phủ lên khi bấm nút; hộp thoại cấu hình giống bản rộng.</p>
+        <div class="sch" style="grid-template-columns: 22px 1fr 4fr;">
+          <div class="z-rail">rail</div><div class="z-ov">mục lục (phủ)</div><div class="z-col">cột soạn tràn hết</div>
+        </div>
+      </div>
+      <div class="bp">
+        <h4>Dưới 900px</h4>
+        <p>Rail thành drawer. Thanh định dạng cuộn ngang. Hộp thoại cấu hình toàn màn hình.</p>
+        <div class="phone" aria-hidden="true">
+          <div><svg class="ico s14"><use href="#i-menu"/></svg><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Hướng dẫn học tập</b><svg class="ico s14"><use href="#i-more"/></svg></div>
+          <div><svg class="ico s14"><use href="#i-panel"/></svg><span class="ti t-READING" style="width:16px;height:16px"><svg class="ico" style="width:10px;height:10px"><use href="#i-file"/></svg></span><span style="flex:1;color:var(--leaf-500);font-weight:600">Đã lưu</span><svg class="ico s14"><use href="#i-eye"/></svg><svg class="ico s14"><use href="#i-sliders"/></svg></div>
+          <div style="gap:8px;color:var(--fg-2)"><b>B</b><i>I</i><s>S</s><svg class="ico s14"><use href="#i-list"/></svg><svg class="ico s14"><use href="#i-image"/></svg><svg class="ico s14"><use href="#i-plus"/></svg>…</div>
+          <div class="ph-paper"><div style="background:#1F48B8;color:#fff;border-radius:8px;padding:8px;font-weight:700;font-size:11px">Hướng dẫn học tập</div><p style="margin:6px 0 0;line-height:1.5">Chào em! Bài này em tự học ở nhà khoảng 30 phút, hoàn thành trước giờ lên lớp…</p></div>
+          <div class="ph-sb"><span>142 từ</span><span>1 phút đọc</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="hanh-vi">
+    <h2>Hành vi giữ nguyên và hành vi mới</h2>
+    <div class="notes">
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-check"/></svg>Giữ nguyên</h4>
+        <ul>
+          <li>Hộp thoại "Rời trang khi chưa lưu" khi bấm bài khác trong mục lục hoặc đường dẫn.</li>
+          <li>Tự động lưu theo lựa chọn của giáo viên (D-90); khoá theo gói hiện ổ khoá và lời giải thích.</li>
+          <li>Khoá theo gói (nhúng nội dung, tự động lưu) xét theo gói của <b>chủ khoá</b>, không theo đồng giáo viên (D-219).</li>
+          <li>Tất cả hộp thoại chọn video, audio, ngân hàng câu hỏi, nhập JSON.</li>
+          <li><b>Ctrl+S</b> lưu nội dung (đã có trong <code>BlockEditor.tsx</code>).</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-pen"/></svg>Mới</h4>
+        <ul>
+          <li><b>Lưu tay không che ô soạn.</b> Tự động lưu đã chạy ngầm, nhưng bấm Lưu thì lớp phủ "Đang lưu" vẫn che cả ô soạn (<code>BlockEditor.tsx:202</code>); bản mới chỉ đổi chữ trạng thái ở đầu bài.</li>
+          <li><b>Lưu lỗi nói rõ cách sửa</b>: "Không lưu được. Kiểm tra kết nối rồi bấm Thử lại." Nút Lưu thành nút chính khi có thay đổi chưa lưu.</li>
+          <li><b>Cấu hình mở thành hộp thoại</b>; Esc đóng và trả focus về nút "Cấu hình". Còn thay đổi thì hỏi lại ngay ở chân hộp thoại.</li>
+          <li>Trạng thái lưu và nút Lưu chuyển từ đáy ô soạn lên đầu bài, luôn thấy được.</li>
+          <li>Trạng thái mở/gập mục lục và từng chương được nhớ theo giáo viên.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-alert"/></svg>Rủi ro đã thấy</h4>
+        <ul>
+          <li><code>LessonEditor.tsx</code> dài 2190 dòng: phải tách khung (mục lục, đầu bài, ngăn cấu hình) thành file riêng trước khi đổi giao diện, và có test chốt hành vi cũ trước khi giao agy.</li>
+          <li>Đổi <code>ModernFormDrawer</code> sang <code>ModernDialog</code> làm đổi cách focus và đóng mở; test hiện tại của ngăn kéo sẽ đỏ, phải đi rà chứ không sửa assertion cho khớp. Hộp thoại xoá bài (đang có) sẽ mở chồng lên hộp thoại cấu hình; phải kiểm focus khi đóng lớp trên.</li>
+          <li>Đổi chiều cao khung trang này đụng tới cách trang cuộn; phải chạy <code>npm run test:layout</code> và đo ở 1440 và 390.</li>
+          <li>Lối "Bài trước / Bài sau" là phần mới, cần owner chốt (Q2).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="cau-hoi">
+    <h2>Câu hỏi chờ chốt</h2>
+    <ol class="qs">
+      <li><b>Hộp thoại cấu hình dùng cột trái chọn mục (bản đang thử) hay một cột cuộn dài?</b><span>Cột trái giúp nhảy nhanh giữa 5 mục; một cột đơn giản hơn nhưng phải cuộn mới tới "Tự động lưu".</span></li>
+      <li><b>Thêm lối "Bài trước / Bài sau" ở cuối giấy?</b><span>Giúp soạn liền mạch cả chương mà không phải lên mục lục.</span></li>
+    </ol>
+  </section>
+</main>
+
+<script>
+(function () {
+  var LESSONS = {
+    READING: { title: 'Hướng dẫn học tập', label: 'Bài đọc', chap: 'Chương 1 · Giới thiệu và lập kế hoạch bài học', icon: 'i-file', tb: true,
+      stats: ['142 từ', '1 phút đọc', '1 hình ảnh'] },
+    VIDEO: { title: 'Video: Thuế và ngân sách nhà nước', label: 'Video', chap: 'Chương 2 · Nội dung bài học', icon: 'i-video', tb: false,
+      stats: ['12:30', 'Nguồn YouTube', '3 câu hỏi trong video'] },
+    AUDIO: { title: 'Nghe: Phỏng vấn chủ hộ kinh doanh', label: 'Audio', chap: 'Chương 2 · Nội dung bài học', icon: 'i-audio', tb: false,
+      stats: ['6:12', 'Có lời thoại', '0 câu hỏi'], warn: 'Chưa có câu hỏi khi nghe' },
+    QUIZ: { title: 'Bài kiểm tra 15 phút', label: 'Bài kiểm tra', chap: 'Chương 3 · Luyện tập và vận dụng', icon: 'i-bank', tb: false,
+      stats: ['10 câu', 'Điểm đạt 80%', 'Giới hạn 15 phút'] },
+    DISCUSSION: { title: 'Tình huống khởi động', label: 'Thảo luận', chap: 'Chương 1 · Giới thiệu và lập kế hoạch bài học', icon: 'i-msg', tb: true,
+      stats: ['61 từ'] },
+    ASSIGNMENT: { title: 'Bài tập: Lập kế hoạch kinh doanh nhỏ', label: 'Bài tập', chap: 'Chương 3 · Luyện tập và vận dụng', icon: 'i-task', tb: false,
+      stats: ['0 câu hỏi', 'Thang 10 điểm', 'Hạn 20/11, 23:59'], warn: 'Chưa có câu hỏi' }
+  };
+  var SAVE = {
+    saved: ['saved', '<svg class="ico s14"><use href="#i-check"/></svg>Đã lưu lúc 14:25', false],
+    saving: ['saving', '<span class="spin"></span>Đang lưu…', false],
+    dirty: ['dirty', '<svg class="ico s14"><use href="#i-clock"/></svg>Có thay đổi chưa lưu', true],
+    error: ['error', '<svg class="ico s14"><use href="#i-alert"/></svg>Không lưu được. Kiểm tra kết nối rồi bấm Thử lại.', true]
+  };
+  var wb = document.getElementById('wb');
+  var type = 'READING';
+
+  function setType(t) {
+    type = t; var L = LESSONS[t];
+    document.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for') !== t; });
+    document.querySelectorAll('[data-only]').forEach(function (el) { el.hidden = el.getAttribute('data-only') !== t; });
+    document.getElementById('tb').hidden = !L.tb;
+    var icon = document.getElementById('lh-icon');
+    icon.className = 'ti lg t-' + t;
+    icon.innerHTML = '<svg class="ico"><use href="#' + L.icon + '"/></svg>';
+    document.getElementById('lh-title').textContent = L.title;
+    document.getElementById('lh-sub').textContent = L.label + ' · ' + L.chap;
+    document.getElementById('crumb-lesson').textContent = L.title;
+    document.getElementById('insp-title').textContent = L.title;
+    document.getElementById('insp-type').firstChild.textContent = L.label;
+    var sb = L.stats.map(function (s) { return '<span class="num">' + s + '</span>'; }).join('');
+    if (L.warn) sb += '<span class="warn-txt">' + L.warn + '</span>';
+    sb += '<span class="r">Tự động lưu mỗi 30 giây</span>';
+    document.getElementById('sb').innerHTML = sb;
+    document.querySelectorAll('#type-seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-type') === t)); });
+    document.querySelectorAll('.ol-item').forEach(function (b) { if (b.getAttribute('data-type') === t) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    document.getElementById('canvas').scrollTop = 0;
+  }
+  function setSave(s) {
+    var S = SAVE[s]; var el = document.getElementById('save-status');
+    el.className = 'save ' + S[0]; el.innerHTML = S[1];
+    var btn = document.getElementById('save-btn');
+    btn.className = S[2] ? 'btn sm primary' : 'btn sm';
+    btn.textContent = s === 'error' ? 'Thử lại' : 'Lưu';
+    document.querySelectorAll('#save-seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-save') === s)); });
+  }
+  function setOutline(on) {
+    wb.classList.toggle('no-outline', !on);
+    document.getElementById('ol-toggle').setAttribute('aria-pressed', String(on));
+  }
+  var scrim = document.getElementById('scrim'), dlg = document.getElementById('dlg'), dlgB = document.getElementById('dlg-b');
+  var foot = document.getElementById('dlg-f'), ask = document.getElementById('dlg-ask');
+  var dirty = false;
+  function markDirty(el) {
+    dirty = true;
+    var sec = el.closest('.dsec');
+    if (sec) { var nb = document.querySelector('.dlg-nav [data-sec="' + sec.id + '"]'); if (nb) nb.classList.add('changed'); }
+  }
+  function resetDirty() {
+    dirty = false;
+    document.querySelectorAll('.dlg-nav .changed').forEach(function (b) { b.classList.remove('changed'); });
+    foot.hidden = false; ask.hidden = true;
+  }
+  function setNav(id) {
+    document.querySelectorAll('.dlg-nav button').forEach(function (b) {
+      if (b.getAttribute('data-sec') === id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+  }
+  function openDlg() {
+    var L = LESSONS[type];
+    var di = document.getElementById('dlg-icon');
+    di.className = 'ti t-' + type; di.innerHTML = '<svg class="ico"><use href="#' + L.icon + '"/></svg>';
+    document.getElementById('dlg-sub').textContent = L.title + ' · ' + L.label;
+    resetDirty(); scrim.hidden = false; dlgB.scrollTop = 0; setNav('d-basic');
+    document.getElementById('insp-title').focus();
+  }
+  function closeDlg(force) {
+    if (dirty && !force) { foot.hidden = true; ask.hidden = false; document.getElementById('ask-keep').focus(); return; }
+    scrim.hidden = true; resetDirty(); document.getElementById('insp-toggle').focus();
+  }
+  function setInsp(on) { if (on) openDlg(); else closeDlg(false); }
+  document.getElementById('type-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setType(b.getAttribute('data-type')); });
+  document.getElementById('save-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setSave(b.getAttribute('data-save')); });
+  document.getElementById('ol-toggle').addEventListener('click', function () { setOutline(wb.classList.contains('no-outline')); });
+  document.getElementById('insp-toggle').addEventListener('click', function () { setInsp(true); });
+  document.getElementById('dlg-x').addEventListener('click', function () { closeDlg(false); });
+  document.getElementById('dlg-cancel').addEventListener('click', function () { closeDlg(false); });
+  document.getElementById('dlg-save').addEventListener('click', function () { closeDlg(true); });
+  document.getElementById('ask-keep').addEventListener('click', function () { foot.hidden = false; ask.hidden = true; document.getElementById('dlg-save').focus(); });
+  document.getElementById('ask-discard').addEventListener('click', function () { closeDlg(true); });
+  scrim.addEventListener('mousedown', function (e) { if (e.target === scrim) closeDlg(false); });
+  document.querySelector('.dlg-nav').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var sec = document.getElementById(b.getAttribute('data-sec'));
+    dlgB.scrollTop = sec.offsetTop - 4; setNav(sec.id);
+  });
+  dlgB.addEventListener('scroll', function () {
+    var vis = [].filter.call(dlgB.querySelectorAll('.dsec'), function (x) { return !x.hidden; });
+    var cur = vis[0].id;
+    vis.forEach(function (x) { if (x.offsetTop - dlgB.scrollTop <= 40) cur = x.id; });
+    if (dlgB.scrollTop + dlgB.clientHeight >= dlgB.scrollHeight - 2) cur = vis[vis.length - 1].id;
+    setNav(cur);
+  });
+  dlg.addEventListener('click', function (e) {
+    var sw = e.target.closest('.sw');
+    if (sw) { var on = sw.classList.toggle('on'); sw.setAttribute('aria-checked', String(on)); markDirty(sw); return; }
+    var r = e.target.closest('.radio [role="radio"]');
+    if (r && !r.classList.contains('on')) {
+      r.parentElement.querySelectorAll('[role="radio"]').forEach(function (x) { x.classList.toggle('on', x === r); x.setAttribute('aria-checked', String(x === r)); });
+      markDirty(r);
+    }
+  });
+  dlg.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if ((e.key === ' ' || e.key === 'Enter') && (t.classList.contains('sw') || t.getAttribute('role') === 'radio')) { e.preventDefault(); t.click(); }
+    if (e.key === 'Tab') {
+      var f = [].filter.call(dlg.querySelectorAll('button, [tabindex="0"]'), function (x) { return x.offsetParent !== null; });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  document.getElementById('save-btn').addEventListener('click', function () { setSave('saving'); setTimeout(function () { setSave('saved'); }, 900); });
+  document.querySelector('.outline').addEventListener('click', function (e) {
+    var h = e.target.closest('.ol-sec-h');
+    if (h) { var sec = h.parentElement; var closed = sec.classList.toggle('closed'); h.setAttribute('aria-expanded', String(!closed)); return; }
+    var it = e.target.closest('.ol-item[data-type]');
+    if (it) setType(it.getAttribute('data-type'));
+  });
+  var ib = document.getElementById('insert-btn'), ip = document.getElementById('insert-pop');
+  ib.addEventListener('click', function (e) { e.stopPropagation(); ip.hidden = !ip.hidden; ib.setAttribute('aria-expanded', String(!ip.hidden)); });
+  document.addEventListener('click', function (e) { if (!ip.hidden && !e.target.closest('#insert-pop')) { ip.hidden = true; ib.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!ip.hidden) { ip.hidden = true; ib.setAttribute('aria-expanded', 'false'); ib.focus(); return; }
+    if (!scrim.hidden) closeDlg(false);
+  });
+  // sóng âm tĩnh
+  var w = document.getElementById('wave'), h = '';
+  for (var i = 0; i < 90; i++) { var v = 20 + Math.round(70 * Math.abs(Math.sin(i * 0.37) * Math.cos(i * 0.11))); h += '<i class="' + (i > 0 ? 'rest' : '') + '" style="height:' + v + '%"></i>'; }
+  w.innerHTML = h;
+  setType('READING'); setSave('saved');
+})();
+</script>

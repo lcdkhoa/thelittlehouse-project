@@ -201,4 +201,34 @@ describe("BlockEditor", () => {
       ),
     );
   });
+
+  it("displays savedAt as HH:mm without seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-14T09:05:47"));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mockFetchSequence([
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
+      { body: { success: true } },
+    ]);
+    renderEditor(<BlockEditor lessonId="lesson-5" />);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /save/i })).toBeDisabled());
+    const editable = document.querySelector('[contenteditable="true"]') as HTMLElement;
+    await user.click(editable);
+    await user.type(editable, "hi");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /save/i })).not.toBeDisabled());
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/09:05/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/09:05:47/)).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
 });

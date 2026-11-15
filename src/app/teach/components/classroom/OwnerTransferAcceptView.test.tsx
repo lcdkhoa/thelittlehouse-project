@@ -9,10 +9,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-vi.mock("@/components/PageContainer", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
 const apiClientMock = vi.hoisted(() => vi.fn());
 vi.mock("@/utils/api-client", () => ({
   apiClient: (...args: unknown[]) => apiClientMock(...args),
@@ -65,8 +61,11 @@ describe("OwnerTransferAcceptView", () => {
   it("keeps Take over disabled until acknowledge is checked", async () => {
     const user = userEvent.setup();
     apiClientMock.mockResolvedValue(pendingDetail);
-    renderView();
+    const { container } = renderView();
     expect(await screen.findByText("Khóa A")).toBeInTheDocument();
+    const main = container.querySelector('main[data-app-page="form"]');
+    expect(main?.querySelector("h1")).toHaveTextContent("Khóa A");
+    expect(main).toHaveTextContent(/Course ownership invitation ·/);
     const accept = screen.getByRole("button", { name: "Take over the course" });
     expect(accept).toBeDisabled();
     await user.click(screen.getByRole("checkbox"));
@@ -118,5 +117,14 @@ describe("OwnerTransferAcceptView", () => {
       });
       expect(pushMock).toHaveBeenCalledWith("/teach");
     });
+  });
+
+  it("wraps every branch in a single AppPage main (form variant)", async () => {
+    apiClientMock.mockResolvedValue(pendingDetail);
+    const { container } = renderView();
+    await screen.findByText("Khóa A");
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "form");
   });
 });

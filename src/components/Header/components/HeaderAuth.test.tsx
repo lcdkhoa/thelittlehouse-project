@@ -17,6 +17,7 @@ vi.mock("nextjs-toploader/app", () => ({
 }));
 
 import HeaderAuth from "./HeaderAuth";
+import { AUTH } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -227,6 +228,33 @@ describe("HeaderAuth — auth-state gating", () => {
       "href",
       expect.stringContaining("/login"),
     );
+  });
+
+  it("dựng nút Đăng nhập đúng khung v2: thẻ a, 36×36, radius 10, nhãn 600, có icon", () => {
+    mockedAuth.mockReturnValue({
+      user: null,
+      isLoading: false,
+      isAuthenticated: false,
+      signOut: vi.fn(),
+    } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      setThemePreset: vi.fn(),
+      patternIntensity: "soft",
+      setPatternIntensity: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    const btn = screen.getByRole("link", { name: "common.signIn" });
+    expect(btn.tagName.toLowerCase()).toBe("a");
+    expect(btn).toHaveAttribute("href", AUTH.routes.signIn);
+
+    const style = window.getComputedStyle(btn);
+    expect(style.height).toBe("36px");
+    expect(style.borderRadius).toBe("10px");
+    expect(style.fontWeight).toBe("600");
+
+    expect(btn.querySelector("svg")).not.toBeNull();
   });
 
   it("shows a sign-in button when authenticated but the user record hasn't loaded yet", () => {

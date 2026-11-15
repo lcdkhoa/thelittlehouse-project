@@ -136,4 +136,27 @@ test.describe("khung học sinh", () => {
     });
     expect(tabbarCount).toBe(4);
   });
+
+  test("trang /my-learning ở 1440px hiển thị learn-rail với đủ 4 mục + /courses", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoAndConfirm(page, "/my-learning", /^\/my-learning$/);
+    await page.locator('[data-testid="learn-rail"]').waitFor({ state: "visible" });
+
+    const hrefs = await page.evaluate(() => {
+      const links = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>('[data-testid="learn-rail"] a'),
+      );
+      return links
+        .filter((a) => a.getBoundingClientRect().height > 0 && a.getAttribute("href") !== "/")
+        .map((a) => a.getAttribute("href"));
+    });
+
+    expect(hrefs).toEqual([
+      "/my-learning",
+      "/my-learning/schedule",
+      "/my-learning/notes",
+      "/my-learning/certificates",
+      "/courses",
+    ]);
+  });
 });

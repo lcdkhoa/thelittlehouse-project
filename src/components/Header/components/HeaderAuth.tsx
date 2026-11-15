@@ -36,6 +36,7 @@ import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { CHROME } from "@/styles/chrome";
 import { THEME_IDS, THEMES, resolveSkinId } from "@/themes/registry";
 import { useThemePreference } from "@/themes/ThemePreferenceContext";
 
@@ -86,10 +87,18 @@ export default function HeaderAuth() {
       <Button
         component="a"
         href={AUTH.routes.signIn}
-        size="small"
         variant="outlined"
         startIcon={<LogInIcon size={16} />}
-        sx={{ borderColor: "divider", color: "text.primary" }}
+        sx={{
+          borderColor: "divider",
+          color: "text.primary",
+          height: CHROME.controlHeight,
+          px: 1.5,
+          borderRadius: `${CHROME.controlRadius}px`,
+          fontSize: "var(--lh-text-md)",
+          fontWeight: 600,
+          "& .MuiButton-startIcon": { mr: "6px" },
+        }}
       >
         {t("common.signIn")}
       </Button>

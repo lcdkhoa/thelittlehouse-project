@@ -4,14 +4,11 @@ import { renderWithProviders, screen, userEvent, waitFor } from "../../../../../
 
 /**
  * InviteAcceptanceView — the accept/decline screen a PENDING co-teacher invitee
- * sees at /teach/courses/[id]. next/navigation is mocked globally; apiClient and
- * PageContainer are mocked so the test isolates the respond behaviour.
+ * sees at /teach/courses/[id]. next/navigation is mocked globally; apiClient is
+ * mocked so the test isolates the respond behaviour.
  */
 
 vi.mock("@/utils/api-client", () => ({ apiClient: vi.fn(() => Promise.resolve({})) }));
-vi.mock("@/components/PageContainer", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 import InviteAcceptanceView from "./InviteAcceptanceView";
 import { apiClient } from "@/utils/api-client";
@@ -85,5 +82,14 @@ describe("<InviteAcceptanceView />", () => {
     await waitFor(() => expect(accept.querySelector(".MuiCircularProgress-root")).not.toBeNull());
     expect(decline.querySelector(".MuiCircularProgress-root")).toBeNull();
     release();
+  });
+
+  it("wraps the screen in a single AppPage main (form variant) with an h1 title", () => {
+    const { container } = render();
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "form");
+    const h1 = mains[0].querySelector("h1");
+    expect(h1).toHaveTextContent("Co-teaching Invitation");
   });
 });

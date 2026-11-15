@@ -25,12 +25,12 @@ describe("UsagePanel", () => {
     expect(screen.getByText(/display only/i)).toBeInTheDocument();
   });
 
-  it("has eyebrow + description (no breadcrumb), period in the subtitle", () => {
+  it("has a level-1 heading + description (no breadcrumb, no eyebrow)", () => {
     renderWithProviders(<UsagePanel initial={base()} />, { locale: "en" });
     expect(screen.queryByRole("navigation", { name: /breadcrumb/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Usage" })).toBeInTheDocument();
-    // Eyebrow is the mono kicker above the h1 (same label as title, like bank).
-    expect(screen.getAllByText("Usage").length).toBeGreaterThanOrEqual(2);
+    // AppPage dropped the eyebrow kicker: the title renders once, as the h1.
+    expect(screen.getByRole("heading", { level: 1, name: "Usage" })).toBeInTheDocument();
+    expect(screen.getAllByText("Usage")).toHaveLength(1);
     expect(screen.getByText(/against your plan this period \(2026-07\)/i)).toBeInTheDocument();
   });
 
@@ -68,5 +68,12 @@ describe("UsagePanel", () => {
       { locale: "en" },
     );
     expect(screen.queryByText(/\+\d+ \(exception/i)).not.toBeInTheDocument();
+  });
+
+  it("renders exactly one AppPage main (list variant)", () => {
+    const { container } = renderWithProviders(<UsagePanel initial={base()} />, { locale: "en" });
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "list");
   });
 });

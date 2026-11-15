@@ -49,6 +49,11 @@ export const LOAD_BEARING = [
   "src/components/AppShell/LearnShell.tsx",
   "src/components/AppShell/AdminShell.tsx",
   "src/styles/theme.ts",
+  // Khung trang chung (khung làm việc v2, 2026-11-14).
+  "src/components/AppPage/index.tsx",
+  // Rail dùng chung (khung làm việc v2).
+  "src/components/AppShell/rail/AppRail.tsx",
+  "src/components/AppShell/ShellTopbar.tsx",
 ] as const;
 
 /** Chuẩn hoá đường dẫn Windows → POSIX để so khớp. */

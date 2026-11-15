@@ -3,8 +3,7 @@ import { Box } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
-import AdminPageHeader from "../components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import BroadcastForm from "./BroadcastForm";
 import BroadcastList from "./BroadcastList";
 
@@ -34,11 +33,7 @@ export default async function AdminNotificationsPage() {
   });
 
   return (
-    <PageContainer tier="wide">
-      <AdminPageHeader
-        title={t("admin.notifications.title")}
-        description={t("admin.notifications.subtitle")}
-      />
+    <AppPage title={t("admin.notifications.title")} description={t("admin.notifications.subtitle")}>
       <Box
         sx={{
           display: "grid",
@@ -58,6 +53,6 @@ export default async function AdminNotificationsPage() {
           }))}
         />
       </Box>
-    </PageContainer>
+    </AppPage>
   );
 }

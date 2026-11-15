@@ -35,8 +35,7 @@ import JsonImportPreviewDialog, {
   JSON_IMPORT_FILE_ERROR_CODES,
   type JsonImportReportView,
 } from "@/components/quiz/JsonImportPreviewDialog";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AppPage from "@/components/AppPage";
 import { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernField from "@/components/ModernField";
 import ModernSearchBar from "@/components/ModernSearchBar";
@@ -393,77 +392,74 @@ export default function BankManager() {
   ];
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        eyebrow={t("teach.bank.eyebrow")}
-        title={t("teach.bank.title")}
-        subtitle={t("teach.bank.subtitle")}
-        action={
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}
+    <AppPage
+      title={t("teach.bank.title")}
+      description={t("teach.bank.subtitle")}
+      actions={
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}
+        >
+          <ModernChip
+            tone={total >= limit ? "warning" : "neutral"}
+            label={t("teach.bank.usage", { used: total, limit })}
+          />
+          <ModernImportButton
+            label={t("common.import")}
+            disabled={importing}
+            startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+            options={[
+              {
+                id: "docx",
+                label: t("teach.bank.importDocx"),
+                icon: <FileIcon size={18} />,
+                locked: !canImportDocx,
+                onClick: () =>
+                  canImportDocx
+                    ? fileInputRef.current?.click()
+                    : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
+              },
+              {
+                id: "json",
+                label: t("teach.bank.importJson"),
+                icon: <FileIcon size={18} />,
+                locked: !canImportDocx,
+                onClick: () =>
+                  canImportDocx
+                    ? jsonInputRef.current?.click()
+                    : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
+              },
+            ]}
+          />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            hidden
+            onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
+          />
+          <input
+            ref={jsonInputRef}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              void previewJson(e.target.files?.[0] ?? null);
+              e.target.value = ""; // allow re-selecting the same file
+            }}
+          />
+          <ModernButton
+            buttonVariant="primary"
+            startIcon={<PlusIcon size={18} />}
+            onClick={openCreate}
+            disabled={total >= limit}
           >
-            <ModernChip
-              tone={total >= limit ? "warning" : "neutral"}
-              label={t("teach.bank.usage", { used: total, limit })}
-            />
-            <ModernImportButton
-              label={t("common.import")}
-              disabled={importing}
-              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
-              options={[
-                {
-                  id: "docx",
-                  label: t("teach.bank.importDocx"),
-                  icon: <FileIcon size={18} />,
-                  locked: !canImportDocx,
-                  onClick: () =>
-                    canImportDocx
-                      ? fileInputRef.current?.click()
-                      : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
-                },
-                {
-                  id: "json",
-                  label: t("teach.bank.importJson"),
-                  icon: <FileIcon size={18} />,
-                  locked: !canImportDocx,
-                  onClick: () =>
-                    canImportDocx
-                      ? jsonInputRef.current?.click()
-                      : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX),
-                },
-              ]}
-            />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              hidden
-              onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
-            />
-            <input
-              ref={jsonInputRef}
-              type="file"
-              accept=".json,application/json"
-              hidden
-              onChange={(e) => {
-                void previewJson(e.target.files?.[0] ?? null);
-                e.target.value = ""; // allow re-selecting the same file
-              }}
-            />
-            <ModernButton
-              buttonVariant="primary"
-              startIcon={<PlusIcon size={18} />}
-              onClick={openCreate}
-              disabled={total >= limit}
-            >
-              {t("teach.bank.newQuestion")}
-            </ModernButton>
-          </Stack>
-        }
-      />
-
+            {t("teach.bank.newQuestion")}
+          </ModernButton>
+        </Stack>
+      }
+    >
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
@@ -571,7 +567,7 @@ export default function BankManager() {
         }}
         onConfirm={() => void commitJson()}
       />
-    </PageContainer>
+    </AppPage>
   );
 }
 

@@ -4,8 +4,7 @@ import { Box, Button, Chip } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
-import AdminPageHeader from "../../components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import { BookOpenIcon, ExternalLinkIcon } from "@/components/icons";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
 
@@ -118,15 +117,7 @@ export default async function AdminCourseProgressPage({ params }: Params) {
   const learners = [...learnerMap.values()].sort((a, b) => b.completed - a.completed);
 
   return (
-    <PageContainer tier="wide">
-      <AdminPageHeader
-        breadcrumbs={[
-          { label: t("admin.nav.courses"), href: "/admin/courses" },
-          { label: course.title },
-        ]}
-        title={course.title}
-        description={t("admin.progress.subtitle")}
-      />
+    <AppPage title={course.title} description={t("admin.progress.subtitle")}>
       <Box
         sx={{
           display: "flex",
@@ -195,6 +186,6 @@ export default async function AdminCourseProgressPage({ params }: Params) {
         </Box>
       </Box>
       <CourseProgressPanel courseId={course.id} lessons={lessons} learners={learners} />
-    </PageContainer>
+    </AppPage>
   );
 }

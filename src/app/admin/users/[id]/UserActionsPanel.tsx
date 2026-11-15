@@ -25,7 +25,7 @@ import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import MarginRow from "@/components/MarginRow";
-import AdminPageHeader from "../../components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import AdminEmptyState from "../../components/AdminEmptyState";
 import TimeMargin, { timeMarginCellSx } from "../../components/TimeMargin";
 import { adminTableSx, roleChipSx } from "@/app/admin/components/table-sx";
@@ -460,12 +460,8 @@ export default function UserActionsPanel({
     );
 
   return (
-    <Box>
+    <AppPage title={user.name}>
       <LoadingOverlay open={busy} />
-      <AdminPageHeader
-        title={user.name}
-        breadcrumbs={[{ label: t("admin.nav.users"), href: "/admin/users" }, { label: user.name }]}
-      />
 
       {formError && !warningDialog && !revokeAllDialog ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
@@ -1442,6 +1438,6 @@ export default function UserActionsPanel({
         currentBonusSeats={user.bonusSeats}
         currentExpiresAt={user.bonusSeatsExpiresAt}
       />
-    </Box>
+    </AppPage>
   );
 }

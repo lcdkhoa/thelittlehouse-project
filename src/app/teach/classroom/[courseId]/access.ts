@@ -1,5 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import {
   listClasses,
@@ -26,7 +27,10 @@ import { prisma } from "@/lib/prisma";
  * §13.8 luật 1 — mặc định: MANAGED ACTIVE → MANAGED vừa ENDED gần nhất → OPEN
  * (thứ tự đã sort trong `listClasses` / `pickDefaultClass`).
  */
-export async function requireClassroomAccess(courseId: string, requestedClassId?: string) {
+export const requireClassroomAccess = cache(async function requireClassroomAccess(
+  courseId: string,
+  requestedClassId?: string,
+) {
   const user = await getCurrentUser();
   const course = await prisma.course.findUnique({
     where: { id: courseId },
@@ -44,4 +48,4 @@ export async function requireClassroomAccess(courseId: string, requestedClassId?
   if (requestedClassId && !activeClass) notFound();
 
   return { user, course, classes, activeClass };
-}
+});

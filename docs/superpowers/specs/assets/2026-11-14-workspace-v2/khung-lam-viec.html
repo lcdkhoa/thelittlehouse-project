@@ -1,0 +1,1101 @@
+<title>Khung làm việc Nhà Nhỏ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: tài liệu duyệt một cột (đọc) + một khung prototype rộng (bấm được). Màu/chữ/bo góc lấy nguyên từ skin Nhà Nhỏ (src/brands/nha-nho.ts, default-shape.ts). App là light-only (D-157) nên trang này cũng chỉ có một giao diện sáng, mọi màu khai báo tường minh. */
+:root {
+  color-scheme: light;
+  /* Tier-1 ramp thật */
+  --pine-50: #EEF5F0; --pine-100: #D9EAE0; --pine-200: #B5D6C4; --pine-400: #5C9C7C; --pine-600: #1F5C43; --pine-700: #174935; --pine-800: #113828;
+  --linen-0: #FFFFFF; --linen-50: #FAF7F2; --linen-100: #F2EEE6; --linen-200: #E7E1D6; --linen-300: #D3CCBD; --linen-400: #B0A997; --linen-600: #6B6557; --linen-700: #4E4A3F;
+  --ink: #24211B;
+  --son-600: #B93E22; --son-50: #FBEEE9;
+  --straw-50: #FBF4E4; --straw-500: #C99339; --straw-700: #82591D;
+  --leaf-500: #23814B; --leaf-50: #E9F6EE;
+  --crimson-300: #DE7387; --crimson-500: #BE2E44; --crimson-50: #FAEBEE;
+  --lake-500: #2E6D95; --lake-50: #EAF2F8;
+  /* Tier-2 semantic */
+  --bg: var(--linen-50); --paper: var(--linen-0); --raised: var(--linen-100);
+  --fg: var(--ink); --fg-2: var(--linen-600); --fg-3: var(--linen-400);
+  --line: var(--linen-200); --line-strong: var(--linen-300);
+  --action: var(--pine-600); --action-strong: var(--pine-700);
+  --hover: rgba(31,92,67,0.06); --selected: rgba(31,92,67,0.10); --focus: rgba(31,92,67,0.18);
+  --margin-rule: var(--crimson-300); /* error.light — đường lề đỏ của MarginRow */
+  --shadow-rgb: 28,36,28;
+  /* Shape */
+  --r-xs: 8px; --r-sm: 12px; --r-md: 18px; --r-lg: 24px; --r-pill: 9999px; --r-ctl: 10px;
+  /* Type */
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  /* Đề xuất mới cho khung */
+  --rail-w: 248px; --rail-w-collapsed: 72px; --topbar-h: 64px; --ctl-h: 36px; --nav-row: 40px;
+  --page-max: 1440px; --page-pad: 32px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ico.s16 { width: 16px; height: 16px; }
+.ico.s14 { width: 14px; height: 14px; }
+.ico.s20 { width: 20px; height: 20px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ───────────── Tài liệu ───────────── */
+.doc { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 96px; }
+.doc-head { display: grid; gap: 12px; max-width: 760px; }
+.doc-head h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 4.4vw, 2.75rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.doc-head p { margin: 0; color: var(--fg-2); font-size: 1.0625rem; max-width: 64ch; }
+.status-line { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 0.8125rem; font-weight: 600; background: var(--paper); border: 1px solid var(--line); color: var(--fg-2); }
+.tag.pine { background: var(--pine-50); border-color: var(--pine-100); color: var(--pine-700); }
+.tag.straw { background: var(--straw-50); border-color: #EDD298; color: var(--straw-700); }
+
+.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; margin: 32px 0 8px; padding-block: 10px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.toc a { flex: none; text-decoration: none; color: var(--fg-2); font-size: 0.875rem; font-weight: 500; padding: 6px 12px; border-radius: var(--r-ctl); }
+.toc a:hover { background: var(--hover); color: var(--fg); }
+
+section.block { padding-top: 56px; scroll-margin-top: 64px; }
+.block > h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.6875rem; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 6px; }
+.block > .lede { margin: 0 0 24px; color: var(--fg-2); max-width: 70ch; }
+h3.sub { font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; margin: 32px 0 12px; }
+
+/* Bảng nhận xét → nguyên nhân → đề xuất, dựng bằng lề đỏ */
+.ledger { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.ledger-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.1fr); border-top: 1px solid var(--line); }
+.ledger-row:first-child { border-top: 0; }
+.ledger-row > div { padding: 16px 18px; min-width: 0; }
+.ledger-row .m { border-right: 2px solid var(--margin-rule); text-align: right; color: var(--fg-2); font-family: var(--font-display); font-weight: 600; font-size: 1.125rem; padding-right: 14px; }
+.ledger-row .q { font-weight: 600; }
+.ledger-row .q small { display: block; font-weight: 400; color: var(--fg-2); font-size: 0.8125rem; margin-top: 4px; }
+.ledger-row .a { color: var(--fg); font-size: 0.9375rem; border-left: 1px dashed var(--line); }
+.ledger-row code, .doc code { font-family: var(--font-mono); font-size: 0.8125em; background: var(--raised); padding: 1px 5px; border-radius: 6px; color: var(--linen-700); }
+.ledger-head { background: var(--raised); font-size: 0.8125rem; font-weight: 600; color: var(--fg-2); }
+.ledger-head > div { padding-block: 10px; }
+
+/* Token */
+.tok-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.sw { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.sw i { display: block; height: 56px; }
+.sw div { padding: 8px 10px 10px; font-size: 0.8125rem; line-height: 1.35; }
+.sw b { display: block; font-weight: 600; }
+.sw span { color: var(--fg-2); font-family: var(--font-mono); font-size: 0.75rem; }
+.tok-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; }
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 20px; min-width: 0; }
+.panel h4 { margin: 0 0 14px; font-size: 0.875rem; font-weight: 600; color: var(--fg-2); }
+.type-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.type-row:first-of-type { border-top: 0; }
+.type-row > span { font-family: var(--font-mono); font-size: 0.75rem; color: var(--fg-2); }
+.kv { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.kv td { padding: 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.kv tr:first-child td { border-top: 0; }
+.kv td:first-child { font-family: var(--font-mono); font-size: 0.75rem; color: var(--fg-2); width: 46%; padding-right: 10px; }
+.kv .new { color: var(--pine-700); font-weight: 600; }
+.radius-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; }
+.radius-row div { display: grid; justify-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.6875rem; color: var(--fg-2); }
+.radius-row i { width: 48px; height: 48px; background: var(--pine-50); border: 1.5px solid var(--pine-400); display: block; }
+
+/* Header controls trước/sau */
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.cmp { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.cmp-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 0.8125rem; font-weight: 600; color: var(--fg-2); }
+.cmp-body { padding: 28px 20px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; background: var(--linen-50); flex-wrap: wrap; position: relative; }
+.cmp-foot { padding: 12px 16px; font-size: 0.8125rem; color: var(--fg-2); border-top: 1px solid var(--line); }
+.baseline { position: absolute; left: 0; right: 0; height: 36px; border-block: 1px dashed var(--margin-rule); pointer-events: none; top: 50%; transform: translateY(-50%); }
+
+/* Biểu đồ bề rộng */
+.widths { display: grid; gap: 8px; }
+.w-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 0.8125rem; }
+.w-row > span { text-align: right; font-family: var(--font-mono); font-size: 0.75rem; color: var(--fg-2); }
+.w-track { position: relative; height: 30px; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), var(--line) calc(12.5% - 1px) 12.5%); border-radius: 6px; }
+.w-bar { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 5px; background: var(--linen-300); display: flex; align-items: center; padding: 0 10px; font-size: 0.75rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-bar.fluid { background: repeating-linear-gradient(135deg, var(--linen-300) 0 8px, var(--linen-200) 8px 16px); }
+.w-bar.target { background: var(--pine-600); color: #fff; font-weight: 600; }
+.w-axis { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; font-family: var(--font-mono); font-size: 0.6875rem; color: var(--fg-3); }
+.w-axis div { display: flex; justify-content: space-between; }
+
+/* Bảng route */
+.routes-sum { display: flex; flex-wrap: wrap; gap: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: 20px; overflow: hidden; }
+.routes-sum div { flex: 1 1 130px; padding: 14px 18px; border-right: 1px solid var(--line); }
+.routes-sum div:last-child { border-right: 0; }
+.routes-sum b { display: block; font-family: var(--font-display); font-size: 1.6875rem; font-weight: 600; line-height: 1.1; }
+.routes-sum span { font-size: 0.8125rem; color: var(--fg-2); }
+.tbl-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); }
+table.routes { width: 100%; border-collapse: collapse; font-size: 0.8125rem; min-width: 760px; }
+table.routes th { text-align: left; font-weight: 600; color: var(--fg-2); background: var(--raised); padding: 9px 14px; position: sticky; top: 0; }
+table.routes td { padding: 8px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+table.routes td:first-child { font-family: var(--font-mono); font-size: 0.75rem; white-space: nowrap; }
+table.routes tr.grp td { background: var(--linen-50); font-family: var(--font-body); font-size: 0.8125rem; font-weight: 600; color: var(--ink); padding-top: 14px; }
+table.routes tr.grp td small { font-weight: 400; color: var(--fg-2); margin-left: 6px; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: var(--r-pill); font-size: 0.75rem; font-weight: 600; white-space: nowrap; background: var(--raised); color: var(--linen-700); }
+.pill.bad { background: var(--son-50); color: var(--son-600); }
+.pill.ok { background: var(--pine-50); color: var(--pine-700); }
+.pill.wb { background: var(--lake-50); color: var(--lake-500); }
+.muted { color: var(--fg-3); }
+
+/* Câu hỏi */
+.qs { counter-reset: q; display: grid; gap: 12px; }
+.qs li { list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 18px 14px 56px; position: relative; }
+.qs li::before { counter-increment: q; content: "Q" counter(q); position: absolute; left: 16px; top: 14px; font-family: var(--font-display); font-weight: 700; color: var(--son-600); }
+.qs li b { display: block; }
+.qs li span { color: var(--fg-2); font-size: 0.875rem; }
+.risks { margin: 0; padding-left: 18px; color: var(--fg); font-size: 0.9375rem; display: grid; gap: 6px; }
+
+/* ───────────── Prototype ───────────── */
+.proto-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.seg button { border: 0; background: transparent; height: 30px; padding: 0 12px; border-radius: 7px; font-size: 0.8125rem; font-weight: 600; color: var(--fg-2); }
+.seg button[aria-pressed="true"] { background: var(--action); color: #fff; }
+.chk { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); font-size: 0.8125rem; font-weight: 600; color: var(--fg-2); }
+.chk input { accent-color: var(--action); }
+.proto-note { font-size: 0.8125rem; color: var(--fg-2); margin-left: auto; }
+.frame-wrap { overflow-x: auto; border-radius: var(--r-md); border: 1px solid var(--line-strong); box-shadow: 0 18px 50px -24px rgba(var(--shadow-rgb), .35); background: var(--paper); }
+.app { width: 1240px; height: 780px; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); --rail: var(--rail-w); transition: grid-template-columns 200ms var(--ease); background: var(--linen-50); position: relative; overflow: hidden; font-size: 14px; line-height: 1.5; }
+.app.collapsed { --rail: var(--rail-w-collapsed); }
+@media (prefers-reduced-motion: reduce) { .app { transition: none; } }
+
+/* Rail */
+.rail { background: var(--paper); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.rail-head { height: var(--topbar-h); display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
+.logo { width: 34px; height: 34px; border-radius: 10px; background: var(--pine-600); display: grid; place-items: center; flex: none; }
+.logo svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.brand { font-family: var(--font-display); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.rail-nav { flex: 1; overflow-y: auto; padding: 12px; display: grid; align-content: start; gap: 2px; scrollbar-width: thin; }
+.grp-label { font-size: 12px; font-weight: 600; color: var(--fg-2); padding: 14px 12px 6px; white-space: nowrap; height: 38px; }
+.grp-label:first-child { padding-top: 2px; height: 26px; }
+.nav-item { position: relative; display: flex; align-items: center; gap: 12px; height: var(--nav-row); padding: 0 12px; border: 0; background: transparent; border-radius: var(--r-ctl); color: var(--linen-700); font-size: 14px; font-weight: 500; text-align: left; white-space: nowrap; width: 100%; }
+.nav-item:hover { background: var(--hover); color: var(--ink); }
+.nav-item[aria-current="page"] { background: var(--selected); color: var(--pine-700); font-weight: 600; }
+.nav-item[aria-current="page"]::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pine-600); }
+.nav-item .badge { margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--son-600); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.rail-foot { border-top: 1px solid var(--line); padding: 10px 12px 12px; display: grid; gap: 2px; flex: none; }
+.rail-foot .nav-item { color: var(--fg-2); }
+.collapse-btn { margin-top: 6px; color: var(--fg-2); }
+.collapse-btn .ico { transition: transform 200ms var(--ease); }
+.app.collapsed .collapse-btn .ico { transform: rotate(180deg); }
+.lbl { transition: opacity 120ms; }
+.app.collapsed .lbl, .app.collapsed .brand, .app.collapsed .badge { opacity: 0; pointer-events: none; }
+.app.collapsed .grp-label { height: 17px; padding: 8px 0; overflow: hidden; color: transparent; position: relative; }
+.app.collapsed .grp-label::after { content: ""; position: absolute; left: 50%; top: 8px; width: 20px; height: 1px; background: var(--line-strong); transform: translateX(-50%); }
+.app.collapsed .grp-label:first-child { display: none; }
+.app.collapsed .rail-head { padding: 0 19px; }
+.app.collapsed .nav-item .dot { position: absolute; top: 7px; left: 32px; width: 8px; height: 8px; border-radius: 50%; background: var(--son-600); border: 2px solid var(--paper); }
+.nav-item .dot { display: none; }
+.app.collapsed .nav-item .dot { display: block; }
+.tip { position: absolute; left: calc(var(--rail-w-collapsed) - 4px); z-index: 40; background: var(--ink); color: #fff; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap; transform: translateY(-50%); }
+
+/* Main */
+.main { display: grid; grid-template-rows: var(--topbar-h) minmax(0, 1fr); min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 0 var(--page-pad); border-bottom: 1px solid var(--line); background: rgba(250,247,242,0.85); }
+.crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--fg-2); flex: 1; }
+.crumbs a { color: var(--fg-2); text-decoration: none; white-space: nowrap; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.crumbs b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crumbs .sep { color: var(--fg-3); }
+.search { display: flex; align-items: center; gap: 8px; height: var(--ctl-h); width: 240px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); color: var(--fg-3); font-size: 13.5px; }
+.search kbd { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--fg-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.ctl { width: var(--ctl-h); height: var(--ctl-h); display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); color: var(--linen-700); flex: none; }
+.lang { display: inline-flex; height: var(--ctl-h); padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--paper); flex: none; }
+.lang span { min-width: 30px; display: grid; place-items: center; border-radius: 7px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--fg-2); }
+.lang span.on { background: var(--action); color: #fff; }
+.avatar { width: var(--ctl-h); height: var(--ctl-h); border-radius: 50%; background: var(--straw-50); border: 2px solid var(--straw-500); display: grid; place-items: center; font-weight: 700; color: var(--straw-700); font-size: 13px; flex: none; }
+.signin { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--paper); font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.signin.old { height: 31px; padding: 0 18px; border-radius: 12px; font-weight: 700; font-size: 14px; border-color: var(--line-strong); }
+.signin.solid { background: var(--action); border-color: var(--action); color: #fff; }
+
+.scroll { overflow-y: auto; min-height: 0; }
+.page { max-width: var(--page-max); margin: 0 auto; padding: 28px var(--page-pad) 48px; position: relative; }
+.page-head { display: flex; align-items: flex-start; gap: 16px; min-height: 64px; }
+.page-head .t { min-width: 0; flex: 1; }
+.page-title { font-family: var(--font-display); font-weight: 600; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.page-desc { margin: 4px 0 0; color: var(--fg-2); font-size: 14px; max-width: 72ch; }
+.actions { display: flex; gap: 8px; flex: none; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: var(--ctl-h); padding: 0 14px; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--paper); font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.btn:hover { background: var(--linen-50); }
+.btn.primary { background: var(--action); border-color: var(--action); color: #fff; }
+.btn.primary:hover { background: var(--action-strong); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--linen-700); }
+.btn.ghost:hover { background: var(--hover); }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 13px; gap: 6px; }
+.btn.icon { width: var(--ctl-h); padding: 0; justify-content: center; }
+.app.guides .page { outline: 1.5px dashed var(--margin-rule); outline-offset: -1px; background: repeating-linear-gradient(90deg, rgba(222,115,135,.07) 0 var(--page-pad), transparent var(--page-pad) calc(100% - var(--page-pad)), rgba(222,115,135,.07) calc(100% - var(--page-pad)) 100%); }
+.app.guides .page-head { box-shadow: inset 0 -1px 0 var(--margin-rule); background: rgba(222,115,135,.05); }
+.app.guides .page::after { content: attr(data-guide); position: absolute; top: 6px; right: var(--page-pad); font-family: var(--font-mono); font-size: 10.5px; color: var(--crimson-500); }
+
+/* Dashboard GV */
+.tally { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); margin-top: 20px; overflow: hidden; }
+.tally a { display: grid; gap: 2px; padding: 16px 18px; text-decoration: none; color: inherit; border-right: 1px solid var(--line); position: relative; }
+.tally a:last-child { border-right: 0; }
+.tally a:hover { background: var(--linen-50); }
+.tally .k { font-size: 13px; color: var(--fg-2); display: flex; align-items: center; gap: 6px; }
+.tally .v { font-family: var(--font-display); font-weight: 600; font-size: 30px; line-height: 1.15; }
+.tally .h { font-size: 12.5px; color: var(--fg-2); }
+.tally .zero .v { color: var(--fg-3); }
+.tally .hot .v { color: var(--pine-700); }
+.tally .warn .v { color: var(--straw-700); }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; align-items: start; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; }
+.card-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.card-head h3 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 17px; }
+.card-head .more { margin-left: auto; }
+.q-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; border-top: 1px solid var(--line); align-items: stretch; }
+.q-row:first-of-type { border-top: 0; }
+.q-row .m { border-right: 2px solid var(--margin-rule); text-align: right; padding: 12px 12px 12px 0; font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--pine-700); line-height: 1.2; }
+.q-row .m small { display: block; font-family: var(--font-body); font-size: 11px; font-weight: 500; color: var(--fg-2); }
+.q-row .c { padding: 12px 16px; min-width: 0; }
+.q-row .c b { display: block; font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-row .c span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--fg-2); }
+.q-row .c .age { color: var(--straw-700); font-weight: 600; }
+.q-row .x { display: flex; align-items: center; padding-right: 14px; }
+.empty { padding: 22px 18px; display: grid; gap: 10px; justify-items: start; color: var(--fg-2); font-size: 13.5px; }
+.empty .ico { color: var(--fg-3); width: 22px; height: 22px; }
+.mini-list { display: grid; }
+.mini-list a { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; font-size: 13.5px; }
+.mini-list a:first-child { border-top: 0; }
+.mini-list a:hover { background: var(--linen-50); }
+.mini-list .n { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mini-list .n.zero { color: var(--fg-3); font-weight: 500; }
+
+/* Admin */
+.toolbar { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+.toolbar .search { width: 280px; }
+.dt { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.dt th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--pine-800); background: var(--pine-50); padding: 10px 14px; }
+.dt td { padding: 11px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+.dt td.m, .dt th.m { border-right: 2px solid var(--margin-rule); text-align: right; color: var(--fg-2); width: 112px; font-variant-numeric: tabular-nums; }
+.dt td b { display: block; font-weight: 600; }
+.dt td span { font-size: 12.5px; color: var(--fg-2); }
+.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 600; background: var(--pine-50); color: var(--pine-700); }
+.chip.neutral { background: var(--raised); color: var(--linen-700); }
+.chip.straw { background: var(--straw-50); color: var(--straw-700); }
+.pager { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--fg-2); }
+
+/* Course editor header */
+.status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: var(--r-pill); background: var(--straw-50); color: var(--straw-700); font-size: 12px; font-weight: 600; vertical-align: 4px; margin-left: 8px; white-space: nowrap; font-family: var(--font-body); letter-spacing: 0; }
+.status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--straw-500); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--fg-2); }
+.meta .slug { display: inline-flex; align-items: center; gap: 6px; max-width: 340px; font-family: var(--font-mono); font-size: 12px; background: var(--raised); padding: 2px 8px; border-radius: 6px; color: var(--linen-700); }
+.meta .slug em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta .st { display: inline-flex; align-items: center; gap: 6px; }
+.meta .st b { color: var(--ink); font-weight: 600; }
+.prog { display: inline-block; width: 72px; height: 6px; border-radius: 3px; background: var(--linen-200); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 100%; background: var(--leaf-500); }
+.menu-wrap { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); width: 248px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: 0 12px 32px -12px rgba(var(--shadow-rgb), .3); padding: 6px; z-index: 30; }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; background: transparent; border-radius: 8px; font-size: 13.5px; text-align: left; color: var(--ink); }
+.menu button:hover { background: var(--hover); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.menu .cnt { margin-left: auto; color: var(--fg-2); font-size: 12px; }
+.builder { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 20px; margin-top: 24px; }
+.chap { border-top: 1px solid var(--line); }
+.chap:first-child { border-top: 0; }
+.chap-h { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; }
+.chap-h .m { border-right: 2px solid var(--margin-rule); align-self: stretch; text-align: right; padding: 12px 12px 12px 0; font-size: 12px; color: var(--fg-2); font-weight: 600; }
+.chap-h .c { padding: 12px 16px; font-weight: 600; font-size: 14.5px; }
+.chap-h .c span { display: block; font-weight: 400; font-size: 12.5px; color: var(--fg-2); }
+.les { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; font-size: 13.5px; }
+.les .m { border-right: 2px solid var(--margin-rule); text-align: right; padding: 8px 12px 8px 0; color: var(--fg-3); align-self: stretch; font-variant-numeric: tabular-nums; }
+.les .c { padding: 8px 16px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.les .c em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tdot { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+.tdot .ico { width: 15px; height: 15px; }
+.t-read { background: var(--pine-50); color: var(--pine-700); }
+.t-disc { background: var(--straw-50); color: var(--straw-700); }
+.t-video { background: var(--lake-50); color: var(--lake-500); }
+.t-quiz { background: var(--son-50); color: var(--son-600); }
+.side-card { padding: 16px 18px; display: grid; gap: 10px; font-size: 13px; color: var(--fg-2); }
+
+/* Lesson editor — workbench */
+.wb { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100%; min-height: 0; }
+.wb.no-outline { grid-template-columns: 0 minmax(0, 1fr); }
+.outline { border-right: 1px solid var(--line); background: var(--paper); overflow-y: auto; min-width: 0; display: flex; flex-direction: column; }
+.wb.no-outline .outline { visibility: hidden; }
+.ol-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; position: sticky; top: 0; background: var(--paper); z-index: 2; }
+.ol-head a { font-size: 12px; color: var(--fg-2); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.ol-head b { font-size: 13.5px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ol-sec { padding: 12px 8px 4px; }
+.ol-sec h5 { margin: 0; padding: 0 8px 6px; font-size: 11.5px; font-weight: 600; color: var(--fg-2); display: flex; justify-content: space-between; }
+.ol-sec h6 { margin: 0 0 4px; padding: 0 8px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--ink); }
+.ol-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; background: transparent; border-radius: 8px; font-size: 13px; text-align: left; color: var(--linen-700); }
+.ol-item:hover { background: var(--hover); }
+.ol-item[aria-current="true"] { background: var(--selected); color: var(--pine-800); font-weight: 600; }
+.ol-item .tdot { width: 22px; height: 22px; border-radius: 6px; }
+.ol-item .tdot .ico { width: 13px; height: 13px; }
+.ol-item em { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.ol-add { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12.5px; color: var(--fg-2); background: transparent; border: 0; border-radius: 8px; }
+.ol-add:hover { background: var(--hover); color: var(--ink); }
+.ol-foot { margin-top: auto; padding: 10px 12px; border-top: 1px solid var(--line); }
+.canvas-col { display: grid; grid-template-rows: auto auto minmax(0, 1fr) 34px; min-height: 0; min-width: 0; }
+.les-head { display: flex; align-items: center; gap: 12px; padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.les-head .t { min-width: 0; flex: 1; }
+.les-head h2 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 21px; line-height: 1.25; display: flex; align-items: center; gap: 10px; }
+.les-head h2 .chip { font-family: var(--font-body); }
+.les-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb { display: flex; align-items: center; gap: 2px; padding: 6px 20px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.tb button { height: 32px; min-width: 32px; padding: 0 7px; border: 0; background: transparent; border-radius: 7px; color: var(--linen-700); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.tb button:hover { background: var(--hover); }
+.tb .sep { width: 1px; height: 20px; background: var(--line); margin: 0 6px; }
+.tb .sel { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border: 1px solid var(--line); height: 30px; border-radius: 7px; font-weight: 500; }
+.canvas { overflow-y: auto; background: var(--linen-100); padding: 28px; min-height: 0; }
+.paper { max-width: 960px; margin: 0 auto; background: var(--paper); border-radius: var(--r-sm); box-shadow: 0 1px 2px rgba(var(--shadow-rgb), .06), 0 8px 24px -16px rgba(var(--shadow-rgb), .25); padding: 40px 56px 64px; min-height: 100%; }
+.banner { border-radius: 22px; background: linear-gradient(135deg, #2350C8, #1B3FA6); color: #fff; padding: 26px 30px; }
+.banner small { font-size: 11.5px; font-weight: 600; opacity: .85; letter-spacing: .04em; }
+.banner h4 { margin: 6px 0 10px; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.1; }
+.banner span { display: inline-block; font-size: 12px; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
+.callout { margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; font-size: 15px; line-height: 1.6; }
+.callout b { color: #1B3FA6; }
+.paper p.body { font-size: 15.5px; line-height: 1.7; color: var(--ink); margin: 18px 0 0; max-width: 72ch; }
+.statusbar { display: flex; align-items: center; gap: 18px; padding: 0 28px; border-top: 1px solid var(--line); background: var(--paper); font-size: 12px; color: var(--fg-2); }
+.statusbar .saved { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--leaf-500); font-weight: 600; }
+
+/* Spec notes dưới prototype */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 20px; }
+.note { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px 20px; min-width: 0; }
+.note h4 { margin: 0 0 10px; font-family: var(--font-display); font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.note li b { font-weight: 600; }
+.note .was { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--fg-2); }
+
+@media (max-width: 860px) {
+  .tok-cols { grid-template-columns: 1fr; }
+  .ledger-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .ledger-row .a { grid-column: 2; border-left: 0; border-top: 1px dashed var(--line); padding-top: 12px; }
+  .ledger-head .a { display: none; }
+  .w-row, .w-axis { grid-template-columns: 84px minmax(0, 1fr); }
+  .proto-note { margin-left: 0; width: 100%; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-6"/><path d="M13 17V7"/><path d="M18 17v-3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+    <symbol id="i-chev2" viewBox="0 0 24 24"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8"/><circle cx="7.5" cy="7.5" r="1.2"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 7H6"/></symbol>
+    <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14.2-1.5 7.8 5-3 5 3-1.5-7.8"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-mega" viewBox="0 0 24 24"><path d="m3 11 15-6v14L3 13z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-4h4v4"/></symbol>
+  </defs>
+</svg>
+
+<main class="doc">
+  <header class="doc-head">
+    <h1>Khung làm việc Nhà Nhỏ</h1>
+    <p>Đề xuất sửa 7 nhận xét UI của owner (14/11): nút đăng nhập, sidebar thu gọn kiểu Port Control, Hôm nay của giáo viên, một khung trang chung, tiêu đề soạn khoá và trang soạn bài. Mọi màu, chữ và bo góc dưới đây lấy từ token đang chạy trên web.</p>
+    <div class="status-line">
+      <span class="tag pine"><svg class="ico s14"><use href="#i-check"/></svg>Owner đã chốt 4 câu hỏi (14/11)</span>
+      <span class="tag">Chưa đổi dòng code nào</span>
+      <span class="tag pine">Skin: Nhà Nhỏ (mặc định)</span>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Mục lục">
+    <a href="#nhan-xet">Nhận xét</a>
+    <a href="#token">Token</a>
+    <a href="#dang-nhap">Nút đăng nhập</a>
+    <a href="#prototype">Prototype</a>
+    <a href="#khung-trang">Khung trang</a>
+    <a href="#route">73 route</a>
+    <a href="#cau-hoi">Câu hỏi chờ chốt</a>
+  </nav>
+
+  <!-- ─────────── Nhận xét ─────────── -->
+  <section class="block" id="nhan-xet">
+    <h2>Nhận xét và nguyên nhân đo được</h2>
+    <p class="lede">Cột giữa là nguyên nhân tìm thấy trong code. Cột phải là đề xuất, chi tiết ở prototype bên dưới.</p>
+    <div class="ledger">
+      <div class="ledger-row ledger-head"><div class="m"></div><div class="q">Nhận xét · nguyên nhân</div><div class="a">Đề xuất</div></div>
+      <div class="ledger-row"><div class="m">1</div><div class="q">Nút Đăng nhập thấp hơn các nút khác, chữ nặng<small><code>HeaderAuth.tsx:86</code> dùng <code>Button size="small"</code> (≈31px, đậm 700, padding 18px). Các nút cạnh nó là ô 36px (<code>UtilityControls.tsx:52</code>).</small></div><div class="a">Cao 36px, bo 10px như ô điều khiển, chữ 13.5px đậm 600, padding 12px. Giữ icon vì chữ hành động phải kèm icon.</div></div>
+      <div class="ledger-row"><div class="m">2</div><div class="q">Sidebar cố định 240px, không thu gọn được<small><code>TeachShell.tsx:18</code> rộng cứng 240px. AdminShell dùng một bản rail riêng. Trên điện thoại rail giáo viên thành hàng cuộn ngang.</small></div><div class="a">Một component rail chung cho Giáo viên và Quản trị: 248px mở, 72px thu gọn, có nhóm, tooltip khi thu gọn, nhớ lựa chọn. Điện thoại dùng drawer.</div></div>
+      <div class="ledger-row"><div class="m">3</div><div class="q">Hôm nay của giáo viên rời rạc<small><code>TeacherToday.tsx</code> xếp 4 mục dọc, ngăn bằng Divider. Con số nằm lơ lửng, không có thứ tự ưu tiên, số 0 trông như số thật.</small></div><div class="a">Một dải 4 số đếm bấm được, hàng chờ chấm sắp theo bài chờ lâu nhất (<code>oldestSubmittedAt</code> có sẵn), cột phải cho buổi học trực tiếp.</div></div>
+      <div class="ledger-row"><div class="m">4–5</div><div class="q">Bề rộng trang thòi thụt giữa các trang<small>Admin Hôm nay không bọc gì (tràn hết cột). Người dùng bọc <code>PageContainer wide</code> 1280px canh giữa. Toàn app đang có 8 bề rộng khác nhau.</small></div><div class="a">Một khung <code>AppPage</code> cho mọi trang có rail: cùng mép trái, cùng vị trí tiêu đề, cùng padding. Ba biến thể: danh sách, biểu mẫu, bàn làm việc.</div></div>
+      <div class="ledger-row"><div class="m">6</div><div class="q">Tiêu đề soạn khoá như bùi nhùi<small><code>CourseAuthorBar.tsx</code> + dòng slug + thanh hành động + dải thống kê: 4 tầng, 7 nút. "Cài đặt khoá" và "Cài đặt chung" trùng nghĩa.</small></div><div class="a">2 tầng: tiêu đề + trạng thái, rồi một dòng meta chứa slug và số liệu. Gộp 6 hộp thoại vào một menu "Cài đặt". Chỉ còn 3 nút.</div></div>
+      <div class="ledger-row"><div class="m">7</div><div class="q">Trang soạn bài rối và hẹp<small><code>LessonEditor.tsx:1871</code> giới hạn 1280px, rail chương trình 300px có gutter 72px. Ô soạn chỉ còn ≈820px ở màn 1440.</small></div><div class="a">Biến thể bàn làm việc: tràn hết bề ngang, sidebar app tự thu gọn, mục lục 280px cuộn riêng. Ô soạn rộng tới 960px. Thống kê chuyển xuống thanh trạng thái.</div></div>
+    </div>
+  </section>
+
+  <!-- ─────────── Token ─────────── -->
+  <section class="block" id="token">
+    <h2>Token đang chạy trên web</h2>
+    <p class="lede">Đề xuất không thêm màu mới. Chỉ thêm 6 token bố cục (in xanh ở bảng phải) để khung các trang dùng chung một số đo.</p>
+    <div class="tok-grid">
+      <div class="sw"><i style="background:#1F5C43"></i><div><b>Thông · hành động</b><span>primary.600 #1F5C43</span></div></div>
+      <div class="sw"><i style="background:#174935"></i><div><b>Thông đậm · hover</b><span>primary.700 #174935</span></div></div>
+      <div class="sw"><i style="background:#EEF5F0"></i><div><b>Thông nhạt · chọn</b><span>primary.50 #EEF5F0</span></div></div>
+      <div class="sw"><i style="background:#FAF7F2"></i><div><b>Lanh · nền trang</b><span>neutral.50 #FAF7F2</span></div></div>
+      <div class="sw"><i style="background:#FFFFFF;border-bottom:1px solid #E7E1D6"></i><div><b>Giấy · thẻ</b><span>neutral.0 #FFFFFF</span></div></div>
+      <div class="sw"><i style="background:#E7E1D6"></i><div><b>Đường kẻ</b><span>divider #E7E1D6</span></div></div>
+      <div class="sw"><i style="background:#24211B"></i><div><b>Mực · chữ chính</b><span>text.primary #24211B</span></div></div>
+      <div class="sw"><i style="background:#6B6557"></i><div><b>Chữ phụ</b><span>text.secondary #6B6557</span></div></div>
+      <div class="sw"><i style="background:#DE7387"></i><div><b>Lề đỏ</b><span>error.light #DE7387</span></div></div>
+      <div class="sw"><i style="background:#B93E22"></i><div><b>Son · nhấn hiếm</b><span>secondary #B93E22</span></div></div>
+      <div class="sw"><i style="background:#C99339"></i><div><b>Rơm · cảnh báo</b><span>warning #C99339</span></div></div>
+      <div class="sw"><i style="background:#23814B"></i><div><b>Lá · hoàn thành</b><span>success #23814B</span></div></div>
+    </div>
+
+    <div class="tok-cols">
+      <div class="panel">
+        <h4>Chữ: Bricolage Grotesque cho tiêu đề, Be Vietnam Pro cho nội dung</h4>
+        <div class="type-row"><span>h3 · 27/600</span><div style="font-family:var(--font-display);font-weight:600;font-size:27px;line-height:1.2">Hôm nay</div></div>
+        <div class="type-row"><span>tiêu đề trang · 26/600</span><div style="font-family:var(--font-display);font-weight:600;font-size:26px;line-height:1.2">Bài 8: Quyền và nghĩa vụ của công dân</div></div>
+        <div class="type-row"><span>h5 · 18/600</span><div style="font-family:var(--font-display);font-weight:600;font-size:18px">Hàng chờ chấm</div></div>
+        <div class="type-row"><span>body2 · 15/400</span><div style="font-size:15px">Hôm nay có 92 bài chờ chấm trong 4 bài học.</div></div>
+        <div class="type-row"><span>nav · 14/500</span><div style="font-size:14px;font-weight:500">Ngân hàng câu hỏi</div></div>
+        <div class="type-row"><span>caption · 13/400</span><div style="font-size:13px;color:var(--fg-2)">Sinh học cơ thể người, chờ lâu nhất 3 ngày</div></div>
+        <div class="type-row"><span>mono · 12/400</span><div style="font-family:var(--font-mono);font-size:12px">/courses/bai-8-quyen-va-nghia-vu</div></div>
+        <div class="radius-row">
+          <div><i style="border-radius:8px"></i>xs 8</div>
+          <div><i style="border-radius:10px"></i>ctl 10</div>
+          <div><i style="border-radius:12px"></i>sm 12</div>
+          <div><i style="border-radius:18px"></i>md 18</div>
+          <div><i style="border-radius:24px"></i>lg 24</div>
+          <div><i style="border-radius:9999px"></i>pill</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h4>Số đo bố cục</h4>
+        <table class="kv">
+          <tr><td>--lh-rail-w</td><td class="new">248px (đang 240px)</td></tr>
+          <tr><td>--lh-rail-w-collapsed</td><td class="new">72px</td></tr>
+          <tr><td>--lh-topbar-h</td><td>64px (giữ nguyên)</td></tr>
+          <tr><td>--lh-control-h</td><td class="new">36px: mọi nút, ô tìm, toggle trên thanh trên</td></tr>
+          <tr><td>--lh-nav-row</td><td class="new">40px: một dòng trong rail</td></tr>
+          <tr><td>--lh-page-max</td><td class="new">1440px: một bề rộng cho mọi trang có rail</td></tr>
+          <tr><td>--lh-page-pad</td><td class="new">32 / 24 / 16px theo ≥1200 / ≥900 / &lt;900</td></tr>
+          <tr><td>--lh-row (teach)</td><td>48px (giữ). Admin chưa có giá trị, sẽ thêm.</td></tr>
+          <tr><td>motion.base</td><td>200ms cubic-bezier(0.2, 0.8, 0.2, 1)</td></tr>
+          <tr><td>layout.reading</td><td>720px: biến thể biểu mẫu</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── Đăng nhập ─────────── -->
+  <section class="block" id="dang-nhap">
+    <h2>Nút đăng nhập trên thanh trên</h2>
+    <p class="lede">Hai vạch đỏ đứt đánh dấu chiều cao 36px của các ô điều khiển. Bản hiện tại lọt thỏm giữa hai vạch.</p>
+    <div class="compare">
+      <div class="cmp">
+        <div class="cmp-head">Hiện tại<span class="pill bad">≈31px · đậm 700</span></div>
+        <div class="cmp-body"><span class="baseline"></span>
+          <span class="lang"><span class="on">VI</span><span>EN</span></span>
+          <button class="signin old" type="button"><svg class="ico s16"><use href="#i-login"/></svg>Đăng nhập</button>
+        </div>
+        <div class="cmp-foot">MUI <code>size="small"</code>, padding ngang 18px, bo 12px khác bo 10px của ô bên cạnh.</div>
+      </div>
+      <div class="cmp">
+        <div class="cmp-head">Đề xuất A<span class="pill ok">Khuyên dùng</span></div>
+        <div class="cmp-body"><span class="baseline"></span>
+          <span class="lang"><span class="on">VI</span><span>EN</span></span>
+          <button class="signin" type="button"><svg class="ico s16"><use href="#i-login"/></svg>Đăng nhập</button>
+        </div>
+        <div class="cmp-foot">36px, bo 10px, chữ 13.5px đậm 600, padding 12px. Viền giống ô bên cạnh nên đọc như một hàng.</div>
+      </div>
+      <div class="cmp">
+        <div class="cmp-head">Đề xuất B<span class="pill">Nổi bật hơn</span></div>
+        <div class="cmp-body"><span class="baseline"></span>
+          <span class="lang"><span class="on">VI</span><span>EN</span></span>
+          <button class="signin solid" type="button"><svg class="ico s16"><use href="#i-login"/></svg>Đăng nhập</button>
+        </div>
+        <div class="cmp-foot">Cùng số đo với A nhưng nền xanh. Hợp khi muốn khách thấy ngay lối vào; tranh chú ý với nút chính của trang.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── Prototype ─────────── -->
+  <section class="block" id="prototype">
+    <h2>Prototype: rail thu gọn và bốn màn chính</h2>
+    <p class="lede">Bấm mục trong rail để đổi màn. Bấm "Thu gọn" ở đáy rail để xem bản 72px. Bật "Hiện khung trang" để thấy mép trái và tiêu đề đứng yên khi đổi màn. Khung thu nhỏ còn 1240px.</p>
+    <div class="proto-bar">
+      <div class="seg" role="group" aria-label="Vai">
+        <button type="button" data-role="teach" aria-pressed="true">Giáo viên</button>
+        <button type="button" data-role="admin" aria-pressed="false">Quản trị</button>
+      </div>
+      <label class="chk" for="guides"><input type="checkbox" id="guides">Hiện khung trang</label>
+      <span class="proto-note">Số liệu lấy từ ảnh chụp của owner. "Chờ lâu nhất" và "Đã trả" là số mẫu.</span>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="app" id="app">
+        <!-- Rail -->
+        <aside class="rail" aria-label="Điều hướng">
+          <div class="rail-head">
+            <span class="logo"><svg><use href="#i-logo"/></svg></span>
+            <span class="brand">Ngôi Nhà Nhỏ</span>
+          </div>
+          <nav class="rail-nav" id="rail-teach">
+            <div class="grp-label">Dạy học</div>
+            <button class="nav-item" data-screen="today" aria-current="page"><svg class="ico"><use href="#i-home"/></svg><span class="lbl">Hôm nay</span><span class="badge">92</span><span class="dot"></span></button>
+            <button class="nav-item" data-screen="course"><svg class="ico"><use href="#i-book"/></svg><span class="lbl">Khoá học</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-users"/></svg><span class="lbl">Lớp học</span></button>
+            <div class="grp-label">Học liệu</div>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-bank"/></svg><span class="lbl">Ngân hàng câu hỏi</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-image"/></svg><span class="lbl">Thư viện media</span></button>
+            <div class="grp-label">Gói của tôi</div>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-chart"/></svg><span class="lbl">Mức sử dụng</span></button>
+          </nav>
+          <nav class="rail-nav" id="rail-admin" hidden>
+            <div class="grp-label">Tổng quan</div>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-home"/></svg><span class="lbl">Hôm nay</span></button>
+            <div class="grp-label">Người dùng và nội dung</div>
+            <button class="nav-item" data-screen="users" aria-current="page"><svg class="ico"><use href="#i-users"/></svg><span class="lbl">Người dùng</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-book"/></svg><span class="lbl">Khoá học</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-award"/></svg><span class="lbl">Chứng chỉ</span></button>
+            <div class="grp-label">Doanh thu</div>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-cart"/></svg><span class="lbl">Đơn hàng</span><span class="badge">2</span><span class="dot"></span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-card"/></svg><span class="lbl">Gói và tính năng</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-tag"/></svg><span class="lbl">Mã giảm giá</span></button>
+            <div class="grp-label">Hệ thống</div>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-mega"/></svg><span class="lbl">Thông báo</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-file"/></svg><span class="lbl">Nhật ký quản trị</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-pulse"/></svg><span class="lbl">Sức khoẻ hệ thống</span></button>
+          </nav>
+          <div class="rail-foot">
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-layers"/></svg><span class="lbl">Thư viện khoá học</span></button>
+            <button class="nav-item" data-screen="none"><svg class="ico"><use href="#i-card"/></svg><span class="lbl">Bảng giá</span></button>
+            <button class="nav-item collapse-btn" id="collapse" aria-expanded="true"><svg class="ico"><use href="#i-chev2"/></svg><span class="lbl">Thu gọn</span></button>
+          </div>
+        </aside>
+
+        <div class="main">
+          <header class="topbar">
+            <div class="crumbs" id="crumbs"></div>
+            <div class="search"><svg class="ico s16"><use href="#i-search"/></svg>Tìm khoá học<kbd>/</kbd></div>
+            <span class="ctl"><svg class="ico"><use href="#i-help"/></svg></span>
+            <span class="lang"><span class="on">VI</span><span>EN</span></span>
+            <span class="ctl"><svg class="ico"><use href="#i-bell"/></svg></span>
+            <span class="avatar">V</span>
+          </header>
+
+          <!-- Màn 1: Hôm nay GV -->
+          <div class="scroll" data-view="today">
+            <div class="page" data-guide="AppPage · list · max 1440 · pad 32">
+              <div class="page-head">
+                <div class="t">
+                  <h1 class="page-title">Hôm nay</h1>
+                  <p class="page-desc">Thứ Bảy, 14 tháng 11. Có 92 bài chờ chấm trong 4 bài học.</p>
+                </div>
+                <div class="actions"><button class="btn primary" type="button"><svg class="ico s16"><use href="#i-pen"/></svg>Chấm bài chờ lâu nhất</button></div>
+              </div>
+              <div class="tally">
+                <a href="#prototype" class="hot"><span class="k"><svg class="ico s14"><use href="#i-pen"/></svg>Chờ chấm</span><span class="v num">92</span><span class="h">trong 4 bài học</span></a>
+                <a href="#prototype" class="warn"><span class="k"><svg class="ico s14"><use href="#i-undo"/></svg>Đã trả, chờ sửa</span><span class="v num">3</span><span class="h">học sinh chưa nộp lại</span></a>
+                <a href="#prototype" class="zero"><span class="k"><svg class="ico s14"><use href="#i-clock"/></svg>Quá hạn chưa nộp</span><span class="v num">0</span><span class="h">Không có lượt nào</span></a>
+                <a href="#prototype" class="zero"><span class="k"><svg class="ico s14"><use href="#i-shield"/></svg>Cảnh báo liêm chính</span><span class="v num">0</span><span class="h">Không có cảnh báo</span></a>
+              </div>
+              <div class="dash-grid">
+                <div class="card">
+                  <div class="card-head"><h3>Hàng chờ chấm</h3><span class="muted" style="font-size:12.5px">Bài chờ lâu nhất ở trên</span><a class="btn ghost sm more" href="#prototype"><svg class="ico s14"><use href="#i-list"/></svg>Xem tất cả</a></div>
+                  <div class="q-row"><div class="m num">30<small>bài</small></div><div class="c"><b>II. Hệ tuần hoàn</b><span><span class="age">Chờ 3 ngày</span>Sinh học cơ thể người</span></div><div class="x"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-pen"/></svg>Chấm</button></div></div>
+                  <div class="q-row"><div class="m num">22<small>bài</small></div><div class="c"><b>I. Máu</b><span><span class="age">Chờ 2 ngày</span>Sinh học cơ thể người</span></div><div class="x"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-pen"/></svg>Chấm</button></div></div>
+                  <div class="q-row"><div class="m num">21<small>bài</small></div><div class="c"><b>2. Tình huống</b><span>Chờ 1 ngày, Sinh học cơ thể người</span></div><div class="x"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-pen"/></svg>Chấm</button></div></div>
+                  <div class="q-row"><div class="m num">19<small>bài</small></div><div class="c"><b>III. Một số bệnh về máu và tim mạch</b><span>Chờ 5 giờ, Sinh học cơ thể người</span></div><div class="x"><button class="btn sm" type="button"><svg class="ico s14"><use href="#i-pen"/></svg>Chấm</button></div></div>
+                </div>
+                <div style="display:grid;gap:20px">
+                  <div class="card">
+                    <div class="card-head"><h3>Buổi học trực tiếp</h3></div>
+                    <div class="empty"><svg class="ico"><use href="#i-cal"/></svg>Chưa có buổi nào sắp tới. Lên lịch trong trang lớp học.<a class="btn sm" href="#prototype"><svg class="ico s14"><use href="#i-users"/></svg>Mở Lớp học</a></div>
+                  </div>
+                  <div class="card">
+                    <div class="card-head"><h3>Cần xem lại</h3></div>
+                    <div class="mini-list">
+                      <a href="#prototype"><svg class="ico s16"><use href="#i-undo"/></svg>Bài đã trả, chờ học sinh sửa<span class="n">3</span></a>
+                      <a href="#prototype"><svg class="ico s16"><use href="#i-clock"/></svg>Lượt quá hạn chưa nộp<span class="n zero">0</span></a>
+                      <a href="#prototype"><svg class="ico s16"><use href="#i-shield"/></svg>Cảnh báo liêm chính bài thi<span class="n zero">0</span></a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Màn 2: Soạn khoá -->
+          <div class="scroll" data-view="course" hidden>
+            <div class="page" data-guide="AppPage · list · max 1440 · pad 32">
+              <div class="page-head">
+                <div class="t">
+                  <h1 class="page-title">BÀI 8: QUYỀN VÀ NGHĨA VỤ CỦA CÔNG DÂN VỀ KINH DOANH VÀ NỘP THUẾ<span class="status">Bản nháp</span></h1>
+                  <div class="meta">
+                    <span class="slug"><em>/courses/bai-8-quyen-va-nghia-vu-cua-cong-dan-ve-kinh-doanh-va-nop-thue</em><svg class="ico s14"><use href="#i-copy"/></svg></span>
+                    <span class="st"><b>7</b> chương</span>
+                    <span class="st"><b>17</b> bài học</span>
+                    <span class="st"><b>6</b> phút</span>
+                    <span class="st"><span class="prog"><i></i></span><b>17/17</b> bài có nội dung</span>
+                  </div>
+                </div>
+                <div class="actions">
+                  <div class="menu-wrap">
+                    <button class="btn" type="button" id="settings-btn" aria-expanded="false"><svg class="ico s16"><use href="#i-sliders"/></svg>Cài đặt<svg class="ico s14"><use href="#i-down"/></svg></button>
+                    <div class="menu" id="settings-menu" hidden>
+                      <button type="button"><svg class="ico s16"><use href="#i-file"/></svg>Thông tin chung</button>
+                      <button type="button"><svg class="ico s16"><use href="#i-copy"/></svg>Tệp của khoá học<span class="cnt">4</span></button>
+                      <hr>
+                      <button type="button"><svg class="ico s16"><use href="#i-users"/></svg>Lớp học</button>
+                      <button type="button"><svg class="ico s16"><use href="#i-award"/></svg>Chứng chỉ</button>
+                      <button type="button"><svg class="ico s16"><use href="#i-shield"/></svg>Giám sát thi</button>
+                      <hr>
+                      <button type="button"><svg class="ico s16"><use href="#i-layers"/></svg>Sao lưu và khôi phục</button>
+                    </div>
+                  </div>
+                  <button class="btn" type="button"><svg class="ico s16"><use href="#i-eye"/></svg>Xem như học sinh</button>
+                  <button class="btn primary" type="button"><svg class="ico s16"><use href="#i-globe"/></svg>Công khai khoá</button>
+                </div>
+              </div>
+              <div class="builder">
+                <div class="card">
+                  <div class="card-head"><h3>Chương trình</h3><button class="btn ghost sm more" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm chương</button></div>
+                  <div class="chap">
+                    <div class="chap-h"><div class="m">Chương 1</div><div class="c">GIỚI THIỆU VÀ LẬP KẾ HOẠCH BÀI HỌC<span>4 bài</span></div><div style="padding-right:12px"><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button></div></div>
+                    <div class="les"><div class="m">1</div><div class="c"><span class="tdot t-read"><svg class="ico"><use href="#i-file"/></svg></span><em>Hướng dẫn học tập</em></div><div></div></div>
+                    <div class="les"><div class="m">2</div><div class="c"><span class="tdot t-read"><svg class="ico"><use href="#i-file"/></svg></span><em>Mục tiêu bài học</em></div><div></div></div>
+                    <div class="les"><div class="m">3</div><div class="c"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Tình huống khởi động</em></div><div></div></div>
+                    <div class="les" style="padding-bottom:6px"><div class="m">4</div><div class="c"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Kế hoạch tự học của em</em></div><div></div></div>
+                  </div>
+                  <div class="chap">
+                    <div class="chap-h"><div class="m">Chương 2</div><div class="c">NỘI DUNG BÀI HỌC<span>3 bài</span></div><div style="padding-right:12px"><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button></div></div>
+                    <div class="les"><div class="m">1</div><div class="c"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Phiếu đọc sách giáo khoa (tự chọn)</em></div><div></div></div>
+                    <div class="les" style="padding-bottom:6px"><div class="m">2</div><div class="c"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Tra cứu văn bản pháp luật</em></div><div></div></div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>Gợi ý</h3></div>
+                  <div class="side-card">Rail bên phải của trang soạn khoá giữ nguyên như hiện tại (296px). Đợt này chỉ đổi phần tiêu đề.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Màn 3: Soạn bài (workbench) -->
+          <div class="scroll" data-view="lesson" hidden style="overflow:hidden">
+            <div class="wb" id="wb">
+              <aside class="outline" aria-label="Chương trình">
+                <div class="ol-head">
+                  <a href="#prototype" data-goto="course"><svg class="ico s14"><use href="#i-left"/></svg>Về trang khoá học</a>
+                  <b>BÀI 8: QUYỀN VÀ NGHĨA VỤ CỦA CÔNG DÂN VỀ KINH DOANH VÀ NỘP THUẾ</b>
+                </div>
+                <div class="ol-sec">
+                  <h5>Chương 1<span>4 bài</span></h5>
+                  <h6>GIỚI THIỆU VÀ LẬP KẾ HOẠCH BÀI HỌC</h6>
+                  <button class="ol-item" aria-current="true"><span class="tdot t-read"><svg class="ico"><use href="#i-file"/></svg></span><em>Hướng dẫn học tập</em></button>
+                  <button class="ol-item"><span class="tdot t-read"><svg class="ico"><use href="#i-file"/></svg></span><em>Mục tiêu bài học</em></button>
+                  <button class="ol-item"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Tình huống khởi động</em></button>
+                  <button class="ol-item"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Kế hoạch tự học của em</em></button>
+                  <button class="ol-add"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button>
+                </div>
+                <div class="ol-sec">
+                  <h5>Chương 2<span>3 bài</span></h5>
+                  <h6>NỘI DUNG BÀI HỌC</h6>
+                  <button class="ol-item"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Phiếu đọc sách giáo khoa (tự chọn)</em></button>
+                  <button class="ol-item"><span class="tdot t-disc"><svg class="ico"><use href="#i-msg"/></svg></span><em>Tra cứu văn bản pháp luật</em></button>
+                  <button class="ol-item"><span class="tdot t-video"><svg class="ico"><use href="#i-video"/></svg></span><em>Video: Thuế và ngân sách nhà nước</em></button>
+                  <button class="ol-add"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button>
+                </div>
+                <div class="ol-sec">
+                  <h5>Chương 3<span>2 bài</span></h5>
+                  <h6>LUYỆN TẬP</h6>
+                  <button class="ol-item"><span class="tdot t-quiz"><svg class="ico"><use href="#i-bank"/></svg></span><em>Bài kiểm tra 15 phút</em></button>
+                  <button class="ol-add"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm bài</button>
+                </div>
+                <div class="ol-foot"><button class="btn ghost sm" type="button"><svg class="ico s14"><use href="#i-plus"/></svg>Thêm chương</button></div>
+              </aside>
+              <div class="canvas-col">
+                <div class="les-head">
+                  <button class="btn ghost icon" type="button" id="outline-toggle" aria-label="Ẩn hoặc hiện chương trình" title="Ẩn hoặc hiện chương trình"><svg class="ico"><use href="#i-panel"/></svg></button>
+                  <div class="t">
+                    <h2>Hướng dẫn học tập <span class="chip">Bài đọc</span></h2>
+                    <p>Chương 1 · Giới thiệu và lập kế hoạch bài học</p>
+                  </div>
+                  <button class="btn" type="button"><svg class="ico s16"><use href="#i-eye"/></svg>Xem như học sinh</button>
+                  <button class="btn" type="button"><svg class="ico s16"><use href="#i-sliders"/></svg>Cấu hình bài học</button>
+                </div>
+                <div class="tb" aria-label="Thanh định dạng">
+                  <button aria-label="Hoàn tác"><svg class="ico s16"><use href="#i-undo"/></svg></button>
+                  <span class="sep"></span>
+                  <span class="sel">Đoạn văn<svg class="ico s14"><use href="#i-down"/></svg></span>
+                  <span class="sep"></span>
+                  <button><b>B</b></button><button><i>I</i></button><button><s>S</s></button><button style="font-family:var(--font-mono)">&lt;/&gt;</button>
+                  <span class="sep"></span>
+                  <button aria-label="Danh sách"><svg class="ico s16"><use href="#i-list"/></svg></button>
+                  <button aria-label="Ảnh"><svg class="ico s16"><use href="#i-image"/></svg></button>
+                  <button aria-label="Video"><svg class="ico s16"><use href="#i-video"/></svg></button>
+                  <span class="sep"></span>
+                  <button aria-label="Chèn khối"><svg class="ico s16"><use href="#i-plus"/></svg></button>
+                  <button aria-label="Thêm công cụ"><svg class="ico s16"><use href="#i-more"/></svg></button>
+                </div>
+                <div class="canvas">
+                  <div class="paper">
+                    <div class="banner"><small>BÀI 8 · QUYỀN VÀ NGHĨA VỤ CỦA CÔNG DÂN VỀ KINH DOANH VÀ NỘP THUẾ</small><h4>Hướng dẫn học tập</h4><span>Mục 1.1 · Đọc trong 1 phút</span></div>
+                    <div class="callout">Chào em! Bài này em tự học ở nhà khoảng <b>30 phút</b>, hoàn thành <b>TRƯỚC giờ lên lớp</b>. Em làm theo đúng thứ tự và bấm <b>"Đánh dấu hoàn thành"</b> sau mỗi mục.</div>
+                    <p class="body">Trong bài này em sẽ tìm hiểu quyền tự do kinh doanh của công dân, nghĩa vụ nộp thuế, và vì sao thuế quay lại phục vụ chính cộng đồng nơi em sống.</p>
+                  </div>
+                </div>
+                <div class="statusbar"><span class="num">142 từ</span><span>1 phút đọc</span><span class="num">1 hình ảnh</span><span class="saved"><svg class="ico s14"><use href="#i-check"/></svg>Đã lưu lúc 14:25</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Màn 4: Admin Người dùng -->
+          <div class="scroll" data-view="users" hidden>
+            <div class="page" data-guide="AppPage · list · max 1440 · pad 32">
+              <div class="page-head">
+                <div class="t">
+                  <h1 class="page-title">Người dùng</h1>
+                  <p class="page-desc">112 tài khoản. Vai trò, gói và trạng thái.</p>
+                </div>
+                <div class="actions"><button class="btn primary" type="button"><svg class="ico s16"><use href="#i-plus"/></svg>Tạo tài khoản demo</button></div>
+              </div>
+              <div class="toolbar">
+                <div class="search"><svg class="ico s16"><use href="#i-search"/></svg>Tìm theo tên hoặc email</div>
+                <button class="btn" type="button"><svg class="ico s16"><use href="#i-filter"/></svg>Bộ lọc</button>
+              </div>
+              <div class="card" style="margin-top:12px;overflow:hidden">
+                <table class="dt">
+                  <thead><tr><th class="m">Ngày đăng ký</th><th>Họ và tên</th><th>Vai trò</th><th>Gói</th><th>Trạng thái</th></tr></thead>
+                  <tbody>
+                    <tr><td class="m">12/11, 16:26</td><td><b>Hoài Bảo Trần Nguyễn</b><span>hoaibao…@gmail.com</span></td><td><span class="chip neutral">Học sinh</span></td><td>Gói Cơ bản</td><td><span class="chip">Hoạt động</span></td></tr>
+                    <tr><td class="m">11/11, 22:18</td><td><b>Tuấn Anh Phan</b><span>pta…@gmail.com</span></td><td><span class="chip neutral">Học sinh</span></td><td>Gói Cơ bản</td><td><span class="chip">Hoạt động</span></td></tr>
+                    <tr><td class="m">11/11, 22:17</td><td><b>Anh Thơ</b><span>huynhanh…@gmail.com</span></td><td><span class="chip neutral">Học sinh</span></td><td>Gói Cơ bản</td><td><span class="chip">Hoạt động</span></td></tr>
+                    <tr><td class="m">10/11, 10:42</td><td><b>Thanh Dương Thạch Đoàn</b><span>thachdoan…@gmail.com</span></td><td><span class="chip neutral">Học sinh</span></td><td>Gói Cơ bản</td><td><span class="chip">Hoạt động</span></td></tr>
+                    <tr><td class="m">09/11, 20:51</td><td><b>Đặng Hồ Thái Sơn</b><span>thaison…@gmail.com</span></td><td><span class="chip straw">Giáo viên</span></td><td>Ultra</td><td><span class="chip">Hoạt động</span></td></tr>
+                  </tbody>
+                </table>
+                <div class="pager"><span>Hiển thị 1–5 trên 112</span><span class="num">‹ 1 2 … 23 ›</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-panel"/></svg>Rail chung (Giáo viên + Quản trị)</h4>
+        <ul>
+          <li><b>248px mở, 72px thu gọn</b>, chuyển 200ms. Port Control dùng 290/88px và 400ms; app này ít mục hơn nên hẹp hơn.</li>
+          <li><b>Nút "Thu gọn" luôn hiện ở đáy rail.</b> Port Control giấu nút ở mép rail, chỉ hiện khi rê chuột; khó tìm trên máy cảm ứng.</li>
+          <li><b>Thu gọn: chỉ icon</b>, tooltip bên phải khi rê/focus, nhóm thành vạch 20px, số đếm thành chấm son.</li>
+          <li><b>Mục đang chọn</b>: nền thông 10%, chữ thông đậm 600, vạch 3px ở mép trái.</li>
+          <li><b>Nhớ lựa chọn bằng cookie</b>, không dùng localStorage, để server vẽ đúng ngay lần đầu, không nháy.</li>
+          <li><b>Điện thoại (&lt;900px)</b>: rail thành drawer mở từ nút menu trên thanh trên, giống AdminShell đang làm.</li>
+        </ul>
+        <div class="was">Hiện tại: TeachShell 240px cứng; AdminShell là bản rail riêng, nhãn nhóm viết hoa mono, dòng không có chiều cao vì <code>--lh-row</code> thiếu ở chế độ admin.</div>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-home"/></svg>Hôm nay của giáo viên</h4>
+        <ul>
+          <li><b>Dải 4 số đếm</b> bấm được, mỗi ô mở đúng hộp thư lớp học (<code>?inbox=toGrade|returned|overdue|integrity</code>). Số 0 nhạt màu và ghi rõ "Không có".</li>
+          <li><b>Hàng chờ chấm sắp theo bài chờ lâu nhất</b>, dùng <code>oldestSubmittedAt</code> đã có trong <code>getTeacherToday</code>.</li>
+          <li><b>Nút chính đổi tên</b> từ "Chấm 92 bài" thành "Chấm bài chờ lâu nhất", vì nút chỉ mở một bài.</li>
+          <li><b>Không thêm dữ liệu mới</b>: mọi số trên màn đều có sẵn trong payload hiện tại.</li>
+        </ul>
+        <div class="was">Tên khoá viết hoa ("SINH HỌC CƠ THỂ NGƯỜI") là dữ liệu giáo viên nhập, không phải CSS; đề xuất không tự đổi chữ.</div>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-book"/></svg>Tiêu đề soạn khoá</h4>
+        <ul>
+          <li><b>Đường dẫn lên thanh trên</b>: "Khoá học / Bài 8…". Bỏ nút ghost "Khoá học" đứng một mình.</li>
+          <li><b>Trạng thái nằm ngay sau tiêu đề</b>; slug, số chương, số bài, thời lượng, độ hoàn thiện gộp thành một dòng meta.</li>
+          <li><b>Một menu "Cài đặt"</b> gom 6 hộp thoại đang có (thông tin, tệp, lớp, chứng chỉ, giám sát, sao lưu). Hộp thoại giữ nguyên, chỉ đổi lối mở.</li>
+          <li>Từ 4 tầng, 7 nút xuống <b>2 tầng, 3 nút</b>.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-pen"/></svg>Soạn bài: bàn làm việc</h4>
+        <ul>
+          <li><b>Sidebar app tự thu gọn</b> khi vào trang soạn bài và mở lại khi rời trang. Lựa chọn đã lưu của giáo viên không bị ghi đè.</li>
+          <li><b>Mục lục 280px cuộn riêng</b>, ẩn được. Mỗi bài một dòng: icon loại bài thay cho chip "Bài đọc" bị rớt dòng.</li>
+          <li><b>Ô soạn rộng tới 960px</b> (đang ≈820px ở màn 1440); thanh định dạng một hàng, công cụ ít dùng vào nút "⋯".</li>
+          <li><b>Số từ / thời gian đọc / hình ảnh</b> xuống thanh trạng thái đáy, cạnh trạng thái lưu.</li>
+        </ul>
+        <div class="was">Ô soạn trong prototype rộng hơn 960px khi ẩn mục lục; thử nút <svg class="ico s14" style="vertical-align:-2px"><use href="#i-panel"/></svg> trên đầu bài.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── Khung trang ─────────── -->
+  <section class="block" id="khung-trang">
+    <h2>Khung trang chung: AppPage</h2>
+    <p class="lede">Hôm nay toàn app dùng 8 bề rộng. Mỗi lần đổi trang, mép trái và tiêu đề nhảy chỗ. Biểu đồ dưới vẽ đúng tỉ lệ, trục tới 1600px.</p>
+    <div class="widths">
+      <div class="w-row"><span>MUI sm</span><div class="w-track"><div class="w-bar" style="width:37.5%">600 · /verify</div></div></div>
+      <div class="w-row"><span>70ch</span><div class="w-track"><div class="w-bar" style="width:39%">≈620 · /privacy, /terms</div></div></div>
+      <div class="w-row"><span>reading</span><div class="w-track"><div class="w-bar" style="width:45%">720 · /order, /upgrade, transfers</div></div></div>
+      <div class="w-row"><span>content</span><div class="w-track"><div class="w-bar" style="width:67.5%">1080 · trang khoá học, giảng viên</div></div></div>
+      <div class="w-row"><span>wide</span><div class="w-track"><div class="w-bar" style="width:80%">1280 · 33 trang teach/admin/account</div></div></div>
+      <div class="w-row"><span>GradingDesk</span><div class="w-track"><div class="w-bar" style="width:87.5%">1400 · /teach/grading</div></div></div>
+      <div class="w-row"><span>catalog</span><div class="w-track"><div class="w-bar" style="width:100%">1600 · /courses, môn, cấp học</div></div></div>
+      <div class="w-row"><span>không giới hạn</span><div class="w-track"><div class="w-bar fluid" style="width:100%">tràn cột · /admin, /admin/health</div></div></div>
+      <div class="w-row"><span style="color:var(--pine-700);font-weight:600">đề xuất</span><div class="w-track"><div class="w-bar target" style="width:90%">1440 · mọi trang có rail (list + workbench)</div></div></div>
+      <div class="w-axis"><span></span><div><span>0</span><span>400</span><span>800</span><span>1200</span><span>1600</span></div></div>
+    </div>
+
+    <h3 class="sub">Ba biến thể, một mép trái</h3>
+    <div class="notes" style="margin-top:0">
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-list"/></svg>list: mặc định</h4>
+        <ul>
+          <li>Tối đa 1440px, canh giữa trong cột nội dung. Padding 32/24/16px.</li>
+          <li>Đầu trang cao tối thiểu 64px: tiêu đề 26px + mô tả trái, nút hành động phải.</li>
+          <li>Hàng công cụ (tìm, lọc, tab) cách đầu trang 20px.</li>
+          <li>Dùng cho: Hôm nay, danh sách, lớp học, ngân hàng, media, mọi trang admin.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-file"/></svg>form: trang hẹp</h4>
+        <ul>
+          <li>Cùng khung 1440px, cùng đầu trang. Chỉ <b>thân</b> trang giới hạn 720px và canh trái.</li>
+          <li>Tiêu đề đứng đúng chỗ của trang list, nên đổi trang không nhảy.</li>
+          <li>Dùng cho: nhận chuyển quyền, nhận lời mời lớp.</li>
+        </ul>
+      </div>
+      <div class="note">
+        <h4><svg class="ico"><use href="#i-pen"/></svg>workbench: bàn làm việc</h4>
+        <ul>
+          <li>Tràn hết bề ngang, cao bằng màn hình trừ thanh trên; các khung cuộn riêng.</li>
+          <li>Không có đầu trang chung; đầu bài nằm trong khung soạn.</li>
+          <li>Dùng cho: soạn bài, bàn chấm bài.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h4>Đường dẫn chuyển lên thanh trên</h4>
+      <p style="margin:0;font-size:14px">Trang con hiện tự vẽ breadcrumb hoặc nút "quay lại" ở các độ cao khác nhau. Đề xuất đưa đường dẫn vào khe trái của thanh trên (ô tìm kiếm thu về 240px bên phải). Nhờ vậy tiêu đề mọi trang đứng cùng một độ cao, có hay không có trang cha.</p>
+    </div>
+  </section>
+
+  <!-- ─────────── Route ─────────── -->
+  <section class="block" id="route">
+    <h2>73 route hiện có</h2>
+    <p class="lede">Đếm từ <code>src/app/**/page.tsx</code>. Cột "Hiện tại" là wrapper và bề rộng đọc trong code. Chữ cam là trang lệch khỏi số đông.</p>
+    <div class="routes-sum">
+      <div><b class="num">20</b><span>Giáo viên · TeachShell</span></div>
+      <div><b class="num">13</b><span>Quản trị · AdminShell</span></div>
+      <div><b class="num">5</b><span>Học sinh · LearnShell</span></div>
+      <div><b class="num">35</b><span>Header chung hoặc khung riêng</span></div>
+      <div><b class="num">7</b><span>Trong đó chỉ chuyển hướng</span></div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="routes">
+        <thead><tr><th>Route</th><th>Màn</th><th>Hiện tại</th><th>Đề xuất</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="4">Giáo viên<small>TeachShell · 20 route</small></td></tr>
+          <tr><td>/teach</td><td>Hôm nay</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span> + bố cục mới</td></tr>
+          <tr><td>/teach/courses</td><td>Danh sách khoá</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/teach/courses/[id]</td><td>Soạn khoá</td><td><span class="pill bad">main tự viết 1280</span></td><td><span class="pill ok">list</span> + tiêu đề mới</td></tr>
+          <tr><td>/teach/lessons/[id]</td><td>Soạn bài</td><td><span class="pill bad">main tự viết 1280</span></td><td><span class="pill wb">workbench</span></td></tr>
+          <tr><td>/teach/grading/[lessonId]</td><td>Bàn chấm</td><td><span class="pill bad">GradingDesk 1400</span></td><td><span class="pill wb">workbench</span></td></tr>
+          <tr><td>/teach/classroom</td><td>Lớp học</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/teach/classroom/[courseId]</td><td>Tổng quan lớp</td><td>layout · wide 1280</td><td><span class="pill ok">list</span> (một chỗ ở layout)</td></tr>
+          <tr><td>…/[courseId]/lessons</td><td>Bài học của lớp</td><td>layout · wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>…/[courseId]/schedule</td><td>Lịch</td><td>layout · wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>…/[courseId]/gradebook</td><td>Sổ điểm</td><td>layout · wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>…/[courseId]/students</td><td>Học sinh</td><td>layout · wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>…/students/[userId]</td><td>Hồ sơ học sinh</td><td>layout · wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/teach/questions</td><td>Ngân hàng câu hỏi</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/teach/multimedia</td><td>Thư viện media</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/teach/usage</td><td>Mức sử dụng</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/teach/transfers/[id]</td><td>Nhận chuyển quyền</td><td>PageContainer reading 720</td><td><span class="pill">form</span></td></tr>
+          <tr><td>/teach/students</td><td colspan="3" class="muted">Chuyển hướng</td></tr>
+          <tr><td>/teach/courses/[id]/gradebook</td><td colspan="3" class="muted">Chuyển hướng</td></tr>
+          <tr><td>/teach/lessons/[id]/submissions</td><td colspan="3" class="muted">Chuyển hướng</td></tr>
+          <tr><td>…/[courseId]/lessons/[lessonId]</td><td colspan="3" class="muted">Chuyển hướng</td></tr>
+
+          <tr class="grp"><td colspan="4">Quản trị<small>AdminShell · 13 route</small></td></tr>
+          <tr><td>/admin</td><td>Hôm nay</td><td><span class="pill bad">không bọc, tràn cột</span></td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/users · /[id]</td><td>Người dùng</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/courses · /[id]</td><td>Khoá học</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/certificates</td><td>Chứng chỉ</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/orders</td><td>Đơn hàng</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/plans</td><td>Gói và tính năng</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/discounts</td><td>Mã giảm giá</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/notifications</td><td>Thông báo</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/audits</td><td>Nhật ký quản trị</td><td>PageContainer wide 1280</td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/health</td><td>Sức khoẻ hệ thống</td><td><span class="pill bad">không bọc, tràn cột</span></td><td><span class="pill ok">list</span></td></tr>
+          <tr><td>/admin/health/errors/[fp]</td><td>Chi tiết lỗi</td><td><span class="pill bad">không bọc, tràn cột</span></td><td><span class="pill ok">list</span></td></tr>
+
+          <tr class="grp"><td colspan="4">Học sinh<small>LearnShell · 5 route</small></td></tr>
+          <tr><td>/my-learning</td><td>Hôm nay HS</td><td>PageContainer wide 1280</td><td>Theo Q1</td></tr>
+          <tr><td>/my-learning/schedule</td><td>Lịch</td><td>PageContainer wide 1280</td><td>Theo Q1</td></tr>
+          <tr><td>/my-learning/completed</td><td>Đã hoàn thành</td><td>PageContainer wide 1280</td><td>Theo Q1</td></tr>
+          <tr><td>/my-learning/notes</td><td>Ghi chú</td><td>PageContainer wide 1280</td><td>Theo Q1</td></tr>
+          <tr><td>/my-learning/certificates</td><td>Chứng chỉ</td><td>PageContainer wide 1280</td><td>Theo Q1</td></tr>
+
+          <tr class="grp"><td colspan="4">Tài khoản và thanh toán<small>Header chung · 12 route, giữ nguyên đợt này</small></td></tr>
+          <tr><td>/account · /security · /subscription · /communications · /theme</td><td>Tài khoản</td><td>PageContainer wide 1280</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/account/notifications · /certificates · /notes</td><td colspan="3" class="muted">Chuyển hướng (3 route)</td></tr>
+          <tr><td>/pricing</td><td>Bảng giá</td><td>PageContainer wide 1280</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/upgrade · /order · /payment/result</td><td>Nâng cấp, đơn, kết quả</td><td>PageContainer reading 720</td><td class="muted">Giữ nguyên</td></tr>
+
+          <tr class="grp"><td colspan="4">Công khai, học, xác thực<small>Header chung hoặc khung riêng · 23 route, giữ nguyên đợt này</small></td></tr>
+          <tr><td>/ · /learning · /teaching</td><td>Landing</td><td>Landing toàn trang</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/courses · /category/[slug] · /level/[level]</td><td>Thư viện khoá học</td><td>tự viết 1600</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/courses/[slug]</td><td>Trang khoá học</td><td>PageContainer content 1080</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/courses/[slug]/learn</td><td>Trình học</td><td>PlayerShell riêng</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/instructor/[id]</td><td>Giảng viên</td><td>PageContainer content 1080</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/notification</td><td>Thông báo</td><td>PageContainer wide 1280</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/help · /help/[slug]</td><td>Hướng dẫn</td><td>khung tài liệu riêng (D-185)</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/login · /signup · /forgot-password · /reset-password · /verify-email · /link-device · /onboarding/role</td><td>Xác thực (7)</td><td>AuthShell</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/privacy · /terms</td><td>Pháp lý</td><td>70ch</td><td class="muted">Giữ nguyên</td></tr>
+          <tr><td>/verify · /verify/[code]</td><td>Xác minh chứng chỉ</td><td>MUI Container sm</td><td class="muted">Giữ nguyên</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ─────────── Câu hỏi ─────────── -->
+  <section class="block" id="cau-hoi">
+    <h2>Câu hỏi chờ chốt</h2>
+    <p class="lede">Owner đã trả lời ngày 14/11: rail mới áp cho cả học sinh; đăng nhập chọn bản A; bỏ nút "Công khai khoá" khỏi trang soạn bài; nhãn nhóm rail Quản trị đổi sang chữ thường.</p>
+    <ol class="qs">
+      <li><b>Rail mới có áp cho cả học sinh (/my-learning) không?</b><span>LearnShell hiện có rail khác và thanh tab đáy điện thoại. Đề xuất mặc định: đợt này chỉ Giáo viên + Quản trị.</span></li>
+      <li><b>Nút đăng nhập chọn A hay B?</b><span>A: viền, hoà vào hàng. B: nền xanh, nổi hơn.</span></li>
+      <li><b>Trang soạn bài có còn nút "Công khai khoá" không?</b><span>Đề xuất bỏ khỏi trang soạn bài; công khai làm ở trang khoá học. Lối về khoá học nằm đầu mục lục.</span></li>
+      <li><b>Nhãn nhóm của rail Quản trị đổi từ chữ hoa mono sang chữ thường như rail Giáo viên?</b><span>Để hai rail giống nhau. Đề xuất mặc định: đổi.</span></li>
+    </ol>
+    <h3 class="sub">Rủi ro đã thấy</h3>
+    <ul class="risks">
+      <li><code>TeachShell.tsx</code>, <code>styles/theme.ts</code> và <code>LessonPane</code>/<code>PlayerShell</code> nằm trong danh sách file chịu lực layout. Đụng vào là phải chạy <code>npm run test:layout</code> và ghi số đo vào Decision Log.</li>
+      <li>Dải hoa văn nền đang canh theo <code>--lh-pattern-band: 1328px</code> và <code>--lh-pattern-shift: 120px</code> (nửa rail 240px). Rail đổi bề rộng thì hai biến này phải đổi theo trạng thái thu gọn.</li>
+      <li>AdminShell và PageContainer cùng vẽ <code>&lt;main&gt;</code>, nên trang admin đang có hai <code>main</code> lồng nhau. AppPage sẽ không vẽ <code>main</code>.</li>
+      <li>Phím tắt thu gọn: <code>Ctrl+B</code> trùng phím in đậm của trình soạn, nên đề xuất không gán phím tắt ở đợt này.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var crumbs = document.getElementById('crumbs');
+  var views = app.querySelectorAll('[data-view]');
+  var role = 'teach';
+  var screen = 'today';
+  var userCollapsed = false;
+  var CRUMBS = {
+    today: ['<b>Hôm nay</b>'],
+    course: ['<a href="#prototype" data-goto="today">Khoá học</a>', '<b>Bài 8: Quyền và nghĩa vụ của công dân về kinh doanh và nộp thuế</b>'],
+    lesson: ['<a href="#prototype" data-goto="today">Khoá học</a>', '<a href="#prototype" data-goto="course">Bài 8: Quyền và nghĩa vụ…</a>', '<b>Hướng dẫn học tập</b>'],
+    users: ['<a href="#prototype">Quản trị</a>', '<b>Người dùng</b>']
+  };
+  try { userCollapsed = localStorage.getItem('proto-collapsed') === '1'; } catch (e) {}
+
+  function applyCollapse() {
+    var c = screen === 'lesson' ? true : userCollapsed;
+    app.classList.toggle('collapsed', c);
+    var btn = document.getElementById('collapse');
+    btn.setAttribute('aria-expanded', String(!c));
+    btn.querySelector('.lbl').textContent = c ? 'Mở rộng' : 'Thu gọn';
+  }
+  function show(next) {
+    screen = next;
+    views.forEach(function (v) { v.hidden = v.getAttribute('data-view') !== next; });
+    crumbs.innerHTML = CRUMBS[next].join('<span class="sep">/</span>');
+    var navId = role === 'teach' ? 'rail-teach' : 'rail-admin';
+    var target = next === 'lesson' ? 'course' : next;
+    document.querySelectorAll('#' + navId + ' .nav-item').forEach(function (b) {
+      if (b.getAttribute('data-screen') === target) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    applyCollapse();
+  }
+  app.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-goto]');
+    if (g) { e.preventDefault(); show(g.getAttribute('data-goto')); return; }
+    var item = e.target.closest('.nav-item[data-screen]');
+    if (item) {
+      var s = item.getAttribute('data-screen');
+      if (s && s !== 'none') show(s);
+      return;
+    }
+    var ol = e.target.closest('.ol-item');
+    if (ol) {
+      app.querySelectorAll('.ol-item').forEach(function (x) { x.removeAttribute('aria-current'); });
+      ol.setAttribute('aria-current', 'true');
+    }
+  });
+  // Lề vở: dòng "Hướng dẫn học tập" trong builder mở màn soạn bài
+  app.querySelectorAll('.les').forEach(function (row) {
+    row.style.cursor = 'pointer';
+    row.addEventListener('click', function () { show('lesson'); });
+  });
+  document.getElementById('collapse').addEventListener('click', function () {
+    if (screen === 'lesson') { return; }
+    userCollapsed = !userCollapsed;
+    try { localStorage.setItem('proto-collapsed', userCollapsed ? '1' : '0'); } catch (e) {}
+    applyCollapse();
+  });
+  document.getElementById('outline-toggle').addEventListener('click', function () {
+    document.getElementById('wb').classList.toggle('no-outline');
+  });
+  document.getElementById('guides').addEventListener('change', function (e) { app.classList.toggle('guides', e.target.checked); });
+  document.querySelectorAll('[data-role]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      role = b.getAttribute('data-role');
+      document.querySelectorAll('[data-role]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      document.getElementById('rail-teach').hidden = role !== 'teach';
+      document.getElementById('rail-admin').hidden = role !== 'admin';
+      show(role === 'teach' ? 'today' : 'users');
+    });
+  });
+  var sb = document.getElementById('settings-btn');
+  var sm = document.getElementById('settings-menu');
+  sb.addEventListener('click', function (e) { e.stopPropagation(); sm.hidden = !sm.hidden; sb.setAttribute('aria-expanded', String(!sm.hidden)); });
+  document.addEventListener('click', function (e) { if (!sm.hidden && !e.target.closest('.menu-wrap')) { sm.hidden = true; sb.setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sm.hidden) { sm.hidden = true; sb.setAttribute('aria-expanded', 'false'); sb.focus(); } });
+  // Tooltip khi rail thu gọn
+  var tip = null;
+  function hideTip() { if (tip) { tip.remove(); tip = null; } }
+  function showTip(el) {
+    if (!app.classList.contains('collapsed')) return;
+    var lbl = el.querySelector('.lbl'); if (!lbl) return;
+    hideTip();
+    tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = lbl.textContent;
+    var r = el.getBoundingClientRect(), a = app.getBoundingClientRect();
+    tip.style.top = (r.top - a.top + r.height / 2) + 'px';
+    app.appendChild(tip);
+  }
+  app.querySelectorAll('.rail .nav-item').forEach(function (el) {
+    el.addEventListener('mouseenter', function () { showTip(el); });
+    el.addEventListener('focus', function () { showTip(el); });
+    el.addEventListener('mouseleave', hideTip);
+    el.addEventListener('blur', hideTip);
+  });
+  show('today');
+})();
+</script>

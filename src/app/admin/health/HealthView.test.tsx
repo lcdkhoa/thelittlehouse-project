@@ -178,4 +178,14 @@ describe("HealthView", () => {
     expect(screen.getByText(/Kiểm trực tiếp lúc/i)).toBeInTheDocument();
     expect(screen.getByText(/Chưa có lượt kiểm/i)).toBeInTheDocument();
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
+    const { container } = renderWithProviders(
+      <HealthView initialSummary={null} version="prod-v1.11.0-2026" uptimeSec={3600} />,
+      { locale: "vi" },
+    );
+    expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sức khoẻ hệ thống");
+    expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
+  });
 });

@@ -1,35 +1,59 @@
 "use client";
 
-import { Box, Divider, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
-import ModernButton from "@/components/ModernButton";
 import Link from "next/link";
+import AppPage from "@/components/AppPage";
+import MarginRow from "@/components/MarginRow";
+import ModernButton from "@/components/ModernButton";
+import {
+  AlertCircleIcon,
+  BulletListIcon,
+  ClockIcon,
+  PencilIcon,
+  RestoreIcon,
+  UsersIcon,
+} from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { TeacherToday as TeacherTodayData } from "@/lib/teacher-today";
 import { bcp47, vnDayStart } from "@/utils/format";
 import { resolveLocale } from "@/utils/resolve-locale";
 import StarterChecklist from "./StarterChecklist";
+import { waitingSince } from "./waiting";
 
 interface TeacherTodayProps {
   data: TeacherTodayData;
   now: Date;
 }
 
+const CARD_SX = {
+  bgcolor: "background.paper",
+  border: "1px solid",
+  borderColor: "divider",
+  borderRadius: "var(--lh-radius-md)",
+  overflow: "hidden",
+} as const;
+
+const CARD_HEADER_SX = {
+  minHeight: 52,
+  px: 2.5,
+  py: 1.5,
+  borderBottom: "1px solid",
+  borderColor: "divider",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 2,
+} as const;
+
 export default function TeacherToday({ data, now }: TeacherTodayProps) {
   const { t, locale } = useTranslation();
 
   if (!data.hasCourses) {
     return (
-      <Box sx={{ py: 6 }}>
-        <Typography
-          variant="h5"
-          component="h1"
-          sx={{ fontWeight: 700, color: "text.primary", mb: 2, textAlign: "center" }}
-        >
-          {t("teach.today.emptyHeadline")}
-        </Typography>
+      <AppPage title={t("teach.today.emptyHeadline")}>
         <StarterChecklist starter={data.starter} />
-      </Box>
+      </AppPage>
     );
   }
 
@@ -43,371 +67,414 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
   }).format(now);
   const formattedDate = rawFormattedDate.charAt(0).toUpperCase() + rawFormattedDate.slice(1);
 
-  const headline =
+  const description =
     data.toGrade.total > 0
-      ? t("teach.today.toGradeHeadline", { count: data.toGrade.total })
-      : t("teach.today.noToGradeHeadline");
+      ? t("teach.today.description", { date: formattedDate, count: data.toGrade.total })
+      : t("teach.today.descriptionNone", { date: formattedDate });
 
-  const gradeActionText = t("teach.today.gradeAction", { count: data.toGrade.total });
+  const actions =
+    data.toGrade.total > 0 && data.toGrade.firstTarget ? (
+      <ModernButton
+        component={Link}
+        href={data.toGrade.firstTarget}
+        buttonVariant="primary"
+        startIcon={<PencilIcon size={16} aria-hidden />}
+      >
+        {t("teach.today.gradeOldest")}
+      </ModernButton>
+    ) : undefined;
 
-  const displayedCount = data.toGrade.lessons.reduce((sum, l) => sum + l.count, 0);
+  const tallyItems = [
+    {
+      key: "toGrade",
+      href: "/teach/classroom?inbox=toGrade",
+      label: t("teach.today.sections.toGrade"),
+      count: data.toGrade.total,
+      color: data.toGrade.total > 0 ? "primary.dark" : "text.disabled",
+      icon: <PencilIcon size={16} aria-hidden />,
+    },
+    {
+      key: "returned",
+      href: "/teach/classroom?inbox=returned",
+      label: t("teach.today.sections.returned"),
+      count: data.returned,
+      color: data.returned > 0 ? "warning.dark" : "text.disabled",
+      icon: <RestoreIcon size={16} aria-hidden />,
+    },
+    {
+      key: "overdue",
+      href: "/teach/classroom?inbox=overdue",
+      label: t("teach.today.sections.overdue"),
+      count: data.overdue,
+      color: data.overdue > 0 ? "text.primary" : "text.disabled",
+      icon: <ClockIcon size={16} aria-hidden />,
+    },
+    {
+      key: "integrity",
+      href: "/teach/classroom?inbox=integrity",
+      label: t("teach.today.sections.integrity"),
+      count: data.integrity,
+      color: data.integrity > 0 ? "text.primary" : "text.disabled",
+      icon: <AlertCircleIcon size={16} aria-hidden />,
+    },
+  ] as const;
+
+  const reviewItems = tallyItems.slice(1);
 
   return (
-    <Stack spacing={4}>
-      <StarterChecklist starter={data.starter} />
-      {/* ── Top Header ── */}
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          justifyContent: "space-between",
-          alignItems: { xs: "flex-start", sm: "center" },
-          gap: 2,
-          pb: 3,
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Box>
-          <Typography
-            variant="caption"
-            sx={{
-              color: "text.secondary",
-              fontWeight: 600,
-              display: "block",
-            }}
-          >
-            {formattedDate}
-          </Typography>
-          <Typography
-            variant="h5"
-            component="h1"
-            sx={{ fontWeight: 700, color: "text.primary", mt: 0.5 }}
-          >
-            {headline}
-          </Typography>
-        </Box>
-        {data.toGrade.total > 0 && data.toGrade.firstTarget && (
-          <ModernButton
-            component={Link}
-            href={data.toGrade.firstTarget}
-            buttonVariant="primary"
-            sx={{ flexShrink: 0 }}
-          >
-            {gradeActionText}
-          </ModernButton>
-        )}
-      </Box>
+    <AppPage title={t("teach.nav.today")} description={description} actions={actions}>
+      <Stack spacing={3}>
+        <StarterChecklist starter={data.starter} />
 
-      {/* ── Khối 1: Chờ chấm ── */}
-      <Box component="section">
-        <Typography
-          variant="subtitle1"
-          component="h2"
-          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
+        {/* ── Dải 4 ô ── */}
+        <Box
+          data-testid="today-tally"
+          sx={{
+            ...CARD_SX,
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "repeat(2, minmax(0, 1fr))",
+              sm: "repeat(4, minmax(0, 1fr))",
+            },
+          }}
         >
-          {t("teach.today.sections.toGrade")}
-        </Typography>
-        {data.toGrade.lessons.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            {t("teach.today.sections.noSubmissions")}
-          </Typography>
-        ) : (
-          <Stack spacing={1}>
-            {data.toGrade.lessons.map((lesson) => (
+          {tallyItems.map((item, idx) => (
+            <Box
+              key={item.key}
+              component={Link}
+              href={item.href}
+              sx={{
+                p: 2,
+                textDecoration: "none",
+                color: "inherit",
+                display: "flex",
+                flexDirection: "column",
+                gap: 0.5,
+                borderRight: {
+                  xs: idx % 2 === 0 ? "1px solid" : "none",
+                  sm: idx < tallyItems.length - 1 ? "1px solid" : "none",
+                },
+                borderBottom: {
+                  xs: idx < 2 ? "1px solid" : "none",
+                  sm: "none",
+                },
+                borderColor: "divider",
+                "&:hover": { bgcolor: "action.hover" },
+              }}
+            >
               <Box
-                key={lesson.lessonId}
+                sx={{ display: "flex", alignItems: "center", gap: 0.75, color: "text.secondary" }}
+              >
+                {item.icon}
+                <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                  {item.label}
+                </Typography>
+              </Box>
+              <Typography
+                variant="h4"
+                component="span"
                 sx={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: { xs: 2, sm: 3 },
-                  py: 1,
+                  fontFamily: "var(--font-display)",
+                  fontWeight: 600,
+                  color: item.color,
+                  lineHeight: 1.2,
                 }}
               >
-                <Box sx={{ width: { xs: 44, sm: 60 }, flexShrink: 0, textAlign: "right" }}>
-                  <Typography
-                    variant="h6"
-                    component="span"
-                    sx={{
-                      fontWeight: 700,
-                      color: "primary.main",
-                      lineHeight: 1.2,
-                      display: "block",
-                    }}
-                  >
-                    {lesson.count}
-                  </Typography>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Link
-                    href={`/teach/grading/${lesson.lessonId}`}
-                    style={{ textDecoration: "none" }}
-                  >
-                    <Typography
-                      variant="body1"
-                      sx={{
-                        fontWeight: 600,
-                        color: "text.primary",
-                        "&:hover": { textDecoration: "underline" },
-                      }}
-                    >
-                      {resolveLocale(lesson.lessonTitle, locale)}
-                    </Typography>
-                  </Link>
-                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    {resolveLocale(lesson.courseTitle, locale)}
-                  </Typography>
-                </Box>
+                {item.count}
+              </Typography>
+              {item.count === 0 && (
+                <Typography variant="caption" sx={{ color: "text.disabled" }}>
+                  {t("teach.today.tallyNone")}
+                </Typography>
+              )}
+            </Box>
+          ))}
+        </Box>
+
+        {/* ── Hai cột ── */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1.75fr) minmax(0, 1fr)" },
+            gap: 2.5,
+            alignItems: "start",
+          }}
+        >
+          {/* ── Cột trái: Hàng chờ chấm ── */}
+          <Box component="section" sx={CARD_SX}>
+            <Box sx={CARD_HEADER_SX}>
+              <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
+                {t("teach.today.sections.queue")}
+              </Typography>
+              <Box
+                component={Link}
+                href="/teach/classroom?inbox=toGrade"
+                sx={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  color: "primary.main",
+                  textDecoration: "none",
+                  fontWeight: 600,
+                  fontSize: "var(--lh-text-sm)",
+                  "&:hover": { textDecoration: "underline" },
+                }}
+              >
+                <BulletListIcon size={16} aria-hidden />
+                {t("teach.today.sections.viewAll")}
               </Box>
-            ))}
-            {data.toGrade.total > displayedCount && (
-              <Box sx={{ pl: { xs: "52px", sm: "72px" }, pt: 0.5 }}>
-                <Link href="/teach/classroom?inbox=toGrade" style={{ textDecoration: "none" }}>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "primary.main",
-                      fontWeight: 600,
-                      "&:hover": { textDecoration: "underline" },
-                    }}
-                  >
-                    {t("teach.today.sections.viewAll")}
-                  </Typography>
-                </Link>
+            </Box>
+
+            {data.toGrade.lessons.length === 0 ? (
+              <Box sx={{ p: 2.5 }}>
+                <Typography variant="body2" color="text.secondary">
+                  {t("teach.today.sections.noSubmissions")}
+                </Typography>
+              </Box>
+            ) : (
+              <Box>
+                {data.toGrade.lessons.map((lesson) => {
+                  const waiting = waitingSince(new Date(lesson.oldestSubmittedAt), now);
+                  const waitingText = t(waiting.key, { count: waiting.count });
+                  const courseTitle = resolveLocale(lesson.courseTitle, locale);
+
+                  return (
+                    <MarginRow
+                      key={lesson.lessonId}
+                      tone={waiting.stale ? "warning" : "default"}
+                      margin={
+                        <Box>
+                          <Typography
+                            variant="h4"
+                            component="span"
+                            sx={{
+                              fontFamily: "var(--font-display)",
+                              fontWeight: 600,
+                              display: "block",
+                              lineHeight: 1.2,
+                            }}
+                          >
+                            {lesson.count}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {t("teach.today.unitSubmissions")}
+                          </Typography>
+                        </Box>
+                      }
+                      action={
+                        <ModernButton
+                          component={Link}
+                          href={`/teach/grading/${lesson.lessonId}`}
+                          buttonVariant="secondary"
+                          size="small"
+                          startIcon={<PencilIcon size={14} aria-hidden />}
+                        >
+                          {t("teach.today.gradeOne")}
+                        </ModernButton>
+                      }
+                    >
+                      <Typography
+                        variant="body1"
+                        sx={{
+                          fontWeight: 600,
+                          color: "text.primary",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {resolveLocale(lesson.lessonTitle, locale)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        <Box
+                          component="span"
+                          sx={
+                            waiting.stale ? { color: "warning.dark", fontWeight: 600 } : undefined
+                          }
+                        >
+                          {waitingText}
+                        </Box>
+                        {`, ${courseTitle}`}
+                      </Typography>
+                    </MarginRow>
+                  );
+                })}
               </Box>
             )}
-          </Stack>
-        )}
-      </Box>
+          </Box>
 
-      <Divider />
-
-      {/* ── Khối 2: Buổi học trực tiếp ── */}
-      <Box component="section">
-        <Typography
-          variant="subtitle1"
-          component="h2"
-          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
-        >
-          {t("teach.today.sections.live")}
-        </Typography>
-        {data.live.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            {t("teach.today.sections.noLive")}
-          </Typography>
-        ) : (
-          <Stack spacing={1}>
-            {data.live.map((session) => {
-              const sessionDate = new Date(session.startsAt);
-              const sessionDayStart = vnDayStart(sessionDate);
-              const isToday = sessionDayStart.getTime() === startOfToday.getTime();
-
-              const parts = new Intl.DateTimeFormat(bcp47(locale), {
-                weekday: "long",
-                day: "2-digit",
-                month: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-                timeZone: "Asia/Ho_Chi_Minh",
-              }).formatToParts(sessionDate);
-              const getPart = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-              const weekday = getPart("weekday");
-              const day = getPart("day");
-              const month = getPart("month");
-              const hour = getPart("hour");
-              const minute = getPart("minute");
-
-              const timeStr = `${hour}:${minute}`;
-              const dayMonthStr = locale === "vi" ? `${day}/${month}` : `${month}/${day}`;
-              const timeLabel = isToday ? timeStr : dayMonthStr;
-
-              const sessionDateTimeStr =
-                locale === "vi"
-                  ? `${weekday} ${day}/${month}, ${timeStr}`
-                  : `${weekday}, ${month}/${day}, ${timeStr}`;
-
-              return (
-                <Box
-                  key={session.id}
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: { xs: 2, sm: 3 },
-                    py: 1,
-                  }}
-                >
-                  <Box sx={{ width: { xs: 44, sm: 60 }, flexShrink: 0, textAlign: "right" }}>
-                    <Typography
-                      variant="body2"
-                      component="span"
-                      sx={{
-                        fontWeight: 700,
-                        color: "text.secondary",
-                        lineHeight: 1.5,
-                        display: "block",
-                      }}
+          {/* ── Cột phải: Buổi học trực tiếp + Cần xem lại ── */}
+          <Stack spacing={2.5}>
+            <Box component="section" sx={CARD_SX}>
+              <Box sx={CARD_HEADER_SX}>
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
+                  {t("teach.today.sections.live")}
+                </Typography>
+              </Box>
+              <Box sx={{ p: 2.5 }}>
+                {data.live.length === 0 ? (
+                  <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>
+                        {t("teach.today.sections.noLive")}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {t("teach.today.sections.noLiveHint")}
+                      </Typography>
+                    </Box>
+                    <ModernButton
+                      component={Link}
+                      href="/teach/classroom"
+                      buttonVariant="secondary"
+                      size="small"
+                      startIcon={<UsersIcon size={16} aria-hidden />}
                     >
-                      {timeLabel}
-                    </Typography>
-                  </Box>
+                      {t("teach.today.sections.openClassroom")}
+                    </ModernButton>
+                  </Stack>
+                ) : (
+                  <Stack spacing={1.5}>
+                    {data.live.map((session) => {
+                      const sessionDate = new Date(session.startsAt);
+                      const sessionDayStart = vnDayStart(sessionDate);
+                      const isToday = sessionDayStart.getTime() === startOfToday.getTime();
+
+                      const parts = new Intl.DateTimeFormat(bcp47(locale), {
+                        weekday: "long",
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false,
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      }).formatToParts(sessionDate);
+                      const getPart = (type: string) =>
+                        parts.find((p) => p.type === type)?.value ?? "";
+                      const weekday = getPart("weekday");
+                      const day = getPart("day");
+                      const month = getPart("month");
+                      const hour = getPart("hour");
+                      const minute = getPart("minute");
+
+                      const timeStr = `${hour}:${minute}`;
+                      const dayMonthStr = locale === "vi" ? `${day}/${month}` : `${month}/${day}`;
+                      const timeLabel = isToday ? timeStr : dayMonthStr;
+
+                      const sessionDateTimeStr =
+                        locale === "vi"
+                          ? `${weekday} ${day}/${month}, ${timeStr}`
+                          : `${weekday}, ${month}/${day}, ${timeStr}`;
+
+                      return (
+                        <Box
+                          key={session.id}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 2,
+                          }}
+                        >
+                          <Typography
+                            variant="body2"
+                            component="span"
+                            sx={{
+                              fontWeight: 700,
+                              color: "text.secondary",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {timeLabel}
+                          </Typography>
+                          <Box
+                            sx={{
+                              flex: 1,
+                              minWidth: 0,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 1.5,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <Box sx={{ minWidth: 0, flex: 1 }}>
+                              <Typography
+                                variant="body1"
+                                sx={{ fontWeight: 600, color: "text.primary" }}
+                              >
+                                {session.title}
+                              </Typography>
+                              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                {sessionDateTimeStr} · {resolveLocale(session.courseTitle, locale)}
+                              </Typography>
+                            </Box>
+                            <ModernButton
+                              component="a"
+                              href={session.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              buttonVariant="secondary"
+                              size="small"
+                              sx={{ flexShrink: 0 }}
+                            >
+                              {t("teach.today.sections.joinSession")}
+                              <Box component="span" sx={visuallyHidden}>
+                                {" " + t("teach.today.sections.openInNewTab")}
+                              </Box>
+                            </ModernButton>
+                          </Box>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                )}
+              </Box>
+            </Box>
+
+            <Box component="section" sx={CARD_SX}>
+              <Box sx={CARD_HEADER_SX}>
+                <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
+                  {t("teach.today.sections.reviewAgain")}
+                </Typography>
+              </Box>
+              <Stack>
+                {reviewItems.map((item, idx) => (
                   <Box
+                    key={item.key}
+                    component={Link}
+                    href={item.href}
                     sx={{
-                      flex: 1,
-                      minWidth: 0,
+                      px: 2.5,
+                      py: 1.5,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
                       gap: 2,
-                      flexWrap: "wrap",
+                      textDecoration: "none",
+                      color: "inherit",
+                      borderBottom: idx < reviewItems.length - 1 ? "1px solid" : "none",
+                      borderColor: "divider",
+                      "&:hover": { bgcolor: "action.hover" },
                     }}
                   >
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography variant="body1" sx={{ fontWeight: 600, color: "text.primary" }}>
-                        {session.title}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        {sessionDateTimeStr} · {resolveLocale(session.courseTitle, locale)}
-                      </Typography>
-                    </Box>
-                    <ModernButton
-                      component="a"
-                      href={session.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      buttonVariant="secondary"
-                      size="small"
-                      sx={{ flexShrink: 0 }}
+                    <Typography variant="body2" sx={{ color: "text.primary" }}>
+                      {item.label}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 700,
+                        color: item.count === 0 ? "text.disabled" : "text.primary",
+                      }}
                     >
-                      {t("teach.today.sections.joinSession")}
-                      <Box component="span" sx={visuallyHidden}>
-                        {" " + t("teach.today.sections.openInNewTab")}
-                      </Box>
-                    </ModernButton>
+                      {item.count}
+                    </Typography>
                   </Box>
-                </Box>
-              );
-            })}
+                ))}
+              </Stack>
+            </Box>
           </Stack>
-        )}
-      </Box>
-
-      <Divider />
-
-      {/* ── Khối 3: Quá hạn và liêm chính ── */}
-      <Box component="section">
-        <Typography
-          variant="subtitle1"
-          component="h2"
-          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
-        >
-          {t("teach.today.sections.overdueAndIntegrity")}
-        </Typography>
-        <Stack spacing={1}>
-          <Box
-            component={Link}
-            href="/teach/classroom?inbox=overdue"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: { xs: 2, sm: 3 },
-              py: 1,
-              textDecoration: "none",
-              color: "inherit",
-              "&:hover": { "& .item-title": { textDecoration: "underline" } },
-            }}
-          >
-            <Box sx={{ width: { xs: 44, sm: 60 }, flexShrink: 0, textAlign: "right" }}>
-              <Typography
-                variant="h6"
-                component="span"
-                sx={{
-                  fontWeight: 700,
-                  color: data.overdue > 0 ? "error.main" : "text.secondary",
-                  lineHeight: 1.2,
-                  display: "block",
-                }}
-              >
-                {data.overdue}
-              </Typography>
-            </Box>
-            <Typography className="item-title" variant="body1" sx={{ color: "text.primary" }}>
-              {t("teach.today.sections.overdue")}
-            </Typography>
-          </Box>
-
-          <Box
-            component={Link}
-            href="/teach/classroom?inbox=integrity"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: { xs: 2, sm: 3 },
-              py: 1,
-              textDecoration: "none",
-              color: "inherit",
-              "&:hover": { "& .item-title": { textDecoration: "underline" } },
-            }}
-          >
-            <Box sx={{ width: { xs: 44, sm: 60 }, flexShrink: 0, textAlign: "right" }}>
-              <Typography
-                variant="h6"
-                component="span"
-                sx={{
-                  fontWeight: 700,
-                  color: data.integrity > 0 ? "warning.main" : "text.secondary",
-                  lineHeight: 1.2,
-                  display: "block",
-                }}
-              >
-                {data.integrity}
-              </Typography>
-            </Box>
-            <Typography className="item-title" variant="body1" sx={{ color: "text.primary" }}>
-              {t("teach.today.sections.integrity")}
-            </Typography>
-          </Box>
-        </Stack>
-      </Box>
-
-      <Divider />
-
-      {/* ── Khối 4: Đã trả, chờ học sinh sửa ── */}
-      <Box component="section">
-        <Typography
-          variant="subtitle1"
-          component="h2"
-          sx={{ fontWeight: 700, color: "text.primary", mb: 1.5 }}
-        >
-          {t("teach.today.sections.returned")}
-        </Typography>
-        <Box
-          component={Link}
-          href="/teach/classroom?inbox=returned"
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: { xs: 2, sm: 3 },
-            py: 1,
-            textDecoration: "none",
-            color: "inherit",
-            "&:hover": { "& .item-title": { textDecoration: "underline" } },
-          }}
-        >
-          <Box sx={{ width: { xs: 44, sm: 60 }, flexShrink: 0, textAlign: "right" }}>
-            <Typography
-              variant="h6"
-              component="span"
-              sx={{ fontWeight: 700, color: "text.primary", lineHeight: 1.2, display: "block" }}
-            >
-              {data.returned}
-            </Typography>
-          </Box>
-          <Typography className="item-title" variant="body1" sx={{ color: "text.primary" }}>
-            {t("teach.today.sections.returnedDesc")}
-          </Typography>
         </Box>
-      </Box>
-    </Stack>
+      </Stack>
+    </AppPage>
   );
 }

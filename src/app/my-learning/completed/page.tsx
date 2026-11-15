@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
+import AppPage from "@/components/AppPage";
 import ModernPanel from "@/components/ModernPanel";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { computeCourseProgress } from "@/utils/course-progress";
@@ -26,11 +25,7 @@ export default async function MyLearningCompletedPage() {
   });
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        title={t("myLearning.tabs.completed")}
-        subtitle={t("myLearning.completedSubtitle")}
-      />
+    <AppPage title={t("myLearning.tabs.completed")} description={t("myLearning.completedSubtitle")}>
       <ModernPanel title={t("myLearning.coursesListTitle")} count={completed.length || undefined}>
         <CourseList
           enrollments={completed}
@@ -39,6 +34,6 @@ export default async function MyLearningCompletedPage() {
           ctaLabel={t("myLearning.review")}
         />
       </ModernPanel>
-    </PageContainer>
+    </AppPage>
   );
 }

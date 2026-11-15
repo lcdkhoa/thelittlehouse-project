@@ -22,7 +22,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
@@ -102,29 +102,27 @@ export default function DiscountsManager({
 
   const label = t("admin.discounts.newDiscount");
   return (
-    <Box>
-      <AdminPageHeader
-        title={t("admin.discounts.title")}
-        count={discounts.length}
-        description={t("admin.discounts.subtitle")}
-        actions={
-          <ModernButton
-            buttonVariant="primary"
-            startIcon={<PlusIcon size={16} />}
-            onClick={() => setDialog({ open: true, initial: null })}
-            aria-label={label}
+    <AppPage
+      title={t("admin.discounts.title")}
+      count={discounts.length}
+      description={t("admin.discounts.subtitle")}
+      actions={
+        <ModernButton
+          buttonVariant="primary"
+          startIcon={<PlusIcon size={16} />}
+          onClick={() => setDialog({ open: true, initial: null })}
+          aria-label={label}
+        >
+          <Box
+            component="span"
+            className="lh-admin-btn-label"
+            sx={{ display: { xs: "none", sm: "inline" } }}
           >
-            <Box
-              component="span"
-              className="lh-admin-btn-label"
-              sx={{ display: { xs: "none", sm: "inline" } }}
-            >
-              {label}
-            </Box>
-          </ModernButton>
-        }
-      />
-
+            {label}
+          </Box>
+        </ModernButton>
+      }
+    >
       {formError && (
         <ModernAlert severity="error" sx={{ mb: 3 }} onClose={reset} {...formErrorProps}>
           {formError}
@@ -413,6 +411,6 @@ export default function DiscountsManager({
         onConfirm={doDelete}
         onCancel={() => setConfirm(null)}
       />
-    </Box>
+    </AppPage>
   );
 }

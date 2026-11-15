@@ -6,6 +6,11 @@ import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import GradingDesk, { type GradingDeskProps } from "./GradingDesk";
 import type { SubmissionDetail, SubmissionRow } from "./types";
 
+const mockPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
 vi.mock("@/components/BlockEditor/render/renderDoc", () => ({
   isEmptyDoc: (doc: unknown) => !doc,
   renderDoc: () => <div>rendered content</div>,
@@ -1559,5 +1564,115 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     expect(showAll.tagName).toBe("A");
     expect(href).toContain("submission=sub-1-early");
     expect(href).toContain("student=u-1");
+  });
+
+  it("bọc trong AppPage workbench và không còn maxWidth 1400", async () => {
+    const { container } = renderDesk();
+    await screen.findByPlaceholderText("Write feedback for the student…");
+
+    const mains = container.querySelectorAll('main[data-app-page="workbench"]');
+    expect(mains).toHaveLength(1);
+    const scrollBox = mains[0].firstElementChild as HTMLElement | null;
+    expect(scrollBox).not.toBeNull();
+    expect(getComputedStyle(scrollBox!).maxWidth).not.toBe("1400px");
+  });
+
+  it("m4: registers useShellLeaveGuard when draft is dirty and allows navigation when clean", async () => {
+    const { ShellLeaveGuardProvider, GuardedLink } =
+      await import("@/components/AppShell/leave-guard");
+    const { SnackbarProvider } = await import("@/contexts/SnackbarContext");
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/courses">Back to courses</GuardedLink>
+          <GradingDesk
+            lessonId="l1"
+            lessonTitle="Assignment 1"
+            courseTitle="Course 1"
+            courseSlug="course-1"
+            backHref="/teach/courses/course-1"
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+    );
+
+    const feedbackBox = await screen.findByPlaceholderText("Write feedback for the student…");
+    const link = screen.getByRole("link", { name: "Back to courses" });
+
+    // Clean: clicking GuardedLink does not open confirm dialog
+    await u.click(link);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Dirty: edit feedback, clicking GuardedLink opens confirm dialog
+    mockPush.mockClear();
+    await u.type(feedbackBox, "Draft feedback");
+    await u.click(link);
+    const dialog = await screen.findByRole("dialog");
+
+    // Click "Stay" -> closes dialog, does not navigate
+    await u.click(within(dialog).getByRole("button", { name: "Stay" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // Click GuardedLink again -> click "Leave" -> navigates to href
+    await u.click(link);
+    const dialog2 = await screen.findByRole("dialog");
+    await u.click(within(dialog2).getByRole("button", { name: "Leave" }));
+    expect(mockPush).toHaveBeenCalledWith("/teach/courses");
+  });
+
+  it("clears mutually exclusive pendingHref and pendingTargetKey on Esc and new leave request", async () => {
+    const { ShellLeaveGuardProvider, GuardedLink } =
+      await import("@/components/AppShell/leave-guard");
+    const { SnackbarProvider } = await import("@/contexts/SnackbarContext");
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <ShellLeaveGuardProvider>
+          <GuardedLink href="/teach/courses">Back to courses</GuardedLink>
+          <GradingDesk
+            lessonId="l1"
+            lessonTitle="Assignment 1"
+            courseTitle="Course 1"
+            courseSlug="course-1"
+            backHref="/teach/courses/course-1"
+          />
+        </ShellLeaveGuardProvider>
+      </SnackbarProvider>,
+    );
+
+    const feedbackBox = await screen.findByPlaceholderText("Write feedback for the student…");
+    const link = screen.getByRole("link", { name: "Back to courses" });
+    const bobButton = await screen.findByText(/^Bob /);
+
+    // Direction 1: GuardedLink -> Esc -> switch student -> Leave => switches student, no push
+    await u.type(feedbackBox, "Draft feedback");
+    mockPush.mockClear();
+    await u.click(link);
+    await screen.findByRole("dialog");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await u.click(bobButton);
+    const dialogStudent = await screen.findByRole("dialog");
+    await u.click(within(dialogStudent).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // Direction 2: switch student -> Esc -> GuardedLink -> Leave => pushes href, does not switch
+    const feedbackBox2 = await screen.findByPlaceholderText("Write feedback for the student…");
+    await u.type(feedbackBox2, "Another draft");
+    const aliceButton = await screen.findByText("Alice Early");
+    mockPush.mockClear();
+    await u.click(aliceButton);
+    await screen.findByRole("dialog");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await u.click(link);
+    const dialogLink = await screen.findByRole("dialog");
+    await u.click(within(dialogLink).getByRole("button", { name: "Leave" }));
+    expect(mockPush).toHaveBeenCalledWith("/teach/courses");
   });
 });

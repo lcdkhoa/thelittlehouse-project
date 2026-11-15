@@ -37,8 +37,7 @@ import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTabs from "@/components/ModernTabs";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernTextField from "@/components/ModernTextField";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AppPage from "@/components/AppPage";
 import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
 import { hoverScrollbarSx } from "@/lib/course-settings";
 import { FEATURES } from "@/configs/features";
@@ -810,37 +809,34 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   ];
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        eyebrow={t("teach.media.eyebrow")}
-        title={t("teach.media.title")}
-        subtitle={t("teach.media.subtitle")}
-        action={
-          <Box sx={{ minWidth: 220 }}>
-            <Typography variant="caption" color="text.secondary">
-              {/* Rác vẫn tính vào quota, nên khi thùng rác có tệp thì câu này
+    <AppPage
+      title={t("teach.media.title")}
+      description={t("teach.media.subtitle")}
+      actions={
+        <Box sx={{ minWidth: 220 }}>
+          <Typography variant="caption" color="text.secondary">
+            {/* Rác vẫn tính vào quota, nên khi thùng rác có tệp thì câu này
                   phải nói ra — đó thường là lý do "sao tôi hết chỗ?". */}
-              {trashedBytes > 0
-                ? t("teach.media.storageWithTrash", {
-                    used: formatBytes(usedBytes),
-                    cap: formatBytes(capBytes),
-                    trashed: formatBytes(trashedBytes),
-                  })
-                : t("teach.media.storageUsed", {
-                    used: formatBytes(usedBytes),
-                    cap: formatBytes(capBytes),
-                  })}
-            </Typography>
-            <LinearProgress
-              variant="determinate"
-              value={usedPct}
-              color={usedPct >= 90 ? "warning" : "primary"}
-              sx={{ mt: 0.5, borderRadius: 1, height: 6 }}
-            />
-          </Box>
-        }
-      />
-
+            {trashedBytes > 0
+              ? t("teach.media.storageWithTrash", {
+                  used: formatBytes(usedBytes),
+                  cap: formatBytes(capBytes),
+                  trashed: formatBytes(trashedBytes),
+                })
+              : t("teach.media.storageUsed", {
+                  used: formatBytes(usedBytes),
+                  cap: formatBytes(capBytes),
+                })}
+          </Typography>
+          <LinearProgress
+            variant="determinate"
+            value={usedPct}
+            color={usedPct >= 90 ? "warning" : "primary"}
+            sx={{ mt: 0.5, borderRadius: 1, height: 6 }}
+          />
+        </Box>
+      }
+    >
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
@@ -1455,7 +1451,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             : t("teach.media.bulkTrashConfirmBody", { count: selectedIds.size })}
         </Typography>
       </ModernDialog>
-    </PageContainer>
+    </AppPage>
   );
 }
 

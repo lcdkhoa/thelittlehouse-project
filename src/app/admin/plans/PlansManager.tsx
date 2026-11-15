@@ -33,7 +33,7 @@ import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import RowActionsMenu from "@/app/admin/components/RowActionsMenu";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
@@ -287,243 +287,52 @@ export default function PlansManager({
 
   const label = t("admin.plans.newPlan");
   return (
-    <Stack spacing={3}>
-      <AdminPageHeader
-        title={t("admin.plans.title")}
-        count={plans.length}
-        description={t("admin.plans.subtitle")}
-        actions={
-          <ModernButton
-            buttonVariant="primary"
-            startIcon={<PlusIcon size={16} />}
-            onClick={() => setPlanDialog({ open: true, initial: null })}
-            aria-label={label}
+    <AppPage
+      title={t("admin.plans.title")}
+      count={plans.length}
+      description={t("admin.plans.subtitle")}
+      actions={
+        <ModernButton
+          buttonVariant="primary"
+          startIcon={<PlusIcon size={16} />}
+          onClick={() => setPlanDialog({ open: true, initial: null })}
+          aria-label={label}
+        >
+          <Box
+            component="span"
+            className="lh-admin-btn-label"
+            sx={{ display: { xs: "none", sm: "inline" } }}
           >
-            <Box
-              component="span"
-              className="lh-admin-btn-label"
-              sx={{ display: { xs: "none", sm: "inline" } }}
-            >
-              {label}
-            </Box>
-          </ModernButton>
-        }
-      />
+            {label}
+          </Box>
+        </ModernButton>
+      }
+    >
+      <Stack spacing={3}>
+        {formError && (
+          <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
+            {formError}
+          </ModernAlert>
+        )}
 
-      {formError && (
-        <ModernAlert severity="error" onClose={reset} {...formErrorProps}>
-          {formError}
-        </ModernAlert>
-      )}
-
-      {/* Plans management */}
-      {plans.length === 0 ? (
-        <AdminEmptyState message={t("admin.plans.emptyPlans")} />
-      ) : (
-        <Box
-          sx={{
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: "var(--lh-radius-md)",
-            overflow: "hidden",
-            bgcolor: "background.paper",
-          }}
-        >
-          <TableContainer>
-            <Table size="small" sx={adminTableSx}>
-              <TableHead>
-                <TableRow>
-                  <TableCell
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: "var(--lh-text-2xs)",
-                      color: "text.secondary",
-                      bgcolor: "action.hover",
-                      py: 1.25,
-                    }}
-                  >
-                    {t("admin.plans.colName")}
-                  </TableCell>
-                  <TableCell
-                    align="center"
-                    sx={{
-                      display: { xs: "none", sm: "table-cell" },
-                      fontWeight: 700,
-                      fontSize: "var(--lh-text-2xs)",
-                      color: "text.secondary",
-                      bgcolor: "action.hover",
-                      py: 1.25,
-                    }}
-                  >
-                    {t("admin.plans.colRank")}
-                  </TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{
-                      display: { xs: "none", sm: "table-cell" },
-                      fontWeight: 700,
-                      fontSize: "var(--lh-text-2xs)",
-                      color: "text.secondary",
-                      bgcolor: "action.hover",
-                      py: 1.25,
-                    }}
-                  >
-                    {t("admin.plans.colPrice")}
-                  </TableCell>
-                  <TableCell
-                    align="center"
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: "var(--lh-text-2xs)",
-                      color: "text.secondary",
-                      bgcolor: "action.hover",
-                      whiteSpace: "nowrap",
-                      py: 1.25,
-                    }}
-                  >
-                    {t("admin.plans.colStatus")}
-                  </TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: "var(--lh-text-2xs)",
-                      color: "text.secondary",
-                      bgcolor: "action.hover",
-                      py: 1.25,
-                      width: "1%",
-                    }}
-                  />
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {plans.map((p) => {
-                  const rows = activePrices(p);
-                  return (
-                    <TableRow
-                      key={p.id}
-                      hover
-                      sx={{
-                        "&:hover": { bgcolor: "action.hover" },
-                      }}
-                    >
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {p.name}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{ color: "text.secondary", display: "block" }}
-                        >
-                          {p.key}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center" sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                        {p.rank}
-                      </TableCell>
-                      <TableCell align="right" sx={{ display: { xs: "none", sm: "table-cell" } }}>
-                        {rows.length === 0 ? (
-                          t("admin.plans.freePrice")
-                        ) : (
-                          <Stack spacing={0.25}>
-                            {rows.map((r) => (
-                              <Typography key={r.interval} variant="body2">
-                                {formatVnd(r.amount, locale)}{" "}
-                                <Typography
-                                  component="span"
-                                  variant="caption"
-                                  sx={{ color: "text.secondary" }}
-                                >
-                                  {t(`pricing.per.${r.interval}`)}
-                                </Typography>
-                              </Typography>
-                            ))}
-                          </Stack>
-                        )}
-                      </TableCell>
-                      <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
-                        {p.isActive ? (
-                          <ModernChip tone="success" label={t("admin.plans.pActive")} />
-                        ) : (
-                          <ModernChip tone="warning" label={t("admin.plans.inactive")} />
-                        )}
-                      </TableCell>
-                      <TableCell
-                        align="right"
-                        onClick={(e) => e.stopPropagation()}
-                        sx={{ whiteSpace: "nowrap", width: "1%" }}
-                      >
-                        <RowActionsMenu
-                          actions={[
-                            {
-                              key: "edit",
-                              label: t("admin.plans.edit"),
-                              icon: <PencilIcon size={16} />,
-                              onSelect: () => setPlanDialog({ open: true, initial: p }),
-                            },
-                            {
-                              key: "delete",
-                              label: t("admin.plans.delete"),
-                              icon: <TrashIcon size={16} />,
-                              danger: true,
-                              onSelect: () =>
-                                setConfirm({
-                                  id: p.id,
-                                  message: t("admin.plans.confirmDeletePlan"),
-                                }),
-                            },
-                          ]}
-                          viewLabel={p.name}
-                          rowLabel={p.name}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Box>
-      )}
-
-      {/* Feature-plan value matrix */}
-      <Box>
-        <Box sx={{ mb: 1.5, display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 1 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-            {t("admin.plans.matrix")}
-          </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("admin.plans.matrixHint")}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: "var(--lh-radius-md)",
-            overflow: "hidden",
-            bgcolor: "background.paper",
-          }}
-        >
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: "var(--lh-text-2xs)",
-                      color: "text.secondary",
-                      bgcolor: "action.hover",
-                      py: 1.25,
-                    }}
-                  >
-                    {t("admin.plans.feature")}
-                  </TableCell>
-                  {plans.map((p) => (
+        {/* Plans management */}
+        {plans.length === 0 ? (
+          <AdminEmptyState message={t("admin.plans.emptyPlans")} />
+        ) : (
+          <Box
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "var(--lh-radius-md)",
+              overflow: "hidden",
+              bgcolor: "background.paper",
+            }}
+          >
+            <TableContainer>
+              <Table size="small" sx={adminTableSx}>
+                <TableHead>
+                  <TableRow>
                     <TableCell
-                      key={p.id}
-                      align="center"
                       sx={{
                         fontWeight: 700,
                         fontSize: "var(--lh-text-2xs)",
@@ -532,103 +341,297 @@ export default function PlansManager({
                         py: 1.25,
                       }}
                     >
-                      {p.name}
+                      {t("admin.plans.colName")}
                     </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {matrixGroups.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={plans.length + 1}>
-                      <Typography
-                        variant="body2"
-                        sx={{ color: "text.secondary", py: 2, textAlign: "center" }}
-                      >
-                        {t("admin.plans.matrixHint")}
-                      </Typography>
+                    <TableCell
+                      align="center"
+                      sx={{
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.plans.colRank")}
                     </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        display: { xs: "none", sm: "table-cell" },
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.plans.colPrice")}
+                    </TableCell>
+                    <TableCell
+                      align="center"
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        whiteSpace: "nowrap",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.plans.colStatus")}
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                        width: "1%",
+                      }}
+                    />
                   </TableRow>
-                ) : (
-                  matrixGroups.map((group) => (
-                    <Fragment key={`group-${group.category}`}>
-                      <TableRow>
+                </TableHead>
+                <TableBody>
+                  {plans.map((p) => {
+                    const rows = activePrices(p);
+                    return (
+                      <TableRow
+                        key={p.id}
+                        hover
+                        sx={{
+                          "&:hover": { bgcolor: "action.hover" },
+                        }}
+                      >
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {p.name}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            sx={{ color: "text.secondary", display: "block" }}
+                          >
+                            {p.key}
+                          </Typography>
+                        </TableCell>
                         <TableCell
-                          colSpan={plans.length + 1}
-                          sx={{
-                            bgcolor: "action.hover",
-                            fontWeight: 700,
-                            textTransform: "uppercase",
-                            letterSpacing: 0.5,
-                            fontSize: "var(--lh-text-2xs)",
-                            color: "text.secondary",
-                            py: 0.75,
-                            borderBottom: "1px solid",
-                            borderColor: "divider",
-                          }}
+                          align="center"
+                          sx={{ display: { xs: "none", sm: "table-cell" } }}
                         >
-                          {t(`features.category.${group.category}`)}
+                          {p.rank}
+                        </TableCell>
+                        <TableCell align="right" sx={{ display: { xs: "none", sm: "table-cell" } }}>
+                          {rows.length === 0 ? (
+                            t("admin.plans.freePrice")
+                          ) : (
+                            <Stack spacing={0.25}>
+                              {rows.map((r) => (
+                                <Typography key={r.interval} variant="body2">
+                                  {formatVnd(r.amount, locale)}{" "}
+                                  <Typography
+                                    component="span"
+                                    variant="caption"
+                                    sx={{ color: "text.secondary" }}
+                                  >
+                                    {t(`pricing.per.${r.interval}`)}
+                                  </Typography>
+                                </Typography>
+                              ))}
+                            </Stack>
+                          )}
+                        </TableCell>
+                        <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
+                          {p.isActive ? (
+                            <ModernChip tone="success" label={t("admin.plans.pActive")} />
+                          ) : (
+                            <ModernChip tone="warning" label={t("admin.plans.inactive")} />
+                          )}
+                        </TableCell>
+                        <TableCell
+                          align="right"
+                          onClick={(e) => e.stopPropagation()}
+                          sx={{ whiteSpace: "nowrap", width: "1%" }}
+                        >
+                          <RowActionsMenu
+                            actions={[
+                              {
+                                key: "edit",
+                                label: t("admin.plans.edit"),
+                                icon: <PencilIcon size={16} />,
+                                onSelect: () => setPlanDialog({ open: true, initial: p }),
+                              },
+                              {
+                                key: "delete",
+                                label: t("admin.plans.delete"),
+                                icon: <TrashIcon size={16} />,
+                                danger: true,
+                                onSelect: () =>
+                                  setConfirm({
+                                    id: p.id,
+                                    message: t("admin.plans.confirmDeletePlan"),
+                                  }),
+                              },
+                            ]}
+                            viewLabel={p.name}
+                            rowLabel={p.name}
+                          />
                         </TableCell>
                       </TableRow>
-                      {group.rows.map((r) => (
-                        <TableRow
-                          key={r.feature.id}
-                          hover
-                          sx={{
-                            "&:hover": { bgcolor: "action.hover" },
-                          }}
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Box>
+        )}
+
+        {/* Feature-plan value matrix */}
+        <Box>
+          <Box sx={{ mb: 1.5, display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 1 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              {t("admin.plans.matrix")}
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("admin.plans.matrixHint")}
+            </Typography>
+          </Box>
+          <Box
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "var(--lh-radius-md)",
+              overflow: "hidden",
+              bgcolor: "background.paper",
+            }}
+          >
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: "var(--lh-text-2xs)",
+                        color: "text.secondary",
+                        bgcolor: "action.hover",
+                        py: 1.25,
+                      }}
+                    >
+                      {t("admin.plans.feature")}
+                    </TableCell>
+                    {plans.map((p) => (
+                      <TableCell
+                        key={p.id}
+                        align="center"
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: "var(--lh-text-2xs)",
+                          color: "text.secondary",
+                          bgcolor: "action.hover",
+                          py: 1.25,
+                        }}
+                      >
+                        {p.name}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {matrixGroups.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={plans.length + 1}>
+                        <Typography
+                          variant="body2"
+                          sx={{ color: "text.secondary", py: 2, textAlign: "center" }}
                         >
+                          {t("admin.plans.matrixHint")}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    matrixGroups.map((group) => (
+                      <Fragment key={`group-${group.category}`}>
+                        <TableRow>
                           <TableCell
+                            colSpan={plans.length + 1}
                             sx={{
+                              bgcolor: "action.hover",
+                              fontWeight: 700,
+                              textTransform: "uppercase",
+                              letterSpacing: 0.5,
+                              fontSize: "var(--lh-text-2xs)",
+                              color: "text.secondary",
+                              py: 0.75,
                               borderBottom: "1px solid",
                               borderColor: "divider",
                             }}
                           >
-                            <Typography variant="body2">{featureName(r.def.key)}</Typography>
-                            <Typography
-                              variant="caption"
-                              sx={{ color: "text.secondary", display: "block" }}
-                            >
-                              {r.def.key}
-                            </Typography>
+                            {t(`features.category.${group.category}`)}
                           </TableCell>
-                          {plans.map((p) => (
+                        </TableRow>
+                        {group.rows.map((r) => (
+                          <TableRow
+                            key={r.feature.id}
+                            hover
+                            sx={{
+                              "&:hover": { bgcolor: "action.hover" },
+                            }}
+                          >
                             <TableCell
-                              key={p.id}
-                              align="center"
                               sx={{
                                 borderBottom: "1px solid",
                                 borderColor: "divider",
                               }}
                             >
-                              {renderCell(p.id, r.feature, p.name, featureName(r.def.key))}
+                              <Typography variant="body2">{featureName(r.def.key)}</Typography>
+                              <Typography
+                                variant="caption"
+                                sx={{ color: "text.secondary", display: "block" }}
+                              >
+                                {r.def.key}
+                              </Typography>
                             </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </Fragment>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                            {plans.map((p) => (
+                              <TableCell
+                                key={p.id}
+                                align="center"
+                                sx={{
+                                  borderBottom: "1px solid",
+                                  borderColor: "divider",
+                                }}
+                              >
+                                {renderCell(p.id, r.feature, p.name, featureName(r.def.key))}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        ))}
+                      </Fragment>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Box>
         </Box>
-      </Box>
 
-      <PlanFormDialog
-        open={planDialog.open}
-        initial={planDialog.initial}
-        onClose={() => setPlanDialog({ open: false, initial: null })}
-        onSaved={() => router.refresh()}
-      />
-      <ConfirmDialog
-        open={confirm !== null}
-        title={t("admin.plans.delete")}
-        message={confirm?.message ?? ""}
-        busy={deleting}
-        onConfirm={doDelete}
-        onCancel={() => setConfirm(null)}
-      />
-    </Stack>
+        <PlanFormDialog
+          open={planDialog.open}
+          initial={planDialog.initial}
+          onClose={() => setPlanDialog({ open: false, initial: null })}
+          onSaved={() => router.refresh()}
+        />
+        <ConfirmDialog
+          open={confirm !== null}
+          title={t("admin.plans.delete")}
+          message={confirm?.message ?? ""}
+          busy={deleting}
+          onConfirm={doDelete}
+          onCancel={() => setConfirm(null)}
+        />
+      </Stack>
+    </AppPage>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { ReactNode } from "react";
 import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { openCourseFiles, openSettingsMenu } from "./courseEditorTestUtils";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
@@ -80,21 +80,20 @@ function renderEditor(course: SafeCourseDetail) {
 describe("CourseEditor — tệp của khoá học", () => {
   it("hiện nút mở drawer tệp (owner-view mặc định của fixture)", () => {
     renderEditor(courseFixture());
-    // Nhãn nút = `teach.courseMenu.filesCount`. D-330 đổi "Course files" → "Files",
-    // rồi commit `7c647143` (chore: localization) đổi ngược lại "Files" → "Course files".
-    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
+    openSettingsMenu();
+    expect(screen.getByText(/Course files/)).toBeInTheDocument();
   });
 
   it("mở drawer thì CourseFileHub chạy đúng courseId (D-331: thay AttachmentManager)", async () => {
-    const user = userEvent.setup();
     renderEditor(courseFixture());
-    await user.click(screen.getByRole("button", { name: /Course files/ }));
+    openCourseFiles();
     const el = await waitFor(() => screen.getByTestId("course-file-hub"));
     expect(el).toHaveAttribute("data-course", "c1");
   });
 
   it("co-teacher (không phải owner) VẪN thấy nút — quyết định owner 2026-08-05: co-teacher đã ghi được tệp cấp khoá qua API nên không ẩn UI", () => {
     renderEditor(courseFixture({ ownerId: "someone-else" }));
-    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
+    openSettingsMenu();
+    expect(screen.getByText(/Course files/)).toBeInTheDocument();
   });
 });

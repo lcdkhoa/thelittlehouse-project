@@ -1,16 +1,17 @@
 "use client";
 
-import { Box, Popover, Stack, Typography } from "@mui/material";
+import { Box, Divider, Popover, Stack, Typography } from "@mui/material";
 import { useId, useRef, useState, type ReactNode } from "react";
 import ModernButton from "@/components/ModernButton";
 import {
   ChatIcon,
   ChevronIcon,
+  GearIcon,
   LockIcon,
   MedalIcon,
   EyeIcon,
+  PaperclipIcon,
   RestoreIcon,
-  SparkleIcon,
 } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -43,6 +44,9 @@ export interface CourseOpsSummary {
 export default function CourseActionMenu({
   isOwner,
   summary,
+  pendingChanges = 0,
+  onOpenInfo,
+  onOpenFiles,
   onOpenClassroom,
   onOpenCert,
   onOpenProctor,
@@ -50,6 +54,9 @@ export default function CourseActionMenu({
 }: {
   isOwner: boolean;
   summary: CourseOpsSummary | null;
+  pendingChanges?: number;
+  onOpenInfo: () => void;
+  onOpenFiles: () => void;
   onOpenClassroom: () => void;
   onOpenCert: () => void;
   onOpenProctor: () => void;
@@ -77,14 +84,33 @@ export default function CourseActionMenu({
         <ModernButton
           buttonVariant="ghost"
           size="small"
-          startIcon={<SparkleIcon size={18} />}
+          startIcon={<GearIcon size={18} />}
           endIcon={<ChevronIcon size={16} />}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => setOpen(true)}
         >
-          {t("teach.courseMenu.trigger")}
+          {t("teach.courseMenu.settings")}
+          {pendingChanges > 0 ? (
+            <Box
+              component="span"
+              sx={{
+                ml: 0.75,
+                px: 0.5,
+                minWidth: 16,
+                display: "inline-block",
+                textAlign: "center",
+                borderRadius: "var(--lh-radius-pill)",
+                bgcolor: "warning.main",
+                color: "warning.contrastText",
+                fontSize: "var(--lh-text-xs)",
+                lineHeight: "16px",
+              }}
+            >
+              {pendingChanges}
+            </Box>
+          ) : null}
         </ModernButton>
       </Box>
 
@@ -134,6 +160,35 @@ export default function CourseActionMenu({
           }}
         >
           <Tile
+            icon={<GearIcon size={18} />}
+            name={t("teach.course.settings")}
+            state={
+              pendingChanges > 0
+                ? t("teach.courseMenu.pendingChanges", { count: pendingChanges })
+                : null
+            }
+            onClick={pick(onOpenInfo)}
+          />
+          <Tile
+            icon={<PaperclipIcon size={18} />}
+            name={t("teach.courseMenu.filesCount")}
+            state={
+              summary ? t("teach.courseMenu.filesState", { count: summary.attachments }) : null
+            }
+            onClick={pick(onOpenFiles)}
+          />
+        </Box>
+
+        <Divider sx={{ my: 0.75 }} />
+
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+            gap: 0.5,
+          }}
+        >
+          <Tile
             icon={<ChatIcon size={18} />}
             name={t("teach.classroom.title")}
             state={
@@ -146,7 +201,7 @@ export default function CourseActionMenu({
             }
             onClick={pick(onOpenClassroom)}
           />
-          {isOwner ? (
+          {isOwner && (
             <>
               <Tile
                 icon={<MedalIcon size={18} />}
@@ -172,6 +227,20 @@ export default function CourseActionMenu({
                 }
                 onClick={pick(onOpenProctor)}
               />
+            </>
+          )}
+        </Box>
+
+        {isOwner ? (
+          <>
+            <Divider sx={{ my: 0.75 }} />
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+                gap: 0.5,
+              }}
+            >
               <Tile
                 icon={<RestoreIcon size={18} />}
                 name={t("teach.backup.sectionTitle")}
@@ -180,28 +249,27 @@ export default function CourseActionMenu({
                 state={t("teach.courseMenu.backupHint")}
                 onClick={pick(onOpenBackup)}
               />
-            </>
-          ) : (
-            <Stack
-              direction="row"
-              sx={{
-                gridColumn: "1 / -1",
-                alignItems: "center",
-                gap: 1,
-                m: 0.5,
-                px: 1.25,
-                py: 1,
-                borderRadius: "var(--lh-radius-sm)",
-                bgcolor: "action.hover",
-              }}
-            >
-              <LockIcon size={16} />
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("teach.courseMenu.ownerOnly")}
-              </Typography>
-            </Stack>
-          )}
-        </Box>
+            </Box>
+          </>
+        ) : (
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: "center",
+              gap: 1,
+              m: 0.5,
+              px: 1.25,
+              py: 1,
+              borderRadius: "var(--lh-radius-sm)",
+              bgcolor: "action.hover",
+            }}
+          >
+            <LockIcon size={16} />
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("teach.courseMenu.ownerOnly")}
+            </Typography>
+          </Stack>
+        )}
       </Popover>
     </>
   );

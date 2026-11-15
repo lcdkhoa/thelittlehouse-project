@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 import { getCourseDetailById } from "@/utils/get-course";
 import { getCourseReadiness } from "@/utils/get-course-readiness";
-import { buildCourseOutline } from "../../components/author/outline";
+import { buildCourseOutline, flattenOutline } from "../../components/author/outline";
 import LessonEditor from "../../components/LessonEditor";
 
 export const runtime = "nodejs";
@@ -95,6 +95,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
 
   const isOwner = Boolean(user.role === "admin" || !course.ownerId || course.ownerId === user.id);
   const outline = buildCourseOutline(course.modules, readiness);
+  const flatLessons = flattenOutline(outline);
 
   return (
     <OwnerEntitlementProvider snapshot={ownerSnapshot}>
@@ -105,6 +106,10 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
           activeClassCount,
           isOwner,
           outline,
+          readiness: {
+            ready: flatLessons.filter((l) => l.hasContent).length,
+            total: flatLessons.length,
+          },
         }}
         lesson={{
           id: lesson.id,
