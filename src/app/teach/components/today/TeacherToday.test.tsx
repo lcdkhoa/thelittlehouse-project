@@ -106,25 +106,91 @@ describe("TeacherToday Component", () => {
     expect(screen.queryByText("Bắt đầu trong 3 bước")).not.toBeInTheDocument();
   });
 
-  it("N > 0 bài chờ chấm: có tiêu đề N bài, đúng 1 nút chính Chấm N bài trỏ tới firstTarget", () => {
+  it("N > 0 bài chờ chấm: có AppPage list, h1 = Hôm nay, mô tả N bài, nút Chấm bài chờ lâu nhất trỏ tới firstTarget", () => {
     const data = makeData();
-    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+    const { container } = renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, {
+      locale: "vi",
+    });
 
-    expect(screen.getByText(/hôm nay có 3 bài chờ chấm/i)).toBeInTheDocument();
+    expect(container.querySelector('main[data-app-page="list"]')).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Hôm nay");
+    expect(screen.getByText(/có 3 bài chờ chấm/i)).toBeInTheDocument();
 
-    const gradeButton = screen.getByRole("link", { name: /chấm 3 bài/i });
+    const gradeButton = screen.getByRole("link", { name: /chấm bài chờ lâu nhất/i });
     expect(gradeButton).toBeInTheDocument();
     expect(gradeButton).toHaveAttribute("href", "/teach/grading/les-1");
   });
 
-  it("N = 0 bài chờ chấm: câu chưa có bài nào và KHÔNG có nút chính", () => {
+  it("N = 0 bài chờ chấm: câu chưa có bài nào, KHÔNG có nút chính, ô Chờ chấm có Không có", () => {
     const data = makeData({
       toGrade: { total: 0, lessons: [], firstTarget: null },
+      returned: 1,
+      overdue: 2,
+      integrity: 3,
     });
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
     expect(screen.getByText(/chưa có bài nào chờ chấm/i)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /chấm/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /chấm bài chờ lâu nhất/i })).not.toBeInTheDocument();
+    const tally = screen.getByTestId("today-tally");
+    const toGradeCell = within(tally).getByRole("link", { name: /chờ chấm/i });
+    expect(within(toGradeCell).getByText("Không có")).toBeInTheDocument();
+  });
+
+  it("dải 4 ô có href đúng tới /teach/classroom?inbox=...", () => {
+    const data = makeData();
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    const tally = screen.getByTestId("today-tally");
+    expect(within(tally).getByRole("link", { name: /chờ chấm/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=toGrade",
+    );
+    expect(within(tally).getByRole("link", { name: /đã trả/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=returned",
+    );
+    expect(within(tally).getByRole("link", { name: /quá hạn/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=overdue",
+    );
+    expect(within(tally).getByRole("link", { name: /cảnh báo liêm chính/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom?inbox=integrity",
+    );
+  });
+
+  it("dòng hàng chờ hiện thời gian chờ (Chờ 2 ngày) + tên khoá và nút Chấm href đúng", () => {
+    const data = makeData({
+      toGrade: {
+        total: 2,
+        lessons: [
+          {
+            lessonId: "les-old",
+            lessonTitle: "Bài tập luận cũ",
+            courseId: "course-1",
+            courseTitle: "Khoá Toán 10",
+            count: 2,
+            oldestSubmittedAt: new Date(FIXED_NOW.getTime() - 49 * 60 * 60 * 1000),
+          },
+        ],
+        firstTarget: "/teach/grading/les-old",
+      },
+    });
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    expect(screen.getByText(/chờ 2 ngày/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/khoá toán 10/i).length).toBeGreaterThanOrEqual(1);
+    const gradeOne = screen.getByRole("link", { name: /^chấm$/i });
+    expect(gradeOne).toHaveAttribute("href", "/teach/grading/les-old");
+  });
+
+  it("live rỗng: hiện nút Mở Lớp học tới /teach/classroom", () => {
+    const data = makeData({ live: [] });
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
+
+    const openClassBtn = screen.getByRole("link", { name: /mở lớp học/i });
+    expect(openClassBtn).toHaveAttribute("href", "/teach/classroom");
   });
 
   it("khối Chờ chấm: hiện ≤ 5 dòng và hiện link 'Xem tất cả' khi total > tổng các dòng", () => {
@@ -163,7 +229,7 @@ describe("TeacherToday Component", () => {
     expect(viewAll).toHaveAttribute("href", "/teach/classroom?inbox=toGrade");
   });
 
-  it("khối Chờ chấm: không hiện 'Xem tất cả' khi total bằng tổng các dòng", () => {
+  it("khối Chờ chấm: hiện 'Xem tất cả' tới /teach/classroom?inbox=toGrade khi có bài chờ chấm", () => {
     const data = makeData({
       toGrade: {
         total: 3, // total 3 === 2 + 1
@@ -190,7 +256,7 @@ describe("TeacherToday Component", () => {
     });
 
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
-    expect(screen.queryByRole("link", { name: /xem tất cả/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /xem tất cả/i })).toBeInTheDocument();
   });
 
   it("khối Buổi học trực tiếp: link mở tab mới với target='_blank' rel='noopener noreferrer'", () => {
@@ -208,37 +274,36 @@ describe("TeacherToday Component", () => {
     const data = makeData({ overdue: 0, integrity: 0 });
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
-    const overdueLink = screen.getByRole("link", { name: /quá hạn/i });
-    expect(overdueLink).toHaveAttribute("href", "/teach/classroom?inbox=overdue");
-    expect(within(overdueLink).getByText("0")).toBeInTheDocument();
+    const overdueLinks = screen.getAllByRole("link", { name: /quá hạn/i });
+    expect(overdueLinks[0]).toHaveAttribute("href", "/teach/classroom?inbox=overdue");
+    expect(within(overdueLinks[0]).getByText("0")).toBeInTheDocument();
 
-    const integrityLink = screen.getByRole("link", { name: /liêm chính/i });
-    expect(integrityLink).toHaveAttribute("href", "/teach/classroom?inbox=integrity");
-    expect(within(integrityLink).getByText("0")).toBeInTheDocument();
+    const integrityLinks = screen.getAllByRole("link", { name: /liêm chính/i });
+    expect(integrityLinks[0]).toHaveAttribute("href", "/teach/classroom?inbox=integrity");
+    expect(within(integrityLinks[0]).getByText("0")).toBeInTheDocument();
   });
 
   it("khối Đã trả: hiện số lượng bài đã trả và link inbox=returned", () => {
     const data = makeData({ returned: 5 });
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
-    const returnedLink = screen.getByRole("link", { name: /đã trả/i });
-    expect(returnedLink).toHaveAttribute("href", "/teach/classroom?inbox=returned");
-    expect(within(returnedLink).getByText("5")).toBeInTheDocument();
+    const returnedLinks = screen.getAllByRole("link", { name: /đã trả/i });
+    expect(returnedLinks[0]).toHaveAttribute("href", "/teach/classroom?inbox=returned");
+    expect(within(returnedLinks[0]).getByText("5")).toBeInTheDocument();
   });
-  it("cấu trúc heading: đúng 1 heading level 1 chứa câu tiêu đề và 4 heading level 2", () => {
+  it("cấu trúc heading: đúng 1 heading level 1 chứa Hôm nay và 3 heading level 2", () => {
     const data = makeData();
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "vi" });
 
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1).toHaveTextContent(/hôm nay có 3 bài chờ chấm/i);
+    expect(h1).toHaveTextContent("Hôm nay");
 
     const h2s = screen.getAllByRole("heading", { level: 2 });
-    expect(h2s).toHaveLength(4);
+    expect(h2s).toHaveLength(3);
     expect(h2s.map((h) => h.textContent)).toEqual([
-      "Chờ chấm",
+      "Hàng chờ chấm",
       "Buổi học trực tiếp",
-      "Quá hạn và liêm chính",
-      "Đã trả, chờ học sinh sửa",
+      "Cần xem lại",
     ]);
   });
   it("ô số ở lề trái không phải là heading level 6", () => {
@@ -307,12 +372,40 @@ describe("TeacherToday Component", () => {
     const data = makeData();
     renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "en" });
 
-    // Headline và action trung tính số nhiều
-    expect(screen.getByText(/Submissions waiting for review today: 3./i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Review submissions \(3\)/i })).toBeInTheDocument();
+    expect(screen.getByText(/Submissions waiting to be graded: 3\./i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Grade the oldest/i })).toBeInTheDocument();
     // Overdue label en
-    expect(screen.getByText("Overdue submissions")).toBeInTheDocument();
+    expect(screen.getAllByText("Overdue submissions").length).toBeGreaterThanOrEqual(1);
     // Button screen reader en
     expect(screen.getByText(/(opens in a new tab)/i)).toBeInTheDocument();
+  });
+
+  it("hiện đúng lessonTitle và courseTitle dạng LocalizedString { en, vi } theo locale", () => {
+    const data = makeData({
+      toGrade: {
+        total: 1,
+        lessons: [
+          {
+            lessonId: "les-loc",
+            lessonTitle: { vi: "Bài tập Tiếng Việt", en: "English Assignment" },
+            courseId: "c-loc",
+            courseTitle: { vi: "Khoá Tiếng Việt", en: "English Course" },
+            count: 1,
+            oldestSubmittedAt: new Date(FIXED_NOW.getTime() - 2 * 60 * 60 * 1000),
+          },
+        ],
+        firstTarget: { lessonId: "les-loc", count: 1 },
+      },
+    });
+    const { unmount } = renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, {
+      locale: "vi",
+    });
+    expect(screen.getByText("Bài tập Tiếng Việt")).toBeInTheDocument();
+    expect(screen.getByText(/Khoá Tiếng Việt/)).toBeInTheDocument();
+
+    unmount();
+    renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, { locale: "en" });
+    expect(screen.getByText("English Assignment")).toBeInTheDocument();
+    expect(screen.getByText(/English Course/)).toBeInTheDocument();
   });
 });

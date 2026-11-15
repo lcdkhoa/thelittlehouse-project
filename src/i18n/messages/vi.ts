@@ -4,6 +4,13 @@
 import type { FeatureCategory, FeatureKey, FeatureUnit } from "@/configs/features";
 
 export const vi = {
+  shell: {
+    rail: {
+      collapse: "Thu gọn",
+      expand: "Mở rộng",
+      openMenu: "Mở menu điều hướng",
+    },
+  },
   common: {
     // Đ-7: tên của tooltip gợi ý đứng cạnh nhãn trường. KHÔNG được trùng tên
     // của chính trường đó — hai element cùng trả lời "Slug" làm screen reader
@@ -734,6 +741,7 @@ export const vi = {
   },
   myLearning: {
     title: "Góc học tập",
+    navGroup: "Học tập",
     subtitle: "Tiếp tục bài học và theo dõi tiến độ của bạn.",
     completedSubtitle: "Các khoá học đã hoàn thành. Bạn có thể ôn tập lại bất kỳ lúc nào.",
     certificatesSubtitle: "Tải xuống các chứng chỉ bạn đã đạt được.",
@@ -2266,23 +2274,34 @@ export const vi = {
         go: "Làm bước này",
         done: "Đã xong",
       },
-      toGradeHeadline: "Hôm nay có {count} bài chờ chấm.",
-      noToGradeHeadline: "Hôm nay chưa có bài nào chờ chấm.",
+      description: "{date}. Có {count} bài chờ chấm.",
+      descriptionNone: "{date}. Chưa có bài nào chờ chấm.",
       gradeAction: "Chấm {count} bài",
+      gradeOldest: "Chấm bài chờ lâu nhất",
+      gradeOne: "Chấm",
+      tallyNone: "Không có",
+      unitSubmissions: "bài",
+      waiting: {
+        underHour: "Chờ dưới 1 giờ",
+        hours: "Chờ {count} giờ",
+        days: "Chờ {count} ngày",
+      },
       emptyHeadline: "Hôm nay chưa có việc",
       sections: {
         toGrade: "Chờ chấm",
+        queue: "Hàng chờ chấm",
         noSubmissions: "Chưa có bài nào.",
         viewAll: "Xem tất cả",
         live: "Buổi học trực tiếp",
         noLive: "Không có buổi học nào sắp tới.",
+        noLiveHint: "Lên lịch trong trang lớp học.",
+        openClassroom: "Mở Lớp học",
         joinSession: "Vào buổi học",
         openInNewTab: "(mở trong tab mới)",
-        overdueAndIntegrity: "Quá hạn và liêm chính",
         overdue: "Lượt bài quá hạn chưa nộp",
         integrity: "Cảnh báo liêm chính bài thi",
         returned: "Đã trả, chờ học sinh sửa",
-        returnedDesc: "Bài đã trả lại cho học sinh",
+        reviewAgain: "Cần xem lại",
       },
     },
     nav: {
@@ -2292,10 +2311,17 @@ export const vi = {
       media: "Thư viện media",
       ariaLabel: "Bảng điều hướng giảng dạy",
       library: "Thư viện khoá học",
+      group: {
+        teaching: "Dạy học",
+        materials: "Học liệu",
+        plan: "Gói của tôi",
+      },
     },
     courseMenu: {
-      trigger: "Quản lí khoá học",
+      settings: "Cài đặt",
       heading: "Cài đặt & vận hành khoá học",
+      pendingChanges: "{count} thay đổi chưa lưu",
+      filesState: "{count} tệp",
       coTeachersState: "{teachers} giáo viên phụ · {posts} thông báo",
       certOn: "Đang bật · {count} chứng chỉ đã cấp",
       certOff: "Đang tắt",
@@ -2359,7 +2385,6 @@ export const vi = {
       bulkFailed: "Không thực hiện được thao tác. Hãy thử lại.",
     },
     usage: {
-      eyebrow: "Hạn mức",
       title: "Mức sử dụng",
       subtitle: "Xem ghế, băng thông và dung lượng so với hạn mức gói trong kỳ {period}.",
       panelTitle: "Hạn mức gói của bạn",
@@ -2377,7 +2402,6 @@ export const vi = {
         "Băng thông là số ƯỚC TÍNH (thời lượng × chất lượng video), không phải số đo từ nhà cung cấp, và thường cao hơn thực tế. Vượt hạn mức chỉ hiện cảnh báo — học sinh của bạn vẫn xem bài bình thường.",
     },
     media: {
-      eyebrow: "Media",
       title: "Thư viện media",
       subtitle: "Quản lý video, âm thanh và hình ảnh dùng trong nội dung khoá học.",
       listTitle: "Tệp media",
@@ -2561,6 +2585,15 @@ export const vi = {
       lessonCount: "{count} bài",
       noContent: "Chưa có nội dung",
     },
+    outline: {
+      backToCourse: "Về trang khoá học",
+      readiness: "{ready}/{total} có nội dung",
+      chapterMeta: "Chương {n} · {count} bài",
+      locked: "Có khoá truy cập",
+      noContent: "Chưa có nội dung",
+      prevLesson: "Bài trước",
+      nextLesson: "Bài sau",
+    },
     dashboard: {
       title: "Khoá học của tôi",
       subtitle: "Sáng tạo và quản lý khoá học, chương, cùng các bài học của bạn.",
@@ -2706,12 +2739,10 @@ export const vi = {
       preview: "Xem thử với góc nhìn học sinh",
       info: "Cài đặt cho khoá học",
       settings: "Cài đặt chung",
-      completeness: "Mức độ hoàn thiện",
       completenessDetail: "{ready}/{total} bài học đã có nội dung",
-      summaryModules: "Số chương",
-      summaryLessons: "Số bài học",
-      summaryLocked: "Chương có mật khẩu",
-      summaryDuration: "Tổng thời lượng",
+      metaModules: "{count} chương",
+      metaLessons: "{count} bài học",
+      metaLocked: "{count} bài khoá",
       sectionBasic: "Thông tin cơ bản",
       sectionDetail: "Mô tả chi tiết",
       sectionOutcomes: "Mục tiêu đạt được",
@@ -3076,6 +3107,14 @@ export const vi = {
       copyUrl: "Sao chép đường dẫn",
       urlCopied: "Đã sao chép đường dẫn",
       saveMeta: "Lưu cấu hình bài học",
+      toggleOutline: "Ẩn/hiện mục lục",
+      unsavedChanges: "Có thay đổi chưa lưu",
+      savedAt: "Đã lưu lúc {time}",
+      preview: "Xem như học sinh",
+      quizQuestions: "câu hỏi",
+      configUnsaved: "Có thay đổi chưa lưu.",
+      continueEditing: "Tiếp tục sửa",
+      discardChanges: "Bỏ thay đổi",
       autosave: {
         title: "Tự động lưu",
         toggle: "Bật lưu tự động",
@@ -3225,7 +3264,6 @@ export const vi = {
       viewSubmissions: "Xem danh sách bài nộp",
     },
     bank: {
-      eyebrow: "Ngân hàng câu hỏi",
       title: "Ngân hàng câu hỏi",
       subtitle:
         'Kho lưu trữ có thể tái sử dụng qua nhiều khoá học. Thêm nhanh vào bài kiểm tra bằng nút "Lấy từ ngân hàng".',
@@ -3389,7 +3427,6 @@ export const vi = {
     hub: {
       navLabel: "Lớp học",
       title: "Lớp học của tôi",
-      eyebrow: "Khu quản lý",
       subtitle: "{courses} khoá đang dạy · {students} học sinh",
       courseMeta: "{students} học sinh toàn khoá · {modules} chương · {lessons} bài",
       studentSearch: {
@@ -4393,6 +4430,11 @@ export const vi = {
 
   editor: {
     toolbar: {
+      textStyle: "Kiểu chữ",
+      paragraph: "Đoạn văn",
+      align: "Căn lề",
+      insert: "Chèn",
+      more: "Công cụ khác",
       undo: "Hoàn tác (Ctrl+Z)",
       redo: "Làm lại (Ctrl+Y)",
       heading1: "Đề mục 1 (Ctrl+Alt+1)",

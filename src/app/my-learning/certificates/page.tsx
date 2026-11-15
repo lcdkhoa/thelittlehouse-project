@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
+import AppPage from "@/components/AppPage";
 import CertificatesSection from "@/components/Auth/CertificatesSection";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 
@@ -18,12 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyLearningCertificatesPage() {
   const t = await getT();
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        title={t("myLearning.tabs.certificates")}
-        subtitle={t("myLearning.certificatesSubtitle")}
-      />
+    <AppPage
+      title={t("myLearning.tabs.certificates")}
+      description={t("myLearning.certificatesSubtitle")}
+    >
       <CertificatesSection earnedOnly />
-    </PageContainer>
+    </AppPage>
   );
 }

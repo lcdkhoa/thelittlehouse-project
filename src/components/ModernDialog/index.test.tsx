@@ -61,4 +61,47 @@ describe("<ModernDialog />", () => {
     );
     expect(screen.queryByRole("button", { name: "OK" })).not.toBeInTheDocument();
   });
+
+  it("applies custom width and height on the dialog paper when provided", () => {
+    renderWithProviders(
+      <ModernDialog open onClose={vi.fn()} title="Wide" width={780} height={640}>
+        <div>body</div>
+      </ModernDialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toMatch(/MuiDialog-paperWidthFalse/);
+    expect(dialog.className).not.toMatch(/MuiDialog-paperFullWidth/);
+  });
+
+  it("switches to fullScreen when fullScreenBelow matches", () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      renderWithProviders(
+        <ModernDialog
+          open
+          onClose={vi.fn()}
+          title="FS"
+          width={780}
+          height={640}
+          fullScreenBelow="sm"
+        >
+          <div>body</div>
+        </ModernDialog>,
+      );
+      const dialog = screen.getByRole("dialog");
+      expect(dialog.className).toMatch(/MuiDialog-paperFullScreen/);
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
 });

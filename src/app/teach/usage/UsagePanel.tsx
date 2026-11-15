@@ -1,9 +1,8 @@
 "use client";
 
 import { LinearProgress, Stack, Typography } from "@mui/material";
+import AppPage from "@/components/AppPage";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { UsageSummary } from "@/lib/usage-metering";
@@ -107,12 +106,10 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
   const bandwidthLabel = t("features.names.bandwidth_gb_per_month");
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        eyebrow={t("teach.usage.eyebrow")}
-        title={t("teach.usage.title")}
-        subtitle={t("teach.usage.subtitle", { period: initial.period })}
-      />
+    <AppPage
+      title={t("teach.usage.title")}
+      description={t("teach.usage.subtitle", { period: initial.period })}
+    >
       <ModernPanel title={t("teach.usage.panelTitle")}>
         <Stack spacing={3}>
           <UsageRow
@@ -149,6 +146,6 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
           />
         </Stack>
       </ModernPanel>
-    </PageContainer>
+    </AppPage>
   );
 }

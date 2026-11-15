@@ -14,10 +14,10 @@ vi.mock("@/contexts/LocaleContext", () => ({
   useTranslation: () => ({ t: (k: string) => k, locale: "en" }),
 }));
 
-const renderT = () =>
+const renderT = ({ width }: { width?: number } = {}) =>
   render(
     <ThemeProvider theme={appTheme}>
-      <HeaderSearchBar />
+      <HeaderSearchBar width={width} />
     </ThemeProvider>,
   );
 
@@ -56,5 +56,21 @@ describe("HeaderSearchBar", () => {
     fireEvent.click(screen.getByRole("button"));
     expect(push).toHaveBeenCalledWith("/courses?");
     expect(screen.queryByDisplayValue("old")).not.toBeInTheDocument();
+  });
+
+  it("renders the search form without a width prop (existing behaviour)", () => {
+    renderT();
+    const input = screen.getByPlaceholderText("courses.index.searchPlaceholder");
+    expect(input.closest("form")).not.toBeNull();
+  });
+
+  it("renders when given an explicit width", () => {
+    renderT({ width: 240 });
+    const input = screen.getByPlaceholderText("courses.index.searchPlaceholder");
+    const form = input.closest("form");
+    expect(form).not.toBeNull();
+    fireEvent.change(input, { target: { value: "bio" } });
+    fireEvent.submit(form!);
+    expect(push).toHaveBeenCalledWith("/courses?q=bio");
   });
 });

@@ -5,10 +5,9 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { teacherCourseScope } from "@/lib/teacher-hub";
+import AppPage from "@/components/AppPage";
 import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { BookIcon, GlobeIcon, UsersIcon } from "@/components/icons";
 import type { LocalizedString } from "@/utils/resolve-locale";
@@ -88,13 +87,11 @@ export default async function TeachCoursesPage({
   };
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        title={t("teach.dashboard.title")}
-        subtitle={t("teach.dashboard.subtitle")}
-        action={<CreateCourseButton />}
-      />
-
+    <AppPage
+      title={t("teach.dashboard.title")}
+      description={t("teach.dashboard.subtitle")}
+      actions={<CreateCourseButton />}
+    >
       {/* Teaching at a glance. */}
       <StatStrip>
         <Stat
@@ -170,6 +167,6 @@ export default async function TeachCoursesPage({
           />
         </Box>
       </ModernPanel>
-    </PageContainer>
+    </AppPage>
   );
 }

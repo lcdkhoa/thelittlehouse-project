@@ -16,8 +16,7 @@ import {
   TableHead,
   TableRow,
 } from "@mui/material";
-import PageContainer from "@/components/PageContainer";
-import AdminPageHeader from "@/app/admin/components/AdminPageHeader";
+import AppPage from "@/components/AppPage";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
@@ -269,39 +268,37 @@ function AdminOrdersInner() {
   };
 
   return (
-    <PageContainer tier="wide">
-      <AdminPageHeader
-        title={t("admin.orders.title")}
-        count={!loading || orders.length > 0 ? total : undefined}
-        description={t("admin.orders.subtitle")}
-      />
-
+    <AppPage
+      title={t("admin.orders.title")}
+      count={!loading || orders.length > 0 ? total : undefined}
+      description={t("admin.orders.subtitle")}
+      toolbar={
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            alignItems: { xs: "stretch", sm: "center" },
+            gap: 1.5,
+          }}
+        >
+          <ModernSearchBar
+            id="admin-orders-search"
+            aria-label={t("admin.orders.searchPlaceholder")}
+            placeholder={t("admin.orders.searchPlaceholder")}
+            value={q}
+            onChange={setQ}
+            onClear={() => setQ("")}
+          />
+          <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
+          <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
+        </Box>
+      }
+    >
       {formError && (
         <ModernAlert severity="error" sx={{ mb: 3 }} onClose={reset} {...formErrorProps}>
           {formError}
         </ModernAlert>
       )}
-
-      <Box
-        sx={{
-          mb: 2,
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
-          gap: 1.5,
-        }}
-      >
-        <ModernSearchBar
-          id="admin-orders-search"
-          aria-label={t("admin.orders.searchPlaceholder")}
-          placeholder={t("admin.orders.searchPlaceholder")}
-          value={q}
-          onChange={setQ}
-          onClear={() => setQ("")}
-        />
-        <ModernFilter config={filterConfig} value={filters} onApply={setFilters} />
-        <ActiveFilterChips config={filterConfig} value={filters} onApply={setFilters} />
-      </Box>
 
       {orders.length === 0 && !loading ? (
         <AdminEmptyState
@@ -795,7 +792,7 @@ function AdminOrdersInner() {
               })}
         </Typography>
       </ModernDialog>
-    </PageContainer>
+    </AppPage>
   );
 }
 
@@ -803,11 +800,11 @@ export default function AdminOrdersPage() {
   return (
     <Suspense
       fallback={
-        <PageContainer tier="wide">
+        <AppPage>
           <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
             <CircularProgress />
           </Box>
-        </PageContainer>
+        </AppPage>
       }
     >
       <AdminOrdersInner />

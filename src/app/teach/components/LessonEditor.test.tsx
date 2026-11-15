@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, useEffect, type ComponentProps, type ReactNode } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -34,9 +34,26 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, ve
 
 // Stub the heavy content children — this batch restyles only the chrome around
 // them, so a trivial marker keeps the tests fast and focused.
-vi.mock("@/components/BlockEditor/BlockEditor", () => ({
-  default: () => <div data-testid="block-editor" />,
-}));
+let stubReadingWords = 0;
+vi.mock("@/components/BlockEditor/BlockEditor", () => {
+  function BlockEditorStub({
+    onStats,
+  }: {
+    onStats?: (s: { words: number; blocks: number; minutes: number }) => void;
+  }) {
+    useEffect(() => {
+      if (stubReadingWords > 0) {
+        onStats?.({
+          words: stubReadingWords,
+          blocks: 1,
+          minutes: Math.ceil(stubReadingWords / 200),
+        });
+      }
+    }, [onStats]);
+    return <div data-testid="block-editor" />;
+  }
+  return { default: BlockEditorStub };
+});
 // QuizEditor reports its loaded stats through `onStats` — that's the only channel
 // the editor has for learning the quiz's passing score. Mirror it so the drawer's
 // score field holds a realistic value. Named (not inline-anonymous) so
@@ -44,17 +61,25 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => ({
 vi.mock("./QuizEditor", () => {
   function QuizEditorStub({
     onStats,
+    onDirtyChange,
   }: {
     onStats?: (s: {
       questions: number;
       passingScore: number;
       byType: Record<string, number>;
     }) => void;
+    onDirtyChange?: (dirty: boolean) => void;
   }) {
     useEffect(() => {
       onStats?.({ questions: 0, passingScore: 70, byType: {} });
     }, [onStats]);
-    return <div data-testid="quiz-editor" />;
+    return (
+      <div data-testid="quiz-editor">
+        <button type="button" onClick={() => onDirtyChange?.(true)}>
+          Simulate quiz edit
+        </button>
+      </div>
+    );
   }
   return { default: QuizEditorStub };
 });
@@ -217,11 +242,18 @@ describe("LessonEditor video duration (D-197)", () => {
     renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
     );
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const save = screen.getByRole("button", { name: /save lesson configuration/i });
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled();
     await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
-    expect(save).toBeDisabled();
+    // Save button is never disabled (spec §11.7); clicking when clean closes without PATCH.
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/lessons/"),
+      expect.objectContaining({ method: "PATCH" }),
+    );
   });
 
   it("recomputes duration from the Bunny length when auto is toggled back on", async () => {
@@ -250,14 +282,11 @@ describe("LessonEditor video duration (D-197)", () => {
     // The computed value is worth saving, so Save is live…
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: /^close$/i }));
-    // The drawer's exit transition unmounts asynchronously; wait it out so the
-    // breadcrumb behind it is no longer aria-hidden by the (still-closing) modal.
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     // …but the teacher changed nothing, so leaving must not be blocked.
-    await user.click(screen.getByRole("button", { name: "Module 1" }));
-    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
   });
 
   it("still nags when the teacher actually edits the duration", async () => {
@@ -272,11 +301,8 @@ describe("LessonEditor video duration (D-197)", () => {
     const minutesField = screen.getByDisplayValue("4");
     await user.clear(minutesField);
     await user.type(minutesField, "12");
-    await user.click(screen.getByRole("button", { name: /^close$/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-
-    await user.click(screen.getByRole("button", { name: "Module 1" }));
-    expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(await screen.findByText(/discard changes/i)).toBeInTheDocument();
   });
 
   it("saves the real Bunny length when a video is reused, not a stale estimate", async () => {
@@ -347,22 +373,19 @@ describe("LessonEditor type switch keeps the upload (D-199)", () => {
 describe("LessonEditor header (Batch D)", () => {
   it("renders the lesson type chip", () => {
     renderEditor();
-    expect(screen.getByText("Reading")).toBeInTheDocument();
+    expect(screen.getByText(/Reading · Module 1/)).toBeInTheDocument();
   });
 
   it("opens the lesson configuration drawer from the Details control", async () => {
     renderEditor();
     const details = screen.getByRole("button", { name: /lesson configuration/i });
-    expect(details).toHaveAttribute("data-variant", "secondary");
     await userEvent.click(details);
-    expect(screen.getByText("Basics")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("renders Preview as an external learner link", () => {
     renderEditor();
     const preview = screen.getByRole("link", { name: /preview/i });
-    expect(preview).toHaveAttribute("data-variant", "primary");
-    expect(preview).toHaveAttribute("target", "_blank");
     expect(preview.getAttribute("href")).toContain("/courses/lh-course/learn?lesson=l1");
   });
 
@@ -373,12 +396,14 @@ describe("LessonEditor header (Batch D)", () => {
 });
 
 describe("LessonEditor drawer footer (Batch D)", () => {
-  it("shows a disabled primary Save control when nothing changed", async () => {
+  it("closes the config dialog without fetching when nothing changed", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderEditor();
     await userEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const save = screen.getByRole("button", { name: /save lesson configuration/i });
-    expect(save).toBeDisabled();
-    expect(save).toHaveAttribute("data-variant", "primary");
+    await userEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("opens the delete confirm dialog from the drawer footer", async () => {
@@ -517,7 +542,7 @@ describe("LessonEditor metadata save flow", () => {
 
     await waitFor(() => expect(save.querySelector(".MuiCircularProgress-root")).not.toBeNull());
     expect(
-      screen.getByRole("button", { name: "Close" }).querySelector(".MuiCircularProgress-root"),
+      screen.getByRole("button", { name: "Cancel" }).querySelector(".MuiCircularProgress-root"),
     ).toBeNull();
     release();
   });
@@ -614,7 +639,7 @@ describe("LessonEditor passing score ownership (D-199)", () => {
     renderEditor(lessonFixture({ type: "QUIZ" }));
     await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const save = screen.getByRole("button", { name: /save lesson configuration/i });
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled();
 
     // The score field mirrors the quiz's value, but editing it is the quiz
     // editor's business (its own Save persists it and rebases its baseline) —
@@ -623,8 +648,9 @@ describe("LessonEditor passing score ownership (D-199)", () => {
     await user.clear(scoreField);
     await user.type(scoreField, "80");
 
-    expect(save).toBeDisabled();
     expect(screen.getAllByText("Saved with the quiz below.").length).toBeGreaterThan(0);
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 
@@ -639,17 +665,14 @@ describe("LessonEditor numeric validation (D-199)", () => {
     await user.type(minutesField, "0");
 
     expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await user.click(screen.getByRole("button", { name: /save lesson configuration/i }));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("displays 'Optional' / 'Không bắt buộc' in the QUIZ stat strip when optional is true", () => {
+  it("displays question count in the QUIZ status bar", () => {
     renderEditor(lessonFixture({ type: "QUIZ", optional: true }));
-    expect(screen.getByText("Optional")).toBeInTheDocument();
-  });
-
-  it("displays '70%' in the QUIZ stat strip when optional is false", () => {
-    renderEditor(lessonFixture({ type: "QUIZ", optional: false }));
-    expect(screen.getByText("70%")).toBeInTheDocument();
+    expect(screen.getByText(/0 questions/i)).toBeInTheDocument();
   });
 });
 
@@ -753,6 +776,7 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
   });
   afterEach(() => {
     ownerGate.allowed = false;
+    stubReadingWords = 0;
     vi.unstubAllGlobals();
   });
 
@@ -846,5 +870,296 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
     renderEditor();
     await openDrawer(user);
     expect(screen.getByLabelText(/^Password/)).toBeDisabled();
+  });
+
+  it("M1: Preview as student link opens in a new tab", () => {
+    renderEditor();
+    const previewLink = screen.getByRole("link", { name: /preview/i });
+    expect(previewLink).toHaveAttribute("target", "_blank");
+    expect(previewLink).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("M3a: quiz contentDirty does not light up top-of-lesson unsaved status, but still triggers beforeunload", async () => {
+    const user = userEvent.setup();
+    renderEditor(lessonFixture({ type: "QUIZ" }));
+    await user.click(screen.getByRole("button", { name: "Simulate quiz edit" }));
+
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+    const evt = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(evt);
+    expect(evt.defaultPrevented).toBe(true);
+  });
+
+  it("M3b: auto-duration on READING lesson with estimatedMinutes=null does not mark top or dialog dirty", async () => {
+    stubReadingWords = 250;
+    const user = userEvent.setup();
+    renderEditor(
+      lessonFixture({
+        type: "READING",
+        estimatedMinutes: null,
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "word ".repeat(250) }] }],
+        },
+      }),
+    );
+
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("spinbutton")).toHaveValue(1);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText(/discard changes/i)).not.toBeInTheDocument();
+  });
+
+  it("longWarning: shows in lesson-statusbar at >=30 min and hides below 30 min", () => {
+    stubReadingWords = 5800; // 29 min
+    const { unmount } = renderEditor();
+    const bar29 = screen.getByTestId("lesson-statusbar");
+    expect(within(bar29).queryByText(/consider splitting/i)).not.toBeInTheDocument();
+    unmount();
+
+    stubReadingWords = 6000; // 30 min
+    renderEditor();
+    const bar30 = screen.getByTestId("lesson-statusbar");
+    expect(within(bar30).getByText(/consider splitting/i)).toBeInTheDocument();
+  });
+
+  it("aria-orientation on LessonConfigDialog tablist matches >=sm (vertical) vs <sm (horizontal)", async () => {
+    const user = userEvent.setup();
+    const origMatchMedia = window.matchMedia;
+    const mockMatchMedia = (matches: boolean) =>
+      vi.fn().mockImplementation((query: string) => ({
+        matches,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+
+    try {
+      window.matchMedia = mockMatchMedia(true);
+      const { unmount } = renderEditor();
+      await openDrawer(user);
+      expect(within(screen.getByRole("dialog")).getByRole("tablist")).toHaveAttribute(
+        "aria-orientation",
+        "vertical",
+      );
+      unmount();
+
+      window.matchMedia = mockMatchMedia(false);
+      renderEditor();
+      await openDrawer(user);
+      expect(within(screen.getByRole("dialog")).getByRole("tablist")).toHaveAttribute(
+        "aria-orientation",
+        "horizontal",
+      );
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it("M4: server 400 when saving config shows error inside dialog and keeps dialog open", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({ success: false, error: "Invalid lesson title" }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const title = screen.getByDisplayValue("Reading lesson");
+    await user.clear(title);
+    await user.type(title, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText(/Invalid lesson title/i)).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it("M4a: server 400 with fields.title marks title input aria-invalid and shows helper text", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          error: "errors.validation",
+          fields: { title: "errors.field.titleRequired" },
+        }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() => {
+      expect(within(dialog).getByDisplayValue("Updated")).toHaveAttribute("aria-invalid", "true");
+    });
+    expect(within(dialog).getByText(/Invalid data/i)).toBeInTheDocument();
+  });
+
+  it("M4b: server 400 with non-title field error surfaces banner inside dialog", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          error: "errors.validation",
+          fields: { estimatedMinutes: "Must be positive" },
+        }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() => {
+      expect(within(dialog).getByRole("alert")).toHaveTextContent(/Invalid data/i);
+    });
+  });
+
+  it("M4d: saving twice with the same error string re-scrolls the error banner", async () => {
+    const user = userEvent.setup();
+    const scrollSpy = vi.fn();
+    const origScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollSpy;
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({
+          ok: false,
+          status: 400,
+          json: async () => ({ success: false, error: "Same error" }),
+        })),
+      );
+      renderEditor();
+      await openDrawer(user);
+      const titleInput = screen.getByDisplayValue("Reading lesson");
+      await user.clear(titleInput);
+      await user.type(titleInput, "Updated");
+
+      await user.click(save());
+      const dialog = screen.getByRole("dialog");
+      await waitFor(() => {
+        expect(within(dialog).getByRole("alert")).toBeInTheDocument();
+      });
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+      await user.click(save());
+      await waitFor(() => {
+        expect(scrollSpy).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      Element.prototype.scrollIntoView = origScrollIntoView;
+    }
+  });
+
+  it("M4c: discardDialogChanges clears error so no error banner remains", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({ success: false, error: "Save failed" }),
+      })),
+    );
+    renderEditor();
+    await openDrawer(user);
+    const titleInput = screen.getByDisplayValue("Reading lesson");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Updated");
+    await user.click(save());
+
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText(/Save failed/i)).toBeInTheDocument();
+
+    // Try to close -> triggers unsaved changes strip -> click "Discard changes"
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: /discard changes/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText(/Save failed/i)).not.toBeInTheDocument();
+  });
+
+  it("m1: outline toggle has aria-pressed when author prop is provided", () => {
+    renderWithProviders(
+      <SnackbarProvider>
+        <LessonEditor
+          lesson={lessonFixture()}
+          sections={[]}
+          author={{
+            courseId: "c1",
+            courseSlug: "course-1",
+            courseTitle: "Course 1",
+            outline: [],
+            readiness: null,
+          }}
+        />
+      </SnackbarProvider>,
+    );
+    const toggleBtn = screen.getAllByRole("button", { name: /outline/i })[0];
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("M2: initial render keeps outline open even when localStorage has lh:lesson-outline-open=false, then applies localStorage after mount", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const { LocaleProvider } = await import("@/contexts/LocaleContext");
+    const { BrandProvider } = await import("@/brands/BrandContext");
+    const { DEFAULT_BRAND_ID } = await import("@/brands/registry");
+    localStorage.setItem("lh:lesson-outline-open", "false");
+    const authorProp = {
+      courseId: "c1",
+      courseSlug: "course-1",
+      courseTitle: "Course 1",
+      outline: [],
+      readiness: null,
+    };
+    const html = renderToString(
+      <BrandProvider brandId={DEFAULT_BRAND_ID}>
+        <LocaleProvider>
+          <SnackbarProvider>
+            <LessonEditor lesson={lessonFixture()} sections={[]} author={authorProp} />
+          </SnackbarProvider>
+        </LocaleProvider>
+      </BrandProvider>,
+    );
+    const ssrRoot = document.createElement("div");
+    ssrRoot.innerHTML = html;
+    expect(within(ssrRoot).getAllByRole("button", { name: /outline|mục lục/i })[0]).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    renderWithProviders(
+      <SnackbarProvider>
+        <LessonEditor lesson={lessonFixture()} sections={[]} author={authorProp} />
+      </SnackbarProvider>,
+    );
+    expect(screen.getAllByRole("button", { name: /outline/i })[0]).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });

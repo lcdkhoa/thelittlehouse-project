@@ -47,9 +47,13 @@ vi.mock("@/lib/class-roster", () => ({
   listClasses: vi.fn(),
 }));
 
-vi.mock("../../components/author/outline", () => ({
-  buildCourseOutline: vi.fn(() => []),
-}));
+vi.mock("../../components/author/outline", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../components/author/outline")>();
+  return {
+    ...actual,
+    buildCourseOutline: vi.fn(() => []),
+  };
+});
 
 import LessonEditorPage from "./page";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";

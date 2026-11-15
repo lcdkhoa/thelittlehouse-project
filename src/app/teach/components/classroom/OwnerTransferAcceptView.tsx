@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Checkbox, FormControlLabel, Paper, Stack, Typography } from "@mui/material";
-import PageContainer from "@/components/PageContainer";
+import AppPage from "@/components/AppPage";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { UsersIcon } from "@/components/icons";
@@ -105,8 +105,8 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
     }
   };
 
-  const shell = (children: ReactNode) => (
-    <PageContainer tier="reading">
+  const shell = (children: ReactNode, title?: string, description?: string) => (
+    <AppPage variant="form" title={title} description={description}>
       <Paper
         elevation={0}
         sx={(theme) => {
@@ -140,7 +140,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
         </Box>
         {children}
       </Paper>
-    </PageContainer>
+    </AppPage>
   );
 
   if (loadError) {
@@ -175,9 +175,6 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
             : "notPending";
     return shell(
       <Stack spacing={2} sx={{ alignItems: "center" }}>
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>
-          {detail.course.title}
-        </Typography>
         <Typography variant="body1" color="text.secondary">
           {t(`teach.classroom.ownerTransfer.accept.${key}`)}
         </Typography>
@@ -185,6 +182,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
           {t("teach.classroom.ownerTransfer.accept.backToTeach")}
         </ModernButton>
       </Stack>,
+      detail.course.title,
     );
   }
 
@@ -192,20 +190,6 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
 
   return shell(
     <Stack spacing={2.5} sx={{ width: "100%", maxWidth: 560 }}>
-      <Stack spacing={0.5} sx={{ textAlign: "center" }}>
-        <Typography variant="caption" color="text.secondary">
-          {t("teach.classroom.ownerTransfer.accept.heading")}
-        </Typography>
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>
-          {detail.course.title}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t("teach.classroom.ownerTransfer.accept.fromTeacher", { name: detail.fromName })}
-          {" · "}
-          {t("teach.classroom.ownerTransfer.accept.enrolled", { count: detail.enrollmentCount })}
-        </Typography>
-      </Stack>
-
       {detail.message ? (
         <Box sx={{ p: 2, borderRadius: 2, bgcolor: "action.hover" }}>
           <Typography variant="body2" sx={{ fontStyle: "italic" }}>
@@ -292,5 +276,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
         </ModernButton>
       </Stack>
     </Stack>,
+    detail.course.title,
+    `${t("teach.classroom.ownerTransfer.accept.heading")} · ${t("teach.classroom.ownerTransfer.accept.fromTeacher", { name: detail.fromName })} · ${t("teach.classroom.ownerTransfer.accept.enrolled", { count: detail.enrollmentCount })}`,
   );
 }

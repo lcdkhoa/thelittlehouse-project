@@ -8,6 +8,7 @@ import { DEFAULT_BRAND_ID, getBrand } from "@/brands/registry";
 import { getThemeSkin } from "@/themes/registry";
 import type { ThemeSkin } from "@/themes/types";
 import { fonts } from "./brand.config";
+import { CHROME } from "./chrome";
 import { semanticCssVars } from "./semantic";
 
 interface TypographyVariant extends Record<string, string | number | undefined> {
@@ -266,17 +267,42 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             "--font-body": skin.fonts.body,
             "--font-mono": skin.fonts.mono,
             "--lh-font-hand": "var(--font-hand), cursive",
+            // ── Số đo khung làm việc v2 (spec 2026-11-14 §4) ────────────────────
+            // Nguồn duy nhất là CHROME (chrome.ts): TS đọc hằng, CSS đọc biến.
+            "--lh-rail-w": `${CHROME.railWidth}px`,
+            "--lh-rail-w-collapsed": `${CHROME.railWidthCollapsed}px`,
+            "--lh-topbar-h": `${CHROME.topbarHeight}px`,
+            "--lh-control-h": `${CHROME.controlHeight}px`,
+            "--lh-nav-row": `${CHROME.navRow}px`,
+            "--lh-page-max": `${CHROME.pageMax}px`,
+            "--lh-page-pad": `${CHROME.pagePad.xs}px`,
             // ── Hoa văn chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433) ──
-            // Dải giữa trong suốt mặc định rộng layout.wide + 2 × layout.gutter (1328px).
+            // Dải giữa trong suốt = bề rộng trang tối đa + 2 × đệm lề, nên nó bám
+            // đúng cột nội dung ở mọi bề rộng màn hình.
             // Lựa chọn của người dùng (D-354) và prefers-contrast: more vẫn giữ nguyên.
-            "--lh-pattern-band": "1328px",
+            "--lh-pattern-band": "calc(var(--lh-page-max) + 2 * var(--lh-page-pad))",
             "--lh-pattern-shift": "0px",
             // Chiều cao thanh tab cố định đáy điện thoại của học sinh (đợt 1 "Lề vở", D-433)
             "--lh-tabbar-h": "56px",
           },
-          'body:has([data-mode="teach"])': {
-            // Nửa bề rộng rail giáo viên (240px / 2 = 120px) để tâm dải hoa văn trùng vùng nội dung
-            "--lh-pattern-shift": "120px",
+          // Đệm lề đổi theo bề rộng (MUI md = 900px, lg = 1200px — CHROME.pagePad).
+          "@media (min-width: 900px)": {
+            ":root": { "--lh-page-pad": `${CHROME.pagePad.md}px` },
+          },
+          "@media (min-width: 1200px)": {
+            ":root": { "--lh-page-pad": `${CHROME.pagePad.lg}px` },
+          },
+          // Dải hoa văn dịch nửa bề rộng rail: tâm dải trùng vùng nội dung.
+          'body:has([data-rail="expanded"])': {
+            "--lh-pattern-shift": `${CHROME.railWidth / 2}px`,
+          },
+          'body:has([data-rail="collapsed"])': {
+            "--lh-pattern-shift": `${CHROME.railWidthCollapsed / 2}px`,
+          },
+          // Dưới md rail là drawer phủ lên nội dung ⇒ không dịch dải. Đặt SAU hai
+          // luật trên, cùng độ đặc hiệu nên luôn thắng.
+          "@media (max-width: 899.95px)": {
+            "body:has([data-rail])": { "--lh-pattern-shift": "0px" },
           },
           // ── Token theo vai (đợt 1 "Lề vở" — spec mục 7, D-433) ──────────────
           '[data-mode="teach"]': {

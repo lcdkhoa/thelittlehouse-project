@@ -70,9 +70,10 @@ describe("Toolbar", () => {
     renderToolbar(<Toolbar editor={editor} />);
     expect(iconBtn("Undo (Ctrl+Z)")).toBeInTheDocument();
     expect(iconBtn("Redo (Ctrl+Y)")).toBeInTheDocument();
-    expect(screen.getByText("H1")).toBeInTheDocument();
-    expect(screen.getByText("H2")).toBeInTheDocument();
-    expect(screen.getByText("H3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /text style/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^align$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^insert$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /more tools/i })).toBeInTheDocument();
   });
 
   it("toggles bold on the current selection", async () => {
@@ -86,8 +87,8 @@ describe("Toolbar", () => {
   it("toggles a heading level", async () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
-    const h2 = screen.getByText("H2");
-    await user.click(h2);
+    await user.click(screen.getByRole("button", { name: /text style/i }));
+    await user.click(screen.getByRole("menuitem", { name: /heading 2/i }));
     expect(editor.isActive("heading", { level: 2 })).toBe(true);
   });
 
@@ -110,14 +111,16 @@ describe("Toolbar", () => {
   it("sets text alignment", async () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
-    await user.click(iconBtn("Align center"));
+    await user.click(screen.getByRole("button", { name: /^align$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /align center/i }));
     expect(editor.isActive({ textAlign: "center" })).toBe(true);
   });
 
   it("inserts a callout node", async () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
-    await user.click(iconBtn("Callout"));
+    await user.click(screen.getByRole("button", { name: /^insert$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /callout/i }));
     await waitFor(() =>
       expect(editor.getJSON().content?.some((n) => n.type === "callout")).toBe(true),
     );
@@ -126,7 +129,8 @@ describe("Toolbar", () => {
   it("inserts a horizontal rule", async () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
-    await user.click(iconBtn("Horizontal rule"));
+    await user.click(screen.getByRole("button", { name: /^insert$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /horizontal rule/i }));
     await waitFor(() =>
       expect(editor.getJSON().content?.some((n) => n.type === "horizontalRule")).toBe(true),
     );
@@ -135,7 +139,8 @@ describe("Toolbar", () => {
   it("inserts a table", async () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
-    await user.click(iconBtn("Table"));
+    await user.click(screen.getByRole("button", { name: /^insert$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /table/i }));
     await waitFor(() =>
       expect(editor.getJSON().content?.some((n) => n.type === "table")).toBe(true),
     );
@@ -158,7 +163,8 @@ describe("Toolbar", () => {
   it("opens the video url dialog", async () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
-    await user.click(iconBtn("Video"));
+    await user.click(screen.getByRole("button", { name: /^insert$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /video/i }));
     await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
   });
 });

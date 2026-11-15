@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
+import { openCourseInfo, openSettingsMenu } from "./courseEditorTestUtils";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
@@ -112,9 +113,9 @@ describe("CourseEditor action bar (Batch B)", () => {
   it("renders the structural + external action entry points", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View as student" })).toBeInTheDocument();
+    openSettingsMenu();
+    expect(screen.getByText(/Course files/)).toBeInTheDocument();
   });
 
   it("has NO gradebook entry — the gradebook lives in the classroom, not the course editor (D-406)", () => {
@@ -126,7 +127,7 @@ describe("CourseEditor action bar (Batch B)", () => {
   it("opens the course details drawer from the Settings action", async () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.queryByRole("heading", { name: "Course settings" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     expect(await screen.findByRole("heading", { name: "Course settings" })).toBeInTheDocument();
   });
 });
@@ -163,14 +164,25 @@ const moduleFixture = (modOverrides: Record<string, unknown> = {}) =>
 describe("CourseEditor summary + readiness (Batch B)", () => {
   it("renders the module and lesson summary stats", () => {
     renderEditor(moduleFixture(), { l1: true });
-    expect(screen.getByText("Modules")).toBeInTheDocument();
-    expect(screen.getByText("Lessons")).toBeInTheDocument();
+    const meta = within(screen.getByTestId("page-header-meta"));
+    expect(meta.getByText("Chapters: 1")).toBeInTheDocument();
+    expect(meta.getByText("Lessons: 1")).toBeInTheDocument();
   });
 
   it("renders the readiness meter reflecting ready/total lessons", () => {
     renderEditor(moduleFixture(), { l1: false });
-    expect(screen.getByText("Completeness")).toBeInTheDocument();
-    expect(screen.getByText("0/1 lessons have content")).toBeInTheDocument();
+    const meta = within(screen.getByTestId("page-header-meta"));
+    expect(meta.getByRole("progressbar")).toBeInTheDocument();
+    expect(meta.getByText("0/1 lessons have content")).toBeInTheDocument();
+  });
+
+  it("hides module/lesson/readiness counts when course has 0 modules, keeping slug", () => {
+    renderEditor(courseFixture({ modules: [] }));
+    const meta = within(screen.getByTestId("page-header-meta"));
+    expect(meta.getByText("/courses/dai-so-10")).toBeInTheDocument();
+    expect(meta.queryByText(/Chapters:/i)).not.toBeInTheDocument();
+    expect(meta.queryByText(/Lessons:/i)).not.toBeInTheDocument();
+    expect(meta.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });
 
@@ -234,7 +246,7 @@ describe("CourseEditor meta save flow", () => {
 
   it("disables Save details until the title (or another field) changes", async () => {
     renderEditor(courseFixture({ ownerId: null }));
-    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const save = await screen.findByRole("button", { name: "Save details" });
     expect(save).toBeDisabled();
   });
@@ -247,7 +259,7 @@ describe("CourseEditor meta save flow", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const titleInput = screen.getByDisplayValue("Đại số 10");
     await user.clear(titleInput);
     await user.type(titleInput, "Đại số 11");
@@ -306,7 +318,7 @@ describe("CourseEditor meta save flow", () => {
       }),
     );
     renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const titleInput = screen.getByDisplayValue("Đại số 10");
     await user.clear(titleInput);
     await user.type(titleInput, "Đại số 11");
@@ -324,7 +336,7 @@ describe("CourseEditor meta save flow", () => {
   it("marks Save dirty when picking a different visibility option", async () => {
     const user = userEvent.setup();
     renderEditor(courseFixture({ ownerId: null, visibility: "DRAFT" }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const priv = screen.getByRole("radio", { name: /private/i });
     await user.click(priv);
     expect(priv).toHaveAttribute("aria-checked", "true");
@@ -334,7 +346,7 @@ describe("CourseEditor meta save flow", () => {
   it("adds an outcome field and marks Save dirty", async () => {
     const user = userEvent.setup();
     renderEditor(courseFixture({ ownerId: null }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     await user.click(screen.getByRole("button", { name: "Add outcome" }));
     expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
   });
@@ -396,7 +408,7 @@ describe("course management menu (D-330)", () => {
 
   it("collapses cert/proctor/backup into the Manage course menu, not flat buttons", () => {
     renderEditor(courseFixture({ ownerId: null }));
-    expect(screen.getByRole("button", { name: /Manage course/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Completion certificate/ }),
     ).not.toBeInTheDocument();
@@ -404,16 +416,17 @@ describe("course management menu (D-330)", () => {
     expect(screen.queryByRole("button", { name: /Backup & Restore/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the 3 everyday entry points outside the menu (Gradebook left in D-406)", () => {
+  it("keeps Gradebook outside the menu and places Course files inside the menu", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Course files/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View as student" })).toBeInTheDocument();
+    openSettingsMenu();
+    expect(screen.getByText(/Course files/)).toBeInTheDocument();
   });
 
   it("opens the backup dialog from inside the menu", async () => {
     renderEditor(courseFixture({ ownerId: null }));
-    await userEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    openSettingsMenu();
     await userEvent.click(await screen.findByText("Backup & Restore"));
     expect(await screen.findByRole("heading", { name: /Backup/ })).toBeInTheDocument();
   });
@@ -424,13 +437,13 @@ describe("course management menu (D-330)", () => {
       vi.fn(async () => ({ ok: false, json: async () => ({ success: false }) })),
     );
     renderEditor(courseFixture({ ownerId: null }));
-    await userEvent.click(screen.getByRole("button", { name: /Manage course/ }));
+    openSettingsMenu();
     expect(await screen.findByText("Announcements & co-teachers")).toBeInTheDocument();
   });
 
   it("shows share button and handles restricted sharing state", async () => {
     renderEditor(courseFixture({ ownerId: null }), null, null);
-    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const shareBtn = screen.getByRole("button", { name: "Share course…" });
     expect(shareBtn).toBeInTheDocument();
     expect(screen.getByText("Restricted sharing")).toBeInTheDocument();
@@ -441,7 +454,7 @@ describe("course management menu (D-330)", () => {
 
   it("shows share button and handles public sharing state", async () => {
     renderEditor(courseFixture({ ownerId: null }), null, "tok");
-    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     expect(screen.getByText("Shared publicly")).toBeInTheDocument();
     expect(screen.getByText("Guests visiting via the shared link can learn.")).toBeInTheDocument();
   });
@@ -460,7 +473,7 @@ describe("course management menu (D-330)", () => {
 describe("CourseEditor — tên khả truy cập của các ô trong drawer (Đ-7)", () => {
   const openDrawer = async (course = courseFixture({ ownerId: null })) => {
     renderEditor(course);
-    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     await screen.findByRole("heading", { name: "Course settings" });
   };
 

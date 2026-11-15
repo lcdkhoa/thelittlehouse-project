@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps, ReactNode } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import LessonEditor, { type LessonEditorAuthorProps } from "./LessonEditor";
@@ -156,7 +156,7 @@ describe("LessonEditor with author prop (Task 4)", () => {
 
   it("không thay đổi ⇒ bấm bài khác trên rail push đúng href", () => {
     renderEditor();
-    fireEvent.click(screen.getByText("Bài học 2"));
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
     expect(routerMock.push).toHaveBeenCalledWith("/teach/lessons/l2");
   });
 
@@ -165,7 +165,7 @@ describe("LessonEditor with author prop (Task 4)", () => {
     // Tạo thay đổi qua BlockEditor onDirtyChange
     fireEvent.click(screen.getByText("make-dirty"));
 
-    fireEvent.click(screen.getByText("Bài học 2"));
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
 
     // Chưa được điều hướng ngay
     expect(routerMock.push).not.toHaveBeenCalled();
@@ -184,89 +184,56 @@ describe("LessonEditor with author prop (Task 4)", () => {
     expect(screen.queryByRole("button", { name: /Công khai khoá/i })).not.toBeInTheDocument();
   });
 
-  it("chủ khoá DRAFT có nút và bấm ⇒ PATCH /api/courses/<id> { visibility: 'PUBLIC' }", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ success: true }),
-    } as Response);
-
+  it("chủ khoá DRAFT cũng không còn nút Công khai trên trang soạn bài", () => {
     renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
-
-    const publishBtn = screen.getByRole("button", { name: /Công khai khoá/i });
-    expect(publishBtn).toBeInTheDocument();
-
-    fireEvent.click(publishBtn);
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        "/api/courses/c1",
-        expect.objectContaining({
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ visibility: "PUBLIC" }),
-        }),
-      );
-    });
-
-    expect(routerMock.refresh).toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(screen.queryByRole("button", { name: /Công khai khoá/i })).not.toBeInTheDocument();
   });
 
-  it("handlePublish gặp lỗi 403 ⇒ hiện banner role alert mang thông điệp lỗi, không toast", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: false,
-      status: 403,
-      json: async () => ({ success: false, error: "Chỉ chủ khoá mới được công khai" }),
-    } as Response);
+  it("sửa lời thoại audio ⇒ bấm bài khác trên rail ⇒ hộp thoại rời trang mở", () => {
+    renderEditor(
+      lessonFixture({ type: "AUDIO", audioUrl: "https://example.com/a.mp3", audioTranscript: "Cũ" }),
+    );
+    const transcriptInput = screen.getByLabelText(/Transcript của audio/i);
+    fireEvent.change(transcriptInput, { target: { value: "Lời thoại mới" } });
 
-    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
 
-    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
-
-    await waitFor(() => {
-      const alert = screen.getByRole("alert");
-      expect(alert).toBeInTheDocument();
-      expect(alert).toHaveTextContent("Chỉ chủ khoá mới được công khai");
-    });
-
-    expect(snackbarErrorMock).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/Cảnh báo chưa lưu dữ liệu/i)).toBeInTheDocument();
   });
 
-  it("handlePublish gặp lỗi 500 ⇒ hiện toast lỗi (snackbar.error), không hiện banner", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      json: async () => ({ success: false, error: "Lỗi máy chủ nội bộ" }),
-    } as Response);
+  it("sửa lời thoại + đổi tên trong hộp thoại cấu hình + Bỏ thay đổi ⇒ lời thoại vẫn còn và vẫn chặn rời trang", () => {
+    renderEditor(
+      lessonFixture({ type: "AUDIO", audioUrl: "https://example.com/a.mp3", audioTranscript: "Cũ" }),
+    );
+    const transcriptInput = screen.getByLabelText(/Transcript của audio/i) as HTMLInputElement;
+    fireEvent.change(transcriptInput, { target: { value: "Lời thoại mới" } });
 
-    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
+    // Mở hộp thoại cấu hình, đổi tên bài, bấm đóng rồi bấm Bỏ thay đổi
+    fireEvent.click(screen.getByRole("button", { name: /Cấu hình/i }));
+    const titleInput = screen.getByDisplayValue("Bài học 1");
+    fireEvent.change(titleInput, { target: { value: "Tên mới" } });
+    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: /Bỏ thay đổi/i }));
 
-    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
+    // Lời thoại vẫn còn
+    expect(transcriptInput.value).toBe("Lời thoại mới");
 
-    await waitFor(() => {
-      expect(snackbarErrorMock).toHaveBeenCalledWith("Lỗi máy chủ nội bộ");
-    });
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    fetchSpy.mockRestore();
+    // Vẫn chặn rời trang
+    fireEvent.click(screen.getAllByText("Bài học 2")[0]);
+    expect(routerMock.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("handlePublish gặp lỗi mạng (fetch reject) ⇒ hiện toast lỗi (snackbar.error), không hiện banner", async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockRejectedValueOnce(new Error("Mất kết nối mạng"));
-
-    renderEditor(lessonFixture(), authorFixture({ isOwner: true, visibility: "DRAFT" }));
-
-    fireEvent.click(screen.getByRole("button", { name: /Công khai khoá/i }));
-
-    await waitFor(() => {
-      expect(snackbarErrorMock).toHaveBeenCalled();
-    });
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    fetchSpy.mockRestore();
+  it("[cầu chì] cột soạn có minWidth: 0 và khe toolbar có overflowX: auto để không tràn ngang ở 1024px", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/teach/components/LessonEditor.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(/gridTemplateColumns[\s\S]*?minWidth:\s*0/);
+    expect(src).toMatch(/ref=\{setToolbarEl\}[\s\S]*?minWidth:\s*0[\s\S]*?overflowX:\s*"auto"/);
   });
 });

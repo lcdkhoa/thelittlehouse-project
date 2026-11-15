@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, screen } from "@/../test/render";
+import { getT } from "@/i18n/server";
 import type { AuthUser } from "@/lib/auth";
 import type { StudentToday } from "@/lib/student-today";
 
@@ -74,5 +75,28 @@ describe("MyLearningSchedulePage", () => {
 
     expect(mockGetStudentToday).not.toHaveBeenCalled();
     expect(screen.getByText("14 ngày tới chưa có hạn nộp hay buổi học nào.")).toBeInTheDocument();
+  });
+
+  it("dùng AppPage: đúng một main, heading cấp 1 đúng tiêu đề", async () => {
+    const { default: MyLearningSchedulePage } = await import("./page");
+
+    mockGetStudentToday.mockResolvedValue({
+      overdue: [],
+      overdueTotal: 0,
+      upcoming: [],
+      remarks: [],
+      dueTodayCount: 0,
+    });
+
+    const jsx = await MyLearningSchedulePage();
+    const { container } = renderWithProviders(jsx, { locale: "vi" });
+
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "list");
+
+    const t = await getT();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toBe(t("myLearning.schedule.title"));
   });
 });

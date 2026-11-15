@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../../test/render";
 
 const redirectMock = vi.fn();
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => redirectMock(url),
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => "/teach",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -37,6 +46,10 @@ vi.mock("@/lib/teacher-today", () => ({
     integrity: 0,
     live: [],
   })),
+}));
+
+vi.mock("./components/today/TeacherToday", () => ({
+  default: () => <div data-testid="teacher-today" />,
 }));
 
 import TeachPage from "./page";
@@ -92,8 +105,7 @@ describe("TeachPage redirect", () => {
       expect.any(Date),
     );
     const passedNow = vi.mocked(getTeacherToday).mock.calls[0][1];
-    const teacherTodayElement = res?.props?.children;
-    expect(teacherTodayElement?.props?.now).toBe(passedNow);
+    expect(res?.props?.now).toBe(passedNow);
   });
   it("preserves repeating query parameters using params.append", async () => {
     redirectMock.mockClear();
@@ -110,5 +122,11 @@ describe("TeachPage redirect", () => {
     const { generateMetadata } = await import("./page");
     const meta = await generateMetadata();
     expect(meta.title).toBe("teach.nav.today");
+  });
+
+  it("delegates AppPage rendering to TeacherToday without wrapping", async () => {
+    const res = await TeachPage({ searchParams: Promise.resolve({}) });
+    const { container } = renderWithProviders(<>{res}</>);
+    expect(container.querySelector('[data-testid="teacher-today"]')).toBeInTheDocument();
   });
 });

@@ -4,6 +4,13 @@
 import type { Messages } from "../index";
 
 export const en: Messages = {
+  shell: {
+    rail: {
+      collapse: "Collapse",
+      expand: "Expand",
+      openMenu: "Open navigation menu",
+    },
+  },
   common: {
     // Đ-7: names the hint tooltip that sits beside a field label. It must NOT
     // equal the field's own name — two elements answering to "Slug" makes a
@@ -733,6 +740,7 @@ export const en: Messages = {
   },
   myLearning: {
     title: "My Learning",
+    navGroup: "Learning",
     subtitle: "Pick up where you left off and track your progress.",
     completedSubtitle: "Courses you've finished. Revisit the material any time.",
     certificatesSubtitle: "Download the certificates you've earned by completing courses.",
@@ -2269,23 +2277,34 @@ export const en: Messages = {
         go: "Do this step",
         done: "Done",
       },
-      toGradeHeadline: "Submissions waiting for review today: {count}.",
-      noToGradeHeadline: "No submissions waiting for review today.",
+      description: "{date}. Submissions waiting to be graded: {count}.",
+      descriptionNone: "{date}. Nothing to grade yet.",
       gradeAction: "Review submissions ({count})",
+      gradeOldest: "Grade the oldest",
+      gradeOne: "Grade",
+      tallyNone: "None",
+      unitSubmissions: "subs",
+      waiting: {
+        underHour: "Waiting under 1 hour",
+        hours: "Waiting {count}h",
+        days: "Waiting {count}d",
+      },
       emptyHeadline: "No tasks for today",
       sections: {
         toGrade: "To grade",
+        queue: "Grading queue",
         noSubmissions: "No submissions to grade.",
         viewAll: "View all",
         live: "Live sessions",
         noLive: "No upcoming live sessions.",
+        noLiveHint: "Schedule one from a class page.",
+        openClassroom: "Open Classes",
         joinSession: "Join session",
         openInNewTab: "(opens in a new tab)",
-        overdueAndIntegrity: "Overdue & integrity",
         overdue: "Overdue submissions",
         integrity: "Integrity alerts",
         returned: "Returned, awaiting student resubmission",
-        returnedDesc: "Returned submissions",
+        reviewAgain: "Needs a look",
       },
     },
     nav: {
@@ -2295,10 +2314,17 @@ export const en: Messages = {
       media: "Media library",
       ariaLabel: "Teacher navigation",
       library: "Course library",
+      group: {
+        teaching: "Teaching",
+        materials: "Materials",
+        plan: "My plan",
+      },
     },
     courseMenu: {
-      trigger: "Manage course",
+      settings: "Settings",
       heading: "Set up & run the course",
+      pendingChanges: "Unsaved changes: {count}",
+      filesState: "Files: {count}",
       coTeachersState: "{teachers} co-teachers · {posts} announcements",
       certOn: "On · {count} certificates issued",
       certOff: "Off",
@@ -2361,7 +2387,6 @@ export const en: Messages = {
       bulkFailed: "That action failed. Please try again.",
     },
     usage: {
-      eyebrow: "Usage",
       title: "Usage",
       subtitle: "See seats, bandwidth and storage against your plan this period ({period}).",
       panelTitle: "Your plan allowances",
@@ -2379,7 +2404,6 @@ export const en: Messages = {
         "Bandwidth is an ESTIMATE (duration × video quality), not a provider measurement, and usually reads higher than reality. Going over only shows a warning — your students keep watching normally.",
     },
     media: {
-      eyebrow: "Media",
       title: "Media library",
       subtitle: "Manage the video, audio and images used in your course content.",
       listTitle: "Media files",
@@ -2558,6 +2582,15 @@ export const en: Messages = {
       lessonCount: "Lessons: {count}",
       noContent: "No content yet",
     },
+    outline: {
+      backToCourse: "Back to course",
+      readiness: "{ready}/{total} with content",
+      chapterMeta: "Chapter {n} · {count} lessons",
+      locked: "Access restricted",
+      noContent: "No content yet",
+      prevLesson: "Previous lesson",
+      nextLesson: "Next lesson",
+    },
     dashboard: {
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
@@ -2704,13 +2737,11 @@ export const en: Messages = {
       updatedOn: "Updated {date}",
       preview: "Preview as learner",
       info: "Course settings",
-      settings: "Settings",
-      completeness: "Completeness",
+      settings: "General settings",
       completenessDetail: "{ready}/{total} lessons have content",
-      summaryModules: "Modules",
-      summaryLessons: "Lessons",
-      summaryLocked: "Gated modules",
-      summaryDuration: "Total length",
+      metaModules: "Chapters: {count}",
+      metaLessons: "Lessons: {count}",
+      metaLocked: "{count} locked",
       sectionBasic: "Basics",
       sectionDetail: "Detailed description",
       sectionOutcomes: "Learning outcomes",
@@ -3076,6 +3107,14 @@ export const en: Messages = {
       copyUrl: "Copy link",
       urlCopied: "Link copied",
       saveMeta: "Save lesson configuration",
+      toggleOutline: "Toggle outline",
+      unsavedChanges: "Unsaved changes",
+      savedAt: "Saved at {time}",
+      preview: "Preview as student",
+      quizQuestions: "questions",
+      configUnsaved: "You have unsaved changes.",
+      continueEditing: "Continue editing",
+      discardChanges: "Discard changes",
       autosave: {
         title: "Autosave",
         toggle: "Autosave changes",
@@ -3227,7 +3266,6 @@ export const en: Messages = {
       viewSubmissions: "View submissions",
     },
     bank: {
-      eyebrow: "Question bank",
       title: "Question bank",
       subtitle:
         'A reusable pool of questions across courses. Add them to a quiz with "Add from bank".',
@@ -3394,7 +3432,6 @@ export const en: Messages = {
     hub: {
       navLabel: "Classes",
       title: "My classes",
-      eyebrow: "Teaching hub",
       subtitle: "{courses} classes · {students} students",
       courseMeta: "{students} learners in course · {modules} modules · {lessons} lessons",
       studentSearch: {
@@ -4398,6 +4435,11 @@ export const en: Messages = {
 
   editor: {
     toolbar: {
+      textStyle: "Text style",
+      paragraph: "Paragraph",
+      align: "Align",
+      insert: "Insert",
+      more: "More tools",
       undo: "Undo (Ctrl+Z)",
       redo: "Redo (Ctrl+Y)",
       heading1: "Heading 1 (Ctrl+Alt+1)",

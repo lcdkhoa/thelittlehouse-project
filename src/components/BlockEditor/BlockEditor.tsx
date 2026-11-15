@@ -2,8 +2,8 @@
 
 import { Box, Button, CircularProgress, Stack, Tooltip } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { memo, useEffect, useRef, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import { memo, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { createPortal } from "react-dom";
 import ModernAlert from "@/components/ModernAlert";
 import SaveStatus from "@/components/SaveStatus";
 import { TrashedMediaProvider } from "@/components/content/TrashedMediaContext";
@@ -14,6 +14,13 @@ import { countWords } from "@/lib/reading-time";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import { buildExtensions } from "./extensions";
 import Toolbar from "./Toolbar";
+
+export interface BlockSaveState {
+  dirty: boolean;
+  saving: boolean;
+  savedAt: string | null;
+  error: boolean;
+}
 
 /**
  * Reading-lesson content editor. Loads the stored Tiptap document from the gated
@@ -29,6 +36,10 @@ function BlockEditor({
   onStats,
   autosaveEnabled = true,
   autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
+  hideSaveBar = false,
+  toolbarContainer,
+  onSaveStateChange,
+  saveRef,
 }: {
   lessonId: string;
   onDirtyChange?: (dirty: boolean) => void;
@@ -37,6 +48,10 @@ function BlockEditor({
   /** Per-user autosave preference (see D-90). Off → manual save only. */
   autosaveEnabled?: boolean;
   autosaveIntervalSec?: number;
+  hideSaveBar?: boolean;
+  toolbarContainer?: HTMLElement | null;
+  onSaveStateChange?: (s: BlockSaveState) => void;
+  saveRef?: MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -49,10 +64,11 @@ function BlockEditor({
   // chỉ là danh sách để renderer dán nhãn (spec 2026-08-08 §5.4).
   const [trashedMedia, setTrashedMedia] = useState<string[]>([]);
   // Autosave plumbing: `ready` gates out the initial setContent update, the
-  // timer debounces edits, and `saveRef` always points at the latest save().
+  // timer debounces edits, and `saveFnRef` always points at the latest save().
   const ready = useRef(false);
+  const versionRef = useRef(0);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveRef = useRef<(silent?: boolean) => void>(() => {});
+  const saveFnRef = useRef<(silent?: boolean) => Promise<boolean>>(async () => false);
   // Latest autosave preference, read inside the (editor-only) update handler so
   // it isn't re-bound on every settings change.
   const enabledRef = useRef(autosaveEnabled);
@@ -63,6 +79,23 @@ function BlockEditor({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    onSaveStateChange?.({
+      dirty,
+      saving,
+      savedAt,
+      error: error !== null,
+    });
+  }, [dirty, saving, savedAt, error, onSaveStateChange]);
+
+  useEffect(() => {
+    if (!saveRef) return;
+    saveRef.current = () => saveFnRef.current(false);
+    return () => {
+      saveRef.current = null;
+    };
+  }, [saveRef]);
 
   const editor = useEditor({
     extensions: buildExtensions(t("editor.block.placeholder")),
@@ -115,12 +148,13 @@ function BlockEditor({
     };
   }, [editor, loading, onStats]);
 
-  const save = async (silent = false) => {
+  const save = async (silent = false): Promise<boolean> => {
     /* v8 ignore next -- defensive: save() is only reachable via the Save
        button, Ctrl+S, or the autosave timer, all of which require `editor` to
        already be mounted (the button/shortcut are inert until content loads,
        which itself depends on `editor` existing) */
-    if (!editor) return;
+    if (!editor) return false;
+    const sentVersion = versionRef.current;
     // Silent autosave stays unobtrusive: no blocking overlay, no success toast.
     if (!silent) setSaving(true);
     setError(null);
@@ -132,16 +166,20 @@ function BlockEditor({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.block.saveError"));
-      setDirty(false);
-      setSavedAt(new Date().toLocaleTimeString());
+      if (versionRef.current === sentVersion) {
+        setDirty(false);
+      }
+      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       if (!silent) snackbar.success(t("editor.block.saveSuccess"));
+      return true;
     } catch (e) {
       setError(serverErrorMessage(t, e, t("editor.block.saveErrorGeneric")));
+      return false;
     } finally {
       if (!silent) setSaving(false);
     }
   };
-  saveRef.current = save;
+  saveFnRef.current = save;
 
   // Debounced autosave: each edit (after the initial load) resets a timer sized
   // by the per-user interval; when it fires we save silently. Disabled when the
@@ -149,12 +187,13 @@ function BlockEditor({
   useEffect(() => {
     if (!editor) return;
     const onUpdate = () => {
+      versionRef.current += 1;
       setDirty(true);
       if (!ready.current) return;
       if (!enabledRef.current) return;
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
       autosaveTimer.current = setTimeout(
-        () => saveRef.current(true),
+        () => void saveFnRef.current(true),
         clampInterval(intervalRef.current) * 1000,
       );
     };
@@ -177,7 +216,7 @@ function BlockEditor({
         e.preventDefault();
         const { saving: curSaving, loading: curLoading, dirty: curDirty } = saveStateRef.current;
         if (!curSaving && !curLoading && curDirty) {
-          void saveRef.current(false);
+          void saveFnRef.current(false);
         }
       }
     };
@@ -199,8 +238,11 @@ function BlockEditor({
         bgcolor: "background.paper",
       }}
     >
-      <LoadingOverlay open={saving} label={t("editor.block.saving")} />
-      <Toolbar editor={editor} />
+      {toolbarContainer ? (
+        createPortal(<Toolbar editor={editor} />, toolbarContainer)
+      ) : (
+        <Toolbar editor={editor} />
+      )}
       {error ? (
         <ModernAlert severity="error" sx={{ m: 2 }}>
           {error}
@@ -279,31 +321,33 @@ function BlockEditor({
           </TrashedMediaProvider>
         )}
       </Box>
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: "center",
-          gap: 2,
-          p: 2,
-          borderTop: "1px solid",
-          borderColor: "divider",
-          borderBottomLeftRadius: "inherit",
-          borderBottomRightRadius: "inherit",
-        }}
-      >
-        <Tooltip title={t("editor.block.saveTooltip")} arrow>
-          <span style={{ display: "inline-flex" }}>
-            <Button
-              variant="contained"
-              onClick={() => save(false)}
-              disabled={saving || loading || !dirty}
-            >
-              {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
-            </Button>
-          </span>
-        </Tooltip>
-        <SaveStatus dirty={dirty} savedAt={savedAt} />
-      </Stack>
+      {!hideSaveBar && (
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: "center",
+            gap: 2,
+            p: 2,
+            borderTop: "1px solid",
+            borderColor: "divider",
+            borderBottomLeftRadius: "inherit",
+            borderBottomRightRadius: "inherit",
+          }}
+        >
+          <Tooltip title={t("editor.block.saveTooltip")} arrow>
+            <span style={{ display: "inline-flex" }}>
+              <Button
+                variant="contained"
+                onClick={() => save(false)}
+                disabled={saving || loading || !dirty}
+              >
+                {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
+              </Button>
+            </span>
+          </Tooltip>
+          <SaveStatus dirty={dirty} savedAt={savedAt} />
+        </Stack>
+      )}
     </Box>
   );
 }

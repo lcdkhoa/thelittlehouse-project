@@ -1,5 +1,7 @@
 "use client";
 
+import { useShellLeaveGuard } from "@/components/AppShell/leave-guard";
+
 import {
   Box,
   Button,
@@ -7,7 +9,6 @@ import {
   Divider,
   IconButton,
   InputAdornment,
-  LinearProgress,
   ListSubheader,
   MenuItem,
   Paper,
@@ -50,15 +51,12 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
+import AppPage from "@/components/AppPage";
 import ModernChip from "@/components/ModernChip";
-import CourseAuthorBar from "./author/CourseAuthorBar";
+import CourseMetaRow from "./author/CourseMetaRow";
 import {
-  GearIcon,
   RestoreIcon,
-  StackIcon,
-  BookIcon,
   LockIcon,
-  ClockIcon,
   GripIcon,
   PencilIcon,
   TrashIcon,
@@ -69,10 +67,10 @@ import {
   UsersIcon,
   VideoIcon,
   ChevronIcon,
+  EyeIcon,
   GlobeIcon,
   CheckIcon,
   ImageIcon,
-  PaperclipIcon,
   SendIcon,
 } from "@/components/icons";
 import ModernDialog from "@/components/ModernDialog";
@@ -86,7 +84,7 @@ import AccessLockFields, {
   initialAccessLock,
 } from "./AccessLockFields";
 import ModernField from "@/components/ModernField";
-import StatStrip, { Stat } from "@/components/StatStrip";
+
 import ModernTabs from "@/components/ModernTabs";
 import CertificateSettings from "./CertificateSettings";
 import ShareCourseDialog from "./ShareCourseDialog";
@@ -104,7 +102,7 @@ import { FEATURES } from "@/configs/features";
 import { useEntitlements, useLimit } from "@/contexts/EntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
+
 import { LESSON_TYPES, COURSE_LEVELS } from "@/lib/validation";
 import { isOwnershipLost } from "@/utils/ownership-lost";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
@@ -299,6 +297,12 @@ export default function CourseEditor({
       router.push(href);
     }
   };
+
+  useShellLeaveGuard((href) => {
+    if (!metaDirty) return false;
+    requestLeave(href);
+    return true;
+  });
 
   // Group the subject categories for the picker (already ordered group → sortOrder).
   const categoryGroups = useMemo(() => {
@@ -605,7 +609,6 @@ export default function CourseEditor({
     0,
   );
   const readyCount = readiness ? Object.values(readiness).filter(Boolean).length : 0;
-  const completionPct = lessonCount ? Math.round((readyCount / lessonCount) * 100) : 0;
 
   const isDraft = course.visibility === "DRAFT";
   const publish = () =>
@@ -644,219 +647,80 @@ export default function CourseEditor({
 
   const lessonIds = (list: Lesson[]) => list.map((l) => l.id);
 
+  const visibilityTone =
+    course.visibility === "DRAFT"
+      ? "warning"
+      : course.visibility === "PUBLIC"
+        ? "success"
+        : "neutral";
+
   return (
-    <Box
-      component="main"
-      sx={{
-        maxWidth: tokens.layout.wide,
-        mx: "auto",
-        px: { xs: 2, md: 3 },
-        py: { xs: 3, md: 5 },
-      }}
-    >
-      {/* Blocking spinner for every API call (save, create, delete, reorder)
-          — all of them flow through run() which toggles `busy`. */}
-      <LoadingOverlay open={busy} />
-
-      {/* ── Top bar: author chrome ── */}
-      <CourseAuthorBar
-        courseTitle={course.title}
-        visibility={course.visibility}
-        activeClassCount={activeClassCount}
-        canPublish={isOwner && isDraft}
-        publishing={busy}
-        onPublish={publish}
-        onNavigate={requestLeave}
-        settings={{ onClick: () => setInfoOpen(true) }}
-        previewHref={`/courses/${course.slug}/learn?preview=1`}
-      />
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        sx={{ mt: 0.5, mb: 2, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}
-      >
-        /courses/{course.slug}
-      </Typography>
-
-      <Stack
-        direction="column"
-        sx={{
-          alignItems: "stretch",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        {/* ── Thanh quản lí khoá (D-330) ──
-            Trước đây là 8 nút ngang hàng ngăn nhau bằng Divider, tự xuống dòng ở
-            ~1230px. Nay còn 5: hai việc chạm khi SOẠN bài ở trái, hai lối rời
-            khỏi trình soạn ở phải, bốn việc chỉ làm lúc DỰNG khoá gom vào bảng
-            CourseActionMenu (ở đó mỗi ô nói luôn trạng thái).
-            Tệp KHÔNG bọc `isOwner ?` — route ghi tệp cấp khoá đã cho co-teacher
-            ACCEPTED ghi, nên UI phải khớp quyền server. */}
-        <Paper
-          variant="outlined"
-          sx={{
-            borderRadius: "var(--lh-radius-md)",
-            p: 0.75,
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 0.5,
-          }}
-        >
-          <ModernButton
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<GearIcon size={18} />}
-            onClick={() => setInfoOpen(true)}
-          >
-            {t("teach.course.settings")}
-            {hasAttemptedLeave && changedCount > 0 ? (
-              <Box
-                component="span"
-                sx={{
-                  ml: 0.75,
-                  px: 0.5,
-                  minWidth: 16,
-                  display: "inline-block",
-                  textAlign: "center",
-                  borderRadius: "var(--lh-radius-pill)",
-                  bgcolor: "warning.main",
-                  color: "warning.contrastText",
-                  fontSize: 10,
-                  lineHeight: "16px",
-                }}
-              >
-                {changedCount}
-              </Box>
-            ) : null}
-          </ModernButton>
-
-          <ModernButton
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<PaperclipIcon size={18} />}
-            onClick={() => setFilesOpen(true)}
-          >
-            {t("teach.courseMenu.filesCount")}
-            {ops && ops.attachments > 0 ? (
-              <Box
-                component="span"
-                sx={{
-                  ml: 0.75,
-                  px: 0.5,
-                  minWidth: 16,
-                  display: "inline-block",
-                  textAlign: "center",
-                  borderRadius: "var(--lh-radius-pill)",
-                  bgcolor: "action.selected",
-                  color: "text.secondary",
-                  fontSize: 10,
-                  lineHeight: "16px",
-                }}
-              >
-                {ops.attachments}
-              </Box>
-            ) : null}
-          </ModernButton>
-
-          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
-
+    <AppPage
+      title={course.title}
+      titleMaxLines={2}
+      titleAdornment={
+        <ModernChip
+          tone={visibilityTone}
+          label={t(`teach.visibility.${course.visibility.toLowerCase()}`)}
+        />
+      }
+      meta={
+        <CourseMetaRow
+          slug={course.slug}
+          modules={course.modules.length}
+          lessons={lessonCount}
+          locked={gatedCount}
+          minutes={totalMinutes}
+          readiness={readiness ? { ready: readyCount, total: lessonCount } : null}
+          activeClassCount={activeClassCount}
+        />
+      }
+      actions={
+        <>
           <CourseActionMenu
             isOwner={isOwner}
             summary={ops}
+            pendingChanges={hasAttemptedLeave ? changedCount : 0}
+            onOpenInfo={() => setInfoOpen(true)}
+            onOpenFiles={() => setFilesOpen(true)}
             onOpenClassroom={() => setClassroomOpen(true)}
             onOpenCert={() => setCertOpen(true)}
             onOpenProctor={() => setProctorOpen(true)}
             onOpenBackup={() => setBackupOpen(true)}
           />
-        </Paper>
-      </Stack>
+          <ModernButton
+            buttonVariant="secondary"
+            size="small"
+            startIcon={<EyeIcon size={16} />}
+            component="a"
+            href={`/courses/${course.slug}/learn?preview=1`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("teach.author.viewAsStudent")}
+          </ModernButton>
+          {isOwner && isDraft ? (
+            <ModernButton
+              buttonVariant="primary"
+              size="small"
+              startIcon={<GlobeIcon size={16} />}
+              loading={busy}
+              onClick={publish}
+            >
+              {t("teach.author.publishCourse")}
+            </ModernButton>
+          ) : null}
+        </>
+      }
+    >
+      {/* Blocking spinner for every API call (save, create, delete, reorder)
+          — all of them flow through run() which toggles `busy`. */}
+      <LoadingOverlay open={busy} />
 
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
         </ModernAlert>
-      ) : null}
-
-      {/* ── Summary strip ── */}
-      {course.modules.length > 0 ? (
-        <StatStrip>
-          <Stat
-            icon={<StackIcon size={20} />}
-            palette="primary"
-            value={course.modules.length}
-            label={t("teach.course.summaryModules")}
-          />
-          <Stat
-            icon={<BookIcon size={20} />}
-            palette="success"
-            value={lessonCount}
-            label={t("teach.course.summaryLessons")}
-          />
-          {gatedCount > 0 ? (
-            <Stat
-              icon={<LockIcon size={20} />}
-              palette="warning"
-              value={gatedCount}
-              label={t("teach.course.summaryLocked")}
-            />
-          ) : null}
-          {totalMinutes > 0 ? (
-            <Stat
-              icon={<ClockIcon size={20} />}
-              palette="info"
-              value={t("teach.builder.minutes", { count: totalMinutes })}
-              label={t("teach.course.summaryDuration")}
-            />
-          ) : null}
-          {readiness && lessonCount > 0 ? (
-            <Box
-              sx={{
-                flex: { xs: "1 1 100%", md: "1 1 240px" },
-                minWidth: 200,
-                ml: { md: "auto" },
-                alignSelf: "center",
-              }}
-            >
-              <Stack
-                direction="row"
-                sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 0.75 }}
-              >
-                <Typography
-                  component="span"
-                  sx={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.1em",
-                    color: "text.secondary",
-                  }}
-                >
-                  {t("teach.course.completeness")}
-                </Typography>
-                <Typography
-                  component="span"
-                  sx={{
-                    fontFamily: "var(--font-display)",
-                    fontWeight: 700,
-                    fontSize: "var(--lh-text-md)",
-                    lineHeight: 1.2,
-                    color: completionPct === 100 ? "success.main" : "text.primary",
-                  }}
-                >
-                  {t("teach.course.completenessDetail", { ready: readyCount, total: lessonCount })}
-                </Typography>
-              </Stack>
-              <LinearProgress
-                variant="determinate"
-                value={completionPct}
-                color={completionPct === 100 ? "success" : "primary"}
-                sx={{ height: 8, borderRadius: "var(--lh-radius-pill)" }}
-              />
-            </Box>
-          ) : null}
-        </StatStrip>
       ) : null}
 
       {/* ── Course details drawer (shared shell) ── */}
@@ -1822,7 +1686,7 @@ export default function CourseEditor({
       >
         <Typography variant="body2">{confirmState?.message}</Typography>
       </ModernDialog>
-    </Box>
+    </AppPage>
   );
 }
 

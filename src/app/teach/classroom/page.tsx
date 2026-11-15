@@ -23,8 +23,7 @@ import {
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import AppPage from "@/components/AppPage";
 import CourseTable from "./components/CourseTable";
 import HubScopeNotice from "./components/HubScopeNotice";
 import type { QueueRow } from "./components/QueueItemRow";
@@ -169,14 +168,11 @@ export default async function ClassroomHubPage({
   });
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader
-        eyebrow={t("teach.hub.eyebrow")}
-        title={t("teach.hub.title")}
-        subtitle={t("teach.hub.subtitle", { courses: courses.length, students: totalStudents })}
-        action={<StudentSearch initialQuery={query} courseId={courseId} />}
-      />
-
+    <AppPage
+      title={t("teach.hub.title")}
+      description={t("teach.hub.subtitle", { courses: courses.length, students: totalStudents })}
+      actions={<StudentSearch initialQuery={query} courseId={courseId} />}
+    >
       {scopedTitle ? <HubScopeNotice courseTitle={scopedTitle} /> : null}
 
       <Stack spacing={2.5}>
@@ -227,6 +223,6 @@ export default async function ClassroomHubPage({
           baseParams={{ ...scopeParams, ...courseParams }}
         />
       </Stack>
-    </PageContainer>
+    </AppPage>
   );
 }

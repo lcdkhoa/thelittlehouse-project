@@ -953,4 +953,14 @@ describe("MediaManager — tên khả truy cập của các ô (Đ-7)", () => {
 
     expect(await screen.findByText("Second page clip")).toBeInTheDocument();
   });
+
+  it("renders AppPage list shell with level-1 heading and no eyebrow", async () => {
+    const { container } = renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await screen.findByText("Intro clip");
+    const mains = container.querySelectorAll("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("data-app-page", "list");
+    expect(screen.getByRole("heading", { level: 1, name: "Media library" })).toBeInTheDocument();
+    expect(screen.queryByText("Media")).not.toBeInTheDocument();
+  });
 });

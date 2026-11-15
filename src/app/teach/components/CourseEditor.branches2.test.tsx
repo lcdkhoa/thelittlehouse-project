@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
+import { openCourseInfo } from "./courseEditorTestUtils";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
@@ -107,8 +108,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("CourseEditor — module delete", () => {
   it("DELETEs the module after confirming", async () => {
-    const fetchMock = okFetch();
     const user = userEvent.setup();
+    const fetchMock = okFetch();
     renderEditor(moduleFixture(), { l1: true });
     await user.click(screen.getByRole("button", { name: "Delete module" }));
     await user.click(await screen.findByRole("button", { name: "Delete" }));
@@ -124,12 +125,11 @@ describe("CourseEditor — module delete", () => {
 describe("CourseEditor — metadata save (multi-field)", () => {
   it("PATCHes excerpt and description changes", async () => {
     const fetchMock = okFetch();
-    const user = userEvent.setup();
     // excerpt/description fields carry no accessible label — seed initial values
     // so getByDisplayValue can target them. fireEvent.change (not userEvent.type)
     // keeps this fast enough to never time out under full-suite load.
     renderEditor(courseFixture({ ownerId: null, excerpt: "old ex", description: "old desc" }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     await screen.findByRole("heading", { name: "Course settings" });
 
     fireEvent.change(screen.getByDisplayValue("old ex"), { target: { value: "A quick summary" } });
@@ -154,9 +154,8 @@ describe("CourseEditor — metadata save (multi-field)", () => {
 
   it("serializes a typed learning outcome in the save", async () => {
     const fetchMock = okFetch();
-    const user = userEvent.setup();
     renderEditor(courseFixture({ ownerId: null }));
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    openCourseInfo();
     const drawer = await screen.findByRole("heading", { name: "Course settings" });
     const panel = drawer.closest("[role='dialog']") as HTMLElement;
 

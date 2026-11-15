@@ -18,6 +18,7 @@
 "use client";
 
 import { Box, type SxProps, type Theme } from "@mui/material";
+import { CHROME } from "@/styles/chrome";
 import HeaderAuth from "./HeaderAuth";
 import HeaderLanguageToggle from "./HeaderLanguageToggle";
 import HeaderNotificationBell from "./HeaderNotificationBell";
@@ -50,9 +51,9 @@ interface UtilityControlsProps {
  * viền + radius, không mượn `width`.
  */
 export const utilityControlBoxSx = {
-  width: 36,
-  height: 36,
-  borderRadius: "10px",
+  width: CHROME.controlHeight,
+  height: CHROME.controlHeight,
+  borderRadius: `${CHROME.controlRadius}px`,
   border: "1px solid",
   borderColor: "divider",
   transition: "all 0.2s ease",

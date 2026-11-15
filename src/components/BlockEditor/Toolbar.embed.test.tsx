@@ -25,16 +25,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
 
 const actorSnapshot = { planKey: "ultra", isAdmin: false, values: {}, catalog: [] } as never;
 
-function iconBtn(label: string): HTMLElement {
-  const el = document.querySelector(`[aria-label="${CSS.escape(label)}"] button`);
-  if (!el) throw new Error(`icon button not found for aria-label: ${label}`);
-  return el as HTMLElement;
-}
-
-function queryIconBtn(label: string): HTMLElement | null {
-  return document.querySelector(`[aria-label="${CSS.escape(label)}"] button`);
-}
-
 /** `snapshot.values` là cái OwnerEntitlementProvider đọc (context dòng 41-48). */
 function renderToolbar(node: ReactNode, ownerHasEmbed: boolean | null) {
   const inner =
@@ -67,13 +57,15 @@ describe("Toolbar — nút nhúng nội dung ngoài", () => {
 
   it("chủ khoá PREMIUM: nút mở, bấm ra dialog", async () => {
     renderToolbar(<Toolbar editor={editor} />, true);
-    await userEvent.click(iconBtn(EMBED_LABEL));
+    await userEvent.click(screen.getByRole("button", { name: /^insert$/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: EMBED_LABEL }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("chủ khoá FREE: nút hiện ổ khoá, KHÔNG mở dialog, điều hướng nâng cấp", async () => {
     renderToolbar(<Toolbar editor={editor} />, false);
-    const btn = iconBtn(LOCKED_LABEL);
+    await userEvent.click(screen.getByRole("button", { name: /^insert$/i }));
+    const btn = screen.getByRole("menuitem", { name: LOCKED_LABEL });
     // KHÔNG disable — disable giấu mất lý do (D-317→D-324).
     expect(btn).toBeEnabled();
     await userEvent.click(btn);
@@ -81,27 +73,31 @@ describe("Toolbar — nút nhúng nội dung ngoài", () => {
     expect(pushMock).toHaveBeenCalledWith("/upgrade");
   });
 
-  it("CO-TEACHER free trong khoá của chủ premium: nút MỞ (gate theo tier CHỦ KHOÁ — D-219)", () => {
+  it("CO-TEACHER free trong khoá của chủ premium: nút MỞ (gate theo tier CHỦ KHOÁ — D-219)", async () => {
     // Provider dựng server-side từ tier chủ khoá; tier của actor không đổi kết quả.
     renderToolbar(<Toolbar editor={editor} />, true);
-    expect(iconBtn(EMBED_LABEL)).toBeEnabled();
-    expect(queryIconBtn(LOCKED_LABEL)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^insert$/i }));
+    expect(screen.getByRole("menuitem", { name: EMBED_LABEL })).toBeEnabled();
+    expect(screen.queryByRole("menuitem", { name: LOCKED_LABEL })).toBeNull();
   });
 
-  it("ADMIN đi qua đúng gate client đó, không có bypass riêng ở toolbar", () => {
+  it("ADMIN đi qua đúng gate client đó, không có bypass riêng ở toolbar", async () => {
     renderToolbar(<Toolbar editor={editor} />, false);
-    expect(queryIconBtn(LOCKED_LABEL)).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^insert$/i }));
+    expect(screen.queryByRole("menuitem", { name: LOCKED_LABEL })).not.toBeNull();
   });
 
-  it("không có OwnerEntitlementProvider ⇒ fail-closed (hiện ổ khoá)", () => {
+  it("không có OwnerEntitlementProvider ⇒ fail-closed (hiện ổ khoá)", async () => {
     renderToolbar(<Toolbar editor={editor} />, null);
-    expect(queryIconBtn(LOCKED_LABEL)).not.toBeNull();
-    expect(queryIconBtn(EMBED_LABEL)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^insert$/i }));
+    expect(screen.queryByRole("menuitem", { name: LOCKED_LABEL })).not.toBeNull();
+    expect(screen.queryByRole("menuitem", { name: EMBED_LABEL })).toBeNull();
   });
 
   it("chèn xong thì document có node externalEmbed với URL đã chuẩn hoá", async () => {
     renderToolbar(<Toolbar editor={editor} />, true);
-    await userEvent.click(iconBtn(EMBED_LABEL));
+    await userEvent.click(screen.getByRole("button", { name: /^insert$/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: EMBED_LABEL }));
     await userEvent.type(
       screen.getByLabelText(/content url/i),
       "https://scratch.mit.edu/projects/10128407",

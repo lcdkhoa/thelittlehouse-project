@@ -313,4 +313,14 @@ describe("AdminOverviewView", () => {
     expect(screen.getByText(/3 thiết bị/)).toBeInTheDocument();
     expect(screen.getByText(/4 thiết bị/)).toBeInTheDocument();
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
+    const { container } = renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, {
+      locale: "vi",
+    });
+    const mains = container.querySelectorAll("main[data-app-page='list']");
+    expect(mains).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Hôm nay");
+    expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
+  });
 });

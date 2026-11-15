@@ -587,4 +587,10 @@ describe("PlansManager — tên khả truy cập của ô ma trận (Đ-7)", () 
     const names = named.map((el) => el.getAttribute("aria-label"));
     expect(new Set(names).size).toBe(names.length);
   });
+
+  it("renders inside AppPage (single main[data-app-page=list], h1)", () => {
+    const { container } = renderPanel();
+    expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Plans|Gói/i);
+  });
 });
