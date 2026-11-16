@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { findUnindexedForeignKeys, runFkIndexCheck } from "./check-fk-indexes";
 
@@ -144,5 +145,12 @@ describe("runFkIndexCheck", () => {
     const result = runFkIndexCheck(schema);
     expect(result.code).toBe(0);
     expect(result.violations).toEqual([]);
+  });
+});
+
+describe("the real prisma/schema.prisma (D-455 F10 / R6)", () => {
+  it("has no foreign key without an index that leads with its columns", () => {
+    const schema = readFileSync(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
+    expect(findUnindexedForeignKeys(schema)).toEqual([]);
   });
 });
