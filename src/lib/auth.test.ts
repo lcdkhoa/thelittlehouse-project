@@ -164,6 +164,108 @@ describe("requirePermission — legacy per-row ownership (ownerId)", () => {
   });
 });
 
+describe("requirePermission — update/delete fail closed without an owner scope (D-455 F7)", () => {
+  const teacher = () => ({ user: sessionUser({ role: "teacher", id: "u1" }) });
+
+  it.each(["update", "delete"] as const)(
+    "%s with no options: a teacher is refused with 'Ownership scope required'",
+    async (action) => {
+      mockGetSession.mockResolvedValue(teacher());
+      await expect(requirePermission(makeReq(), action, "note")).rejects.toMatchObject({
+        status: 403,
+        message: "Ownership scope required",
+      });
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with no options: an admin still passes (bypass)",
+    async (action) => {
+      mockGetSession.mockResolvedValue({ user: sessionUser({ role: "admin", id: "u1" }) });
+      await expect(requirePermission(makeReq(), action, "note")).resolves.toBeTruthy();
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with no options: a student is refused by capability (403)",
+    async (action) => {
+      mockGetSession.mockResolvedValue({ user: sessionUser({ role: "student" }) });
+      await expect(requirePermission(makeReq(), action, "note")).rejects.toMatchObject({
+        status: 403,
+      });
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with no options: a signed-out caller is refused (401)",
+    async (action) => {
+      mockGetSession.mockResolvedValue(null);
+      await expect(requirePermission(makeReq(), action, "note")).rejects.toMatchObject({
+        status: 401,
+      });
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with ownerId null: a teacher is refused, an admin passes",
+    async (action) => {
+      mockGetSession.mockResolvedValue(teacher());
+      await expect(
+        requirePermission(makeReq(), action, "course", { ownerId: null }),
+      ).rejects.toMatchObject({ status: 403, message: "You can only modify your own content" });
+
+      mockGetSession.mockResolvedValue({ user: sessionUser({ role: "admin", id: "u1" }) });
+      await expect(
+        requirePermission(makeReq(), action, "course", { ownerId: null }),
+      ).resolves.toBeTruthy();
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with ownerId undefined: a teacher is refused (same as null)",
+    async (action) => {
+      mockGetSession.mockResolvedValue(teacher());
+      await expect(
+        requirePermission(makeReq(), action, "course", { ownerId: undefined }),
+      ).rejects.toMatchObject({ status: 403 });
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with ownerId = self passes; ownerId = someone else is refused",
+    async (action) => {
+      mockGetSession.mockResolvedValue(teacher());
+      await expect(
+        requirePermission(makeReq(), action, "note", { ownerId: "u1" }),
+      ).resolves.toBeTruthy();
+      await expect(
+        requirePermission(makeReq(), action, "note", { ownerId: "someone-else" }),
+      ).rejects.toMatchObject({ status: 403 });
+    },
+  );
+
+  it("create with no options still passes for a teacher (unchanged)", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    await expect(requirePermission(makeReq(), "create", "course")).resolves.toBeTruthy();
+  });
+
+  it("create with ownerId = self passes for a teacher (unchanged)", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    await expect(
+      requirePermission(makeReq(), "create", "bank_question", { ownerId: "u1" }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("update with courseId = a course the teacher owns still passes (scope path unchanged)", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    await expect(
+      requirePermission(makeReq(), "update", "lesson", { courseId: "c1" }),
+    ).resolves.toBeTruthy();
+  });
+});
+
 describe("requirePermission — team-aware course ownership (courseId, D-139/13b)", () => {
   const teacher = () => ({ user: sessionUser({ role: "teacher", id: "u1" }) });
 
