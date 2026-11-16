@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { clientIp } from "@/lib/client-ip";
 import { pollCookieName } from "@/lib/device-link";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -18,7 +19,7 @@ const TTL_MS = 3 * 60 * 1000; // 3 minutes
 // the minted login token (see SEC-H3 / docs/auth.md §7).
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonymous";
+    const ip = clientIp(req);
     await enforceRateLimit(ip, { name: "device-link", limit: 20, windowSec: 60 });
 
     // Opportunistic cleanup: dọn dẹp các yêu cầu QR đã hết hạn trước đó
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
         pollSecret,
         expiresAt,
         userAgent: req.headers.get("user-agent"),
-        ipAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+        ipAddress: ip === "anonymous" ? null : ip,
       },
     });
 

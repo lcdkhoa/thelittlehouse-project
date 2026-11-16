@@ -63,7 +63,8 @@ describe("POST /api/device-link", () => {
     const res = await POST(makeReq({ "x-forwarded-for": "203.0.113.195, 10.0.0.1" }));
 
     expect(res.status).toBe(201);
-    expect(mockEnforceRateLimit).toHaveBeenCalledWith("203.0.113.195", {
+    // The proxy appends the real client IP last; the first entry is client-typed (D-455 F4).
+    expect(mockEnforceRateLimit).toHaveBeenCalledWith("10.0.0.1", {
       name: "device-link",
       limit: 20,
       windowSec: 60,
@@ -85,5 +86,37 @@ describe("POST /api/device-link", () => {
     prismaMock.deviceLoginRequest.create.mockRejectedValue(new Error("db down"));
     const res = await POST(makeReq());
     expect(res.status).toBe(500);
+  });
+});
+
+describe("POST /api/device-link — caller IP (D-455 F4)", () => {
+  it("keys the rate limit on the last x-forwarded-for entry, not a client-typed first one", async () => {
+    prismaMock.deviceLoginRequest.create.mockResolvedValue({});
+
+    await POST(makeReq({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" }));
+
+    expect(mockEnforceRateLimit).toHaveBeenCalledWith("1.2.3.4", expect.anything());
+  });
+
+  it("prefers cf-connecting-ip for both the rate-limit key and the stored address", async () => {
+    prismaMock.deviceLoginRequest.create.mockResolvedValue({});
+
+    await POST(makeReq({ "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "6.6.6.6, 1.2.3.4" }));
+
+    expect(mockEnforceRateLimit).toHaveBeenCalledWith("9.9.9.9", expect.anything());
+    expect(prismaMock.deviceLoginRequest.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ ipAddress: "9.9.9.9" }) }),
+    );
+  });
+
+  it("stores ipAddress null and rate-limits under 'anonymous' when no IP header exists", async () => {
+    prismaMock.deviceLoginRequest.create.mockResolvedValue({});
+
+    await POST(makeReq());
+
+    expect(mockEnforceRateLimit).toHaveBeenCalledWith("anonymous", expect.anything());
+    expect(prismaMock.deviceLoginRequest.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ ipAddress: null }) }),
+    );
   });
 });

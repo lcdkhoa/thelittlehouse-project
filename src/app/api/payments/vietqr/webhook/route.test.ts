@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 /**
@@ -33,6 +33,7 @@ vi.mock("@/lib/observability", () => ({ logEvent: mockLogEvent, reportError: vi.
 import { POST } from "./route";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { sendEmail } from "@/lib/email";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedApply = vi.mocked(applySubscriptionForOrder);
 const mockedSendEmail = vi.mocked(sendEmail);
@@ -46,9 +47,12 @@ function creditText(amount: string, orderCode = ORDER_CODE) {
 }
 
 /** Build a signed request over the given payload object. */
-function makeReq(payload: unknown, opts: { sign?: boolean; header?: string } = {}): NextRequest {
+function makeReq(
+  payload: unknown,
+  opts: { sign?: boolean; header?: string; ipHeaders?: Record<string, string> } = {},
+): NextRequest {
   const rawBody = JSON.stringify(payload);
-  const headers = new Headers();
+  const headers = new Headers(opts.ipHeaders ?? {});
   if (opts.header !== undefined) {
     headers.set("x-lh-signature", opts.header);
   } else if (opts.sign !== false) {
@@ -279,5 +283,59 @@ describe("POST /api/payments/vietqr/webhook", () => {
     const res = await POST(makeReq(vcbPayload("100.000")));
     expect(res.status).toBe(200);
     expect((await res.json()).data.matched).toBe(true);
+  });
+});
+
+describe("POST /api/payments/vietqr/webhook — caller IP and log hygiene (D-455 F4 F5)", () => {
+  it("keys the rate limit on the last x-forwarded-for entry, not a client-typed first one", async () => {
+    await POST(
+      makeReq(vcbPayload("100.000"), { ipHeaders: { "x-forwarded-for": "6.6.6.6, 1.2.3.4" } }),
+    );
+
+    expect(enforceRateLimit).toHaveBeenCalledWith("1.2.3.4", {
+      name: "vietqr-webhook",
+      limit: 30,
+      windowSec: 60,
+    });
+  });
+
+  it("prefers cf-connecting-ip for the rate-limit key", async () => {
+    await POST(
+      makeReq(vcbPayload("100.000"), {
+        ipHeaders: { "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "6.6.6.6, 1.2.3.4" },
+      }),
+    );
+
+    expect(enforceRateLimit).toHaveBeenCalledWith("9.9.9.9", expect.anything());
+  });
+
+  describe("console output never carries the body or the signature", () => {
+    let logSpy: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    });
+    afterEach(() => {
+      logSpy.mockRestore();
+    });
+    const logged = () =>
+      logSpy.mock.calls.map((args) => args.map((a) => String(a)).join(" ")).join("\n");
+
+    it("on a bad signature, logs no signature value", async () => {
+      const badV1 = "0".repeat(64);
+      await POST(makeReq(vcbPayload("100.000"), { header: `t=9999999999,v1=${badV1}` }));
+
+      expect(logged()).not.toContain(badV1);
+    });
+
+    it("on a valid signature, logs neither the raw body nor the signature value", async () => {
+      const req = makeReq(vcbPayload("100.000"));
+      const v1 = req.headers.get("x-lh-signature")!.split("v1=")[1];
+
+      await POST(req);
+
+      expect(logged()).not.toContain(v1);
+      expect(logged()).not.toContain("com.VCB");
+      expect(logged()).not.toContain(ACCOUNT);
+    });
   });
 });
