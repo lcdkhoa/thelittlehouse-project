@@ -97,4 +97,23 @@ describe("stimulusToText", () => {
     stimulusToText("<b ".repeat(6666));
     expect(performance.now() - started).toBeLessThan(50);
   });
+
+  it.each([
+    ["<script x", "<script x".repeat(2222)],
+    ["<style a", "<style a".repeat(2500)],
+    ["<!--", "<!--".repeat(5000)],
+    ["<script>", "<script>".repeat(2500)],
+  ])("strips a pathological run of %s in linear time", (_label, input) => {
+    const started = performance.now();
+    stimulusToText(input);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
+  it("drops an unclosed script and everything after it", () => {
+    expect(stimulusToText("Hi<script>alert(1)")).toBe("Hi");
+  });
+
+  it("drops an unclosed comment and everything after it", () => {
+    expect(stimulusToText("A<!-- note")).toBe("A");
+  });
 });

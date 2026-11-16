@@ -137,10 +137,11 @@ export function stimulusToText(input: string): string {
     .replace(BR_TAG, "\n")
     // 2. Closing block tags become line breaks.
     .replace(/<\/(p|div|li|h[1-6]|tr)\s*>/gi, "\n")
-    // 3a. Script and style elements go with their content.
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
-    // 3b. Comments.
-    .replace(/<!--[\s\S]*?-->/g, "")
+    // 3a. Script and style elements go with their content. An unclosed one consumes
+    // the rest of the string, as a browser does. "[^<>]*" keeps each attempt linear.
+    .replace(/<(script|style)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
+    // 3b. Comments. An unclosed comment consumes the rest of the string.
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
     // 3c. Opening and closing tags of known HTML elements only.
     .replace(KNOWN_TAG, "");
 
