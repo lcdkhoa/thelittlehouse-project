@@ -12,7 +12,7 @@ This file provides guidance to Codex and other coding agents when working with c
 >   proctoring, restrict-access (password/schedule), co-teachers, announcements, live sessions,
 >   course backup & restore. Roster is **invite-based**: a teacher admits only already-enrolled
 >   students; unknown emails become a `ClassInvite` the student must accept.
->   Decided in `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` §2.
+>   Decided in D-287 → D-294; the summary lives in `docs/learning-platform-redesign.md` §1.2–§1.3.
 > - **Learner surface = Coursera.** Public catalog, overview landing + Enroll CTA, the `/learn`
 >   player (module rail, progress checks), notes/highlights, series, certificates. This is
 >   **presentation**, not the product model — don't reason about capability from it.
@@ -35,7 +35,7 @@ This file provides guidance to Codex and other coding agents when working with c
 >   **append** by editing the `];` tail. Never read it whole.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.agents/skills/learning-platform/`).
-> - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation**).
+> - the topic skills `database`, `rbac`, `auth`, `component-reuse` (see **Topic skills**).
 > - `docs/agent-handbook/` — `ANTIGRAVITY.md` + `PROJECT_MEMORY.md` for the non-Claude implementer
 >   (read before Task 0 of every plan, D-420); `CONTROLLER.md` for the session that delegates to it.
 
@@ -115,8 +115,9 @@ allowlist (sets `x-brand`; unknown host → default). Server: `getRequestBrand()
 `BrandProvider`/`useBrand()`. `User.brandId` is set in Better Auth's
 `databaseHooks.user.create.before`. Better Auth `trustedOrigins` derive from the registry plus
 `www.` counterparts (`src/lib/auth-server.ts`). Auth emails use the brand's host; certificates take
-the **course owner's** brand. `flags.billing:false` hides billing pages (hygiene only). Spec:
-`docs/superpowers/specs/2026-07-06-multi-brand-white-label.md`.
+the **course owner's** brand. `flags.billing:false` hides billing pages (hygiene only). Decision:
+D-154. A brand is **not** a tenant: every brand shares one catalog, one user table and one RBAC
+model, and the registry is fixed at build time (gap list in D-455).
 
 ### Bilingual content
 
@@ -162,7 +163,8 @@ runtime by the adapter).
   re-scoped per subtree. An alias name must differ from every next/font `variable` (a shared name
   self-references ⇒ empty font, D-449).
 - **MUI 9.** System props are gone from `Box`/`Grid`/`Stack`/`Typography`/`Link` — use `sx`;
-  `Drawer` takes `slotProps.paper`; icon names use `Outlined`. Contexts: `LocaleContext`,
+  `Drawer` takes `slotProps.paper`; icons come from `@/components/icons` (`@mui/icons-material` has
+  zero imports since D-341). Contexts: `LocaleContext`,
   `DeviceContext` (`src/contexts/`), brand via `BrandProvider`.
 - **Auth (client)** — `src/contexts/AuthContext.tsx` wraps `authClient.useSession()` / `signOut()`.
   Email verification is required; signup clamps role so admin is never self-assignable.
@@ -195,16 +197,26 @@ runtime by the adapter).
 - Favorites are server-persisted (`ModernFavoriteButton` → `/api/courses/[id]/favorite`, D-133);
   `src/hooks/useFavorites.ts` is legacy localStorage.
 
-## Blueprint documentation (`docs/html/` + `docs/md/`)
+## Topic skills
 
-Vietnamese explanation of the system for the non-technical owner: 8 topics (`01`–`08`: database,
-auth, RBAC, enrollment, block editor, entitlements, VietQR payment, MoMo/VNPay payment) plus index
-`00-tong-quan`. Each topic has two files with the same content: `docs/html/NN-*.html` (styled,
-Mermaid, FAQ; CSS in `docs/html/assets/style.css`) and `docs/md/NN-*.md` (terse, `file:line`).
+Rules for the four layers every change touches live in skills, not in this file. **Load the skill
+before the first edit in its area** — and when you delegate, name the skills in the brief.
 
-**Update only on a structural shift** in a covered area (new payment path, new auth/RBAC model, new
-schema for a covered model, a whole new gated capability class) — and then update **both** files,
-verified against real code. Routine changes go to the Decision Log only.
+| Skill             | Load before touching                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `database`        | `prisma/schema.prisma`, a migration, any Prisma query, transaction or script                                   |
+| `rbac`            | an API route, a guard, a role or ownership check, a webhook, cron, rate limit, or rendering of user-typed text |
+| `auth`            | sign-in/up/out, sessions, `User` fields, `src/proxy.ts`, `AuthGuard`, auth email                               |
+| `component-reuse` | any UI, anything under `src/components/`, any `@mui/material` import or style value                            |
+
+Also: `learning-platform` (product model), `entitlements` (tiers, billing), `icon-design`,
+`verify`. Each skill ends with an "existing debt is not precedent" list — code that already breaks
+a rule is not a pattern to copy.
+
+**Specs and plans** for new work go in `docs/superpowers/specs/` and `docs/superpowers/plans/`. The
+history before 2026-11-16 (231 files: `docs/superpowers/**`, the Vietnamese blueprint set `docs/html/`
+
+- `docs/md/`, `docs/ux/`) was removed from the tree in D-455; read an old file with `git show 0043196f:<path>`.
 
 ## Testing
 
@@ -277,7 +289,7 @@ the real block is running `npm run test:layout` locally before tagging. `ci.yml`
   than forking a near-duplicate (precedent: a redundant `ModernTooltip` beside `ModernHelpTooltip`).
   Date/time input = `ModernDateTimePicker` (`mode` `datetime`/`date`/`time`/`range`, D-161); on/off
   = `ModernToggle` (`label`, `size="small"`, D-285) — the only file importing MUI `Switch`.
-- **Form errors = 3 tiers** (`docs/superpowers/specs/2026-08-03-form-error-handling-design.md`):
+- **Form errors = 3 tiers** (D-317 → D-324):
   1. **Field** — an error owned by one input (incl. `P2002`) ⇒ red border + helper text under it.
   2. **Form** — multi-field or business errors (`DomainError` without `field`, `FEATURE_LOCKED`) ⇒
      `ModernAlert severity="error"` banner at the top.
@@ -297,8 +309,7 @@ the real block is running `npm run test:layout` locally before tagging. `ci.yml`
   `src/lib/course-access.ts`, `cert-*`, `course-backup-*`) and stay out of client components.
 - Style: Prettier + ESLint (`eslint.config.mjs`). Run `npx prettier --write <changed files>` only —
   `npm run format` churns ~873 CRLF files. Keep `npm run lint` and `npm run build` green.
-- Older docs in `docs/` / `docs/superpowers/specs/` may describe removed features; the North Star +
-  Decision Log win.
+- Older docs in `docs/` may describe removed features; the North Star + Decision Log win.
 - **Git commits:** author `lcdkhoa <lcdkhoa@hotmail.com>`, **no `Co-Authored-By:` trailer**. Run
   `git branch --show-current` before committing (the branch has changed mid-session before); on
   `master` or `deploy/*`, create a work branch first: `git checkout -b <name> master`.

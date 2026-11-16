@@ -33,6 +33,10 @@
 
 ## 3. Luật cứng trong mọi brief
 
+Brief **nêu tên skill chủ đề** mà task chạm tới (`database`, `rbac`, `auth`, `component-reuse` — bản
+cho agent khác ở `.agents/skills/`); với OrcaRouter thì dán nội dung skill vào tin nhắn, vì nó không
+đọc repo.
+
 `--yolo` tự duyệt mọi lệnh, nên brief phải dặn:
 
 - không đọc hoặc in `.env*`;

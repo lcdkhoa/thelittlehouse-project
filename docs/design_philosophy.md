@@ -1,5 +1,12 @@
 # 🏡 Nhà Nhỏ Design System (v2)
 
+> **Rà 2026-11-16 (D-455) — đọc trước khi tin phần dưới:**
+>
+> - **App chỉ có light mode (D-157).** Mọi cột "Dark", mọi câu về dark mode / `data-color-scheme` trong file này là lịch sử; không dựng gì cho dark.
+> - **Ramp và semantic của brand nằm ở `src/brands/nha-nho.ts` (D-154)**, sáu skin ở `src/themes/skins/` (D-181), theme MUI dựng ở `src/styles/theme.ts`. `src/styles/brand.config.ts` không còn là "file duy nhất".
+> - **`FieldLabel` đã xoá (D-384).** Nhãn trường dùng `ModernField` hoặc `labelPlacement` của `ModernTextField`.
+> - **Luật dùng component và token cho agent nằm ở skill `component-reuse`**; file này là bản thiết kế đứng sau nó.
+
 > **"Ngôi trường trong ngôi nhà nhỏ."** — Hệ thiết kế **ấm áp, premium** cho nền tảng học tập song ngữ (vi/en), thay thế Lumen v1 (Decision Log D-125/D-126).
 
 Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là **Bricolage Grotesque** (D-433, thay Baloo 2 — font tiêu đề gọn, hiện đại và chuẩn mực; Hộp màu vẫn giữ Baloo 2). Body là **Be Vietnam Pro** (font sinh ra cho tiếng Việt).
@@ -252,7 +259,7 @@ Pattern bắt buộc:
 - [ ] Màu lấy từ **tầng semantic** (`theme.palette.*` / `theme.vars.*`), không hex rời, không gọi ramp primitive trực tiếp.
 - [ ] Lora chỉ ở h1–h4; nội dung đọc dùng `body1` (17px).
 - [ ] Spacing 4/8/12/16/24/48; radius theo `tokens.radius`.
-- [ ] Hoạt động cả light & dark; contrast AA cho text.
+- [ ] Light-only (D-157); contrast AA cho text trên cả sáu skin.
 - [ ] Tôn trọng `prefers-reduced-motion`; mọi chữ qua i18n (vi/en).
 - [ ] Rơm chỉ dùng cho tier premium/Ultra hoặc warning — không trang trí.
 
