@@ -320,11 +320,35 @@ describe("POST /api/payments/vietqr/webhook — caller IP and log hygiene (D-455
     const logged = () =>
       logSpy.mock.calls.map((args) => args.map((a) => String(a)).join(" ")).join("\n");
 
-    it("on a bad signature, logs no signature value", async () => {
+    it("on a malformed signature header, logs no part of the header value (D-455 R3)", async () => {
+      // A malformed header never reaches the HMAC; a debug line in that branch would leak it.
+      const header = "garbage-secret-ish-value";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const res = await POST(makeReq(vcbPayload("100.000"), { header }));
+        expect(res.status).toBe(401);
+
+        const consoleOutput = [logSpy, warnSpy, errorSpy]
+          .flatMap((spy) => spy.mock.calls)
+          .map((args) => args.map((a) => String(a)).join(" "))
+          .join("\n");
+        expect(consoleOutput).not.toContain(header);
+        expect(consoleOutput).not.toContain("secret-ish");
+        expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain(header);
+        expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain("secret-ish");
+      } finally {
+        warnSpy.mockRestore();
+        errorSpy.mockRestore();
+      }
+    });
+
+    it("on a stale but well-formed signature, logs no signature value", async () => {
       const badV1 = "0".repeat(64);
       await POST(makeReq(vcbPayload("100.000"), { header: `t=9999999999,v1=${badV1}` }));
 
       expect(logged()).not.toContain(badV1);
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain(badV1);
     });
 
     it("on a valid signature, logs neither the raw body nor the signature value", async () => {
