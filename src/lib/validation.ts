@@ -456,9 +456,15 @@ export const lessonUpdateSchema = z
   .partial()
   .refine(moduleWindowRefine, moduleWindowRefineOpts);
 
-// Lesson reading body (opaque block JSON; block schema lands in Phase 4).
+// Lesson reading body: the ProseMirror doc root (D-455 F3). `passthrough` keeps every other key on the
+// doc, so nodes the editor adds later still save.
 export const lessonContentSchema = z.object({
-  content: z.unknown(),
+  content: z
+    .object({
+      type: z.literal("doc"),
+      content: z.array(z.unknown()).optional(),
+    })
+    .passthrough(),
 });
 
 // ─── Player: progress + module unlock ────────────────────────────────────────
