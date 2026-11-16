@@ -244,6 +244,35 @@ describe("requirePermission — update/delete fail closed without an owner scope
     },
   );
 
+  it.each(["update", "delete"] as const)(
+    "%s with courseId null: a teacher is refused (403), it is not a course scope (D-455 R5)",
+    async (action) => {
+      mockGetSession.mockResolvedValue(teacher());
+      await expect(
+        requirePermission(makeReq(), action, "lesson", { courseId: null }),
+      ).rejects.toMatchObject({ status: 403 });
+    },
+  );
+
+  it.each(["update", "delete"] as const)(
+    "%s with courseId undefined: a teacher is refused (403) (D-455 R5)",
+    async (action) => {
+      mockGetSession.mockResolvedValue(teacher());
+      await expect(
+        requirePermission(makeReq(), action, "lesson", { courseId: undefined }),
+      ).rejects.toMatchObject({ status: 403 });
+    },
+  );
+
+  it("delete with courseId: an accepted co-teacher passes (D-455 R5)", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "ACCEPTED" });
+    await expect(
+      requirePermission(makeReq(), "delete", "lesson", { courseId: "c1" }),
+    ).resolves.toBeTruthy();
+  });
+
   it("create with no options still passes for a teacher (unchanged)", async () => {
     mockGetSession.mockResolvedValue(teacher());
     await expect(requirePermission(makeReq(), "create", "course")).resolves.toBeTruthy();
