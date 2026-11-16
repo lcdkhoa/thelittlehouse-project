@@ -112,10 +112,14 @@ const KNOWN_HTML_ELEMENTS = [
 
 const NAMES = KNOWN_HTML_ELEMENTS.join("|");
 
-// One attribute: name=value. The name must start with a letter, "_" or ":"; the value is
-// quoted (it may hold "<" or ">") or a bare run with no space, quote, "<", ">" or "=".
+// One attribute, either:
+//  - name=value. The name must start with a letter, "_" or ":"; the value is quoted (it may
+//    hold "<" or ">") or a bare run with no space, quote, "<" or ">" (it may hold "=");
+//  - or a boolean attribute from a fixed allowlist (e.g. "nowrap", "disabled").
 // Anything else after the element name (e.g. "<b and c>") is not a tag, so it stays text.
-const ATTRIBUTE = `(?:\\s+[a-zA-Z_:][\\w:.-]*\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'<>=]+))`;
+const BOOLEAN_ATTRIBUTES =
+  "nowrap|disabled|selected|checked|hidden|controls|open|readonly|multiple|reversed|async|defer|autoplay|loop|muted";
+const ATTRIBUTE = `(?:\\s+[a-zA-Z_:][\\w:.-]*\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'<>]+)|\\s+(?:${BOOLEAN_ATTRIBUTES})\\b)`;
 
 // A known element name (whole word), its attributes, then optional "/" and ">".
 const KNOWN_TAG = new RegExp(`<\\/?(?:${NAMES})\\b${ATTRIBUTE}*\\s*\\/?>`, "gi");

@@ -109,6 +109,19 @@ describe("stimulusToText", () => {
     expect(performance.now() - started).toBeLessThan(50);
   });
 
+  it("strips a known tag with a valueless (boolean) attribute", () => {
+    expect(stimulusToText("<td nowrap valign=top>Cell</td>")).toBe("Cell");
+    expect(stimulusToText("<input disabled>")).toBe("");
+  });
+
+  it("strips a known tag whose unquoted attribute value contains an equals sign", () => {
+    expect(stimulusToText("<a href=page.html?x=1>link</a>")).toBe("link");
+  });
+
+  it("keeps a plain-text run after a boolean attribute word that is not an attribute", () => {
+    expect(stimulusToText("x <b open and y>z")).toBe("x <b open and y>z");
+  });
+
   it("drops an unclosed script and everything after it", () => {
     expect(stimulusToText("Hi<script>alert(1)")).toBe("Hi");
   });
