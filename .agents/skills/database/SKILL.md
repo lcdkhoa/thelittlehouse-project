@@ -121,12 +121,12 @@ entry, defaults to dry-run with an `--apply` flag when it writes, and has a sibl
 
 Measured 2026-11-16 (`D-455`). Do not copy these; fix one only when the task covers it.
 
-- FKs with no leading index: `QuizAttempt.lessonId`, `DiscussionMessage.userId`,
-  `LessonNote.courseId`, `Order.discountId`, `LessonAttachment.uploadedById`,
-  `MediaAsset.uploadedById`, `CourseTeacher.invitedById`, `LiveSession.createdById`.
-- `Course` has no index on `visibility`, which every catalog query filters on.
+- The eight unindexed FKs and the missing `Course.visibility` index are fixed in schema and in
+  migration `20261116120000_fk_indexes` (D-455 F9). **Check that the owner has applied it** before
+  assuming the indexes exist in the database. `npm run test:fk-indexes` now enforces the FK rule.
 - Closed sets stored as `String`: `Order.status`, `Discount.kind`, `Discount.type`,
   `SubscriptionEvent.type`, `CertRevocationRequest.status`, `DeviceLoginRequest.status`.
-- `lessonContentSchema` is `z.unknown()`.
+- `lessonContentSchema` checks only the doc root (`type: "doc"`); nodes are not validated and
+  there is no size cap.
 - `User` holds profile, subscription, demo and ban state in one 64-field model.
 - There is no tenant model. `User.brandId` has no index and no FK, and no query filters by it.

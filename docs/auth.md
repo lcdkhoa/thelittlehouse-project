@@ -63,9 +63,12 @@ Capability matrix (enforced server-side). "Owner" and "co-teacher" are positions
   - `opts.courseId` ⇒ team-aware: owner or accepted co-teacher; with `requireOwner: true`, owner
     only. This is the form for every course-tree resource (63 of 68 call sites).
   - `opts.ownerId` ⇒ legacy per-row ownership for rows outside a course.
-  - **Neither option ⇒ the ownership check passes** (`ownerId == null` counts as owned). Correct
-    only for `create` of a top-level row (`POST /api/courses`, `POST /api/series` — the only two
-    such calls today). Hardening this to fail closed is in the wave-1 spec (D-455).
+  - **`update`/`delete` fail closed (D-455 F7):** no `courseId`/`ownerId` key ⇒ 403 "Ownership
+    scope required"; `ownerId` `null`/`undefined` ⇒ 403, so a course whose owner was deleted
+    (`Course.ownerId` is `onDelete: SetNull`) is admin-only on the four `ownerId`-scoped routes
+    (`courses/[id]` DELETE, `courses/[id]/invites` GET/POST, `…/invites/[inviteId]` DELETE). An
+    accepted co-teacher keeps access through `courseId`-scoped routes. `create` with no options is
+    still allowed for top-level rows (`POST /api/courses`, `POST /api/series`).
 - `Resource` union today: `learning`, `course`, `class`, `series`, `module`, `section`, `lesson`,
   `quiz`, `bank_question`, `comment_template`, `assignment`, `submission`, `discussion`, `note`,
   `notification`, `user`.
@@ -212,18 +215,20 @@ self-assigned · server-controlled `User` fields are `input: false` · per-tier 
 webhook · gateway signature + idempotency on MoMo/VNPay IPN · no `$queryRawUnsafe` anywhere ·
 private files served by presigned URL after an access check · `AdminAuditLog`.
 
-**Open (fixes specified in `docs/superpowers/specs/2026-11-16-hardening-wave-1-design.md`).**
+**Status of the 2026-11-16 gaps.** Items marked _fixed_ landed with branch `fix/hardening-wave-1`
+(spec `docs/superpowers/specs/2026-11-16-hardening-wave-1-design.md`). The DB indexes from the same
+wave are in migration `20261116120000_fk_indexes`, which the owner applies.
 
-| #   | Gap                                                                                                  | Where                                                                                    |
-| --- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 1   | Stored XSS: GROUP `stimulus` is saved unsanitised and rendered with `dangerouslySetInnerHTML`        | `src/lib/validation.ts` (`groupDataSchema`), `src/app/courses/components/GroupField.tsx` |
-| 2   | CSP has only `frame-src` + `frame-ancestors`; the app sets no HSTS / `nosniff` / `Referrer-Policy`   | `src/lib/csp.ts`, `next.config.ts`                                                       |
-| 3   | Three routes key on the first `X-Forwarded-For` entry (client-controlled) instead of `clientIp(req)` | `device-link`, `payments/checkout`, `payments/vietqr/webhook`                            |
-| 4   | VietQR webhook logs raw body and signature header                                                    | `payments/vietqr/webhook/route.ts`                                                       |
-| 5   | Ownership check passes when a caller gives neither `courseId` nor `ownerId`                          | `requirePermission`                                                                      |
-| 6   | Lesson body schema is `z.unknown()`; link `href` rendered without a scheme check                     | `lessonContentSchema`, `renderDoc.tsx`                                                   |
-| 7   | Cron secret compared with `!==`                                                                      | `src/app/api/cron/*`                                                                     |
-| 8   | `enforceRateLimit` is a no-op when Upstash env vars are missing                                      | `src/lib/rate-limit.ts`                                                                  |
+| #                                           | Gap                                                                                                  | Where                                                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1 _fixed_                                   | Stored XSS: GROUP `stimulus` is saved unsanitised and rendered with `dangerouslySetInnerHTML`        | `src/lib/validation.ts` (`groupDataSchema`), `src/app/courses/components/GroupField.tsx` |
+| 2 _part_ (headers fixed; `script-src` open) | CSP has only `frame-src` + `frame-ancestors`; the app sets no HSTS / `nosniff` / `Referrer-Policy`   | `src/lib/csp.ts`, `next.config.ts`                                                       |
+| 3 _fixed_                                   | Three routes key on the first `X-Forwarded-For` entry (client-controlled) instead of `clientIp(req)` | `device-link`, `payments/checkout`, `payments/vietqr/webhook`                            |
+| 4 _fixed_                                   | VietQR webhook logs raw body and signature header                                                    | `payments/vietqr/webhook/route.ts`                                                       |
+| 5 _fixed_                                   | Ownership check passes when a caller gives neither `courseId` nor `ownerId`                          | `requirePermission`                                                                      |
+| 6 _fixed_ (root only)                       | Lesson body schema is `z.unknown()`; link `href` rendered without a scheme check                     | `lessonContentSchema`, `renderDoc.tsx`                                                   |
+| 7 _fixed_                                   | Cron secret compared with `!==`                                                                      | `src/app/api/cron/*`                                                                     |
+| 8 open                                      | `enforceRateLimit` is a no-op when Upstash env vars are missing                                      | `src/lib/rate-limit.ts`                                                                  |
 
 **Not verified from the repo.** Supabase RLS / API exposure for the `littlehouse` schema (the anon
 key ships to the browser for Realtime) · which headers Cloudflare adds at the edge · `npm audit`.

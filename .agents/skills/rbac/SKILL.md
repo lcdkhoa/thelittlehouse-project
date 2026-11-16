@@ -59,9 +59,10 @@ session cookie exists; it authorizes nothing.
 3. **`requirePermission(req, "read", …)` checks nothing.** It returns the context and lets everyone
    through, signed in or not. A GET that returns non-public data must also call `requireAuth`,
    `getCourseViewAccess`, `getLessonGate` or a guard from the catalog.
-4. **`update` and `delete` always pass `courseId` or `ownerId`.** With neither, a `null` owner counts
-   as "owned" and any teacher passes. The call with no options is correct only for `create` of a new
-   top-level row that the caller will own (`POST /api/courses`, `POST /api/series`).
+4. **`update` and `delete` always pass `courseId` or `ownerId`.** Since D-455 F7 the guard fails
+   closed: no scope key ⇒ 403 "Ownership scope required"; `ownerId` that is `null`/`undefined` ⇒ 403
+   (a row with no owner is admin-only). The call with no options is correct only for `create` of a
+   new top-level row that the caller will own (`POST /api/courses`, `POST /api/series`).
 5. **Take the row id from the URL and the owner from the database.** Never read `ownerId`,
    `courseId`, `userId`, `role` or `tier` from the request body to decide access.
 6. **A row the viewer may not know about returns 404, not 403.** No session and a session would
@@ -121,9 +122,10 @@ Assert status and payload, not mock calls. Two roles that must agree share one t
 Measured 2026-11-16 (`D-455`); fixes are tracked in
 `docs/superpowers/specs/2026-11-16-hardening-wave-1-design.md`.
 
-- `GroupField.tsx` renders `stimulus` with `dangerouslySetInnerHTML` (stored XSS).
-- `device-link`, `payments/checkout` and `payments/vietqr/webhook` read the first
-  `X-Forwarded-For` entry instead of `clientIp(req)`.
-- The VietQR webhook logs the raw body and the signature header.
-- The CSP has `frame-src` and `frame-ancestors` only; no `script-src`.
+- The CSP has `frame-src` and `frame-ancestors` only; no `script-src` (needs nonce plumbing).
+- URLs typed by users render without a scheme check outside `renderDoc`: live-session links
+  (`ClassWorkPanel`, `TeacherToday`, `ScheduleList`, `LiveSessionsPanel` — zod allows https only),
+  and submission / attachment links (`AssignmentSubmit`, `AttachmentList`,
+  `SubmissionContentView`) — unchecked. Use `safeHref` (`src/utils/safe-href.ts`) when you touch them.
+- `src/proxy.ts` logs the first `X-Forwarded-For` entry in the visit log (logging only).
 - `enforceRateLimit` does nothing when the Upstash env vars are missing.
