@@ -110,8 +110,18 @@ const KNOWN_HTML_ELEMENTS = [
   "wbr",
 ];
 
-// A known name, then whitespace, "/" or ">" — so "<bold>" and "<y và" do not match.
-const KNOWN_TAG = new RegExp(`<\\/?(?:${KNOWN_HTML_ELEMENTS.join("|")})(?=[\\s/>])[^>]*>`, "gi");
+const NAMES = KNOWN_HTML_ELEMENTS.join("|");
+
+// One attribute: name=value. The name must start with a letter, "_" or ":"; the value is
+// quoted (it may hold "<" or ">") or a bare run with no space, quote, "<", ">" or "=".
+// Anything else after the element name (e.g. "<b and c>") is not a tag, so it stays text.
+const ATTRIBUTE = `(?:\\s+[a-zA-Z_:][\\w:.-]*\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'<>=]+))`;
+
+// A known element name (whole word), its attributes, then optional "/" and ">".
+const KNOWN_TAG = new RegExp(`<\\/?(?:${NAMES})\\b${ATTRIBUTE}*\\s*\\/?>`, "gi");
+
+// <br> with or without attributes or a self-closing slash.
+const BR_TAG = new RegExp(`<br\\b${ATTRIBUTE}*\\s*\\/?>`, "gi");
 
 /**
  * Converts a GROUP question's stimulus into plain text (D-455 F1).
@@ -123,8 +133,8 @@ const KNOWN_TAG = new RegExp(`<\\/?(?:${KNOWN_HTML_ELEMENTS.join("|")})(?=[\\s/>
  */
 export function stimulusToText(input: string): string {
   let text = input
-    // 1. Line breaks: <br>, <br/>, <br /> in any case.
-    .replace(/<br\s*\/?>/gi, "\n")
+    // 1. Line breaks: <br>, <br/>, <br class=x> in any case.
+    .replace(BR_TAG, "\n")
     // 2. Closing block tags become line breaks.
     .replace(/<\/(p|div|li|h[1-6]|tr)\s*>/gi, "\n")
     // 3a. Script and style elements go with their content.

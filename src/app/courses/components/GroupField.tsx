@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import MathText from "@/components/BlockEditor/render/MathText";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
@@ -54,6 +55,7 @@ export default function GroupField({
   t: Tr;
 }) {
   const letters = "abcdefghijklmnopqrstuvwxyz";
+  const stimulusText = useMemo(() => stimulusToText(stimulus ?? ""), [stimulus]);
 
   return (
     <Stack spacing={2} sx={{ mt: 1 }}>
@@ -67,10 +69,9 @@ export default function GroupField({
             borderColor: "divider",
             fontSize: { xs: "0.9rem", sm: "1rem" },
             lineHeight: 1.7,
-            "& p": { m: 0, mb: 0.5 },
           }}
         >
-          <MathText text={stimulusToText(stimulus)} />
+          <MathText text={stimulusText} />
         </Box>
       ) : null}
 

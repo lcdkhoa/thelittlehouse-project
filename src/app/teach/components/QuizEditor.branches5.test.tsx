@@ -938,6 +938,50 @@ describe("QuizEditor — isDirty diff branches", () => {
     });
     expect(saveBtn()).toBeEnabled();
   });
+
+  it("GROUP: the stimulus preview shows what the learner sees, not the raw markup (D-455 R1)", async () => {
+    stub({
+      success: true,
+      data: {
+        passingScore: 70,
+        required: true,
+        questions: [
+          {
+            prompt: "Passage",
+            type: "GROUP",
+            points: 1,
+            explanation: null,
+            atSeconds: null,
+            options: [],
+            data: {
+              group: {
+                stimulus: "<b>Bold</b> stim $x^2$",
+                children: [
+                  {
+                    id: "c1",
+                    prompt: "Pick",
+                    type: "SINGLE_CHOICE",
+                    points: 1,
+                    options: [
+                      { text: "A", isCorrect: true },
+                      { text: "B", isCorrect: false },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    });
+    renderQuiz();
+    await expandLoadedQuiz();
+    await screen.findByDisplayValue("<b>Bold</b> stim $x^2$");
+    // The stimulus textarea keeps the raw text; the preview must not print tags.
+    const rawTagText = screen.queryAllByText(/<b>/).filter((el) => el.tagName !== "TEXTAREA");
+    expect(rawTagText).toEqual([]);
+    expect(screen.getByText(/^Bold stim/)).toBeInTheDocument();
+  });
 });
 
 // ─── save(): FILL_BLANK / CHART validation branches ────────────────────────

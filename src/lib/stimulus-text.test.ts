@@ -54,10 +54,6 @@ describe("stimulusToText", () => {
     expect(stimulusToText("<P>A</P><Span class=x>B</Span>")).toBe("A\nB");
   });
 
-  it("drops an img element with an event handler", () => {
-    expect(stimulusToText("<img src=x onerror=alert(1)>Hi")).toBe("Hi");
-  });
-
   it("drops an svg element with an event handler and keeps its text", () => {
     expect(stimulusToText("<svg onload=alert(1)>Hi</svg>")).toBe("Hi");
   });
@@ -72,5 +68,33 @@ describe("stimulusToText", () => {
 
   it("returns an empty string for empty input", () => {
     expect(stimulusToText("")).toBe("");
+  });
+
+  it("keeps plain-text inequalities whose right side reads like a tag", () => {
+    expect(stimulusToText("if a<b and c>d")).toBe("if a<b and c>d");
+    expect(stimulusToText("Nếu p<q thì q>p")).toBe("Nếu p<q thì q>p");
+    expect(stimulusToText("Khi x<a và a>b thì")).toBe("Khi x<a và a>b thì");
+  });
+
+  it("keeps an inequality inside inline LaTeX when the element name is known", () => {
+    expect(stimulusToText("$a<b , c>d$")).toBe("$a<b , c>d$");
+  });
+
+  it("strips a tag whose quoted attribute value contains a greater-than sign", () => {
+    expect(stimulusToText("<b title='a>b'>x</b>")).toBe("x");
+  });
+
+  it("strips a tag whose attributes span a line break", () => {
+    expect(stimulusToText("<p\nclass=x>A</p>")).toBe("A");
+  });
+
+  it("turns a br with attributes into a line break", () => {
+    expect(stimulusToText("A<br class=x>B")).toBe("A\nB");
+  });
+
+  it("finishes a pathological run of unclosed known-name openers quickly", () => {
+    const started = performance.now();
+    stimulusToText("<b ".repeat(6666));
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });

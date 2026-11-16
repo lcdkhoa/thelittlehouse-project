@@ -67,6 +67,7 @@ import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES, toQuestionType } from "@/lib/validation";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
+import { stimulusToText } from "@/lib/stimulus-text";
 import { splitOutsideMath } from "@/lib/math-answer";
 import { isOwnershipLost } from "@/utils/ownership-lost";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
@@ -2187,7 +2188,7 @@ function GroupFields({
           },
         }}
       />
-      <MathPreview text={g.stimulus} />
+      <MathPreview text={stimulusToText(g.stimulus)} />
 
       <Stack spacing={1.5} sx={{ mt: 1.5 }}>
         {g.children.map((child, ci) => {
