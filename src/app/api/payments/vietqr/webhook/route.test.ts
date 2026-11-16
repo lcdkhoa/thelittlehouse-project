@@ -27,8 +27,14 @@ vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/email/templates", () => ({ adminOrderAutoActivatedEmail: vi.fn(() => ({})) }));
 
-const { mockLogEvent } = vi.hoisted(() => ({ mockLogEvent: vi.fn() }));
-vi.mock("@/lib/observability", () => ({ logEvent: mockLogEvent, reportError: vi.fn() }));
+const { mockLogEvent, mockReportError } = vi.hoisted(() => ({
+  mockLogEvent: vi.fn(),
+  mockReportError: vi.fn(),
+}));
+vi.mock("@/lib/observability", () => ({
+  logEvent: mockLogEvent,
+  reportError: mockReportError,
+}));
 
 import { POST } from "./route";
 import { applySubscriptionForOrder } from "@/lib/subscription";
@@ -310,37 +316,43 @@ describe("POST /api/payments/vietqr/webhook — caller IP and log hygiene (D-455
   });
 
   describe("console output never carries the body or the signature", () => {
-    let logSpy: ReturnType<typeof vi.spyOn>;
+    // Every console channel a log line can leave by. Structured arguments are serialized
+    // (JSON), so an object like { header } shows its value instead of "[object Object]".
+    const CHANNELS = ["log", "info", "debug", "warn", "error"] as const;
+    let spies: ReturnType<typeof vi.spyOn>[] = [];
     beforeEach(() => {
-      logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      spies = CHANNELS.map((channel) => vi.spyOn(console, channel).mockImplementation(() => {}));
     });
     afterEach(() => {
-      logSpy.mockRestore();
+      spies.forEach((spy) => spy.mockRestore());
     });
+    const serialize = (arg: unknown): string => {
+      if (arg instanceof Error) return `${String(arg)}\n${arg.stack ?? ""}`;
+      try {
+        return JSON.stringify(arg) ?? String(arg);
+      } catch {
+        return String(arg);
+      }
+    };
     const logged = () =>
-      logSpy.mock.calls.map((args) => args.map((a) => String(a)).join(" ")).join("\n");
+      spies
+        .flatMap((spy) => spy.mock.calls)
+        .map((args) => args.map(serialize).join(" "))
+        .join("\n");
+    const reported = () => JSON.stringify(mockReportError.mock.calls.map((c) => c.map(serialize)));
 
     it("on a malformed signature header, logs no part of the header value (D-455 R3)", async () => {
       // A malformed header never reaches the HMAC; a debug line in that branch would leak it.
       const header = "garbage-secret-ish-value";
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      try {
-        const res = await POST(makeReq(vcbPayload("100.000"), { header }));
-        expect(res.status).toBe(401);
+      const res = await POST(makeReq(vcbPayload("100.000"), { header }));
+      expect(res.status).toBe(401);
 
-        const consoleOutput = [logSpy, warnSpy, errorSpy]
-          .flatMap((spy) => spy.mock.calls)
-          .map((args) => args.map((a) => String(a)).join(" "))
-          .join("\n");
-        expect(consoleOutput).not.toContain(header);
-        expect(consoleOutput).not.toContain("secret-ish");
-        expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain(header);
-        expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain("secret-ish");
-      } finally {
-        warnSpy.mockRestore();
-        errorSpy.mockRestore();
-      }
+      expect(logged()).not.toContain(header);
+      expect(logged()).not.toContain("secret-ish");
+      expect(reported()).not.toContain(header);
+      expect(reported()).not.toContain("secret-ish");
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain(header);
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain("secret-ish");
     });
 
     it("on a stale but well-formed signature, logs no signature value", async () => {
