@@ -148,6 +148,24 @@ describe("runFkIndexCheck", () => {
   });
 });
 
+describe("CRLF schemas (D-455 R2-5)", () => {
+  it("reports an unindexed FK whose field line has a trailing comment naming @unique", () => {
+    const lf =
+      PARENT +
+      model(
+        "Child",
+        [
+          "  id       String @id",
+          "  courseId String // was @unique once",
+          "  course   Parent @relation(fields: [courseId], references: [id])",
+        ].join("\n"),
+      );
+    const crlf = lf.replace(/\n/g, "\r\n");
+    expect(crlf).toContain("\r\n");
+    expect(findUnindexedForeignKeys(crlf)).toEqual(["Child.courseId"]);
+  });
+});
+
 describe("the real prisma/schema.prisma (D-455 F10 / R6)", () => {
   it("has no foreign key without an index that leads with its columns", () => {
     const schema = readFileSync(new URL("../prisma/schema.prisma", import.meta.url), "utf8");

@@ -38,7 +38,8 @@ function parseModel(name: string, body: string): ModelInfo {
   const indexes: string[][] = [];
 
   for (const raw of body.split("\n")) {
-    const line = stripLineComment(raw).trim();
+    // A CRLF schema leaves "\r" at the end of each line; "." never matches it, so drop it first.
+    const line = stripLineComment(raw.replace(/\r$/, "")).trim();
     if (line === "") continue;
 
     // Model-level index: @@index([a, b]), @@unique([a, b]), @@id([a, b]), with or without `fields:`.
