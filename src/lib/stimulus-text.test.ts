@@ -38,6 +38,30 @@ describe("stimulusToText", () => {
     expect(stimulusToText("&amp;lt;")).toBe("&lt;");
   });
 
+  it("keeps a plain-text inequality untouched", () => {
+    expect(stimulusToText("Khi x<y và y>z thì")).toBe("Khi x<y và y>z thì");
+  });
+
+  it("keeps inequalities inside inline LaTeX untouched", () => {
+    expect(stimulusToText("$x<y$ và $a>b$")).toBe("$x<y$ và $a>b$");
+  });
+
+  it("keeps a tag whose name is not a known HTML element", () => {
+    expect(stimulusToText("<bold>x</bold>")).toBe("<bold>x</bold>");
+  });
+
+  it("matches known element names case-insensitively", () => {
+    expect(stimulusToText("<P>A</P><Span class=x>B</Span>")).toBe("A\nB");
+  });
+
+  it("drops an img element with an event handler", () => {
+    expect(stimulusToText("<img src=x onerror=alert(1)>Hi")).toBe("Hi");
+  });
+
+  it("drops an svg element with an event handler and keeps its text", () => {
+    expect(stimulusToText("<svg onload=alert(1)>Hi</svg>")).toBe("Hi");
+  });
+
   it("keeps inline LaTeX delimiters untouched", () => {
     expect(stimulusToText("$x^2$")).toBe("$x^2$");
   });

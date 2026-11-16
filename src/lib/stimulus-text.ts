@@ -1,4 +1,119 @@
 /**
+ * HTML element names stripped as tags (D-455 F1, amended after review of Task 1).
+ * Any other `<name …>` stays as text, so plain-text inequalities ("x<y and y>z")
+ * and inline LaTeX ("$x<y$") survive.
+ */
+const KNOWN_HTML_ELEMENTS = [
+  "a",
+  "abbr",
+  "address",
+  "article",
+  "aside",
+  "audio",
+  "b",
+  "bdi",
+  "bdo",
+  "big",
+  "blockquote",
+  "body",
+  "br",
+  "button",
+  "canvas",
+  "caption",
+  "center",
+  "cite",
+  "code",
+  "col",
+  "colgroup",
+  "dd",
+  "del",
+  "details",
+  "dfn",
+  "dialog",
+  "div",
+  "dl",
+  "dt",
+  "em",
+  "embed",
+  "fieldset",
+  "figcaption",
+  "figure",
+  "font",
+  "footer",
+  "form",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "head",
+  "header",
+  "hr",
+  "html",
+  "i",
+  "iframe",
+  "img",
+  "input",
+  "ins",
+  "kbd",
+  "label",
+  "legend",
+  "li",
+  "link",
+  "main",
+  "mark",
+  "math",
+  "meta",
+  "nav",
+  "noscript",
+  "object",
+  "ol",
+  "optgroup",
+  "option",
+  "output",
+  "p",
+  "param",
+  "picture",
+  "pre",
+  "q",
+  "s",
+  "samp",
+  "section",
+  "select",
+  "small",
+  "source",
+  "span",
+  "strike",
+  "strong",
+  "sub",
+  "summary",
+  "sup",
+  "svg",
+  "table",
+  "tbody",
+  "td",
+  "template",
+  "textarea",
+  "tfoot",
+  "th",
+  "thead",
+  "time",
+  "title",
+  "tr",
+  "track",
+  "tt",
+  "u",
+  "ul",
+  "var",
+  "video",
+  "wbr",
+];
+
+// A known name, then whitespace, "/" or ">" — so "<bold>" and "<y và" do not match.
+const KNOWN_TAG = new RegExp(`<\\/?(?:${KNOWN_HTML_ELEMENTS.join("|")})(?=[\\s/>])[^>]*>`, "gi");
+
+/**
  * Converts a GROUP question's stimulus into plain text (D-455 F1).
  *
  * The teacher types the stimulus as plain text and previews it as text, so the
@@ -16,9 +131,8 @@ export function stimulusToText(input: string): string {
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
     // 3b. Comments.
     .replace(/<!--[\s\S]*?-->/g, "")
-    // 3c. Every remaining tag. A tag starts with a letter or "/" followed by a letter,
-    // so "a < b" in plain text survives.
-    .replace(/<\/?[a-zA-Z][^>]*>/g, "");
+    // 3c. Opening and closing tags of known HTML elements only.
+    .replace(KNOWN_TAG, "");
 
   // 4. Entities. &amp; is decoded last so "&amp;lt;" becomes the text "&lt;".
   text = text
