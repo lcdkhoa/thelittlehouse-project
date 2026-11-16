@@ -250,7 +250,11 @@ describe("requirePermission — update/delete fail closed without an owner scope
       mockGetSession.mockResolvedValue(teacher());
       await expect(
         requirePermission(makeReq(), action, "lesson", { courseId: null }),
-      ).rejects.toMatchObject({ status: 403 });
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "You can only modify your own content",
+      });
+      expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
     },
   );
 
@@ -260,7 +264,11 @@ describe("requirePermission — update/delete fail closed without an owner scope
       mockGetSession.mockResolvedValue(teacher());
       await expect(
         requirePermission(makeReq(), action, "lesson", { courseId: undefined }),
-      ).rejects.toMatchObject({ status: 403 });
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "You can only modify your own content",
+      });
+      expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
     },
   );
 
