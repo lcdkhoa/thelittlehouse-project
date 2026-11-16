@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { runTranscription } from "@/lib/asr-run";
+import { isCronAuthorized } from "@/lib/cron/cron-auth";
 import { withCronRun } from "@/lib/cron/with-cron-run";
 import { prisma } from "@/lib/prisma";
 
@@ -25,9 +26,7 @@ const MAX_PER_SWEEP = 3;
 // `cron/media-purge`: thiếu `CRON_SECRET` ⇒ 401, không bao giờ để một endpoint chạy nền
 // mở toang.
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) return jsonError(401, "Unauthorized");
+  if (!isCronAuthorized(req)) return jsonError(401, "Unauthorized");
 
   return withCronRun("asr-sweep", async () => {
     try {

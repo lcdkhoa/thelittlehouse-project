@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { isCronAuthorized } from "@/lib/cron/cron-auth";
 import { withCronRun } from "@/lib/cron/with-cron-run";
 import { cleanupExpiredNotifications } from "@/lib/notifications";
 
@@ -13,9 +14,7 @@ export const dynamic = "force-dynamic";
 // is denied entirely when CRON_SECRET is unset (never leave a destructive cron
 // endpoint open).
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!isCronAuthorized(req)) {
     return jsonError(401, "Unauthorized");
   }
 

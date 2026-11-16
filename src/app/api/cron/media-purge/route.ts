@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { isCronAuthorized } from "@/lib/cron/cron-auth";
 import { withCronRun } from "@/lib/cron/with-cron-run";
 import {
   PURGE_BATCH_SIZE,
@@ -24,9 +25,7 @@ const NAMES_IN_BODY = 5;
 // lỗ. Auth theo đúng mẫu cron/notifications-cleanup: thiếu CRON_SECRET ⇒ 401,
 // không bao giờ để một endpoint xoá vĩnh viễn mở.
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const auth = req.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) return jsonError(401, "Unauthorized");
+  if (!isCronAuthorized(req)) return jsonError(401, "Unauthorized");
 
   return withCronRun("media-purge", async () => {
     try {
