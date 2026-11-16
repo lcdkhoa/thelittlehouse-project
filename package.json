@@ -34,6 +34,7 @@
     "test:new-files": "tsx scripts/check-new-files-have-tests.ts",
     "test:layout-guard": "tsx scripts/check-layout-guard.ts",
     "test:style-literals": "tsx scripts/check-style-literals.ts",
+    "test:fk-indexes": "tsx scripts/check-fk-indexes.ts",
     "check:env": "tsx scripts/check-env.ts",
     "seed:qa-layout": "tsx --conditions=react-server --env-file=.env.local scripts/seed-qa-layout-course.ts",
     "test:cert-gen": "tsx --conditions=react-server scripts/check-cert-generator.ts",
