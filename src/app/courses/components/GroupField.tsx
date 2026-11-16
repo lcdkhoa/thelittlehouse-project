@@ -6,6 +6,7 @@ import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "@/lib/group-question";
 import type { PublicClassificationData } from "@/lib/classification-question";
 import { resolveMatchStyle } from "@/lib/matching-question";
+import { stimulusToText } from "@/lib/stimulus-text";
 import ChoiceOptionCard from "./ChoiceOptionCard";
 import ClassificationField from "./ClassificationField";
 import {
@@ -68,8 +69,9 @@ export default function GroupField({
             lineHeight: 1.7,
             "& p": { m: 0, mb: 0.5 },
           }}
-          dangerouslySetInnerHTML={{ __html: stimulus }}
-        />
+        >
+          <MathText text={stimulusToText(stimulus)} />
+        </Box>
       ) : null}
 
       {childrenList.map((child, ci) => {
