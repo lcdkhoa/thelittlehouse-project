@@ -50,8 +50,18 @@ Design:
 - New pure module `src/lib/stimulus-text.ts`, export `stimulusToText(input: string): string`:
   1. `<br>`, `<br/>`, `<br />` (any case) → `\n`.
   2. Closing `</p>`, `</div>`, `</li>`, `</h1>`…`</h6>`, `</tr>` → `\n`.
-  3. Remove every remaining tag (`<…>`), including `<script>…</script>` and `<style>…</style>`
-     **with their content**.
+  3. Remove `<script>…</script>` and `<style>…</style>` **with their content**, and HTML comments.
+     Then remove opening and closing tags **only when the tag name is a known HTML element**
+     (amended after review of Task 1: a generic `<[a-z][^>]*>` pattern ate plain-text inequalities —
+     `"Khi x<y và y>z thì"` became `"Khi xz thì"`, and `$x<y$` math broke the same way). The name list:
+     `a abbr address article aside audio b bdi bdo big blockquote body br button canvas caption center
+     cite code col colgroup dd del details dfn dialog div dl dt em embed fieldset figcaption figure font
+     footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input ins kbd label legend li link
+     main mark meta nav noscript object ol optgroup option output p param picture pre q s samp section
+     select small source span strike strong sub summary sup svg table tbody td template textarea tfoot
+     th thead time title tr track tt u ul var video wbr math`. Match the name case-insensitively and
+     only when it is followed by whitespace, `/` or `>` (so `<bold>` and `<y và` are left alone).
+     Anything left is shown as text, which is safe: the output is never parsed as HTML.
   4. Decode `&amp;` `&lt;` `&gt;` `&quot;` `&#39;` `&nbsp;` — decode `&amp;` **last**, so
      `&amp;lt;` becomes the text `&lt;`, not `<`.
   5. Collapse three or more consecutive `\n` to two; trim.
