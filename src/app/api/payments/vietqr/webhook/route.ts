@@ -80,7 +80,8 @@ export async function POST(req: NextRequest) {
     }
     const payload = vietqrWebhookSchema.parse(parsedBody);
 
-    // Records why a notification did not activate anything (ids and outcomes only).
+    // Records why a notification did not activate anything: ids, lengths and outcomes
+    // only, never a fragment of the bank text (D-455 R2).
     const noMatch = (reason: string, extra?: Record<string, unknown>) => {
       logEvent("info", "payment", `vietqr webhook ${reason.toLowerCase()}`, { reason, ...extra });
       return jsonOk({ matched: false, reason });
@@ -102,15 +103,14 @@ export async function POST(req: NextRequest) {
       // degrade to the manual admin flow, never guess.
       return noMatch("NO_CREDIT_ANCHOR", {
         anchorMatched: Boolean(anchor),
-        account: anchor?.[1],
-        textStart: text.slice(0, 60),
+        textLength: text.length,
       });
     }
     const amount = Number(anchor[2].replace(/[^\d]/g, ""));
 
     const codeMatch = text.match(ORDER_CODE);
     if (!codeMatch) {
-      return noMatch("NO_ORDER_CODE", { textEnd: text.slice(-80) });
+      return noMatch("NO_ORDER_CODE", { textLength: text.length });
     }
     const orderCode = codeMatch[0];
 

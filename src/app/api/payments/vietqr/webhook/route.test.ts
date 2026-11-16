@@ -339,3 +339,30 @@ describe("POST /api/payments/vietqr/webhook — caller IP and log hygiene (D-455
     });
   });
 });
+
+describe("POST /api/payments/vietqr/webhook — non-matching notifications log no body text (D-455 R2)", () => {
+  // Every 12-character window of the bank text, plus the bare account number.
+  const windows = (text: string) =>
+    Array.from({ length: Math.max(0, text.length - 11) }, (_, i) => text.slice(i, i + 12));
+
+  it.each([
+    [
+      "NO_CREDIT_ANCHOR (account not ours)",
+      `Số dư TK VCB 9999999999 +100.000 VND lúc 12:00 07/07/2026. Ref NGUYENVAN MEMO 42 ${ORDER_CODE}`,
+    ],
+    [
+      "NO_ORDER_CODE (memo has no order code)",
+      `Số dư TK VCB ${ACCOUNT} +100.000 VND lúc 12:00 07/07/2026. Ref NGUYENVAN MEMO 42`,
+    ],
+  ])("%s logs ids, lengths and outcomes, never a substring of the body", async (_name, text) => {
+    await POST(makeReq({ package_name: "com.VCB", text, title: "VCB", timestamp: 1 }));
+
+    const logged = JSON.stringify(mockLogEvent.mock.calls);
+    expect(mockLogEvent).toHaveBeenCalled();
+    for (const chunk of windows(text)) {
+      expect(logged).not.toContain(chunk);
+    }
+    expect(logged).not.toContain("9999999999");
+    expect(logged).not.toContain("NGUYENVAN");
+  });
+});
