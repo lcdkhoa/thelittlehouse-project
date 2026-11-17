@@ -4,8 +4,9 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 
 /**
  * API-route tests for /api/lessons/[id]/notes (GET/POST). Per-user notes/
- * highlights, gated like lesson content. `@/lib/rate-limit` is left real — it
- * no-ops without Upstash env, so POST proceeds.
+ * highlights, gated like lesson content. `@/lib/rate-limit` is left real: without
+ * Upstash env it uses the in-process fallback (D-457 H3), and this file's POST
+ * count stays under the limit, so POST proceeds.
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
