@@ -145,51 +145,68 @@ export function primitiveTotals(scan: Record<string, string[]>): Record<string, 
   return totals;
 }
 
-export function main(): void {
-  const rootDir = process.cwd();
-  const baselinePath = join(import.meta.dirname, "mui-wrapped-baseline.json");
-  const isUpdate = process.argv.includes("--update");
+export type RunResult = { code: number; log: string[]; errors: string[] };
 
-  const scan = scanRepo(rootDir);
+/**
+ * Logic của cờ CLI, tách khỏi `process` để test được: trả về mã thoát và các dòng
+ * in ra, không tự thoát tiến trình.
+ */
+export function run(opts: { rootDir: string; baselinePath: string; isUpdate: boolean }): RunResult {
+  const scan = scanRepo(opts.rootDir);
   const current = toCounts(scan);
   const totals = primitiveTotals(scan);
   const total = Object.values(current).reduce((a, b) => a + b, 0);
+  const summary = `Quét được ${Object.keys(current).length} file import trực tiếp ${total} primitive MUI đã bọc: ${Object.entries(
+    totals,
+  )
+    .map(([p, n]) => `${p} ${n}`)
+    .join(", ")}.`;
 
-  console.log(
-    `Quét được ${Object.keys(current).length} file import trực tiếp ${total} primitive MUI đã bọc: ${Object.entries(
-      totals,
-    )
-      .map(([p, n]) => `${p} ${n}`)
-      .join(", ")}.`,
-  );
-
-  if (isUpdate) {
-    writeFileSync(baselinePath, JSON.stringify(current, null, 2) + "\n", "utf8");
-    console.log(`✓ Đã ghi mốc mới vào ${baselinePath}`);
-    process.exit(0);
+  if (opts.isUpdate) {
+    writeFileSync(opts.baselinePath, JSON.stringify(current, null, 2) + "\n", "utf8");
+    return { code: 0, log: [summary, `✓ Đã ghi mốc mới vào ${opts.baselinePath}`], errors: [] };
   }
 
-  if (!existsSync(baselinePath)) {
-    console.error(`✗ Chưa có file mốc ${baselinePath}. Chạy với cờ --update để khởi tạo.`);
-    process.exit(1);
+  if (!existsSync(opts.baselinePath)) {
+    return {
+      code: 1,
+      log: [summary],
+      errors: [`✗ Chưa có file mốc ${opts.baselinePath}. Chạy với cờ --update để khởi tạo.`],
+    };
   }
 
-  const baseline: Record<string, number> = JSON.parse(readFileSync(baselinePath, "utf8"));
+  const baseline: Record<string, number> = JSON.parse(readFileSync(opts.baselinePath, "utf8"));
   const errors = regressions(current, baseline);
   const hints = improvements(current, baseline);
+  const log = [summary];
   if (hints.length > 0) {
-    console.log(
+    log.push(
       `ℹ ${hints.length} file đã giảm dưới mốc. Chạy \`npx tsx scripts/check-mui-wrapped.ts --update\` để hạ mốc.`,
     );
   }
   if (errors.length === 0) {
-    console.log("✓ Không có import trực tiếp primitive MUI mới so với mốc.");
-    process.exit(0);
+    log.push("✓ Không có import trực tiếp primitive MUI mới so với mốc.");
+    return { code: 0, log, errors: [] };
   }
+  return {
+    code: 1,
+    log,
+    errors: [
+      `\n✗ Phát hiện ${errors.length} trường hợp import trực tiếp primitive MUI:\n`,
+      ...errors.map((e) => `  - ${e}`),
+    ],
+  };
+}
 
-  console.error(`\n✗ Phát hiện ${errors.length} trường hợp import trực tiếp primitive MUI:\n`);
-  for (const err of errors) console.error(`  - ${err}`);
-  process.exit(1);
+export function main(): void {
+  const result = run({
+    rootDir: process.cwd(),
+    baselinePath: join(import.meta.dirname, "mui-wrapped-baseline.json"),
+    isUpdate: process.argv.includes("--update"),
+  });
+  for (const line of result.log) console.log(line);
+  for (const line of result.errors) console.error(line);
+  process.exit(result.code);
 }
 
 const entry = process.argv[1];

@@ -1,13 +1,106 @@
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   improvements,
   regressions,
+  run,
+  scanRepo,
   shouldScan,
   wrappedImportNames,
   countWrapped,
 } from "./check-mui-wrapped";
 
 const count = (src: string) => countWrapped(src);
+
+/** Fixture repo in a temp dir, so `run` never touches the committed baseline. */
+let root: string;
+let baselinePath: string;
+
+function writeSrc(rel: string, body: string): void {
+  const full = join(root, rel);
+  mkdirSync(join(full, ".."), { recursive: true });
+  writeFileSync(full, body, "utf8");
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "mui-wrapped-"));
+  baselinePath = join(root, "baseline.json");
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("scanRepo", () => {
+  it("returns the wrapped names per scanned file and skips the excluded ones", () => {
+    writeSrc("src/a.tsx", 'import { Chip, Dialog } from "@mui/material";\n');
+    writeSrc("src/b.tsx", 'import { Box } from "@mui/material";\n');
+    writeSrc("src/a.test.tsx", 'import { Chip } from "@mui/material";\n');
+    writeSrc("src/components/ModernChip/index.tsx", 'import { Chip } from "@mui/material";\n');
+    writeSrc("src/deep/c.ts", 'import Tooltip from "@mui/material/Tooltip";\n');
+    const scan = scanRepo(root);
+    expect(scan).toEqual({
+      "src/a.tsx": ["Chip", "Dialog"],
+      "src/deep/c.ts": ["Tooltip"],
+    });
+  });
+
+  it("is empty when there is no src directory", () => {
+    expect(scanRepo(root)).toEqual({});
+  });
+});
+
+describe("run (CLI core)", () => {
+  it("--update writes the current counts and exits 0", () => {
+    writeSrc("src/a.tsx", 'import { Chip } from "@mui/material";\n');
+    const r = run({ rootDir: root, baselinePath, isUpdate: true });
+    expect(r.code).toBe(0);
+    expect(JSON.parse(readFileSync(baselinePath, "utf8"))).toEqual({ "src/a.tsx": 1 });
+  });
+
+  it("fails with exit 1 when no baseline exists", () => {
+    const r = run({ rootDir: root, baselinePath, isUpdate: false });
+    expect(r.code).toBe(1);
+    expect(r.errors[0]).toContain("--update");
+  });
+
+  it("passes with exit 0 when counts match the baseline", () => {
+    writeSrc("src/a.tsx", 'import { Chip } from "@mui/material";\n');
+    run({ rootDir: root, baselinePath, isUpdate: true });
+    const r = run({ rootDir: root, baselinePath, isUpdate: false });
+    expect(r.code).toBe(0);
+    expect(r.errors).toEqual([]);
+  });
+
+  it("fails with exit 1 and names the file when a new file imports a primitive", () => {
+    writeSrc("src/a.tsx", 'import { Chip } from "@mui/material";\n');
+    run({ rootDir: root, baselinePath, isUpdate: true });
+    writeSrc("src/new.tsx", 'import { Button } from "@mui/material";\n');
+    const r = run({ rootDir: root, baselinePath, isUpdate: false });
+    expect(r.code).toBe(1);
+    expect(r.errors.join("\n")).toContain("src/new.tsx");
+  });
+
+  it("fails with exit 1 when a baseline file's count rose", () => {
+    writeSrc("src/a.tsx", 'import { Chip } from "@mui/material";\n');
+    run({ rootDir: root, baselinePath, isUpdate: true });
+    writeSrc("src/a.tsx", 'import { Chip, Button } from "@mui/material";\n');
+    const r = run({ rootDir: root, baselinePath, isUpdate: false });
+    expect(r.code).toBe(1);
+    expect(r.errors.join("\n")).toContain("src/a.tsx");
+  });
+
+  it("passes with exit 0 and prints the --update hint when a count fell", () => {
+    writeSrc("src/a.tsx", 'import { Chip, Button } from "@mui/material";\n');
+    run({ rootDir: root, baselinePath, isUpdate: true });
+    writeSrc("src/a.tsx", 'import { Chip } from "@mui/material";\n');
+    const r = run({ rootDir: root, baselinePath, isUpdate: false });
+    expect(r.code).toBe(0);
+    expect(r.log.join("\n")).toContain("--update");
+  });
+});
 
 describe("wrappedImportNames / countWrapped", () => {
   it("counts a single-line named import", () => {
