@@ -150,3 +150,42 @@ describe("ScheduleList", () => {
     expect(screen.getByText("và 4 bài nữa")).toBeInTheDocument();
   });
 });
+
+describe("ScheduleList — safe live URL (D-457 H1)", () => {
+  const now = new Date("2026-11-10T05:00:00Z");
+  const liveItem = (liveUrl: string): UpcomingItem => ({
+    courseId: "c1",
+    courseSlug: "anh-9",
+    courseTitle: "Tiếng Anh 9",
+    className: "Lớp chuyên",
+    lessonId: null,
+    title: "Buổi học trực tuyến",
+    kind: "LIVE",
+    at: new Date("2026-11-12T12:30:00Z"),
+    status: "NOT_SUBMITTED",
+    liveUrl,
+  });
+
+  it("liveUrl javascript: ⇒ nút 'Vào buổi học' có href '#'", () => {
+    renderWithProviders(
+      <ScheduleList overdue={[]} upcoming={[liveItem("javascript:alert(1)")]} now={now} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("link", { name: "Vào buổi học" })).toHaveAttribute("href", "#");
+  });
+
+  it("liveUrl https ⇒ href giữ nguyên", () => {
+    renderWithProviders(
+      <ScheduleList
+        overdue={[]}
+        upcoming={[liveItem("https://meet.google.com/abc-xyz")]}
+        now={now}
+      />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("link", { name: "Vào buổi học" })).toHaveAttribute(
+      "href",
+      "https://meet.google.com/abc-xyz",
+    );
+  });
+});

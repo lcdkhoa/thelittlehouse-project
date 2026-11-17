@@ -169,3 +169,41 @@ describe("UpcomingList", () => {
     expect(screen.queryByText(/và \d+ bài nữa/)).not.toBeInTheDocument();
   });
 });
+
+describe("UpcomingList — safe live URL (D-457 H1)", () => {
+  const now = new Date("2026-11-09T08:00:00Z");
+  const liveItem = (liveUrl: string): UpcomingItem => ({
+    kind: "LIVE",
+    at: new Date("2026-11-09T08:15:00Z"),
+    courseId: "c1",
+    courseSlug: "toan-9",
+    courseTitle: "Toán 9",
+    className: "Lớp 9A2",
+    lessonId: null,
+    title: "Buổi live",
+    liveUrl,
+  });
+
+  it("liveUrl javascript: ⇒ nút 'Vào buổi học' có href '#'", () => {
+    renderWithProviders(
+      <UpcomingList overdue={[]} upcoming={[liveItem("javascript:alert(1)")]} now={now} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("link", { name: /Vào buổi học/i })).toHaveAttribute("href", "#");
+  });
+
+  it("liveUrl https ⇒ href giữ nguyên", () => {
+    renderWithProviders(
+      <UpcomingList
+        overdue={[]}
+        upcoming={[liveItem("https://meet.google.com/abc-xyz")]}
+        now={now}
+      />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("link", { name: /Vào buổi học/i })).toHaveAttribute(
+      "href",
+      "https://meet.google.com/abc-xyz",
+    );
+  });
+});

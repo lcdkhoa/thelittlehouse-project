@@ -341,3 +341,21 @@ describe("LiveSessionsPanel — class audience (P3-5)", () => {
     expect(await screen.findByRole("option", { name: "Spring" })).toBeInTheDocument();
   });
 });
+
+describe("LiveSessionsPanel — safe join URL (D-457 H1)", () => {
+  it("url javascript: ⇒ nút Join có href '#'", async () => {
+    apiClientMock.mockResolvedValue([{ ...SESSION, url: "javascript:alert(1)" }]);
+    renderPanel({ isTeacher: true });
+    await screen.findByText("Kickoff call");
+    expect(screen.getByRole("link", { name: "Join" })).toHaveAttribute("href", "#");
+  });
+
+  it("url https ⇒ href giữ nguyên", async () => {
+    renderPanel({ isTeacher: true });
+    await screen.findByText("Kickoff call");
+    expect(screen.getByRole("link", { name: "Join" })).toHaveAttribute(
+      "href",
+      "https://zoom.us/j/1",
+    );
+  });
+});

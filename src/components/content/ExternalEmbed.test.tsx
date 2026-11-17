@@ -79,3 +79,16 @@ describe("ExternalEmbed", () => {
     expect(screen.getByText("Mô phỏng giao thoa")).toBeInTheDocument();
   });
 });
+
+describe("ExternalEmbed — safe href (D-457 H1)", () => {
+  it("URL javascript: không bao giờ thành href của thẻ link mở tab mới", () => {
+    renderT(<ExternalEmbed url="javascript:alert(1)" />);
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "#");
+  });
+
+  it("URL https ngoài allowlist giữ nguyên href", () => {
+    renderT(<ExternalEmbed url="https://example.com/x" />);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "https://example.com/x");
+  });
+});

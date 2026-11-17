@@ -409,3 +409,39 @@ describe("TeacherToday Component", () => {
     expect(screen.getByText(/English Course/)).toBeInTheDocument();
   });
 });
+
+describe("TeacherToday — safe join URL (D-457 H1)", () => {
+  const liveWith = (url: string) =>
+    makeData({
+      live: [
+        {
+          id: "live-x",
+          title: "Ôn tập",
+          url,
+          courseTitle: "Khoá Toán 10",
+          startsAt: new Date("2026-11-03T11:00:00Z"),
+          durationMinutes: 60,
+        },
+      ],
+    });
+
+  it("url javascript: ⇒ nút Vào buổi học có href '#'", () => {
+    renderWithProviders(<TeacherToday data={liveWith("javascript:alert(1)")} now={FIXED_NOW} />, {
+      locale: "vi",
+    });
+    expect(screen.getByRole("link", { name: /vào buổi học/i })).toHaveAttribute("href", "#");
+  });
+
+  it("url https ⇒ href giữ nguyên", () => {
+    renderWithProviders(
+      <TeacherToday data={liveWith("https://meet.google.com/ok")} now={FIXED_NOW} />,
+      {
+        locale: "vi",
+      },
+    );
+    expect(screen.getByRole("link", { name: /vào buổi học/i })).toHaveAttribute(
+      "href",
+      "https://meet.google.com/ok",
+    );
+  });
+});

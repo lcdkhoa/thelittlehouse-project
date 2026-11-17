@@ -6,6 +6,7 @@ import { useState } from "react";
 import { EMBED_SANDBOX_BASE } from "@/configs/embed-allowlist";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { resolveEmbedSource } from "@/lib/embed-source";
+import { safeHref } from "@/utils/safe-href";
 
 /**
  * Khối nhúng nội dung ngoài — dùng CHUNG cho NodeView của editor và renderer
@@ -31,7 +32,7 @@ export default function ExternalEmbed({
 
   const externalLink = (
     <MuiLink
-      href={url}
+      href={safeHref(url)}
       target="_blank"
       rel="noopener noreferrer nofollow"
       variant="caption"

@@ -24,6 +24,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiClient } from "@/utils/api-client";
+import { safeHref } from "@/utils/safe-href";
 
 interface LiveSession {
   id: string;
@@ -347,7 +348,7 @@ export default function LiveSessionsPanel({
                     <ModernButton
                       size="small"
                       buttonVariant={status === "joinable" ? "primary" : "secondary"}
-                      href={s.url}
+                      href={safeHref(s.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       startIcon={<VideoIcon size={18} />}
