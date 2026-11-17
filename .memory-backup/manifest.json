@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-09-28T02:32:31.211Z",
-  "fileCount": 142,
-  "totalBytes": 674069,
-  "zipBytes": 369483,
-  "zipSha256": "4599dce895e9a432eaeeefb4b4fe8cbfc59d434a987b972d21514e35990c1283",
+  "packedAt": "2026-11-17T01:15:13.642Z",
+  "fileCount": 140,
+  "totalBytes": 631709,
+  "zipBytes": 349783,
+  "zipSha256": "06d67e70a06a9b19199fd8f1d2fde9bdc2820a0bb13e90a6092c0fcb91c1a44e",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 23081
+      "bytes": 19928
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -35,7 +35,7 @@
     },
     {
       "name": "agents-md-must-mirror-claude-md.md",
-      "bytes": 2804
+      "bytes": 3713
     },
     {
       "name": "all-branches-merged-2026-07-19.md",
@@ -43,11 +43,11 @@
     },
     {
       "name": "aptis-multiple-matching-decision.md",
-      "bytes": 9317
+      "bytes": 5812
     },
     {
       "name": "asr-auto-transcript-epic.md",
-      "bytes": 30899
+      "bytes": 12087
     },
     {
       "name": "assertions-that-can-never-fail.md",
@@ -94,12 +94,8 @@
       "bytes": 4208
     },
     {
-      "name": "classroom-multi-sheet-excel-export-d406.md",
-      "bytes": 5227
-    },
-    {
       "name": "claude-md-optimized-2026-08-01.md",
-      "bytes": 2471
+      "bytes": 3965
     },
     {
       "name": "conditional-wrapper-remounts-control-gotcha.md",
@@ -154,10 +150,6 @@
       "bytes": 2311
     },
     {
-      "name": "env-config-guard-d401.md",
-      "bytes": 5131
-    },
-    {
       "name": "external-embed-epic.md",
       "bytes": 6665
     },
@@ -191,7 +183,11 @@
     },
     {
       "name": "guest-mode-epic.md",
-      "bytes": 11526
+      "bytes": 7481
+    },
+    {
+      "name": "hardening-wave-2-d457.md",
+      "bytes": 2034
     },
     {
       "name": "help-guide-mdx-redesign.md",
@@ -246,8 +242,8 @@
       "bytes": 5450
     },
     {
-      "name": "layout-invariant-gate-d393.md",
-      "bytes": 5062
+      "name": "landing-two-doors-epic.md",
+      "bytes": 4612
     },
     {
       "name": "lead-with-best-practice-before-asking.md",
@@ -314,6 +310,10 @@
       "bytes": 1835
     },
     {
+      "name": "multi-machine-tooling-sync-d455.md",
+      "bytes": 3258
+    },
+    {
       "name": "multi-tenancy-epic.md",
       "bytes": 7248
     },
@@ -342,6 +342,10 @@
       "bytes": 13456
     },
     {
+      "name": "owner-direction-whitelabel-platform-2026-11-16.md",
+      "bytes": 3145
+    },
+    {
       "name": "owner-transfer-epic.md",
       "bytes": 1153
     },
@@ -364,10 +368,6 @@
     {
       "name": "player-floating-cards.md",
       "bytes": 5940
-    },
-    {
-      "name": "player-height-chain-d392.md",
-      "bytes": 4307
     },
     {
       "name": "pricing-analysis-2026-07-27.md",
@@ -419,11 +419,7 @@
     },
     {
       "name": "radius-audit-closed-no-changes.md",
-      "bytes": 3561
-    },
-    {
-      "name": "repo-status-2026-09-22.md",
-      "bytes": 2761
+      "bytes": 3936
     },
     {
       "name": "rich-content-editor-epic.md",
@@ -452,10 +448,6 @@
     {
       "name": "share-favorite-backlog.md",
       "bytes": 1215
-    },
-    {
-      "name": "share-link-signin-fix.md",
-      "bytes": 6184
     },
     {
       "name": "share-public-private-rbac.md",
