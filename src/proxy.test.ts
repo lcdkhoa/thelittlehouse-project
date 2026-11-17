@@ -33,11 +33,13 @@ vi.mock("next/server", () => {
         url,
         status,
         cookies: new MockResponseCookies(),
+        headers: new Headers(),
       })),
       next: vi.fn((opts?: unknown) => ({
         kind: "next",
         opts,
         cookies: new MockResponseCookies(),
+        headers: new Headers(),
       })),
     },
   };
@@ -350,6 +352,75 @@ describe("proxy middleware", () => {
           geo: { country: "VN", region: "HC", city: "Ho Chi Minh City" },
         }),
       );
+    });
+  });
+
+  describe("script nonce + Report-Only CSP (D-457 H4)", () => {
+    const REPORT_ONLY = "content-security-policy-report-only";
+    function forwardedHeaders(): Headers {
+      const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
+      return opts.request.headers;
+    }
+
+    it("passes the policy to Next as a request header and echoes it on the response", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      const res = proxy(makeReq({ path: "/account" })) as unknown as { headers: Headers };
+      const policy = forwardedHeaders().get(REPORT_ONLY);
+      expect(policy).toMatch(/^script-src 'nonce-/);
+      expect(res.headers.get("Content-Security-Policy-Report-Only")).toBe(policy);
+    });
+
+    it("x-nonce and the policy carry the same nonce", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(makeReq({ path: "/account" }));
+      const headers = forwardedHeaders();
+      const nonce = headers.get("x-nonce");
+      expect(nonce).toMatch(/^[A-Za-z0-9+/=]{16,}$/);
+      const inPolicy = /'nonce-([A-Za-z0-9+/=]{16,})'/.exec(headers.get(REPORT_ONLY) ?? "");
+      expect(inPolicy?.[1]).toBe(nonce);
+    });
+
+    it("gives two requests two different nonces", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(makeReq({ path: "/account" }));
+      const first = forwardedHeaders().get("x-nonce");
+      vi.clearAllMocks();
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(makeReq({ path: "/account" }));
+      const second = forwardedHeaders().get("x-nonce");
+      expect(first).toBeTruthy();
+      expect(second).toBeTruthy();
+      expect(second).not.toBe(first);
+    });
+
+    it("sets the pair on the public-path pass-through too", () => {
+      const res = proxy(makeReq({ path: "/pricing" })) as unknown as { headers: Headers };
+      expect(forwardedHeaders().get("x-nonce")).toBeTruthy();
+      expect(res.headers.get("Content-Security-Policy-Report-Only")).toBe(
+        forwardedHeaders().get(REPORT_ONLY),
+      );
+    });
+
+    it("the www canonical redirect carries no CSP header", () => {
+      const res = proxy(
+        makeReq({ path: "/", headers: { "x-forwarded-host": "www.ngoinhanho.com.vn" } }),
+      ) as unknown as { headers: Headers };
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(res.headers.get("Content-Security-Policy-Report-Only")).toBeNull();
+    });
+
+    it("the payment redirect carries no CSP header", () => {
+      const res = proxy(makeReq({ path: "/courses", query: { orderId: "o1" } })) as unknown as {
+        headers: Headers;
+      };
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(res.headers.get("Content-Security-Policy-Report-Only")).toBeNull();
+    });
+
+    it("the login redirect carries no CSP header", () => {
+      const res = proxy(makeReq({ path: "/teach" })) as unknown as { headers: Headers };
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(res.headers.get("Content-Security-Policy-Report-Only")).toBeNull();
     });
   });
 
