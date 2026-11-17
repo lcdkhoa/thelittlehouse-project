@@ -27,6 +27,26 @@ import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES } from "@/configs/admin-audi
  * malformed/unsafe input never reaches the database.
  */
 
+/**
+ * An author-supplied link that a browser will follow (D-457 H2). Zod's `.url()` accepts
+ * any scheme (`javascript:`, `data:`), so every URL field that becomes an `href` or a
+ * `src` goes through this instead.
+ */
+const isHttpUrl = (v: string) => {
+  try {
+    const { protocol } = new URL(v);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+export const httpUrl = (message?: string) =>
+  z
+    .string()
+    .trim()
+    .url(message)
+    .refine(isHttpUrl, message ?? "URL must be http or https");
+
 const tags = z.array(z.string().trim().min(1)).default([]);
 
 /**
@@ -84,7 +104,7 @@ export const updateProfileSchema = z
     phone: z.string().trim().max(20, "errors.field.profilePhoneTooLong").nullable(),
     dateOfBirth: z.coerce.date("errors.field.profileDateInvalid").nullable(),
     gender: z.enum(["male", "female", "other"], "errors.field.profileGenderInvalid").nullable(),
-    image: z.string().trim().url("errors.field.profileImageInvalid").nullable(),
+    image: httpUrl("errors.field.profileImageInvalid").nullable(),
   })
   .partial();
 
@@ -146,7 +166,7 @@ const courseCreateShape = {
   // (customize_appearance). Going back to "none" is always free.
   bgType: z.enum(["none", "color", "image"]).optional(),
   bgColor: z.string().trim().max(64).nullable().optional(),
-  bgImage: z.string().trim().url().nullable().optional(),
+  bgImage: httpUrl().nullable().optional(),
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
   outcomes: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
   // Series membership (D-147). Owner-only in the PATCH route; null unassigns.
@@ -435,11 +455,11 @@ const lessonCreateShape = {
   sortOrder: z.number().int().optional(),
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().nullable().optional(),
-  videoUrl: z.string().trim().url().nullable().optional(),
+  videoUrl: httpUrl().nullable().optional(),
   // Bunny Stream video GUID for uploaded VIDEO lessons (D-193).
   bunnyVideoId: z.string().trim().min(1).max(200).nullable().optional(),
   // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (D-192).
-  audioUrl: z.string().trim().url().nullable().optional(),
+  audioUrl: httpUrl().nullable().optional(),
   // Sub-module this lesson belongs to (null = ungrouped). Comes from the body.
   sectionId: z.string().min(1).nullable().optional(),
   // Completion criteria (see COMPLETION_RULES). threshold null = per-rule default.
@@ -503,7 +523,7 @@ export const courseSettingSchema = z.object({
 export const MEDIA_KINDS = ["IMAGE", "VIDEO", "AUDIO"] as const;
 // Exported for reuse by course-backup-schema.ts (question/option media fields).
 export const mediaFields = {
-  mediaUrl: z.string().trim().url().max(2048).nullable().optional(),
+  mediaUrl: httpUrl().max(2048).nullable().optional(),
   mediaKind: z.enum(MEDIA_KINDS).nullable().optional(),
 };
 const mediaRefine = (
@@ -520,7 +540,7 @@ const mediaRefine = (
 // Media on a matching pair item lives inside JSON `data`, so it's an object
 // (both-or-neither enforced by the shape) rather than the flat DB columns.
 const pairMediaSchema = z
-  .object({ url: z.string().trim().url().max(2048), kind: z.enum(MEDIA_KINDS) })
+  .object({ url: httpUrl().max(2048), kind: z.enum(MEDIA_KINDS) })
   .nullable()
   .optional();
 
@@ -1344,7 +1364,7 @@ export const discussionMessageSchema = z
   .object({
     // Body or image (or both); a message may be image-only. See D-89/A5.
     body: z.string().trim().max(5000).optional().default(""),
-    imageUrl: z.string().url().max(2048).optional(),
+    imageUrl: httpUrl().max(2048).optional(),
     parentId: z.string().min(1).optional(),
   })
   .refine((v) => v.body.trim().length > 0 || !!v.imageUrl, {
