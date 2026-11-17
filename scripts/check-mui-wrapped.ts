@@ -1,0 +1,198 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+
+/**
+ * Ratchet cho quy tắc 1 của `component-reuse` (D-457 H5): không import trực tiếp
+ * primitive MUI đã có wrapper trong `src/components/Modern*`. Mỗi file có một số
+ * đếm trong `mui-wrapped-baseline.json`; số chỉ được GIẢM. Cờ `--update` ghi lại mốc
+ * sau mỗi đợt chuyển.
+ */
+
+export const WRAPPED_PRIMITIVES = [
+  "Button",
+  "Chip",
+  "TextField",
+  "Switch",
+  "Dialog",
+  "Table",
+  "Tabs",
+  "Alert",
+  "Snackbar",
+  "Tooltip",
+] as const;
+
+const WRAPPED = new Set<string>(WRAPPED_PRIMITIVES);
+
+export function shouldScan(relPath: string): boolean {
+  const p = relPath.replace(/\\/g, "/");
+  if (!p.startsWith("src/")) return false;
+  if (!/\.(ts|tsx)$/.test(p)) return false;
+  if (p.includes(".test.") || p.includes(".spec.") || p.endsWith(".d.ts")) return false;
+  // Chính các wrapper: được phép import primitive gốc.
+  if (/^src\/components\/Modern[^/]*\//.test(p)) return false;
+  return true;
+}
+
+/**
+ * Tên primitive được bọc mà một file import trực tiếp. Hai dạng đếm:
+ *  - `import { A, B as C } from "@mui/material"` (kể cả khối nhiều dòng)
+ *  - `import X from "@mui/material/<Name>"`
+ * Bỏ qua `import type …` và specifier `type X`. `@mui/material/styles` không đếm.
+ */
+export function wrappedImportNames(source: string): string[] {
+  const names: string[] = [];
+  // Mệnh đề không chứa ; hay nháy, nên một import không lấn sang câu kế tiếp.
+  const IMPORT = /\bimport\s+([^;'"]*?)\s*from\s*["']([^"']+)["']/g;
+  for (const match of source.matchAll(IMPORT)) {
+    const clause = match[1].trim();
+    const mod = match[2];
+    if (/^type\s/.test(clause)) continue;
+
+    if (mod === "@mui/material") {
+      const brace = /\{([\s\S]*)\}/.exec(clause);
+      if (!brace) continue;
+      for (const raw of brace[1].split(",")) {
+        const spec = raw.trim();
+        // `type X` ⇒ the name is "type X", never equal to a primitive, so it drops out here.
+        if (!spec) continue;
+        const imported = spec.split(/\s+as\s+/)[0].trim();
+        if (WRAPPED.has(imported)) names.push(imported);
+      }
+      continue;
+    }
+
+    const sub = /^@mui\/material\/([A-Za-z]+)$/.exec(mod);
+    if (sub && WRAPPED.has(sub[1]) && /^[A-Za-z_$][\w$]*/.test(clause)) {
+      names.push(sub[1]);
+    }
+  }
+  return names;
+}
+
+export function countWrapped(source: string): number {
+  return wrappedImportNames(source).length;
+}
+
+export function regressions(
+  current: Record<string, number>,
+  baseline: Record<string, number>,
+): string[] {
+  const issues: string[] = [];
+  for (const file of Object.keys(current).sort()) {
+    const cur = current[file];
+    if (!(file in baseline)) {
+      if (cur > 0) {
+        issues.push(
+          `${file}: file mới import trực tiếp ${cur} primitive MUI đã có wrapper; kỳ vọng 0 (dùng Modern*)`,
+        );
+      }
+      continue;
+    }
+    if (cur > baseline[file]) {
+      issues.push(`${file}: tăng từ ${baseline[file]} lên ${cur}`);
+    }
+  }
+  return issues;
+}
+
+/** Giảm dưới mốc không phải lỗi; liệt kê để nhắc chạy `--update`. */
+export function improvements(
+  current: Record<string, number>,
+  baseline: Record<string, number>,
+): string[] {
+  const out: string[] = [];
+  for (const file of Object.keys(baseline).sort()) {
+    const cur = current[file] ?? 0;
+    if (cur < baseline[file]) out.push(`${file}: giảm từ ${baseline[file]} xuống ${cur}`);
+  }
+  return out;
+}
+
+export function scanRepo(rootDir: string = process.cwd()): Record<string, string[]> {
+  const srcDir = join(rootDir, "src");
+  const result: Record<string, string[]> = {};
+
+  function walk(dir: string): void {
+    if (!existsSync(dir)) return;
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      const rel = relative(rootDir, full).replace(/\\/g, "/");
+      if (!shouldScan(rel)) continue;
+      const names = wrappedImportNames(readFileSync(full, "utf8"));
+      if (names.length > 0) result[rel] = names;
+    }
+  }
+
+  walk(srcDir);
+  return result;
+}
+
+export function toCounts(scan: Record<string, string[]>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const file of Object.keys(scan).sort()) out[file] = scan[file].length;
+  return out;
+}
+
+export function primitiveTotals(scan: Record<string, string[]>): Record<string, number> {
+  const totals: Record<string, number> = Object.fromEntries(WRAPPED_PRIMITIVES.map((p) => [p, 0]));
+  for (const names of Object.values(scan)) {
+    for (const n of names) totals[n] += 1;
+  }
+  return totals;
+}
+
+export function main(): void {
+  const rootDir = process.cwd();
+  const baselinePath = join(import.meta.dirname, "mui-wrapped-baseline.json");
+  const isUpdate = process.argv.includes("--update");
+
+  const scan = scanRepo(rootDir);
+  const current = toCounts(scan);
+  const totals = primitiveTotals(scan);
+  const total = Object.values(current).reduce((a, b) => a + b, 0);
+
+  console.log(
+    `Quét được ${Object.keys(current).length} file import trực tiếp ${total} primitive MUI đã bọc: ${Object.entries(
+      totals,
+    )
+      .map(([p, n]) => `${p} ${n}`)
+      .join(", ")}.`,
+  );
+
+  if (isUpdate) {
+    writeFileSync(baselinePath, JSON.stringify(current, null, 2) + "\n", "utf8");
+    console.log(`✓ Đã ghi mốc mới vào ${baselinePath}`);
+    process.exit(0);
+  }
+
+  if (!existsSync(baselinePath)) {
+    console.error(`✗ Chưa có file mốc ${baselinePath}. Chạy với cờ --update để khởi tạo.`);
+    process.exit(1);
+  }
+
+  const baseline: Record<string, number> = JSON.parse(readFileSync(baselinePath, "utf8"));
+  const errors = regressions(current, baseline);
+  const hints = improvements(current, baseline);
+  if (hints.length > 0) {
+    console.log(
+      `ℹ ${hints.length} file đã giảm dưới mốc. Chạy \`npx tsx scripts/check-mui-wrapped.ts --update\` để hạ mốc.`,
+    );
+  }
+  if (errors.length === 0) {
+    console.log("✓ Không có import trực tiếp primitive MUI mới so với mốc.");
+    process.exit(0);
+  }
+
+  console.error(`\n✗ Phát hiện ${errors.length} trường hợp import trực tiếp primitive MUI:\n`);
+  for (const err of errors) console.error(`  - ${err}`);
+  process.exit(1);
+}
+
+const entry = process.argv[1];
+if (entry && resolve(entry) === resolve(import.meta.filename)) {
+  main();
+}
