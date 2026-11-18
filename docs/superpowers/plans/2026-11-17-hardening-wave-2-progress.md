@@ -1,5 +1,21 @@
 # Progress — hardening wave 2 (D-457)
 
+## Update 2026-11-18 (main machine) — supersedes "Not done yet" below
+
+- Browser check (spec §5) on `/` and `/terms`: done; found Z1 (zod `allowsEval` probe ⇒ one
+  `script-src eval` report per page), fixed by `src/instrumentation-client.ts`; after the fix 0 reports.
+  **Still open (R2-4):** a `?share=` player page with a YouTube VIDEO lesson and a quiz page with
+  MathLive — no link available (controller cannot read the DB). Measure before tagging.
+- Review Opus/high, 4 lenses, 3 rounds: closed. Fix commits `a87ad825..edee6358` (9 commits).
+  Deferred to wave 3: R1-6, R1-8 (`ctaUrl` `//host` open redirect; unquoted CSS `url()` for
+  `coverImage`), R1-9, R1-7 algorithm redesign, R2-5. Details and measurements: D-457 notes.
+- Implementer this session: opencode + NVIDIA NIM `nemotron-3-ultra-550b-a55b` (owner preference to
+  cut token cost). Briefs and its report: `.superpowers/sdd/2026-11-17-hardening-wave-2/`
+  (`brief-review-r1.md`, `brief-review-r1b.md`, `brief-review-r2.md`, `report-review-r1.md`; git-ignored).
+- Owner decisions pending: upgrade Next 16.4.3 (build fails once on `SecurityFatalError` every
+  session, passes on retry); apply wave-1 migration `20261116120000_fk_indexes`; merge wave 1 then
+  wave 2 into `master`; R2-4 player measurement.
+
 > Committed copy of the git-ignored ledger `.superpowers/sdd/2026-11-17-hardening-wave-2/progress.md`,
 > so another machine can continue. Snapshot: 2026-11-17, branch HEAD `5b2d386f` (before this doc).
 
