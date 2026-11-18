@@ -4618,6 +4618,15 @@
         "Đo: `npm run build` (xoá `.next`) **xanh ngay lần đầu**, banner `Next.js 16.4.6`, không còn `SecurityFatalError`; `npm run lint` 0, `tsc --noEmit` 0; `npm test` 908/909 file, 10732/10733 test — đỏ duy nhất `no-hardcoded-brand` (nợ cũ, y hệt trước khi nâng). Smoke production `next start -p 3001` + Chrome: `/`, `/courses`, `/verify`, `/login`, player VIDEO (`?trial=1`) hiển thị đúng, YouTube `YT.Player` sẵn sàng, nonce khớp (27/28/37 thẻ), 0 dòng lỗi server, 0 báo cáo CSP. Lockfile: mọi gói có `integrity` (bẫy D-428 không lặp); có đủ binary `@next/swc-linux-arm64-gnu@16.4.6` cho máy Oracle A1. `npm audit`: `next` không còn; còn `fast-glob` qua `@next/eslint-plugin-next` (dev, có từ trước; audit gợi ý hạ xuống 14.x — KHÔNG làm). Không dùng `next upgrade --agent=security` (lệnh đó khởi chạy agent) — bump thủ công cho kiểm soát được. Chưa push, chưa tag.",
       tags: ["Security", "Process"],
     },
+    {
+      id: "D-459",
+      date: "2026-11-18",
+      decision:
+        "**Deploy `prod-v1.13.0-2026`** (gia cố đợt 1+2 D-456/457 + Next 16.4.6 D-458): owner push `master` (`895a3be3`), controller merge `master` → `deploy/oracle` (`315df9ca`, cây trùng `master`) và đặt tag annotated trên merge đó. **Owner ghi nhận, để nguyên:** (1) `deploy-oracle.yml` dòng 41 `# - run: npm test` vẫn tắt — cổng deploy chỉ chạy lint + typecheck + test:i18n, vitest đỏ KHÔNG chặn deploy; (2) `npm audit` 18 lỗ (6 moderate, 12 high, 0 critical) — gốc chỉ là ReDoS ở `picomatch` (high) và `minimatch` (moderate), qua thư viện glob của công cụ build/lint (vd. `fast-glob@3.3.1` ← `@next/eslint-plugin-next`); (3) test đỏ duy nhất `src/brands/no-hardcoded-brand.test.ts` (tên brand viết cứng ở `src/styles/brand.config.ts`, `src/styles/theme.ts`) — owner dẫn `d9e6773`; hash này KHÔNG có ở ref nào của repo (đã `git fetch --all`), test sinh từ `9d6f48ca` (D-444).",
+      notes:
+        "Run Actions `44250394201`: `verify` xanh (06:18→06:20 UTC), `deploy` xanh (06:20→06:25), `layout-smoke` ĐỎ chỉ vì thiếu secret `ADMIN_EMAIL` (1 bài khung quản trị dừng ngay 0 ms); 20 bài layout còn lại trên production đều xanh (vỏ app, khung học sinh, player 4 bất biến, khung giáo viên, khung làm việc v2). Lần deploy `prod-v1.12.0-2026` cũng kết luận `failure` ở cùng job ⇒ owner cần thêm `ADMIN_EMAIL`/`ADMIN_PASSWORD` vào secrets để smoke xanh lại. **Kiểm production sau deploy:** `/`, `/terms`, `/verify` 200, có `Content-Security-Policy-Report-Only` + HSTS; `POST /api/csp-report` ⇒ 204. Nonce khớp mọi script của mình; **lệch đúng 1 script ở `/terms` và `/verify`: `/cdn-cgi/scripts/…/cloudflare-static/email-decode.min.js` do Cloudflare Email Obfuscation chèn** (reviewer đã dự đoán ở R1-1). Report-Only nên không vỡ gì; mỗi lượt xem trang có email gửi 1 báo cáo, route khử trùng 10 phút/tiến trình nên `app.log` không ngập. **Trước khi enforce script-src (đợt 3) bắt buộc** tắt Email Obfuscation trong Cloudflare (Scrape Shield) hoặc bọc email bằng `<!--email_off-->…<!--/email_off-->`, nếu không mailto sẽ hiện chuỗi mã hoá.",
+      tags: ["Process", "Security", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>
