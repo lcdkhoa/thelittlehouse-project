@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-11-18T04:30:42.948Z",
+  "packedAt": "2026-11-18T05:01:09.309Z",
   "fileCount": 165,
-  "totalBytes": 758220,
-  "zipBytes": 418358,
-  "zipSha256": "bf2a640aca751c4c1d040bd9e58bbd63ee0a3bacf219c35440c75b64ddca68d5",
+  "totalBytes": 757933,
+  "zipBytes": 418220,
+  "zipSha256": "8a6e9de19c38ae5b788055d168d4b538dfca5c0011e01c6832460592b99c4fe3",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 20865
+      "bytes": 20853
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -215,7 +215,7 @@
     },
     {
       "name": "hardening-wave-2-d457.md",
-      "bytes": 2748
+      "bytes": 2837
     },
     {
       "name": "help-guide-mdx-redesign.md",
@@ -379,7 +379,7 @@
     },
     {
       "name": "nvidia-nim-opencode-implementer.md",
-      "bytes": 1920
+      "bytes": 1556
     },
     {
       "name": "oracle-cloud-vs-vercel-benchmark.md",
