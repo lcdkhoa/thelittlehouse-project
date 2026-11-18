@@ -328,14 +328,21 @@ describe("POST /api/csp-report", () => {
       },
     });
 
-    // Encode to UTF-8 bytes and split in the middle of the "é" character (C3 A9)
+    // Encode to UTF-8 bytes and split in the MIDDLE of the "é" character (C3 A9).
+    // "caf" = 3 bytes (63 61 66), "é" = 2 bytes (C3 A9).
+    // byteIdx = bytes up to "caf" (exclusive). Split at byteIdx + 1 so first chunk
+    // ends with 0xC3 (first byte of é), second chunk starts with 0xA9.
     const bodyBytes = new TextEncoder().encode(fullBody);
-    // Find the byte index where "caf" ends (3 ASCII chars = 3 bytes)
     const splitByteIdx = fullBody.indexOf("café"); // character index of "caf"
     const byteIdx = new TextEncoder().encode(fullBody.slice(0, splitByteIdx + 3)).length; // bytes up to "caf"
 
-    const firstChunk = bodyBytes.slice(0, byteIdx);
-    const secondChunk = bodyBytes.slice(byteIdx);
+    const firstChunk = bodyBytes.slice(0, byteIdx + 1); // includes 0xC3
+    const secondChunk = bodyBytes.slice(byteIdx + 1); // starts with 0xA9
+
+    // Verify the split is correct: first chunk ends with 0xC3
+    expect(firstChunk[firstChunk.length - 1]).toBe(0xc3);
+    // Second chunk starts with 0xA9
+    expect(secondChunk[0]).toBe(0xa9);
 
     const splitStream = new ReadableStream({
       pull(controller) {
