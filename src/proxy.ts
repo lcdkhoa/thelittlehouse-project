@@ -181,6 +181,15 @@ export function proxy(request: NextRequest) {
   // return URL (Next strips request URL from the RSC headers otherwise).
   const requestHeaders = new Headers(headers);
   requestHeaders.set("x-pathname", `${pathname}${search}`);
+
+  // The request header `content-security-policy` (or report-only) is
+  // client-controlled; Next reads it to pick the nonce
+  // (`parse-request-headers.js`), so a client could choose the nonce stamped on
+  // scripts. We drop them and set our own below.
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
+  requestHeaders.delete("x-content-security-policy");
+  requestHeaders.delete("x-webkit-csp");
   // White-label brand for this request (D-154), resolved ONLY from the Host
   // header against the code-owned allowlist — unknown hosts → default brand.
   // Informational for logs/debugging; server code re-resolves from Host via

@@ -424,6 +424,83 @@ describe("proxy middleware", () => {
     });
   });
 
+  describe("CSP header sanitization (R1-5)", () => {
+    it("deletes incoming content-security-policy header from request headers (replaced by proxy's own)", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(
+        makeReq({
+          path: "/account",
+          headers: { "content-security-policy": "default-src 'self'" },
+        }),
+      );
+      const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
+      // The proxy doesn't set content-security-policy (only report-only), so it should be null
+      expect(opts.request.headers.get("content-security-policy")).toBeNull();
+    });
+
+    it("replaces incoming content-security-policy-report-only header with proxy's own generated policy", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(
+        makeReq({
+          path: "/account",
+          headers: { "content-security-policy-report-only": "script-src 'self'" },
+        }),
+      );
+      const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
+      // The proxy sets its own report-only policy with a nonce
+      const policy = opts.request.headers.get("content-security-policy-report-only");
+      expect(policy).toMatch(/^script-src 'nonce-/);
+      expect(policy).not.toBe("script-src 'self'");
+    });
+
+    it("deletes incoming x-content-security-policy header from request headers", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(
+        makeReq({
+          path: "/account",
+          headers: { "x-content-security-policy": "default-src 'self'" },
+        }),
+      );
+      const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
+      expect(opts.request.headers.get("x-content-security-policy")).toBeNull();
+    });
+
+    it("deletes incoming x-webkit-csp header from request headers", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(
+        makeReq({
+          path: "/account",
+          headers: { "x-webkit-csp": "default-src 'self'" },
+        }),
+      );
+      const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
+      expect(opts.request.headers.get("x-webkit-csp")).toBeNull();
+    });
+
+    it("deletes all incoming CSP headers at once, replacing report-only with proxy's own", () => {
+      mockedGetSessionCookie.mockReturnValue("s" as never);
+      proxy(
+        makeReq({
+          path: "/account",
+          headers: {
+            "content-security-policy": "default-src 'self'",
+            "content-security-policy-report-only": "script-src 'self'",
+            "x-content-security-policy": "default-src 'self'",
+            "x-webkit-csp": "default-src 'self'",
+          },
+        }),
+      );
+      const opts = mockedNext.mock.calls[0][0] as { request: { headers: Headers } };
+      expect(opts.request.headers.get("content-security-policy")).toBeNull();
+      // report-only is replaced by proxy's generated policy
+      expect(opts.request.headers.get("content-security-policy-report-only")).toMatch(
+        /^script-src 'nonce-/,
+      );
+      expect(opts.request.headers.get("x-content-security-policy")).toBeNull();
+      expect(opts.request.headers.get("x-webkit-csp")).toBeNull();
+    });
+  });
+
   describe("device cookie (lh_did)", () => {
     const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
