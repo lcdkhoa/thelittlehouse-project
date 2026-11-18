@@ -14,6 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 8192;
+const MAX_LABEL_CHARS = 256;
 const NO_CONTENT = () => new Response(null, { status: 204 });
 const KEYWORD = /^[a-z-]{1,40}$/;
 const DIRECTIVE = /^[a-z-]{1,64}$/;
@@ -30,8 +31,9 @@ function blockedLabel(raw: unknown): string {
   if (KEYWORD.test(raw)) return raw;
   try {
     const url = new URL(raw);
-    if (url.origin !== "null") return url.origin;
-    return url.protocol.replace(/:$/, "") || "unknown";
+    let out = url.origin !== "null" ? url.origin : url.protocol.replace(/:$/, "") || "unknown";
+    if (out.length > MAX_LABEL_CHARS) out = out.slice(0, MAX_LABEL_CHARS);
+    return out;
   } catch {
     return "unknown";
   }
@@ -41,7 +43,9 @@ function blockedLabel(raw: unknown): string {
 function pageLabel(raw: unknown): string {
   if (typeof raw !== "string" || raw.length === 0) return "unknown";
   try {
-    return new URL(raw).pathname || "/";
+    let out = new URL(raw).pathname || "/";
+    if (out.length > MAX_LABEL_CHARS) out = out.slice(0, MAX_LABEL_CHARS);
+    return out;
   } catch {
     return "unknown";
   }

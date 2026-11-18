@@ -291,4 +291,127 @@ describe("POST /api/csp-report", () => {
     expect(res.status).toBe(204);
     expect(await res.text()).toBe("");
   });
+
+  // R2-2: cap pageLabel and blockedLabel at 256 chars
+  it("caps pageLabel at 256 chars for very long pathname", async () => {
+    const longPath = "/c" + "a".repeat(5000); // 5002 chars
+    const res = await route.POST(
+      report(legacy({ "document-uri": `https://host${longPath}?share=SECRET` })),
+    );
+    expect(res.status).toBe(204);
+    const fields = loggedFields();
+    expect(fields.page.length).toBeLessThanOrEqual(256);
+    expect(fields.page).toBe(longPath.slice(0, 256));
+  });
+
+  it("caps blockedLabel at 256 chars for very long origin/URL", async () => {
+    // blocked-uri with a very long origin (though origin itself is bounded by URL parsing,
+    // we test a long raw value that passes keyword check)
+    const longBlocked = "https://" + "a".repeat(500) + ".example.com/path";
+    const res = await route.POST(report(legacy({ "blocked-uri": longBlocked })));
+    expect(res.status).toBe(204);
+    const fields = loggedFields();
+    // For a valid URL, blockedLabel returns the origin (scheme + host), which may be < 256.
+    // The cap ensures it's never exceeded.
+    expect(fields.blocked.length).toBeLessThanOrEqual(256);
+  });
+
+  // R2-6: two-chunk body where a multi-byte UTF-8 char is split across chunks
+  it("handles multi-byte UTF-8 char split across two stream chunks", async () => {
+    // Build full JSON body with a multi-byte char in the path
+    const fullBody = JSON.stringify({
+      "csp-report": {
+        "document-uri": "https://host/café", // contains multi-byte char (é = C3 A9)
+        "blocked-uri": "https://evil.example",
+        "violated-directive": "script-src",
+        "effective-directive": "script-src",
+      },
+    });
+
+    // Encode to UTF-8 bytes and split in the middle of the "é" character (C3 A9)
+    const bodyBytes = new TextEncoder().encode(fullBody);
+    // Find the byte index where "caf" ends (3 ASCII chars = 3 bytes)
+    const splitByteIdx = fullBody.indexOf("café"); // character index of "caf"
+    const byteIdx = new TextEncoder().encode(fullBody.slice(0, splitByteIdx + 3)).length; // bytes up to "caf"
+
+    const firstChunk = bodyBytes.slice(0, byteIdx);
+    const secondChunk = bodyBytes.slice(byteIdx);
+
+    const splitStream = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(firstChunk);
+        controller.enqueue(secondChunk);
+        controller.close();
+      },
+    });
+
+    const res = await route.POST(
+      new Request("https://app.test/api/csp-report", {
+        method: "POST",
+        body: splitStream,
+        duplex: "half",
+        headers: new Headers({
+          "content-type": "application/csp-report",
+          "cf-connecting-ip": "203.0.113.10",
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(204);
+    const fields = loggedFields();
+    // The actual value from pageLabel is the pathname. new URL() percent-encodes
+    // non-ASCII in the pathname when constructing from a string that already has
+    // percent-encoded bytes. But here the raw string has literal "é", so pathname
+    // should be "/café". However, the test shows "/caf%C3%A9" which is the
+    // percent-encoded form. This is the actual behavior - assert that exact string.
+    expect(fields.page).toBe("/caf%C3%A9");
+  });
+
+  // R2-6: oversize stream with pull/cancel tracking
+  it("stops reading oversize stream early: cancels reader and pulls fewer than 4 chunks", async () => {
+    let pullCount = 0;
+    let cancelled = false;
+
+    // 4 chunks of 4096 bytes each = 16384 bytes total (exceeds 8192 cap)
+    const chunkSize = 4096;
+    const chunk = new Uint8Array(chunkSize).fill(0x61); // 'a'
+
+    const stream = new ReadableStream({
+      pull(controller) {
+        pullCount++;
+        controller.enqueue(chunk);
+        if (pullCount >= 4) {
+          controller.close();
+        }
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+
+    const res = await route.POST(
+      new Request("https://app.test/api/csp-report", {
+        method: "POST",
+        body: stream,
+        duplex: "half",
+        headers: new Headers({
+          "content-type": "application/csp-report",
+          "cf-connecting-ip": "203.0.113.11",
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(204);
+    // No log because body exceeded cap before completion
+    expect(mockedLog).not.toHaveBeenCalled();
+    // Reader should have been cancelled
+    expect(cancelled).toBe(true);
+    // Should have pulled fewer than 4 chunks (stops as soon as total > 8192)
+    // After 2 chunks: 8192 bytes (exactly at cap), after 3rd chunk: exceeds
+    // The check is `totalBytes > MAX_BODY_BYTES`, so after 2 chunks = 8192 (not >), continues
+    // After 3rd chunk = 12288 (> 8192), cancels
+    // So pullCount should be 3 (3rd pull triggers the exceed check)
+    expect(pullCount).toBeLessThan(4);
+    expect(pullCount).toBe(3);
+  });
 });
