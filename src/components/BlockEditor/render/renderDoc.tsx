@@ -5,6 +5,7 @@ import ContentImage from "@/components/content/ContentImage";
 import ExternalEmbed from "@/components/content/ExternalEmbed";
 import { imageFrameSx, type ImageAlign } from "@/components/content/imageFrame";
 import VideoEmbed from "@/components/content/VideoEmbed";
+import { safeHref } from "@/utils/safe-href";
 import { ALLOWED_COLOR_VALUES } from "../richText/palette";
 import { MathView } from "./renderLatex";
 
@@ -96,7 +97,7 @@ function renderText(node: PMNode, key: number): ReactNode {
         break;
       case "link":
         el = (
-          <a href={str(mark.attrs?.href, "#")} target="_blank" rel="noopener noreferrer">
+          <a href={safeHref(mark.attrs?.href)} target="_blank" rel="noopener noreferrer">
             {el}
           </a>
         );

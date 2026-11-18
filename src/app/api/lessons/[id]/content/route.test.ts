@@ -398,6 +398,17 @@ describe("PUT /api/lessons/[id]/content", () => {
     expect(mockedWrite).not.toHaveBeenCalled();
   });
 
+  it("rejects a body whose content is not a doc with 400 and writes nothing (D-455 F3)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    mockedWrite.mockResolvedValue(undefined);
+
+    const res = await PUT(makeReq({ content: "<img src=x onerror=alert(1)>" }), params);
+
+    expect(res.status).toBe(400);
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
   it("returns 404 when the lesson context is missing", async () => {
     mockedGetLessonContext.mockResolvedValue(null);
 

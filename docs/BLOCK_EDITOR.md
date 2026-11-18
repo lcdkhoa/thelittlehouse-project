@@ -1,7 +1,7 @@
 # Block Editor (Tiptap) — authoring & rendering guide
 
 The block editor is the WYSIWYG used by teachers to author **Reading** lesson bodies. It is built on
-**Tiptap v3** (headless ProseMirror) styled with MUI/Lumen tokens. The document is stored as
+**Tiptap v3** (headless ProseMirror) styled with MUI/Nhà Nhỏ tokens. The document is stored as
 **ProseMirror JSON in R2** and rendered in the player by the standalone `renderDoc` (JSON → React).
 Keep the editor schema and `renderDoc` in sync — every node type the editor can produce must have a
 matching case in the renderer, or the player will silently drop it.
@@ -104,6 +104,6 @@ image fits the column instead of overflowing or overlapping the caption.
 
 ## Conventions
 
-- Don't hardcode colors/sizes — use `theme.palette.*` / `sx` and Lumen tokens (`docs/design_philosophy.md`).
+- Don't hardcode colors/sizes — use `theme.palette.*` / `sx` and Nhà Nhỏ tokens (`docs/design_philosophy.md`).
 - MUI 9: pass style via `sx` (no system props), `Popover`/`Drawer` use `slotProps`, use `Outlined` icons.
 - Toolbar buttons call `onMouseDown` → `preventDefault()` to keep the editor selection while clicking.

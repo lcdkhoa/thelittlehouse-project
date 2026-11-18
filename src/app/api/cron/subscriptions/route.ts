@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron/cron-auth";
 import { withCronRun } from "@/lib/cron/with-cron-run";
 import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
@@ -11,8 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   // 1. Guard with CRON_SECRET header (trả 401 trước khi vào withCronRun)
-  const authHeader = req.headers.get("authorization");
-  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronAuthorized(req)) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 

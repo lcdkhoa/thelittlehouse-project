@@ -21,10 +21,15 @@ overview landing, `/learn` player, notes, series, certificates), sold as **SaaS 
 2. **For auth/RBAC work** also read `docs/auth.md`.
 3. **For UI** apply `docs/design_philosophy.md` (**Nhà Nhỏ** tokens; Lumen v1 retired in D-125/126) —
    never hardcode colors/sizes, and the app is light-only (D-157).
-4. **For anything touching enrolment, capacity, scheduling or the gradebook**, read
-   `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` first — the class epic
-   (§7.1 of the north star) is the platform's current centre of gravity, not the numbered phases.
+4. **For anything touching enrolment, capacity, scheduling or the gradebook**, read §1.2–§1.3 and
+   §7.1 of the north star first — the class epic is the platform's current centre of gravity, not
+   the numbered phases. The original class spec was removed from the tree on 2026-11-16; read it
+   with `git show 0043196f:docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`.
 5. Check status in §7/§7.1 of the north star. Work the **current** epic; don't jump ahead.
+6. **Load the topic skill for the layer you touch**, before the first edit: `database` (schema,
+   migrations, queries) · `rbac` (routes, guards, trust boundary) · `auth` (sessions, sign-in,
+   `User` fields) · `component-reuse` (any UI) · `entitlements` (tiers, billing) ·
+   `icon-design` (icons). They carry the rules; this skill carries the product model.
 
 ## Core decisions (do not silently contradict — see `docs/changelogs.html` for full list)
 
@@ -37,7 +42,8 @@ overview landing, `/learn` player, notes, series, certificates), sold as **SaaS 
   email verification required; **email via the `src/lib/email/` adapter** (never call a provider SDK
   directly); Redis = **Upstash**.
 - Module gating (**server-enforced**): password (blur + unlock), scheduled release, progress, prerequisites.
-- QR login + device limits = **Phase 6, deferred** — only lay groundwork, don't build the flow now.
+- QR device login and per-tier device limits are **built** (`/link-device`, `DeviceLoginRequest`,
+  `device_limit`) — see the `auth` skill.
 
 ## Non-negotiable conventions
 
@@ -45,13 +51,14 @@ overview landing, `/learn` player, notes, series, certificates), sold as **SaaS 
 - API responses use `jsonOk`/`jsonError` + `handleApiError` (`src/lib/api-helpers.ts`); validate input
   with zod (`src/lib/validation.ts`). DB routes set `runtime="nodejs"` + `dynamic="force-dynamic"`.
 - Prisma tables use `@@schema("littlehouse")`. After schema edits: `npm run db:generate` + a migration.
-  Destructive migrations are hand-authored (see AGENTS.md). The live schema is `littlehouse`
-  (AGENTS.md's "mayguy" is stale).
+  **Every** migration is hand-authored and applied with `npm run db:migrate:deploy` — see the
+  `database` skill.
 - Server-only modules import `"server-only"`. Path alias `@/*` → `src/*`.
 - **Reuse shared components — don't duplicate.** Before adding a new component under `src/components/`,
   search it for one with the same/similar role (e.g. the `Modern*` primitives). Use it if it fits; if it's
   almost-right, **extend it (add a prop) and ask the user first** — never fork a near-duplicate.
-- MUI 9: use `sx` (no system props), `Drawer` → `slotProps.paper`, `Outlined` icons.
+- MUI 9: use `sx` (no system props), `Drawer` → `slotProps.paper`. Icons come from
+  `@/components/icons`; `@mui/icons-material` is gone (D-341).
 - Keep `npm run lint` and `npm run build` green before finishing.
 
 ## When you make or change a decision
@@ -63,13 +70,14 @@ otherwise) in the same change so docs never drift from code. If you complete a p
 
 ## Map of truth
 
-| Topic                                  | Source                                                                      |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| Vision, hierarchy, phasing             | `docs/learning-platform-redesign.md`                                        |
-| Decision Log (D-01 → D-207)            | `docs/changelogs.html`                                                      |
-| Auth, RBAC, schema, email adapter, env | `docs/auth.md`                                                              |
-| Design tokens (Lumen)                  | `docs/design_philosophy.md`                                                 |
-| Block editor (Tiptap)                  | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx`             |
-| Teacher authoring UI                   | `src/app/teach/`                                                            |
-| Course player                          | `src/app/courses/`                                                          |
-| Env setup                              | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |
+| Topic                                  | Source                                                          |
+| -------------------------------------- | --------------------------------------------------------------- |
+| Vision, hierarchy, phasing             | `docs/learning-platform-redesign.md`                            |
+| Decision Log                           | `docs/changelogs.html`                                          |
+| Auth, RBAC, schema, email adapter, env | `docs/auth.md`                                                  |
+| Design tokens (Nhà Nhỏ)                | `docs/design_philosophy.md`                                     |
+| Block editor (Tiptap)                  | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx` |
+| Teacher authoring UI                   | `src/app/teach/`                                                |
+| Course player                          | `src/app/courses/`                                              |
+| Env setup                              | `docs/ENV_SETUP.md`                                             |
+| DB / RBAC / auth / UI rules            | skills `database` · `rbac` · `auth` · `component-reuse`         |

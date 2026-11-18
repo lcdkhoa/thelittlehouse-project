@@ -6,6 +6,7 @@
 > Queue `asr-jobs`, KV `ASR_CACHE` và Worker `asr-probe` **đều đã xoá** khỏi tài khoản Cloudflare;
 > object tạm trong R2 cũng đã dọn. Các id ghi ở mục 0 là **id đã chết**, giữ lại chỉ để đối chiếu.
 >
+> (Hai file dưới đây đã gỡ khỏi cây ở D-455; đọc bằng `git show 0043196f:<path>`.)
 > Spec `docs/superpowers/specs/2026-08-10-audio-asr-transcript-design.md` và plan 16 task là **tài
 > liệu chết** — đọc thì phải đọc kèm D-367, vì spike này **bác bỏ ba giả định trong đó**.
 >

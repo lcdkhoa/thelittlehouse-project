@@ -6,7 +6,8 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
  * API-handler tests for POST /api/modules/[id]/unlock (password unlock).
  *
  * Mocked seams: prisma, auth (real AuthError; getAuthContext + assertLearner),
- * course-access (getCourseViewAccess), rate-limit (no-op), guest helpers
+ * course-access (getCourseViewAccess), rate-limit (mocked here; the real module
+ * falls back to an in-process store since D-457 H3), guest helpers
  * (share-access / guest-sign / client-ip). The password verification
  * (module-password) is REAL/pure — we store a real hash of the expected
  * password on the mocked module row and drive both branches.

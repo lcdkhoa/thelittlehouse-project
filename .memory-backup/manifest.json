@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-09-28T02:32:31.211Z",
-  "fileCount": 142,
-  "totalBytes": 674069,
-  "zipBytes": 369483,
-  "zipSha256": "4599dce895e9a432eaeeefb4b4fe8cbfc59d434a987b972d21514e35990c1283",
+  "packedAt": "2026-11-18T05:01:09.309Z",
+  "fileCount": 165,
+  "totalBytes": 757933,
+  "zipBytes": 418220,
+  "zipSha256": "8a6e9de19c38ae5b788055d168d4b538dfca5c0011e01c6832460592b99c4fe3",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 23081
+      "bytes": 20853
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -20,6 +20,10 @@
     {
       "name": "account-theme-page-epic.md",
       "bytes": 3397
+    },
+    {
+      "name": "action-text-needs-icon.md",
+      "bytes": 1271
     },
     {
       "name": "admin-bypasses-all-security.md",
@@ -52,6 +56,14 @@
     {
       "name": "assertions-that-can-never-fail.md",
       "bytes": 3245
+    },
+    {
+      "name": "assignment-choice-questions-d420.md",
+      "bytes": 3636
+    },
+    {
+      "name": "assignment-layout-redesign-d425.md",
+      "bytes": 4083
     },
     {
       "name": "assignment-writing-questions-epic.md",
@@ -91,11 +103,19 @@
     },
     {
       "name": "class-cohort-epic.md",
-      "bytes": 4208
+      "bytes": 7601
     },
     {
       "name": "classroom-multi-sheet-excel-export-d406.md",
       "bytes": 5227
+    },
+    {
+      "name": "classroom-pagination-overview-d418.md",
+      "bytes": 3381
+    },
+    {
+      "name": "classroom-ux-redesign-d417.md",
+      "bytes": 3912
     },
     {
       "name": "claude-md-optimized-2026-08-01.md",
@@ -191,7 +211,11 @@
     },
     {
       "name": "guest-mode-epic.md",
-      "bytes": 11526
+      "bytes": 13361
+    },
+    {
+      "name": "hardening-wave-2-d457.md",
+      "bytes": 2837
     },
     {
       "name": "help-guide-mdx-redesign.md",
@@ -227,7 +251,7 @@
     },
     {
       "name": "inline-execution-and-qa-discipline.md",
-      "bytes": 2199
+      "bytes": 2165
     },
     {
       "name": "interactive-chart-question-epic.md",
@@ -244,6 +268,10 @@
     {
       "name": "landing-header-pricing-theme-epic.md",
       "bytes": 5450
+    },
+    {
+      "name": "landing-two-doors-epic.md",
+      "bytes": 4612
     },
     {
       "name": "layout-invariant-gate-d393.md",
@@ -274,6 +302,10 @@
       "bytes": 4110
     },
     {
+      "name": "luminee-comparison-playground-direction.md",
+      "bytes": 2233
+    },
+    {
       "name": "master-red-10-tests-teach-components.md",
       "bytes": 2705
     },
@@ -288,6 +320,10 @@
     {
       "name": "memory-snapshot-scripts-d385.md",
       "bytes": 3820
+    },
+    {
+      "name": "merge-only-when-epic-done.md",
+      "bytes": 1000
     },
     {
       "name": "modern-filter-epic.md",
@@ -314,6 +350,10 @@
       "bytes": 1835
     },
     {
+      "name": "multi-machine-tooling-sync-d455.md",
+      "bytes": 3258
+    },
+    {
       "name": "multi-tenancy-epic.md",
       "bytes": 7248
     },
@@ -322,12 +362,24 @@
       "bytes": 1688
     },
     {
+      "name": "no-nextjs-agent-rules-block.md",
+      "bytes": 1246
+    },
+    {
       "name": "notes-highlights-epic.md",
       "bytes": 1231
     },
     {
+      "name": "npm-audit-better-auth-17-d428.md",
+      "bytes": 1771
+    },
+    {
       "name": "npm-format-reformats-whole-repo.md",
       "bytes": 1286
+    },
+    {
+      "name": "nvidia-nim-opencode-implementer.md",
+      "bytes": 1556
     },
     {
       "name": "oracle-cloud-vs-vercel-benchmark.md",
@@ -338,8 +390,16 @@
       "bytes": 5515
     },
     {
+      "name": "orcarouter-implementer-d440.md",
+      "bytes": 4389
+    },
+    {
       "name": "ordering-question-epic.md",
       "bytes": 13456
+    },
+    {
+      "name": "owner-direction-whitelabel-platform-2026-11-16.md",
+      "bytes": 3145
     },
     {
       "name": "owner-transfer-epic.md",
@@ -356,6 +416,10 @@
     {
       "name": "pending-work-scan-2026-07-31.md",
       "bytes": 6128
+    },
+    {
+      "name": "pin-unchanged-values-before-delegating.md",
+      "bytes": 1573
     },
     {
       "name": "player-experience-polish-2026-07-21.md",
@@ -418,8 +482,16 @@
       "bytes": 2991
     },
     {
+      "name": "quiz-label-bai-kiem-tra-d419.md",
+      "bytes": 1222
+    },
+    {
       "name": "radius-audit-closed-no-changes.md",
       "bytes": 3561
+    },
+    {
+      "name": "readiness-assignment-branch-d416.md",
+      "bytes": 999
     },
     {
       "name": "repo-status-2026-09-22.md",
@@ -438,12 +510,20 @@
       "bytes": 4596
     },
     {
+      "name": "route-names-english-no-diacritics.md",
+      "bytes": 1109
+    },
+    {
       "name": "run-full-build-before-push.md",
       "bytes": 1666
     },
     {
       "name": "searchparams-get-vs-fromentries.md",
       "bytes": 1581
+    },
+    {
+      "name": "section-lesson-access-lock-epic-d410.md",
+      "bytes": 5441
     },
     {
       "name": "server-only-and-dotenv-in-tsx-scripts.md",
@@ -538,8 +618,20 @@
       "bytes": 18716
     },
     {
+      "name": "ui-must-match-mockup.md",
+      "bytes": 1504
+    },
+    {
       "name": "ui-rebuild-playful-editorial.md",
       "bytes": 18601
+    },
+    {
+      "name": "ui-revamp-le-vo-proposal.md",
+      "bytes": 18924
+    },
+    {
+      "name": "ui-shell-v2-proposal-2026-11-14.md",
+      "bytes": 7796
     },
     {
       "name": "ui-ux-audit-2026-08-12.md",

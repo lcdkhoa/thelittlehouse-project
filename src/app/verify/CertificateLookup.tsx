@@ -13,7 +13,7 @@ import { useRef, useState, type FormEvent } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { normalizeCertCode } from "@/lib/cert-code";
+import { normalizeCertCode } from "@/lib/cert-code-format";
 
 export default function CertificateLookup() {
   const { t } = useTranslation();

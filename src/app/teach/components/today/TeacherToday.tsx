@@ -18,6 +18,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import type { TeacherToday as TeacherTodayData } from "@/lib/teacher-today";
 import { bcp47, vnDayStart } from "@/utils/format";
 import { resolveLocale } from "@/utils/resolve-locale";
+import { safeHref } from "@/utils/safe-href";
 import StarterChecklist from "./StarterChecklist";
 import { waitingSince } from "./waiting";
 
@@ -409,7 +410,7 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
                             </Box>
                             <ModernButton
                               component="a"
-                              href={session.url}
+                              href={safeHref(session.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               buttonVariant="secondary"

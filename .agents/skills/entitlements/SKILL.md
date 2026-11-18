@@ -64,11 +64,11 @@ Three provider adapters exist in `src/lib/payments/` (`MOMO`, `VNPAY`, `VIETQR`)
 
 Checkout requests (`POST /api/payments/checkout`) generate a signed gateway redirect URL for MoMo/VNPay, or an `/order` redirect + admin email for VietQR. Gateways communicate status asynchronously via verified IPN webhooks (`POST /api/payments/[provider]/ipn`), which act as the source of truth, updating `Order` status atomically within a transaction to prevent double-fulfillment.
 
-The user's tier is extended (`tierExpiresAt`) with proration logic (Google Play `IMMEDIATE_WITH_TIME_PRORATION` rules converting leftover value to bonus days at daily rate `monthly / 30`) or immediately downgraded (non-payment, credit-converting days extension). Daily cron (`GET /api/cron/subscriptions`, Vercel Cron endpoint) expires user tiers and alerts them 7 days prior. Active plan info, proration previews, and order history render under `/account/payment` (detail at `/account/subscription`).
+The user's tier is extended (`tierExpiresAt`) with proration logic (Google Play `IMMEDIATE_WITH_TIME_PRORATION` rules converting leftover value to bonus days at daily rate `monthly / 30`) or immediately downgraded (non-payment, credit-converting days extension). Daily cron (`GET /api/cron/subscriptions`, called by the host crontab in `deploy/crontab.oracle` with `CRON_SECRET`) expires user tiers and alerts them 7 days prior. Active plan info, proration previews, and order history render under `/account/payment` (detail at `/account/subscription`).
 
 An admin may grant a tier without an order **only** via `PATCH /api/admin/users/[id]/tier` (`{ tier, months }` → `grantTierByAdmin`, audited); `tier` is deliberately **not** in `adminUpdateUserSchema`, so a grant always sets `tierExpiresAt` and can never be perpetual (D-184).
 
-Specs: `docs/superpowers/specs/2026-06-30-payment-integration-design.md` (adapters and lifecycles) and `docs/superpowers/specs/2026-07-01-payment-integration-fe-design.md` (front-end).
+The payment specs (`2026-06-30-payment-integration-design.md`, `2026-07-01-payment-integration-fe-design.md`) were removed from the tree on 2026-11-16; read one with `git show 0043196f:docs/superpowers/specs/<file>`. The code and the Decision Log are the live source.
 
 ## Discounts (D-153/160)
 
@@ -76,7 +76,7 @@ The `Discount` model backs both admin-managed **CODE**s (applied at checkout) an
 
 ## Platform capabilities beyond the core (Phases 11–15)
 
-Shipped since the original roadmap (see the Decision Log for each; specs under `docs/superpowers/specs/2026-07-04-phase-*`):
+Shipped since the original roadmap (see the Decision Log for each; original specs in git history: `git show 0043196f:docs/superpowers/specs/2026-07-04-phase-<n>-….md`):
 
 - **Assignments & gradebook (Phase 11, D-136):** `ASSIGNMENT` lesson type with text/file submissions in R2 (`Assignment`/`Submission`), teacher grading + rubric + feedback, per-course gradebook (teacher matrix + student view, CSV export). Since **D-256** an assignment may instead carry a list of writing questions (`Assignment.questions`: prompt + short/long box + word limits + points + sample answer), which **replace** the rubric as the grading breakdown (the two are mutually exclusive) and are scored per question via `Submission.rubricScores` matched on `questionId`. The R2 body is then `{ answers: { [questionId]: string | doc } }` — the legacy bare-doc shape still reads fine. Sample answers never travel with the config: they come from `GET /api/lessons/[id]/assignment/hints`, unlocked only once the student has submitted or submissions are permanently closed. Pure helpers (word count, both body shapes, hint stripping, unlock rule) live in `src/lib/assignment-questions.ts`. Every `ASSIGNMENT` lesson is guaranteed an `Assignment` row (**D-255**) — without one the player used to hide the submit form silently.
 - **Question bank & exams (Phase 12, D-137):** teacher-owned cross-course bank (`BankQuestion`/`BankQuestionOption`, copy-on-use snapshots), quiz random pool + shuffle + time limit, docx→bank import.

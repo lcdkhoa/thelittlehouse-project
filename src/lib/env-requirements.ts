@@ -157,13 +157,14 @@ export const ENV_REQUIREMENTS: EnvRequirement[] = [
     anyOf: ["UPSTASH_REDIS_REST_URL"],
     level: "feature",
     breaks:
-      "Phanh chống lạm dụng (rate limit + idempotency) thành no-op — src/lib/rate-limit.ts:20-26.",
+      "Phanh chống lạm dụng (rate limit + idempotency) rơi về bộ nhớ của từng tiến trình: mất khi khởi động lại, không chia sẻ giữa các instance — src/lib/rate-limit.ts:23-29.",
   },
   {
     id: "rateLimit.redisToken",
     anyOf: ["UPSTASH_REDIS_REST_TOKEN"],
     level: "feature",
-    breaks: "Như trên — thiếu token thì Redis cũng không được khởi tạo.",
+    breaks:
+      "Như trên — thiếu token thì Redis cũng không được khởi tạo và phanh rơi về bộ nhớ của từng tiến trình.",
   },
   {
     id: "realtime.jwtSecret",

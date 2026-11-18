@@ -8,24 +8,34 @@
 > Cập nhật file này khi trạng thái dự án đổi (mục 1). Claude giữ memory gốc; khi owner mở phiên
 > Claude, phiên đó chép thay đổi quan trọng vào đây.
 
-## 1. Trạng thái dự án (cập nhật 2026-11-03)
+## 1. Trạng thái dự án (cập nhật 2026-11-16)
 
 - **Sản phẩm:** LMS cho giáo viên, mô hình **Moodle** (lớp, sổ điểm, bài tập, ngân hàng câu hỏi),
   vỏ học viên kiểu **Coursera**, bán **SaaS** theo gói (free/premium/ultra). Khi hai mô hình mâu
   thuẫn, **Moodle thắng**. Giáo viên có toàn quyền trong lớp của mình. Đọc đầu `AGENTS.md`.
 - **Stack:** Next.js 16 App Router, React 19, MUI 9 + Emotion, Prisma 7 / PostgreSQL (Supabase,
   schema `littlehouse`, DB **dùng chung** với app khác), Better Auth, Tiptap, Cloudflare R2.
-- **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` (ví dụ
-  `prod-v1.10.7-2026`) hoặc `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh
-  `release`: "merge release" = merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**.
-- **Decision Log mới nhất:** D-438 (2026-11-03) — đợt 2a "Lề vở" (Hôm nay của giáo viên, `/teach/courses`) xong trên `feat/le-vo-phase2-teacher-desk`, chưa merge; cả epic xong mới merge.
-- **Việc đang làm (2026-11-03):** revamp UI "Lề vở" (D-433, D-434), sáu đợt. Spec
-  `docs/superpowers/specs/2026-11-03-ui-revamp-le-vo-design.md`. Chưa có plan, chưa có code. Chỉ
-  bắt đầu khi controller đưa brief.
-- **Đợt trước (đã xong):** layout Bài tập D-425→427, tag `prod-v1.10.9-2026`. Câu CHOICE trong Bài tập — spec D-420, Antigravity cài D-421, review + sửa
-  D-422, đo app thật D-423, sửa finding thấp + `selfCheckOnly` D-424. Lên production ở tag
-  `prod-v1.10.7-2026` (2026-10-14). **Không rollback về tag trước D-420** sau khi giáo viên đã tạo
-  câu CHOICE: bản cũ xoá `choice` khi giáo viên lưu lại cấu hình (D-424).
+- **Production:** Oracle Cloud, Docker Compose. Deploy **chỉ** bằng tag `*-v*` hoặc
+  `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh `release`: "merge release" =
+  merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**. Tag mới nhất
+  `prod-v1.12.0-2026` (2026-11-15).
+- **Decision Log mới nhất:** D-455 (2026-11-16) — rà soát toàn codebase (bảo mật, auth, RBAC, DB,
+  token, component), lập bốn skill chủ đề `database` / `rbac` / `auth` / `component-reuse`, gỡ 231
+  file tài liệu cũ, cập nhật `docs/`.
+- **Hướng owner nêu 2026-11-16 (chưa thành quyết định):** chuẩn hoá để làm nền tảng + white-label
+  tự phục vụ cho giáo viên / trung tâm. Khoảng cách đã đo ở `docs/learning-platform-redesign.md`
+  §7.2. Không tự bắt đầu việc nào theo hướng này.
+- **Đã xong, đã lên production (`prod-v1.12.0-2026`):**
+  - Revamp UI **"Lề vở"** (D-433→449, merge `eb0845a6`): trang đầu theo vai (`homeFor`), khung
+    riêng cho `/teach`, `/my-learning`, `/admin`; màn Chấm bài, Sổ điểm, Hôm nay của giáo viên và
+    học sinh, học thử bài đầu, khu tài khoản + thanh toán, khu quản trị, Sức khoẻ hệ thống.
+  - **Khung làm việc v2** (D-450→453, merge `4df7d2d7`): một rail dùng chung `AppRail` cho cả ba
+    khu (nhớ trạng thái bằng cookie `lh_rail`), Hôm nay của giáo viên, bàn soạn bài
+    `/teach/lessons/[id]`.
+- **Việc đang làm:** đợt gia cố 1 (`docs/superpowers/specs/2026-11-16-hardening-wave-1-design.md`)
+  — đóng các lỗ ở `docs/auth.md` §9. Chỉ bắt đầu khi controller đưa brief.
+- **Không rollback về tag trước D-420** sau khi giáo viên đã tạo câu CHOICE: bản cũ xoá `choice`
+  khi giáo viên lưu lại cấu hình (D-424).
 
 ## 2. Quyết định của owner (không suy ra được từ code)
 
@@ -36,8 +46,9 @@
    báo. Gợi ý mẫu (`sample`/`explanation`) mở khi đã nộp **hoặc** đã đóng hạn. Miễn phí.
 3. **Câu CHOICE (D-420, 2026-10-13):** chấm tay toàn bộ, không chấm tự động; giới hạn hỗ trợ cả ký
    tự lẫn số từ và chỉ cảnh báo; **không** lưu nháp đợt này.
-4. **Vai (D-435, thay D-409):** agy implement; controller và reviewer 4 vai đều là Claude Opus
-   effort high.
+4. **Vai (D-435 thay D-409; D-440):** implementer là OrcaRouter khi gọi được model free, không thì
+   agy; controller và reviewer 4 vai đều là Claude Opus effort high. Cơ chế giao việc:
+   `docs/agent-handbook/CONTROLLER.md`.
 5. **Nhánh `deploy/*` bất khả xâm phạm.** Không xoá, không force-push, không commit thẳng — kể cả
    khi nó trông "đã merged".
 6. **Ngưỡng test:** code mới ~70% coverage là đủ merge. **Không bao giờ** hạ `coverage-baseline.json`
@@ -100,14 +111,16 @@ Quy tắc: test viết sau code (xanh ngay) ⇒ **đột biến code sản phẩ
 
 ## 6. Nơi tìm thông tin
 
-| Cần biết                       | Đọc ở đâu                                                             |
-| ------------------------------ | --------------------------------------------------------------------- |
-| Luật repo                      | `AGENTS.md`                                                           |
-| Quyết định + lý do             | `docs/changelogs.html` (grep `D-###`; đừng đọc cả file)               |
-| Kiến trúc tổng                 | `docs/learning-platform-redesign.md`                                  |
-| Auth / RBAC                    | `docs/auth.md`, `src/lib/auth.ts`                                     |
-| Gói / tính năng trả phí        | `.agents/skills/entitlements/SKILL.md`, `src/configs/features.ts`     |
-| Lớp học / sổ điểm              | `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` |
-| Thiết kế giao diện             | `docs/design_philosophy.md`                                           |
-| Spec/plan các đợt              | `docs/superpowers/specs/`, `docs/superpowers/plans/`                  |
-| Danh sách file chịu lực layout | `scripts/check-layout-guard.ts`                                       |
+| Cần biết                       | Đọc ở đâu                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Luật repo                      | `AGENTS.md`                                                                                                                              |
+| Quyết định + lý do             | `docs/changelogs.html` (grep `D-###`; đừng đọc cả file)                                                                                  |
+| Kiến trúc tổng                 | `docs/learning-platform-redesign.md`                                                                                                     |
+| Auth / RBAC                    | `docs/auth.md`, `src/lib/auth.ts`                                                                                                        |
+| Gói / tính năng trả phí        | `.agents/skills/entitlements/SKILL.md`, `src/configs/features.ts`                                                                        |
+| Lớp học / sổ điểm              | `docs/learning-platform-redesign.md` §1.2–§1.3, §7.1 (spec gốc: git)                                                                     |
+| Luật DB / route / auth / UI    | `.agents/skills/{database,rbac,auth,component-reuse}/SKILL.md`                                                                           |
+| Mục lục tài liệu               | `docs/README.md`                                                                                                                         |
+| Thiết kế giao diện             | `docs/design_philosophy.md`                                                                                                              |
+| Spec/plan các đợt              | `docs/superpowers/specs/`, `docs/superpowers/plans/` — file trước 2026-11-16 đã gỡ khỏi cây (D-455); đọc bằng `git show 0043196f:<path>` |
+| Danh sách file chịu lực layout | `scripts/check-layout-guard.ts`                                                                                                          |
