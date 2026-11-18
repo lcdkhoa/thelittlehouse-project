@@ -1,6 +1,8 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { resolveBrandIdFromHost } from "@/brands/registry";
+import { buildScriptPolicy } from "@/lib/csp";
+import { createNonce } from "@/lib/csp-nonce";
 
 const DEVICE_COOKIE = "lh_did";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -179,6 +181,15 @@ export function proxy(request: NextRequest) {
   // return URL (Next strips request URL from the RSC headers otherwise).
   const requestHeaders = new Headers(headers);
   requestHeaders.set("x-pathname", `${pathname}${search}`);
+
+  // The request header `content-security-policy` (or report-only) is
+  // client-controlled; Next reads it to pick the nonce
+  // (`parse-request-headers.js`), so a client could choose the nonce stamped on
+  // scripts. We drop them and set our own below.
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
+  requestHeaders.delete("x-content-security-policy");
+  requestHeaders.delete("x-webkit-csp");
   // White-label brand for this request (D-154), resolved ONLY from the Host
   // header against the code-owned allowlist — unknown hosts → default brand.
   // Informational for logs/debugging; server code re-resolves from Host via
@@ -187,7 +198,18 @@ export function proxy(request: NextRequest) {
     "x-brand",
     resolveBrandIdFromHost(headers.get("x-forwarded-host") ?? headers.get("host")),
   );
-  return withDeviceCookie(request, NextResponse.next({ request: { headers: requestHeaders } }));
+  // Script policy, Report-Only (D-457 H4). A fresh nonce per request: Next reads
+  // the request header below and stamps the nonce on its own scripts. Only this
+  // final pass-through carries it; redirects do not.
+  const nonce = createNonce();
+  const scriptPolicy = buildScriptPolicy(nonce, {
+    dev: process.env.NODE_ENV !== "production",
+  });
+  requestHeaders.set("content-security-policy-report-only", scriptPolicy);
+  requestHeaders.set("x-nonce", nonce);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy-Report-Only", scriptPolicy);
+  return withDeviceCookie(request, response);
 }
 
 // Run middleware for all non-static, non-API frontend paths.

@@ -6,6 +6,7 @@ import ModernButton from "@/components/ModernButton";
 import { useTranslation, type Locale } from "@/contexts/LocaleContext";
 import type { UpcomingItem } from "@/lib/student-today";
 import { bcp47, formatDate, vnDayStart } from "@/utils/format";
+import { safeHref } from "@/utils/safe-href";
 
 export interface UpcomingListProps {
   overdue: UpcomingItem[];
@@ -182,7 +183,7 @@ export default function UpcomingList({ overdue, overdueTotal, upcoming, now }: U
                         {item.liveUrl && (
                           <ModernButton
                             component="a"
-                            href={item.liveUrl}
+                            href={safeHref(item.liveUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             size="small"

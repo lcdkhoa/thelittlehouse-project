@@ -35,3 +35,31 @@ export function buildContentSecurityPolicy(): string {
 
   return [`frame-src ${frameSrc}`, "frame-ancestors 'self'"].join("; ");
 }
+
+const NONCE_SHAPE = /^[A-Za-z0-9+/=]{16,}$/;
+
+/**
+ * Chính sách script ở chế độ Report-Only (D-457 H4). Chỉ BÁO CÁO, không chặn:
+ * enforce là quyết định riêng của owner sau khi đọc báo cáo production.
+ * `'strict-dynamic'` tin script đã có nonce (kể cả YouTube IFrame API do bundle
+ * của mình tạo). `https:` và `'unsafe-inline'` bị trình duyệt CSP3 bỏ qua khi có
+ * nonce; giữ lại cho trình duyệt cũ. `'unsafe-eval'` chỉ ở dev (Next dev cần eval).
+ */
+export function buildScriptPolicy(nonce: string, opts: { dev: boolean }): string {
+  if (!NONCE_SHAPE.test(nonce)) {
+    throw new Error("buildScriptPolicy: nonce must be base64 of 16+ characters");
+  }
+  const scriptSrc = [
+    `'nonce-${nonce}'`,
+    "'strict-dynamic'",
+    "https:",
+    "'unsafe-inline'",
+    ...(opts.dev ? ["'unsafe-eval'"] : []),
+  ].join(" ");
+  return [
+    `script-src ${scriptSrc}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "report-uri /api/csp-report",
+  ].join("; ");
+}

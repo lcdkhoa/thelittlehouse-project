@@ -1,8 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { buildContentSecurityPolicy } from "./csp";
+import { buildContentSecurityPolicy, buildScriptPolicy } from "./csp";
+
+const NONCE = "AAAAAAAAAAAAAAAAAAAAAA==";
+
+describe("buildScriptPolicy (D-457 H4, Report-Only)", () => {
+  it("returns exactly the production shape", () => {
+    expect(buildScriptPolicy(NONCE, { dev: false })).toBe(
+      "script-src 'nonce-AAAAAAAAAAAAAAAAAAAAAA==' 'strict-dynamic' https: 'unsafe-inline'; object-src 'none'; base-uri 'self'; report-uri /api/csp-report",
+    );
+  });
+
+  it("adds 'unsafe-eval' inside script-src only when dev", () => {
+    const dev = buildScriptPolicy(NONCE, { dev: true });
+    expect(dev).toBe(
+      "script-src 'nonce-AAAAAAAAAAAAAAAAAAAAAA==' 'strict-dynamic' https: 'unsafe-inline' 'unsafe-eval'; object-src 'none'; base-uri 'self'; report-uri /api/csp-report",
+    );
+    const directives = dev.split(";").map((d) => d.trim());
+    expect(directives.filter((d) => d.includes("'unsafe-eval'"))).toEqual([
+      "script-src 'nonce-AAAAAAAAAAAAAAAAAAAAAA==' 'strict-dynamic' https: 'unsafe-inline' 'unsafe-eval'",
+    ]);
+  });
+
+  it.each(["a'b", "", "short", "AAAAAAAAAAAAAAAAAAAA AA", "AAAAAAAAAAAAAAAAAAAAAA==; evil"])(
+    "throws on a nonce that is not base64 of 16+ chars: %j",
+    (bad) => {
+      expect(() => buildScriptPolicy(bad, { dev: false })).toThrow();
+    },
+  );
+
+  it("never emits an unsafe-eval in production", () => {
+    expect(buildScriptPolicy(NONCE, { dev: false })).not.toContain("unsafe-eval");
+  });
+});
 
 describe("buildContentSecurityPolicy", () => {
   const csp = buildContentSecurityPolicy();
+
+  // Snapshot trước khi H4 đụng file này: enforced CSP không được đổi (D-457 H4).
+  it("is byte-identical to the wave-1 enforced policy", () => {
+    expect(csp).toBe(
+      "frame-src 'self' blob: https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://phet.colorado.edu https://geogebra.org https://desmos.com https://scratch.mit.edu https://padlet.com https://*.phet.colorado.edu https://*.geogebra.org https://*.desmos.com https://*.scratch.mit.edu https://*.padlet.com; frame-ancestors 'self'",
+    );
+  });
 
   it("cho phép host nhúng đã xác minh", () => {
     expect(csp).toContain("frame-src");

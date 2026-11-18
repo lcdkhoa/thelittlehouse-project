@@ -37,19 +37,31 @@ afterEach(() => {
   process.env = { ...ORIGINAL_ENV };
 });
 
-describe("without Upstash configured", () => {
-  it("enforceRateLimit no-ops (never constructs Redis)", async () => {
-    const { enforceRateLimit } = await import("./rate-limit");
-    await expect(
-      enforceRateLimit("u1", { name: "test", limit: 1, windowSec: 60 }),
-    ).resolves.toBeUndefined();
+describe("without Upstash configured (in-process fallback, D-457 H3)", () => {
+  it("enforceRateLimit allows `limit` calls then throws RateLimitError", async () => {
+    const { enforceRateLimit, RateLimitError } = await import("./rate-limit");
+    const opts = { name: "test", limit: 2, windowSec: 60 };
+    await expect(enforceRateLimit("u1", opts)).resolves.toBeUndefined();
+    await expect(enforceRateLimit("u1", opts)).resolves.toBeUndefined();
+    await expect(enforceRateLimit("u1", opts)).rejects.toBeInstanceOf(RateLimitError);
     expect(RedisCtor).not.toHaveBeenCalled();
     expect(limitMock).not.toHaveBeenCalled();
   });
 
-  it("claimIdempotencyKey always returns true", async () => {
+  it("enforceRateLimit does not share a count between names for one identifier", async () => {
+    const { enforceRateLimit, RateLimitError } = await import("./rate-limit");
+    const a = { name: "a", limit: 1, windowSec: 60 };
+    const b = { name: "b", limit: 1, windowSec: 60 };
+    await expect(enforceRateLimit("u1", a)).resolves.toBeUndefined();
+    await expect(enforceRateLimit("u1", b)).resolves.toBeUndefined();
+    await expect(enforceRateLimit("u1", a)).rejects.toBeInstanceOf(RateLimitError);
+  });
+
+  it("claimIdempotencyKey is true on first claim and false on a repeat (no Redis call)", async () => {
     const { claimIdempotencyKey } = await import("./rate-limit");
     expect(await claimIdempotencyKey("key1")).toBe(true);
+    expect(await claimIdempotencyKey("key1")).toBe(false);
+    expect(await claimIdempotencyKey("key2")).toBe(true);
     expect(redisSetMock).not.toHaveBeenCalled();
   });
 });

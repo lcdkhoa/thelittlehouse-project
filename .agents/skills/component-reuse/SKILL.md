@@ -127,6 +127,7 @@ the exception and needs the owner's yes.
 - [ ] Searched `src/components/` and reused; any new shared component or new prop was approved.
 - [ ] No wrapped MUI primitive imported directly; no MUI icon.
 - [ ] `npm run test:style-literals`, `npm run test:input-labels`, `npm run lint` pass.
+- [ ] `npm run test:mui-wrapped` passes (no new raw import of a wrapped MUI primitive).
 - [ ] `vi` + `en` strings added.
 - [ ] Looked at the result in a browser — a 200 response is not proof that a page reads well.
 
