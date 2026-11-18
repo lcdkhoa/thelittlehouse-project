@@ -23,7 +23,10 @@ Làm đúng thứ tự, ghi kết quả mỗi bước vào ledger (mục 5):
    đứng trên **nhánh việc** mà plan ghi (ví dụ `feat/assignment-choice-questions`), cây sạch.
    **Không bao giờ** làm việc trên `master` hay bất kỳ nhánh `deploy/*` nào.
 2. Đọc `docs/agent-handbook/PROJECT_MEMORY.md` (toàn bộ).
-3. Đọc `AGENTS.md` (toàn bộ). Phần tiếng Việt trong đó là luật, không phải gợi ý.
+3. Đọc `AGENTS.md` (toàn bộ). Phần tiếng Việt trong đó là luật, không phải gợi ý. Rồi đọc **skill
+   chủ đề** mà brief nêu, ở `.agents/skills/<tên>/SKILL.md`: `database` (schema, migration, query) ·
+   `rbac` (route, guard, ranh giới tin cậy) · `auth` (phiên, đăng nhập, trường `User`) ·
+   `component-reuse` (mọi UI). Brief không nêu mà việc chạm tầng đó thì vẫn đọc.
 4. Đọc spec **toàn bộ**, rồi plan **toàn bộ**.
 5. Mở ledger (mục 5). Có dòng `Task N: complete` thì **không làm lại task N**.
 6. Chỉ đọc **phần liên quan** của Decision Log (mục 2). **Không** đọc cả `docs/changelogs.html`

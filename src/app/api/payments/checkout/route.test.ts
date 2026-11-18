@@ -53,8 +53,8 @@ const mockedGetPlanContext = vi.mocked(getPlanContext);
 const mockedResolveDiscount = vi.mocked(resolveCheckoutDiscount);
 const mockedSendEmail = vi.mocked(sendEmail);
 
-function makeReq(body?: unknown): NextRequest {
-  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+function makeReq(body?: unknown, headers: Record<string, string> = {}): NextRequest {
+  return { headers: new Headers(headers), json: async () => body } as unknown as NextRequest;
 }
 
 const freeUser = { id: "u1", email: "u@x.com", tier: "free", tierExpiresAt: null };
@@ -224,5 +224,56 @@ describe("POST /api/payments/checkout", () => {
 
     expect(res.status).toBe(401);
     expect(body).toEqual({ success: false, error: "Authentication required" });
+  });
+});
+
+describe("POST /api/payments/checkout — caller IP (D-455 F4)", () => {
+  const body = { planKey: "premium", interval: "MONTH", provider: "MOMO" };
+
+  beforeEach(() => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({
+      amount: 100000,
+      plan: { key: "premium" },
+    });
+    prismaMock.order.create.mockResolvedValue({
+      id: "o1",
+      orderCode: "LH123",
+      amount: 100000,
+      planKey: "premium",
+      interval: "MONTH",
+      provider: "MOMO",
+    });
+  });
+
+  it("passes the last x-forwarded-for entry to the gateway, not a client-typed first one", async () => {
+    const createPayment = createPaymentMock();
+
+    await POST(makeReq(body, { "x-forwarded-for": "6.6.6.6, 1.2.3.4" }));
+
+    expect(createPayment.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ clientIp: "1.2.3.4" }),
+    );
+  });
+
+  it("passes cf-connecting-ip to the gateway when Cloudflare sets it", async () => {
+    const createPayment = createPaymentMock();
+
+    await POST(makeReq(body, { "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "6.6.6.6" }));
+
+    expect(createPayment.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ clientIp: "9.9.9.9" }),
+    );
+  });
+
+  it("passes 127.0.0.1 when no IP header exists (gateways need a value)", async () => {
+    const createPayment = createPaymentMock();
+
+    await POST(makeReq(body));
+
+    expect(createPayment.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ clientIp: "127.0.0.1" }),
+    );
   });
 });

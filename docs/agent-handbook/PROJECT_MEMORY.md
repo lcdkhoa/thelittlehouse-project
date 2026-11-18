@@ -8,7 +8,7 @@
 > Cập nhật file này khi trạng thái dự án đổi (mục 1). Claude giữ memory gốc; khi owner mở phiên
 > Claude, phiên đó chép thay đổi quan trọng vào đây.
 
-## 1. Trạng thái dự án (cập nhật 2026-11-15)
+## 1. Trạng thái dự án (cập nhật 2026-11-16)
 
 - **Sản phẩm:** LMS cho giáo viên, mô hình **Moodle** (lớp, sổ điểm, bài tập, ngân hàng câu hỏi),
   vỏ học viên kiểu **Coursera**, bán **SaaS** theo gói (free/premium/ultra). Khi hai mô hình mâu
@@ -19,8 +19,12 @@
   `workflow_dispatch`. **Push nhánh không deploy.** Không có nhánh `release`: "merge release" =
   merge `master` → `deploy/oracle` rồi đánh tag — **việc của owner**. Tag mới nhất
   `prod-v1.12.0-2026` (2026-11-15).
-- **Decision Log mới nhất:** D-454 (2026-11-15) — tối ưu hai file hướng dẫn gốc, tách cơ chế giao
-  việc ra `docs/agent-handbook/CONTROLLER.md`, cấu hình skill kỹ thuật ở `docs/agents/`.
+- **Decision Log mới nhất:** D-455 (2026-11-16) — rà soát toàn codebase (bảo mật, auth, RBAC, DB,
+  token, component), lập bốn skill chủ đề `database` / `rbac` / `auth` / `component-reuse`, gỡ 231
+  file tài liệu cũ, cập nhật `docs/`.
+- **Hướng owner nêu 2026-11-16 (chưa thành quyết định):** chuẩn hoá để làm nền tảng + white-label
+  tự phục vụ cho giáo viên / trung tâm. Khoảng cách đã đo ở `docs/learning-platform-redesign.md`
+  §7.2. Không tự bắt đầu việc nào theo hướng này.
 - **Đã xong, đã lên production (`prod-v1.12.0-2026`):**
   - Revamp UI **"Lề vở"** (D-433→449, merge `eb0845a6`): trang đầu theo vai (`homeFor`), khung
     riêng cho `/teach`, `/my-learning`, `/admin`; màn Chấm bài, Sổ điểm, Hôm nay của giáo viên và
@@ -28,7 +32,8 @@
   - **Khung làm việc v2** (D-450→453, merge `4df7d2d7`): một rail dùng chung `AppRail` cho cả ba
     khu (nhớ trạng thái bằng cookie `lh_rail`), Hôm nay của giáo viên, bàn soạn bài
     `/teach/lessons/[id]`.
-- **Việc đang làm:** không có epic nào mở. Chỉ bắt đầu khi controller đưa brief.
+- **Việc đang làm:** đợt gia cố 1 (`docs/superpowers/specs/2026-11-16-hardening-wave-1-design.md`)
+  — đóng các lỗ ở `docs/auth.md` §9. Chỉ bắt đầu khi controller đưa brief.
 - **Không rollback về tag trước D-420** sau khi giáo viên đã tạo câu CHOICE: bản cũ xoá `choice`
   khi giáo viên lưu lại cấu hình (D-424).
 
@@ -106,14 +111,16 @@ Quy tắc: test viết sau code (xanh ngay) ⇒ **đột biến code sản phẩ
 
 ## 6. Nơi tìm thông tin
 
-| Cần biết                       | Đọc ở đâu                                                             |
-| ------------------------------ | --------------------------------------------------------------------- |
-| Luật repo                      | `AGENTS.md`                                                           |
-| Quyết định + lý do             | `docs/changelogs.html` (grep `D-###`; đừng đọc cả file)               |
-| Kiến trúc tổng                 | `docs/learning-platform-redesign.md`                                  |
-| Auth / RBAC                    | `docs/auth.md`, `src/lib/auth.ts`                                     |
-| Gói / tính năng trả phí        | `.agents/skills/entitlements/SKILL.md`, `src/configs/features.ts`     |
-| Lớp học / sổ điểm              | `docs/superpowers/specs/2026-07-29-class-cohort-management-design.md` |
-| Thiết kế giao diện             | `docs/design_philosophy.md`                                           |
-| Spec/plan các đợt              | `docs/superpowers/specs/`, `docs/superpowers/plans/`                  |
-| Danh sách file chịu lực layout | `scripts/check-layout-guard.ts`                                       |
+| Cần biết                       | Đọc ở đâu                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Luật repo                      | `AGENTS.md`                                                                                                                              |
+| Quyết định + lý do             | `docs/changelogs.html` (grep `D-###`; đừng đọc cả file)                                                                                  |
+| Kiến trúc tổng                 | `docs/learning-platform-redesign.md`                                                                                                     |
+| Auth / RBAC                    | `docs/auth.md`, `src/lib/auth.ts`                                                                                                        |
+| Gói / tính năng trả phí        | `.agents/skills/entitlements/SKILL.md`, `src/configs/features.ts`                                                                        |
+| Lớp học / sổ điểm              | `docs/learning-platform-redesign.md` §1.2–§1.3, §7.1 (spec gốc: git)                                                                     |
+| Luật DB / route / auth / UI    | `.agents/skills/{database,rbac,auth,component-reuse}/SKILL.md`                                                                           |
+| Mục lục tài liệu               | `docs/README.md`                                                                                                                         |
+| Thiết kế giao diện             | `docs/design_philosophy.md`                                                                                                              |
+| Spec/plan các đợt              | `docs/superpowers/specs/`, `docs/superpowers/plans/` — file trước 2026-11-16 đã gỡ khỏi cây (D-455); đọc bằng `git show 0043196f:<path>` |
+| Danh sách file chịu lực layout | `scripts/check-layout-guard.ts`                                                                                                          |

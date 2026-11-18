@@ -29,10 +29,10 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ```
 
-| Biến                            | Bắt buộc | Ghi chú                                                                                                                                  |
-| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Biến                            | Bắt buộc  | Ghi chú                                                                                                                                                                                                         |
+| ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_APP_URL`           | ✅ (prod) | URL gốc cho sitemap/OG, link chia sẻ, QR chứng chỉ; fallback cho `BETTER_AUTH_URL`. **Thiếu ở production ⇒ `/api/payments/checkout` ném lỗi** (`src/lib/payments/config.ts:18`). Soát bằng `npm run check:env`. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌       | Bật GA4 (`src/components/Analytic`). Để trống → analytics tắt. Dev dùng `testMode` (không gửi hit thật), chỉ production mới gửi dữ liệu. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌        | Bật GA4 (`src/components/Analytic`). Để trống → analytics tắt. Dev dùng `testMode` (không gửi hit thật), chỉ production mới gửi dữ liệu.                                                                        |
 
 > `VERCEL_URL` và `NODE_ENV` được Vercel/Next tự set khi deploy — **không** cần khai báo thủ công.
 
@@ -80,23 +80,17 @@ ADMIN_EMAIL=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# ── Microsoft OAuth (tuỳ chọn) ── tenantId: "common" cho multi-tenant.
-MICROSOFT_CLIENT_ID=
-MICROSOFT_CLIENT_SECRET=
-MICROSOFT_TENANT_ID=common
-
 # Cờ public — client biết nút OAuth nào hiện (mirror credentials server ở trên).
 NEXT_PUBLIC_AUTH_GOOGLE=false
-NEXT_PUBLIC_AUTH_MICROSOFT=false
 ```
 
-| Biến                       | Bắt buộc | Ghi chú                                                     |
-| -------------------------- | -------- | ----------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`       | ✅       | Ký session/cookie. Thiếu → auth không khởi động.            |
-| `BETTER_AUTH_URL`          | ✅       | Base URL cho OAuth callback & email links.                  |
-| `ADMIN_EMAIL`              | ❌       | `npm run db:seed` promote email này → `admin`.              |
-| `GOOGLE_*` / `MICROSOFT_*` | ❌       | Chỉ cần khi bật OAuth tương ứng.                            |
-| `NEXT_PUBLIC_AUTH_*`       | ❌       | Đặt `"true"` khi đã cấu hình provider (UI `SocialButtons`). |
+| Biến                 | Bắt buộc | Ghi chú                                                      |
+| -------------------- | -------- | ------------------------------------------------------------ |
+| `BETTER_AUTH_SECRET` | ✅       | Ký session/cookie. Thiếu → auth không khởi động.             |
+| `BETTER_AUTH_URL`    | ✅       | Base URL cho OAuth callback & email links.                   |
+| `ADMIN_EMAIL`        | ❌       | `npm run db:seed` promote email này → `admin`.               |
+| `GOOGLE_*`           | ❌       | Chỉ cần khi bật Google OAuth. Microsoft OAuth đã gỡ (D-326). |
+| `NEXT_PUBLIC_AUTH_*` | ❌       | Đặt `"true"` khi đã cấu hình provider (UI `SocialButtons`).  |
 
 > Dev tối thiểu: `BETTER_AUTH_SECRET` + `BETTER_AUTH_URL` + `EMAIL_PROVIDER=console` (mục 4) — đăng ký/đăng nhập email+password và magic link in link ra terminal.
 
@@ -214,6 +208,11 @@ Header chỉ còn **đồng hồ** (`HeadeClockWidget`, dùng `useClockTick`). W
 
 ## 10. Cron — dọn thông báo hết hạn
 
+> **Từ D-368/369 (chuyển sang Oracle):** cron do crontab của máy chủ gọi (`deploy/crontab.oracle` →
+> `deploy/run-cron.sh <tên>`), không còn Vercel Cron. Sáu job: `subscriptions`,
+> `notifications-cleanup`, `demo-accounts`, `media-purge`, `asr-sweep`, `health-check`. Đoạn dưới mô
+> tả cơ chế cũ; yêu cầu về `CRON_SECRET` vẫn đúng.
+
 Vercel Cron (`vercel.json`) gọi **hai** endpoint mỗi ngày, cùng dùng `CRON_SECRET`:
 `GET /api/cron/notifications-cleanup` (xoá notification quá `expiresAt`) và
 `GET /api/cron/subscriptions` (hạ tier user hết hạn + nhắc trước 7 ngày). Cả hai
@@ -299,7 +298,7 @@ CLOUDINARY_API_SECRET=your_api_secret
 # NEXT_PUBLIC_SUPABASE_ANON_KEY=
 # SUPABASE_JWT_SECRET=
 
-# Cron (production / Vercel)
+# Cron (production)
 # CRON_SECRET=
 ```
 

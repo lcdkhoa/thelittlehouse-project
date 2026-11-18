@@ -1,5 +1,7 @@
 # Testing Strategy
 
+> **Rà 2026-11-16 (D-455):** ngưỡng hiện hành khác phần "Target" bên dưới. Sàn toàn cục là **90% × 4 chỉ số** (`vitest.config.ts`, khối `thresholds`), chỉ được tăng; code mới cần **~70%** để merge (D-234). Các mục "Progress snapshot" và "Phased roadmap to 70%" là lịch sử. Luật viết test hiện hành: mục **Testing** trong file hướng dẫn gốc của repo.
+
 > Status: **Phase 0–2 complete** (BE 80%); **Phase 3 (FE) — logic/primitive scope done** (hooks 100%, contexts 73%, reusable primitives covered; view-heavy components deferred per the option-#2 decision) — 156 test files / 1038 tests — 2026-07-07.
 > Target: **80% coverage on both backend and frontend** (D-202), reached by ratchet — the
 > `vitest.config.ts` floor tracks what is already achieved and steps up the ladder

@@ -10,6 +10,7 @@ import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { sendEmail } from "@/lib/email";
 import { adminOrderNotificationEmail } from "@/lib/email/templates";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
+import { clientIp } from "@/lib/client-ip";
 import { checkoutSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -101,11 +102,9 @@ export async function POST(req: NextRequest) {
     const returnUrl = `${appUrl}/payment/result`;
     const ipnUrl = `${appUrl}/api/payments/${provider.toLowerCase()}/ipn`;
 
-    // Extract client IP address
-    const clientIp =
-      req.headers.get("x-forwarded-for")?.split(",")[0] ||
-      req.headers.get("x-real-ip") ||
-      "127.0.0.1";
+    // Caller IP for the gateway (D-455 F4). Gateways need a value, so fall back to loopback.
+    const callerIp = clientIp(req);
+    const gatewayIp = callerIp === "anonymous" ? "127.0.0.1" : callerIp;
 
     // Call payment provider adapter
     const paymentProvider = getProvider(provider as PaymentProviderName);
@@ -119,7 +118,7 @@ export async function POST(req: NextRequest) {
       {
         returnUrl,
         ipnUrl,
-        clientIp,
+        clientIp: gatewayIp,
       },
     );
 

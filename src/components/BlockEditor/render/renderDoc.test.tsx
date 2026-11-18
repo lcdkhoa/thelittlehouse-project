@@ -94,6 +94,31 @@ describe("renderDoc", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
+  it("replaces a javascript: link href with # and keeps a safe one", () => {
+    renderThemed({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "evil",
+              marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+            },
+            {
+              type: "text",
+              text: "safe",
+              marks: [{ type: "link", attrs: { href: "https://example.com/x" } }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(screen.getByText("evil").closest("a")).toHaveAttribute("href", "#");
+    expect(screen.getByText("safe").closest("a")).toHaveAttribute("href", "https://example.com/x");
+  });
+
   it("only honours colors from the allowed palette", () => {
     renderThemed({
       type: "doc",

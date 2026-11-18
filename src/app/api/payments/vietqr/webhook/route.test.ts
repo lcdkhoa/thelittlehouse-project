@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 /**
@@ -27,12 +27,19 @@ vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/email/templates", () => ({ adminOrderAutoActivatedEmail: vi.fn(() => ({})) }));
 
-const { mockLogEvent } = vi.hoisted(() => ({ mockLogEvent: vi.fn() }));
-vi.mock("@/lib/observability", () => ({ logEvent: mockLogEvent, reportError: vi.fn() }));
+const { mockLogEvent, mockReportError } = vi.hoisted(() => ({
+  mockLogEvent: vi.fn(),
+  mockReportError: vi.fn(),
+}));
+vi.mock("@/lib/observability", () => ({
+  logEvent: mockLogEvent,
+  reportError: mockReportError,
+}));
 
 import { POST } from "./route";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { sendEmail } from "@/lib/email";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedApply = vi.mocked(applySubscriptionForOrder);
 const mockedSendEmail = vi.mocked(sendEmail);
@@ -46,9 +53,12 @@ function creditText(amount: string, orderCode = ORDER_CODE) {
 }
 
 /** Build a signed request over the given payload object. */
-function makeReq(payload: unknown, opts: { sign?: boolean; header?: string } = {}): NextRequest {
+function makeReq(
+  payload: unknown,
+  opts: { sign?: boolean; header?: string; ipHeaders?: Record<string, string> } = {},
+): NextRequest {
   const rawBody = JSON.stringify(payload);
-  const headers = new Headers();
+  const headers = new Headers(opts.ipHeaders ?? {});
   if (opts.header !== undefined) {
     headers.set("x-lh-signature", opts.header);
   } else if (opts.sign !== false) {
@@ -279,5 +289,116 @@ describe("POST /api/payments/vietqr/webhook", () => {
     const res = await POST(makeReq(vcbPayload("100.000")));
     expect(res.status).toBe(200);
     expect((await res.json()).data.matched).toBe(true);
+  });
+});
+
+describe("POST /api/payments/vietqr/webhook — caller IP and log hygiene (D-455 F4 F5)", () => {
+  it("keys the rate limit on the last x-forwarded-for entry, not a client-typed first one", async () => {
+    await POST(
+      makeReq(vcbPayload("100.000"), { ipHeaders: { "x-forwarded-for": "6.6.6.6, 1.2.3.4" } }),
+    );
+
+    expect(enforceRateLimit).toHaveBeenCalledWith("1.2.3.4", {
+      name: "vietqr-webhook",
+      limit: 30,
+      windowSec: 60,
+    });
+  });
+
+  it("prefers cf-connecting-ip for the rate-limit key", async () => {
+    await POST(
+      makeReq(vcbPayload("100.000"), {
+        ipHeaders: { "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "6.6.6.6, 1.2.3.4" },
+      }),
+    );
+
+    expect(enforceRateLimit).toHaveBeenCalledWith("9.9.9.9", expect.anything());
+  });
+
+  describe("console output never carries the body or the signature", () => {
+    // Every console channel a log line can leave by. Structured arguments are serialized
+    // (JSON), so an object like { header } shows its value instead of "[object Object]".
+    const CHANNELS = ["log", "info", "debug", "warn", "error"] as const;
+    let spies: ReturnType<typeof vi.spyOn>[] = [];
+    beforeEach(() => {
+      spies = CHANNELS.map((channel) => vi.spyOn(console, channel).mockImplementation(() => {}));
+    });
+    afterEach(() => {
+      spies.forEach((spy) => spy.mockRestore());
+    });
+    const serialize = (arg: unknown): string => {
+      if (arg instanceof Error) return `${String(arg)}\n${arg.stack ?? ""}`;
+      try {
+        return JSON.stringify(arg) ?? String(arg);
+      } catch {
+        return String(arg);
+      }
+    };
+    const logged = () =>
+      spies
+        .flatMap((spy) => spy.mock.calls)
+        .map((args) => args.map(serialize).join(" "))
+        .join("\n");
+    const reported = () => JSON.stringify(mockReportError.mock.calls.map((c) => c.map(serialize)));
+
+    it("on a malformed signature header, logs no part of the header value (D-455 R3)", async () => {
+      // A malformed header never reaches the HMAC; a debug line in that branch would leak it.
+      const header = "garbage-secret-ish-value";
+      const res = await POST(makeReq(vcbPayload("100.000"), { header }));
+      expect(res.status).toBe(401);
+
+      expect(logged()).not.toContain(header);
+      expect(logged()).not.toContain("secret-ish");
+      expect(reported()).not.toContain(header);
+      expect(reported()).not.toContain("secret-ish");
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain(header);
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain("secret-ish");
+    });
+
+    it("on a stale but well-formed signature, logs no signature value", async () => {
+      const badV1 = "0".repeat(64);
+      await POST(makeReq(vcbPayload("100.000"), { header: `t=9999999999,v1=${badV1}` }));
+
+      expect(logged()).not.toContain(badV1);
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain(badV1);
+    });
+
+    it("on a valid signature, logs neither the raw body nor the signature value", async () => {
+      const req = makeReq(vcbPayload("100.000"));
+      const v1 = req.headers.get("x-lh-signature")!.split("v1=")[1];
+
+      await POST(req);
+
+      expect(logged()).not.toContain(v1);
+      expect(logged()).not.toContain("com.VCB");
+      expect(logged()).not.toContain(ACCOUNT);
+    });
+  });
+});
+
+describe("POST /api/payments/vietqr/webhook — non-matching notifications log no body text (D-455 R2)", () => {
+  // Every 12-character window of the bank text, plus the bare account number.
+  const windows = (text: string) =>
+    Array.from({ length: Math.max(0, text.length - 11) }, (_, i) => text.slice(i, i + 12));
+
+  it.each([
+    [
+      "NO_CREDIT_ANCHOR (account not ours)",
+      `Số dư TK VCB 9999999999 +100.000 VND lúc 12:00 07/07/2026. Ref NGUYENVAN MEMO 42 ${ORDER_CODE}`,
+    ],
+    [
+      "NO_ORDER_CODE (memo has no order code)",
+      `Số dư TK VCB ${ACCOUNT} +100.000 VND lúc 12:00 07/07/2026. Ref NGUYENVAN MEMO 42`,
+    ],
+  ])("%s logs ids, lengths and outcomes, never a substring of the body", async (_name, text) => {
+    await POST(makeReq({ package_name: "com.VCB", text, title: "VCB", timestamp: 1 }));
+
+    const logged = JSON.stringify(mockLogEvent.mock.calls);
+    expect(mockLogEvent).toHaveBeenCalled();
+    for (const chunk of windows(text)) {
+      expect(logged).not.toContain(chunk);
+    }
+    expect(logged).not.toContain("9999999999");
+    expect(logged).not.toContain("NGUYENVAN");
   });
 });

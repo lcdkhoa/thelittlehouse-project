@@ -1,5 +1,12 @@
 ﻿# 📋 Course Enrollment — Feature Reference
 
+> **Rà 2026-11-16 (D-455) — file viết trước epic Lớp học; các điểm sau đã đổi:**
+>
+> - Ghi danh gắn với **lớp**: `POST /api/courses/[id]/enroll` gọi `getOrCreateOpenClass` để đưa học viên vào lớp `OPEN` của khoá; sức chứa tính theo ghế của lớp `MANAGED` (D-288). Mô hình: `learning-platform-redesign.md` §1.3.
+> - Vai `teacher` **không** ghi danh được (`assertLearner`, D-150).
+> - `canViewCourse()` không còn được export. Dùng `canViewOverview` / `canViewContent` / `getCourseViewAccess` / `getLessonGate` trong `src/lib/course-access.ts`.
+> - Luật phân quyền: skill `rbac`. Phần còn lại của file chưa được đối chiếu lại từng dòng.
+
 > **Trạng thái:** Living document. Cập nhật mỗi khi có thay đổi liên quan đến Enrollment.
 > Xem thêm: Decision Log D-41 (visibility), D-35 (preview), D-42 (admin) trong [`learning-platform-redesign.md`](./learning-platform-redesign.md).
 

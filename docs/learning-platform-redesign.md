@@ -9,9 +9,10 @@
 > then kept moving — toward a **teacher-run LMS**. §1 below now describes what the thing _is_, not
 > what it was migrating from.
 
-Related docs: [`auth.md`](./auth.md) · [`design_philosophy.md`](./design_philosophy.md) (Lumen) ·
-[`MDX_EDITOR.md`](./MDX_EDITOR.md) (current editor, being superseded) · [`ENV_SETUP.md`](./ENV_SETUP.md)
-Skill: `.claude/skills/learning-platform/SKILL.md` (invoke `/learning-platform` to load conventions).
+Related docs: [`auth.md`](./auth.md) · [`design_philosophy.md`](./design_philosophy.md) (Nhà Nhỏ) ·
+[`BLOCK_EDITOR.md`](./BLOCK_EDITOR.md) · [`ENV_SETUP.md`](./ENV_SETUP.md) · index of every doc: [`README.md`](./README.md)
+Skills: `learning-platform` (product model) plus the topic skills `database`, `rbac`, `auth`,
+`component-reuse` — the rules an implementer must follow, layer by layer.
 
 ---
 
@@ -42,7 +43,8 @@ teacher's own course or class in the name of "protecting self-paced learners" �
 ### 1.2 Where the shift was decided
 
 Not here — this doc is catching up. The call was made in
-[`docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`](./superpowers/specs/2026-07-29-class-cohort-management-design.md) §2:
+the class & cohort design spec, §2 (D-287 → D-294; the file was removed from the tree in D-455 — read it with
+`git show 0043196f:docs/superpowers/specs/2026-07-29-class-cohort-management-design.md`):
 
 > Nền tảng đi theo **mô hình Moodle/LMS** (giáo viên quản lý lớp chặt), **không** theo mô hình
 > MOOC/Coursera. Sản phẩm thực tế đã đi hướng này từ lâu — `RosterTable`, `GradingQueue`,
@@ -145,13 +147,13 @@ store localized text per-block where needed. Locale remains a client preference 
 
 Each module (and optionally course/lesson) carries config:
 
-| Config                     | Behavior                                                                                                                                           | Identity need                     |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| **Password gate**          | Module locked → content **blurred** + unlock prompt. Verify against per-module hashed secret (bcrypt/argon). Unlock state stored per session/user. | none (works pre-auth)             |
-| **Scheduled release**      | `availableFrom` / `availableUntil`. Before/after window → locked state with countdown. Server-enforced (don't trust client clock).                 | none                              |
-| **Progress tracking**      | Per-item completion, course % complete, "resume where you left off".                                                                               | **per-user (auth)** — see auth.md |
-| **Section / Lesson gate (D-410)** | Password + schedule also per **section** (nhóm) and per **lesson**; effective lock = module → section → lesson, outermost locking tier wins (`computeAccessLock`, `src/lib/module-gating.ts`). Own unlock tables (`SectionUnlock`, `LessonUnlock`). | per-user (unlock) |
-| **Prerequisites (future)** | Module N locked until Module N-1 complete.                                                                                                         | per-user                          |
+| Config                            | Behavior                                                                                                                                                                                                                                            | Identity need                     |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| **Password gate**                 | Module locked → content **blurred** + unlock prompt. Verify against per-module hashed secret (bcrypt/argon). Unlock state stored per session/user.                                                                                                  | none (works pre-auth)             |
+| **Scheduled release**             | `availableFrom` / `availableUntil`. Before/after window → locked state with countdown. Server-enforced (don't trust client clock).                                                                                                                  | none                              |
+| **Progress tracking**             | Per-item completion, course % complete, "resume where you left off".                                                                                                                                                                                | **per-user (auth)** — see auth.md |
+| **Section / Lesson gate (D-410)** | Password + schedule also per **section** (nhóm) and per **lesson**; effective lock = module → section → lesson, outermost locking tier wins (`computeAccessLock`, `src/lib/module-gating.ts`). Own unlock tables (`SectionUnlock`, `LessonUnlock`). | per-user (unlock)                 |
+| **Prerequisites (future)**        | Module N locked until Module N-1 complete.                                                                                                                                                                                                          | per-user                          |
 
 Gating is **server-enforced**: the API never returns gated bodies to an unauthorized/locked request; the client only renders the lock UI.
 
@@ -208,6 +210,10 @@ and the 2026-07-02 audit remediation (D-116).
 | **14. AI-assisted authoring**       | Draft-only AI generation (quiz from reading lesson, lesson summary) via server-only `src/lib/ai/` + Anthropic API; monthly quota `ai_generations_per_month` 0/10/100 (`AiUsage` counter, `requireWithin`), kill-switch + rate limits. Spec: `docs/superpowers/specs/2026-07-04-phase-14-ai-authoring.md`. See **D-135**.                                                                                                        | **planned**     |
 | **15. Course overview & series**    | Coursera-style overview (landing) page at `/courses/[slug]` (hero + Enroll CTA, stat card, About/Content/Courses tabs, instructor card, Q&A placeholder); player moved to `/courses/[slug]/learn`; PUBLIC-course overview + `/instructor/[id]` profile are anonymous-accessible (middleware allowlist + loader RBAC); `CourseSeries` light (owner-only shelf of related courses); `Course.outcomes`, `User.bio`. See **D-147**. | **done**        |
 
+> **Spec paths in the tables of §7 and §7.1 are historical.** Every file under `docs/superpowers/`
+> dated before 2026-11-16 was removed from the tree in D-455; read one with
+> `git show 0043196f:<path>`. The Decision Log entries named in each row are the live record.
+
 ### 7.1 The LMS turn — beyond the numbered phases
 
 The numbered phases above stop at the Coursera-shaped product. What came next is what made this an
@@ -223,8 +229,32 @@ LMS (§1), and it is **not** in the table because it was not part of the origina
 **This epic — not Phase 14 — is the platform's current centre of gravity.** Read the class spec
 before designing anything that touches enrolment, capacity, scheduling, or the gradebook.
 
-> **Phases 1–13 and 15 are complete.** Phase 14 (AI-assisted authoring, D-135) is specced and
-> planned. The platform features: Better Auth + QR login + device/subscription gating · Course→Module→Lesson · Tiptap block editor with rich text, math, and custom nodes · Coursera-shaped player with gating & settings · quizzes & threaded discussions · assignments (text/file submissions, teacher grading + rubric) & per-course gradebook · classes/rosters & the teacher hub · notifications bell & preference management · automatic certificate generation · VietQR manual payment (MoMo/VNPay adapters dormant, D-114) & subscription billing life-cycle.
+### 7.2 Platform direction — self-serve white-label (owner intent, not yet a decision)
+
+On 2026-11-16 the owner stated the goal: standardise the codebase so it can run as one platform
+**and** let a teacher or tutoring centre white-label it on their own terms, the way a Vercel team
+gets its own project and domain. This would reverse two standing decisions — "brand ≠ tenant"
+(D-154) and "multi-tenancy dropped" (D-230 and after) — so it needs its own Decision Log entry with
+`reverses: true` before any work starts. The 2026-11-16 audit (D-455) measured the distance:
+
+| A self-serve platform needs       | Today                                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| A tenant in the database          | None. `User.brandId` only — no index, no FK, no query filters on it          |
+| Brand and theme set at runtime    | `BrandId` / `ThemeId` are TypeScript unions; semantic palettes hand-tuned    |
+| Data scoped per tenant            | One catalog, one category tree, one RBAC model for every brand               |
+| Tenant roles                      | `admin` / `teacher` / `student` + co-teacher (accepted or not)               |
+| Custom domains                    | Host allowlist in code; `trustedOrigins` built once at boot                  |
+| Billing per tenant                | Tier lives on `User`; one bank account hard-coded in the VietQR webhook      |
+| One place to enforce tenant scope | No service layer: 126 route files and 36 `.tsx` files import Prisma directly |
+
+Order that keeps each step shippable: (1) hardening wave 1 — close the gaps in `docs/auth.md` §9;
+(2) `Organization` + membership + `organizationId` on the course tree, enforced in one place;
+(3) brand registry in the database with a strict token schema and a generated, AA-checked semantic
+palette; (4) wildcard subdomains, then custom domains; (5) billing per organisation and a tenant
+admin area. Only step 1 is specified.
+
+> **Phases 1–13 and 15 are complete.** Phase 14 (AI-assisted authoring, D-135) is **not built**
+> (no `src/lib/ai/`, no `AiUsage` model as of 2026-11-16); its spec is in git history. The platform features: Better Auth + QR login + device/subscription gating · Course→Module→Lesson · Tiptap block editor with rich text, math, and custom nodes · Coursera-shaped player with gating & settings · quizzes & threaded discussions · assignments (text/file submissions, teacher grading + rubric) & per-course gradebook · classes/rosters & the teacher hub · notifications bell & preference management · automatic certificate generation · VietQR manual payment (MoMo/VNPay adapters dormant, D-114) & subscription billing life-cycle.
 
 Each phase: keep `npm run lint` + `npm run build` green; update this doc's Decision Log + the affected design doc.
 
@@ -235,7 +265,8 @@ Each phase: keep `npm run lint` + `npm run build` green; update this doc's Decis
 - **API contract:** every write routes through `requirePermission(req, action, resource)` (`src/lib/auth.ts`); responses use `jsonOk`/`jsonError` + `handleApiError` (`src/lib/api-helpers.ts`); inputs validated with zod (`src/lib/validation.ts`). DB routes set `runtime="nodejs"` + `dynamic="force-dynamic"`.
 - **Server-only modules** import `"server-only"`.
 - **Design:** **Nhà Nhỏ** tokens only (`docs/design_philosophy.md`; Lumen v1 was retired in D-125/126) — read `theme.palette.*` / `theme.typography.*`, never hardcode. The app is **light-only** (D-157): no `applyStyles("dark", …)`, no `[data-color-scheme]`. Skins are swappable per teacher (D-181) — see CLAUDE.md **Frontend conventions**.
-- **MUI 9:** no system props on Box/Grid/Stack/Typography/Link — use `sx`; `Drawer` uses `slotProps.paper`; `Outlined` icons.
+- **MUI 9:** no system props on Box/Grid/Stack/Typography/Link — use `sx`; `Drawer` uses `slotProps.paper`; icons come from `@/components/icons` (`@mui/icons-material` removed, D-341).
+- **Topic skills are mandatory:** load `database`, `rbac`, `auth` or `component-reuse` before the first edit in that layer. They hold the rules; this section is only the summary.
 - **Hydration:** client components reading browser state render a default until `mounted`.
 - **Prisma:** tables live in the `littlehouse` Postgres schema (`@@schema("littlehouse")`). After schema edits run `db:generate` + a migration; destructive migrations are hand-authored (see CLAUDE.md Migrations note).
 - **Path alias:** `@/*` → `src/*`.

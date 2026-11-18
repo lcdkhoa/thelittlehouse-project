@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { clientIp } from "@/lib/client-ip";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
@@ -43,26 +44,13 @@ const ORDER_CODE = /LH\d{17}/;
 
 function verifySignature(header: string | null, rawBody: string, secret: string): boolean {
   const match = header?.match(/^t=(\d{1,12}),v1=([0-9a-f]{64})$/);
-  if (!match) {
-    // TEMP DEBUG (D-134 rollout) — remove once the webhook is verified on Vercel.
-    console.log("[vietqr-webhook][debug] sig: missing or bad header format:", header);
-    return false;
-  }
+  // No debug output here: a log line would carry the header (the signature) (D-455 F5).
+  if (!match) return false;
   const t = Number(match[1]);
-  if (Math.abs(Date.now() / 1000 - t) > FRESHNESS_WINDOW_SEC) {
-    console.log(
-      "[vietqr-webhook][debug] sig: stale timestamp t=",
-      t,
-      "server now=",
-      Math.floor(Date.now() / 1000),
-    );
-    return false;
-  }
+  if (Math.abs(Date.now() / 1000 - t) > FRESHNESS_WINDOW_SEC) return false;
   const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest();
   const provided = Buffer.from(match[2], "hex");
-  const ok = expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
-  if (!ok) console.log("[vietqr-webhook][debug] sig: hmac mismatch (secret or body bytes differ)");
-  return ok;
+  return expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
 }
 
 export async function POST(req: NextRequest) {
@@ -73,31 +61,14 @@ export async function POST(req: NextRequest) {
       return jsonError(503, "Webhook not configured");
     }
 
-    // Per-IP brake before any crypto — bounds signature brute force.
-    const clientIp =
-      req.headers.get("x-forwarded-for")?.split(",")[0] ||
-      req.headers.get("x-real-ip") ||
-      "unknown";
-    await enforceRateLimit(clientIp, { name: "vietqr-webhook", limit: 30, windowSec: 60 });
+    // Per-IP brake before any crypto — bounds signature brute force (D-455 F4).
+    const callerIp = clientIp(req);
+    await enforceRateLimit(callerIp, { name: "vietqr-webhook", limit: 30, windowSec: 60 });
 
     const rawBody = await req.text();
 
-    // TEMP DEBUG (D-134 rollout) — remove once the webhook is verified on Vercel.
-    // Dumps exactly what the phone app sends so parse failures are diagnosable
-    // from the Vercel function logs. The secret itself is never logged.
-    console.log(
-      "[vietqr-webhook][debug] headers:",
-      JSON.stringify({
-        "x-lh-signature": req.headers.get("x-lh-signature"),
-        "content-type": req.headers.get("content-type"),
-        "user-agent": req.headers.get("user-agent"),
-        "content-length": req.headers.get("content-length"),
-      }),
-    );
-    console.log("[vietqr-webhook][debug] raw body:", JSON.stringify(rawBody));
-
     if (!verifySignature(req.headers.get("x-lh-signature"), rawBody, secret)) {
-      logEvent("warn", "payment", "vietqr signature invalid", { ip: clientIp });
+      logEvent("warn", "payment", "vietqr signature invalid", { ip: callerIp });
       return jsonError(401, "Invalid signature");
     }
 
@@ -105,14 +76,13 @@ export async function POST(req: NextRequest) {
     try {
       parsedBody = JSON.parse(rawBody);
     } catch {
-      console.log("[vietqr-webhook][debug] body is not valid JSON");
       return jsonError(400, "Invalid JSON body");
     }
     const payload = vietqrWebhookSchema.parse(parsedBody);
 
-    // TEMP DEBUG helper — logs why a notification did not activate anything.
+    // Records why a notification did not activate anything: ids, lengths and outcomes
+    // only, never a fragment of the bank text (D-455 R2).
     const noMatch = (reason: string, extra?: Record<string, unknown>) => {
-      console.log("[vietqr-webhook][debug] no-match:", reason, extra ? JSON.stringify(extra) : "");
       logEvent("info", "payment", `vietqr webhook ${reason.toLowerCase()}`, { reason, ...extra });
       return jsonOk({ matched: false, reason });
     };
@@ -133,15 +103,14 @@ export async function POST(req: NextRequest) {
       // degrade to the manual admin flow, never guess.
       return noMatch("NO_CREDIT_ANCHOR", {
         anchorMatched: Boolean(anchor),
-        account: anchor?.[1],
-        textStart: text.slice(0, 60),
+        textLength: text.length,
       });
     }
     const amount = Number(anchor[2].replace(/[^\d]/g, ""));
 
     const codeMatch = text.match(ORDER_CODE);
     if (!codeMatch) {
-      return noMatch("NO_ORDER_CODE", { textEnd: text.slice(-80) });
+      return noMatch("NO_ORDER_CODE", { textLength: text.length });
     }
     const orderCode = codeMatch[0];
 
@@ -195,7 +164,6 @@ export async function POST(req: NextRequest) {
       return noMatch("ORDER_NOT_PENDING", { orderCode, lostRace: true });
     }
 
-    console.log("[vietqr-webhook][debug] activated:", orderCode, "amount:", amount);
     logEvent("info", "payment", "vietqr order activated", { orderCode, amount });
 
     // The buyer's sessions cache the old tier — refresh post-commit (D-122).

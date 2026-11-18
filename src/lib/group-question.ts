@@ -102,7 +102,10 @@ export interface GroupChild {
 
 /** Full authoring payload stored at `Question.data.group` (answer keys included). */
 export interface GroupData {
-  /** Shared stimulus rendered once above all children. Plain HTML/rich text. */
+  /**
+   * Shared stimulus rendered once above all children. Plain text with optional
+   * `$…$` math, shown via `stimulusToText` + `MathText` (D-455 F1).
+   */
   stimulus?: string;
   children: GroupChild[];
 }

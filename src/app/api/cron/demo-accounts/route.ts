@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron/cron-auth";
 import { withCronRun } from "@/lib/cron/with-cron-run";
 import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
@@ -19,8 +20,7 @@ const DEMO_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 // admin.mjs:33-49), không quan tâm ai/bằng cách nào set nó. Đồng thời huỷ mọi
 // session ĐANG SỐNG (Redis + Postgres) qua evictUserSessions để ngăn zombie session.
 export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get("authorization");
-  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isCronAuthorized(req)) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 

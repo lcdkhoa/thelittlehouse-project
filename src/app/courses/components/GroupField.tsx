@@ -1,11 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import MathText from "@/components/BlockEditor/render/MathText";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "@/lib/group-question";
 import type { PublicClassificationData } from "@/lib/classification-question";
 import { resolveMatchStyle } from "@/lib/matching-question";
+import { stimulusToText } from "@/lib/stimulus-text";
 import ChoiceOptionCard from "./ChoiceOptionCard";
 import ClassificationField from "./ClassificationField";
 import {
@@ -53,6 +55,7 @@ export default function GroupField({
   t: Tr;
 }) {
   const letters = "abcdefghijklmnopqrstuvwxyz";
+  const stimulusText = useMemo(() => stimulusToText(stimulus ?? ""), [stimulus]);
 
   return (
     <Stack spacing={2} sx={{ mt: 1 }}>
@@ -66,10 +69,10 @@ export default function GroupField({
             borderColor: "divider",
             fontSize: { xs: "0.9rem", sm: "1rem" },
             lineHeight: 1.7,
-            "& p": { m: 0, mb: 0.5 },
           }}
-          dangerouslySetInnerHTML={{ __html: stimulus }}
-        />
+        >
+          <MathText text={stimulusText} />
+        </Box>
       ) : null}
 
       {childrenList.map((child, ci) => {

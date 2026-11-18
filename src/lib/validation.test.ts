@@ -253,8 +253,21 @@ describe("lessonCreateSchema", () => {
 });
 
 describe("lessonContentSchema / lessonProgressSchema / moduleUnlockSchema", () => {
-  it("lessonContent accepts any content", () => {
-    expect(ok(lessonContentSchema, { content: { any: "thing" } })).toBe(true);
+  it("lessonContent accepts a ProseMirror doc root", () => {
+    expect(ok(lessonContentSchema, { content: { type: "doc", content: [] } })).toBe(true);
+    expect(ok(lessonContentSchema, { content: { type: "doc" } })).toBe(true);
+  });
+  it("lessonContent keeps unknown keys on the doc (passthrough)", () => {
+    const parsed = lessonContentSchema.parse({
+      content: { type: "doc", content: [], customKey: "kept" },
+    });
+    expect((parsed.content as Record<string, unknown>).customKey).toBe("kept");
+  });
+  it("lessonContent rejects a payload whose root is not a doc", () => {
+    expect(ok(lessonContentSchema, { content: "x" })).toBe(false);
+    expect(ok(lessonContentSchema, { content: null })).toBe(false);
+    expect(ok(lessonContentSchema, { content: { type: "paragraph" } })).toBe(false);
+    expect(ok(lessonContentSchema, {})).toBe(false);
   });
   it("progress bounds score 0–100 and defaults status", () => {
     expect(lessonProgressSchema.parse({}).status).toBe("COMPLETED");

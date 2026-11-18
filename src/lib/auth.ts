@@ -211,6 +211,17 @@ export async function requirePermission(
     return ctx;
   }
 
+  // D-455 F7: update and delete must name an owner scope, and a row with no owner
+  // (ownerId null/undefined) is editable by admins only. Create keeps the old rule.
+  if (action === "update" || action === "delete") {
+    if (!("courseId" in opts) && !("ownerId" in opts)) {
+      throw new AuthError(403, "Ownership scope required");
+    }
+    if (opts.ownerId == null) {
+      throw new AuthError(403, "You can only modify your own content");
+    }
+  }
+
   // Legacy per-row ownership: a teacher may only modify their own rows.
   const ownsRow = opts.ownerId == null || opts.ownerId === ctx.user.id;
   if (!ownsRow) {

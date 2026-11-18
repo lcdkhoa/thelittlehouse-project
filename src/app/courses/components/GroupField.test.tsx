@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/dom";
 import { renderWithProviders, screen } from "../../../../test/render";
 import { groupAnswerKey, type PublicGroupChild } from "@/lib/group-question";
@@ -123,5 +123,47 @@ describe("GroupField — choice child", () => {
     // The whole card is a <label>, so each radio takes its option's text as name.
     fireEvent.click(screen.getByRole("radio", { name: "3 tổ" }));
     expect(setByKey).toHaveBeenCalledWith(groupAnswerKey("q1", "c2"), ["0"]);
+  });
+});
+
+describe("GroupField — stimulus is text, never HTML (D-455 F1)", () => {
+  afterEach(() => {
+    delete (window as unknown as { __xss?: unknown }).__xss;
+  });
+
+  it("does not create an element or run a handler from the stimulus markup", () => {
+    const { container } = renderWithProviders(
+      <GroupField
+        groupId="q1"
+        stimulus={`<img src=x onerror="window.__xss=1">Read <b>this</b>`}
+        childrenList={[]}
+        answers={{}}
+        disabled={false}
+        setByKey={vi.fn()}
+        childResults={null}
+        t={t}
+      />,
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText(/Read this/)).toBeInTheDocument();
+    expect((window as unknown as { __xss?: unknown }).__xss).toBeUndefined();
+  });
+
+  it("renders inline LaTeX in the stimulus the way the editor preview does", () => {
+    const { container } = renderWithProviders(
+      <GroupField
+        groupId="q1"
+        stimulus="Area is $x^2$"
+        childrenList={[]}
+        answers={{}}
+        disabled={false}
+        setByKey={vi.fn()}
+        childResults={null}
+        t={t}
+      />,
+    );
+
+    expect(container.querySelector(".rc-math")).not.toBeNull();
   });
 });

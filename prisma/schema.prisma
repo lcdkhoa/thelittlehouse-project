@@ -292,6 +292,7 @@ model Order {
   @@index([createdAt]) // admin orders list orders by createdAt desc
   @@index([provider]) // /admin/orders lọc theo phương thức thanh toán (D-311)
   @@index([planKey]) // /admin/orders lọc theo gói (D-311)
+  @@index([discountId]) // FK: cascade/SetNull của Discount quét bảng orders nếu thiếu index (D-455 F9)
   @@map("orders")
   @@schema("littlehouse")
 }
@@ -570,6 +571,7 @@ model Course {
   @@index([ownerId])
   @@index([categoryId])
   @@index([seriesId])
+  @@index([visibility]) // mọi truy vấn danh mục lọc theo visibility (D-455 F9)
   @@map("courses")
   @@schema("littlehouse")
 }
@@ -620,6 +622,7 @@ model LessonNote {
   @@index([userId, courseId])
   @@index([userId, lessonId])
   @@index([lessonId])
+  @@index([courseId]) // FK (D-455 F9)
   @@map("lesson_notes")
   @@schema("littlehouse")
 }
@@ -921,6 +924,7 @@ model LessonAttachment {
   @@index([lessonId])
   @@index([courseId, lessonId])
   @@index([ownerId])
+  @@index([uploadedById]) // FK (D-455 F9)
   @@map("lesson_attachments")
   @@schema("littlehouse")
 }
@@ -1035,6 +1039,7 @@ model MediaAsset {
   @@index([ownerId, deletedAt])
   @@index([usageKey])
   @@index([transcriptRequestedAt])
+  @@index([uploadedById]) // FK (D-455 F9)
   @@map("media_assets")
   @@schema("littlehouse")
 }
@@ -1509,6 +1514,7 @@ model QuizAttempt {
   createdAt       DateTime  @default(now())
 
   @@index([userId, lessonId])
+  @@index([lessonId]) // FK (D-455 F9)
   @@map("quiz_attempts")
   @@schema("littlehouse")
 }
@@ -1564,6 +1570,7 @@ model DiscussionMessage {
 
   @@index([lessonId])
   @@index([parentId])
+  @@index([userId]) // FK (D-455 F9)
   @@map("discussion_messages")
   @@schema("littlehouse")
 }
@@ -1792,6 +1799,7 @@ model CourseTeacher {
 
   @@unique([courseId, userId])
   @@index([userId])
+  @@index([invitedById]) // FK (D-455 F9)
   @@map("course_teachers")
   @@schema("littlehouse")
 }
@@ -1855,6 +1863,7 @@ model LiveSession {
 
   @@index([courseId, startsAt])
   @@index([classId])
+  @@index([createdById]) // FK (D-455 F9)
   @@map("live_sessions")
   @@schema("littlehouse")
 }

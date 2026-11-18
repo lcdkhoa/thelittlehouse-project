@@ -1,5 +1,7 @@
 # 🔔 Notifications (Phase 8)
 
+> **Rà 2026-11-16 (D-455):** cron không còn chạy bằng Vercel Cron. Máy chủ Oracle gọi các endpoint `/api/cron/*` qua crontab (`deploy/crontab.oracle` → `deploy/run-cron.sh <tên>`, kèm `Authorization: Bearer $CRON_SECRET`). Mọi chỗ ghi "Vercel Cron (`vercel.json`)" bên dưới đọc là crontab đó.
+
 In-app notification system: a header bell that carries **course invites** (transactional),
 **ads / sale campaigns** (marketing) and **operational announcements** (system). See Decision Log
 **D-43** in `learning-platform-redesign.md` for the authoritative decision record.
@@ -48,7 +50,7 @@ invitee).
 ## UI / surfaces
 
 - **Bell:** `src/components/Header/components/HeaderNotificationBell.tsx` — Badge + dropdown, mounted
-  before `HeaderAuth`, signed-in only, hydration-guarded. Lumen tokens only (`theme.palette.*`).
+  before `HeaderAuth`, signed-in only, hydration-guarded. Nhà Nhỏ tokens only (`theme.palette.*`).
 - **Admin broadcast:** `/admin/notifications` (`BroadcastForm` + `BroadcastList`) — compose a
   MARKETING/SYSTEM campaign + review recent broadcasts. Guarded by the admin-layout `AuthGuard`.
 - **Consent:** `NotificationPreferencesSection` on `/account` (under the **Communication Preferences** tab) — marketing opt-in Switch. Course-level and lesson-level notification controls (planned) are also scoped to this tab.
