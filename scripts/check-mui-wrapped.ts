@@ -78,22 +78,30 @@ export function wrappedImportNames(source: string): string[] {
 
     // Handle default import from subpath: import X from "@mui/material/Name"
     // AND named import default as: import { default as X } from "@mui/material/Name"
+    // AND combined: import X, { ... } from "@mui/material/Name"
     // The primitive is determined by the MODULE PATH (sub[1]), not the local alias.
     const sub = /^@mui\/material\/([A-Za-z]+)$/.exec(mod);
     if (sub && WRAPPED.has(sub[1])) {
-      // Check if it's a default import or { default as X }
-      if (/^[A-Za-z_$][\w$]*$/.test(clause)) {
-        // Default import: import X from ...
+      // Check for combined default import: import X, { ... } from ...
+      // Clause starts with identifier followed by comma or end-of-clause.
+      const hasDefaultImport = /^[A-Za-z_$][\w$]*\s*(,|$)/.test(clause);
+      if (hasDefaultImport) {
         names.push(sub[1]);
-      } else {
-        // Named import: import { default as X } from ...
-        const brace = /\{([\s\S]*)\}/.exec(clause);
-        if (brace) {
-          for (const raw of brace[1].split(",")) {
-            const spec = raw.trim();
-            if (!spec) continue;
-            // Check for "default" or "default as X" — alias is irrelevant; path decides primitive
-            if (/^default(\s+as\s+[A-Za-z_$][\w$]*)?$/.test(spec)) {
+      }
+      // Also scan braces for { default } or { default as X } — independent of above.
+      // This covers: import { default as X } from ...  (no default import)
+      // And: import X, { default as Y } from ... (counts once via hasDefaultImport above,
+      // but per spec a single statement never has both; still safe to check)
+      const brace = /\{([\s\S]*)\}/.exec(clause);
+      if (brace) {
+        for (const raw of brace[1].split(",")) {
+          const spec = raw.trim();
+          if (!spec) continue;
+          // Check for "default" or "default as X" — alias is irrelevant; path decides primitive
+          if (/^default(\s+as\s+[A-Za-z_$][\w$]*)?$/.test(spec)) {
+            // Only push if not already counted via default import (avoid double-count)
+            // Since a valid statement can't have both, this is defensive.
+            if (!hasDefaultImport) {
               names.push(sub[1]);
             }
           }

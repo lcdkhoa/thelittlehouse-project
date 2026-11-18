@@ -228,6 +228,25 @@ describe("wrappedImportNames / countWrapped", () => {
     const src = `import { default as MuiChip } from "@mui/material/Chip";`;
     expect(wrappedImportNames(src)).toEqual(["Chip"]);
   });
+
+  // R2-1: default import combined with named imports
+  it("counts default import combined with named imports from subpath", () => {
+    // import Button, { buttonClasses } from "@mui/material/Button" => ["Button"]
+    const src = `import Button, { buttonClasses } from "@mui/material/Button";`;
+    expect(wrappedImportNames(src)).toEqual(["Button"]);
+  });
+
+  it("still counts plain default import from subpath", () => {
+    // import Chip from "@mui/material/Chip" => ["Chip"]
+    const src = `import Chip from "@mui/material/Chip";`;
+    expect(wrappedImportNames(src)).toEqual(["Chip"]);
+  });
+
+  it("does not count named-only import from subpath (non-default)", () => {
+    // import { chipClasses } from "@mui/material/Chip" => []
+    const src = `import { chipClasses } from "@mui/material/Chip";`;
+    expect(wrappedImportNames(src)).toEqual([]);
+  });
 });
 
 describe("shouldScan", () => {
