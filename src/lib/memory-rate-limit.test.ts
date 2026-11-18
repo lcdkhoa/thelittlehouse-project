@@ -123,3 +123,45 @@ describe("createMemoryLimiter — bounded memory", () => {
     expect(l.size()).toBe(1);
   });
 });
+
+describe("createMemoryLimiter — separate hit/claim budgets (C1)", () => {
+  it("with maxKeys: 3, claim then 10 distinct hits does not evict the claim", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 3, now: c.now });
+    // Create a claim first
+    expect(l.claim("claim-key", 600)).toBe(true);
+    expect(l.size()).toBe(1);
+
+    // Flood with 10 distinct hit keys (each hit creates a new key)
+    for (let i = 0; i < 10; i++) {
+      expect(l.hit(`hit-key-${i}`, 5, 60)).toBe(true);
+    }
+
+    // The claim should still be present (not evicted by hit keys)
+    expect(l.claim("claim-key", 600)).toBe(false); // still claimed
+  });
+
+  it("with maxKeys: 3, 10 distinct claims never evict hit keys", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 3, now: c.now });
+
+    // Create hit keys at their limit
+    expect(l.hit("hit-a", 1, 60)).toBe(true);
+    expect(l.hit("hit-a", 1, 60)).toBe(false); // at limit
+    expect(l.hit("hit-b", 1, 60)).toBe(true);
+    expect(l.hit("hit-b", 1, 60)).toBe(false); // at limit
+    expect(l.hit("hit-c", 1, 60)).toBe(true);
+    expect(l.hit("hit-c", 1, 60)).toBe(false); // at limit - 3 hit keys total
+    expect(l.size()).toBe(3);
+
+    // Flood with 10 distinct claims
+    for (let i = 0; i < 10; i++) {
+      expect(l.claim(`claim-key-${i}`, 600)).toBe(true);
+    }
+
+    // The hit keys should still be at their limit (not evicted by claims)
+    expect(l.hit("hit-a", 1, 60)).toBe(false);
+    expect(l.hit("hit-b", 1, 60)).toBe(false);
+    expect(l.hit("hit-c", 1, 60)).toBe(false);
+  });
+});

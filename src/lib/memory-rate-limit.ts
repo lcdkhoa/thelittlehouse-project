@@ -5,8 +5,9 @@
  * process: a restart clears it, and two instances do not share it. It is an abuse
  * brake, not a quota.
  *
- * Memory is bounded: at most `maxKeys` keys are kept. Expired keys go first; if the
- * store is still full, the oldest-inserted key goes.
+ * Memory is bounded: hits and claims each have their own `maxKeys` budget.
+ * Expired keys go first; if the store is still full, the oldest-inserted key in
+ * that namespace goes. The two namespaces never evict each other.
  */
 
 export type MemoryLimiter = {
@@ -17,27 +18,59 @@ export type MemoryLimiter = {
   size(): number;
 };
 
-type Entry =
-  { kind: "hit"; times: number[]; expiresAt: number } | { kind: "claim"; expiresAt: number };
+type HitEntry = { kind: "hit"; times: number[]; expiresAt: number };
+type ClaimEntry = { kind: "claim"; expiresAt: number };
 
 export function createMemoryLimiter(
   opts: { maxKeys?: number; now?: () => number } = {},
 ): MemoryLimiter {
+  // C1: each namespace gets its own maxKeys budget
   const maxKeys = opts.maxKeys ?? 50_000;
   const now = opts.now ?? Date.now;
-  // Hit and claim keys are prefixed, so the two namespaces never collide.
-  const entries = new Map<string, Entry>();
+  const hitEntries = new Map<string, HitEntry>();
+  const claimEntries = new Map<string, ClaimEntry>();
 
-  // Make room for one NEW key. Map iteration order is insertion order.
-  function reserve(t: number) {
-    if (entries.size < maxKeys) return;
-    for (const [k, e] of entries) {
-      if (e.expiresAt <= t) entries.delete(k);
+  function hitSize(): number {
+    return hitEntries.size;
+  }
+
+  function claimSize(): number {
+    return claimEntries.size;
+  }
+
+  // Make room for one NEW key in the hit namespace.
+  function reserveHit(t: number) {
+    if (hitSize() < maxKeys) return;
+    // First pass: drop expired hit entries.
+    for (const [k, e] of hitEntries) {
+      if (e.expiresAt <= t) hitEntries.delete(k);
     }
-    while (entries.size >= maxKeys) {
-      const oldest = entries.keys().next().value;
-      if (oldest === undefined) break;
-      entries.delete(oldest);
+    // Second pass: if still full, drop oldest-inserted hit entry.
+    while (hitSize() >= maxKeys) {
+      const hitOldest = hitEntries.keys().next().value;
+      if (hitOldest !== undefined) {
+        hitEntries.delete(hitOldest);
+      } else {
+        break;
+      }
+    }
+  }
+
+  // Make room for one NEW key in the claim namespace.
+  function reserveClaim(t: number) {
+    if (claimSize() < maxKeys) return;
+    // First pass: drop expired claim entries.
+    for (const [k, e] of claimEntries) {
+      if (e.expiresAt <= t) claimEntries.delete(k);
+    }
+    // Second pass: if still full, drop oldest-inserted claim entry.
+    while (claimSize() >= maxKeys) {
+      const claimOldest = claimEntries.keys().next().value;
+      if (claimOldest !== undefined) {
+        claimEntries.delete(claimOldest);
+      } else {
+        break;
+      }
     }
   }
 
@@ -45,14 +78,13 @@ export function createMemoryLimiter(
     hit(key, limit, windowSec) {
       const t = now();
       const windowMs = windowSec * 1000;
-      const k = `h:${key}`;
-      const existing = entries.get(k);
+      const existing = hitEntries.get(key);
       const cutoff = t - windowMs;
-      const live = existing?.kind === "hit" ? existing.times.filter((x) => x > cutoff) : [];
+      const live = existing ? existing.times.filter((x) => x > cutoff) : [];
 
       if (live.length >= limit) {
         // Rejected: do not record this call. Keep the pruned log if the key exists.
-        if (existing?.kind === "hit") {
+        if (existing) {
           existing.times = live;
           existing.expiresAt = live.length ? live[live.length - 1] + windowMs : t;
         }
@@ -60,25 +92,24 @@ export function createMemoryLimiter(
       }
 
       live.push(t);
-      const entry: Entry = { kind: "hit", times: live, expiresAt: t + windowMs };
-      if (!existing) reserve(t);
-      entries.set(k, entry);
+      const entry: HitEntry = { kind: "hit", times: live, expiresAt: t + windowMs };
+      if (!existing) reserveHit(t);
+      hitEntries.set(key, entry);
       return true;
     },
 
     claim(key, ttlSec) {
       const t = now();
-      const k = `c:${key}`;
-      const existing = entries.get(k);
+      const existing = claimEntries.get(key);
       if (existing && existing.expiresAt > t) return false;
-      if (!existing) reserve(t);
-      else entries.delete(k); // renewal moves the key to the newest slot
-      entries.set(k, { kind: "claim", expiresAt: t + ttlSec * 1000 });
+      if (!existing) reserveClaim(t);
+      else claimEntries.delete(key); // renewal moves the key to the newest slot
+      claimEntries.set(key, { kind: "claim", expiresAt: t + ttlSec * 1000 });
       return true;
     },
 
     size() {
-      return entries.size;
+      return hitSize() + claimSize();
     },
   };
 }

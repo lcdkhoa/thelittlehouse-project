@@ -29,7 +29,17 @@ const redis =
     : null;
 
 const limiters = new Map<string, Ratelimit>();
-const memory = createMemoryLimiter();
+
+/** R1-10: Pin fallback memory limiter on globalThis to survive hot reloads. */
+function getMemoryLimiter(): ReturnType<typeof createMemoryLimiter> {
+  const g = globalThis as unknown as {
+    __fallbackRateLimiter?: ReturnType<typeof createMemoryLimiter>;
+  };
+  if (!g.__fallbackRateLimiter) {
+    g.__fallbackRateLimiter = createMemoryLimiter();
+  }
+  return g.__fallbackRateLimiter;
+}
 
 function getLimiter(name: string, limit: number, windowSec: number): Ratelimit | null {
   if (!redis) return null;
@@ -56,6 +66,7 @@ export async function enforceRateLimit(
   opts: { name: string; limit: number; windowSec: number },
 ): Promise<void> {
   const limiter = getLimiter(opts.name, opts.limit, opts.windowSec);
+  const memory = getMemoryLimiter();
   if (!limiter) {
     if (!memory.hit(`${opts.name}:${identifier}`, opts.limit, opts.windowSec)) {
       throw new RateLimitError();
@@ -72,6 +83,7 @@ export async function enforceRateLimit(
  * claim lives in process memory (lost on restart, not shared across instances).
  */
 export async function claimIdempotencyKey(key: string, ttlSec = 86_400): Promise<boolean> {
+  const memory = getMemoryLimiter();
   if (!redis) return memory.claim(`idem:${key}`, ttlSec);
   const res = await redis.set(`idem:${key}`, "1", { nx: true, ex: ttlSec });
   return res === "OK";
