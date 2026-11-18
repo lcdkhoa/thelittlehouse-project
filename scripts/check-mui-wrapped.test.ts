@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -107,6 +107,19 @@ describe("wrappedImportNames / countWrapped", () => {
     expect(count('import { Box, Button } from "@mui/material";')).toBe(1);
   });
 
+  it("strips line comments before parsing imports", () => {
+    expect(count('import { Button } from "@mui/material"; // comment')).toBe(1);
+    expect(count('import { Button } // inline comment\nfrom "@mui/material";')).toBe(1);
+    expect(count('// comment\nimport { Chip } from "@mui/material";')).toBe(1);
+  });
+
+  it("strips block comments before parsing imports", () => {
+    expect(count('import { Button } /* comment */ from "@mui/material";')).toBe(1);
+    expect(count('import /* comment */ { Chip } from "@mui/material";')).toBe(1);
+    expect(count('import { /* comment */ Dialog } from "@mui/material";')).toBe(1);
+    expect(count('/* block\ncomment */ import { Alert } from "@mui/material";')).toBe(1);
+  });
+
   it("counts across a multi-line import block, including an `as` alias", () => {
     const src = [
       "import {",
@@ -168,6 +181,53 @@ describe("wrappedImportNames / countWrapped", () => {
     );
     expect(count(src)).toBe(1);
   });
+
+  // C2 new tests - these must be red on current code
+  it("strips comments inside multi-line import while keeping string literals intact", () => {
+    const src = `import {
+  Chip, // keep
+  Dialog
+} from "@mui/material";`;
+    expect(wrappedImportNames(src)).toEqual(["Chip", "Dialog"]);
+  });
+
+  it("strips block comments inside import", () => {
+    const src = `import { Chip /* x */, Dialog } from "@mui/material";`;
+    expect(wrappedImportNames(src)).toEqual(["Chip", "Dialog"]);
+  });
+
+  it("handles multi-line import with line comment", () => {
+    const src = `import {
+  Button, // don't
+  Dialog
+} from "@mui/material";`;
+    expect(wrappedImportNames(src)).toEqual(["Button", "Dialog"]);
+  });
+
+  it("does not treat // inside a string literal as a comment", () => {
+    const src = `const u = "a // b"; import { Chip } from "@mui/material";`;
+    expect(wrappedImportNames(src)).toEqual(["Chip"]);
+  });
+
+  it("counts export { Button } from @mui/material", () => {
+    const src = `export { Button } from "@mui/material";`;
+    expect(wrappedImportNames(src)).toEqual(["Button"]);
+  });
+
+  it("counts export { Button as B } from @mui/material", () => {
+    const src = `export { Button as B } from "@mui/material";`;
+    expect(wrappedImportNames(src)).toEqual(["Button"]);
+  });
+
+  it("counts import { default as Chip } from @mui/material/Chip", () => {
+    const src = `import { default as Chip } from "@mui/material/Chip";`;
+    expect(wrappedImportNames(src)).toEqual(["Chip"]);
+  });
+
+  it("counts import { default as MuiChip } from @mui/material/Chip — alias is irrelevant, path decides primitive", () => {
+    const src = `import { default as MuiChip } from "@mui/material/Chip";`;
+    expect(wrappedImportNames(src)).toEqual(["Chip"]);
+  });
 });
 
 describe("shouldScan", () => {
@@ -226,5 +286,39 @@ describe("regressions / improvements", () => {
   it("reports a baseline file that no longer imports anything as an improvement", () => {
     expect(regressions({}, { "src/gone.tsx": 4 })).toEqual([]);
     expect(improvements({}, { "src/gone.tsx": 4 })).toHaveLength(1);
+  });
+});
+
+describe("live repo scan", () => {
+  it("calls run() against the committed baseline and expects code === 0", () => {
+    const repoRoot = process.cwd();
+    const baselinePath = join(repoRoot, "scripts", "mui-wrapped-baseline.json");
+    const result = run({ rootDir: repoRoot, baselinePath, isUpdate: false });
+    // A regression means a new raw MUI primitive import — use the Modern* wrapper;
+    // do NOT run --update to hide it.
+    expect(result.code).toBe(0);
+  });
+
+  it("detects a regression when a copied baseline has a lowered count (code === 1)", () => {
+    const repoRoot = process.cwd();
+    const tempDir = mkdtempSync(join(tmpdir(), "mui-wrapped-baseline-test-"));
+    try {
+      const committedBaseline = join(repoRoot, "scripts", "mui-wrapped-baseline.json");
+      const copiedBaseline = join(tempDir, "mui-wrapped-baseline.json");
+      cpSync(committedBaseline, copiedBaseline);
+
+      // Lower one file's count by 1 in the copied baseline
+      const baseline = JSON.parse(readFileSync(copiedBaseline, "utf8"));
+      const firstFile = Object.keys(baseline)[0];
+      if (firstFile && baseline[firstFile] > 0) {
+        baseline[firstFile] -= 1;
+        writeFileSync(copiedBaseline, JSON.stringify(baseline, null, 2) + "\n", "utf8");
+      }
+
+      const result = run({ rootDir: repoRoot, baselinePath: copiedBaseline, isUpdate: false });
+      expect(result.code).toBe(1);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

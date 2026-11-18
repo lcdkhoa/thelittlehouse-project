@@ -37,18 +37,33 @@ export function shouldScan(relPath: string): boolean {
  * Tên primitive được bọc mà một file import trực tiếp. Hai dạng đếm:
  *  - `import { A, B as C } from "@mui/material"` (kể cả khối nhiều dòng)
  *  - `import X from "@mui/material/<Name>"`
+ *  - `export { A, B as C } from "@mui/material"`
+ *  - `import { default as X } from "@mui/material/<Name>"`
  * Bỏ qua `import type …` và specifier `type X`. `@mui/material/styles` không đếm.
  */
+function stripComments(source: string): string {
+  // C2: Use ONE left-to-right regex alternation that matches string literals
+  // OR comments, replacing comments with a space and keeping strings.
+  // Pattern: string literals (double, single, backtick with escapes) OR block comments OR line comments
+  return source.replace(
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (match, stringLiteral) => (stringLiteral ? stringLiteral : " "),
+  );
+}
+
 export function wrappedImportNames(source: string): string[] {
   const names: string[] = [];
-  // Mệnh đề không chứa ; hay nháy, nên một import không lấn sang câu kế tiếp.
-  const IMPORT = /\bimport\s+([^;'"]*?)\s*from\s*["']([^"']+)["']/g;
-  for (const match of source.matchAll(IMPORT)) {
+  // Remove comments first so they don't interfere with import parsing
+  const cleanSource = stripComments(source);
+  // Match import statements and export-from statements
+  const IMPORT = /\b(?:import|export)\s+([^;'"]*?)\s*from\s*["']([^"']+)["']/g;
+  for (const match of cleanSource.matchAll(IMPORT)) {
     const clause = match[1].trim();
     const mod = match[2];
     if (/^type\s/.test(clause)) continue;
 
     if (mod === "@mui/material") {
+      // Handle both import { ... } and export { ... }
       const brace = /\{([\s\S]*)\}/.exec(clause);
       if (!brace) continue;
       for (const raw of brace[1].split(",")) {
@@ -61,9 +76,29 @@ export function wrappedImportNames(source: string): string[] {
       continue;
     }
 
+    // Handle default import from subpath: import X from "@mui/material/Name"
+    // AND named import default as: import { default as X } from "@mui/material/Name"
+    // The primitive is determined by the MODULE PATH (sub[1]), not the local alias.
     const sub = /^@mui\/material\/([A-Za-z]+)$/.exec(mod);
-    if (sub && WRAPPED.has(sub[1]) && /^[A-Za-z_$][\w$]*/.test(clause)) {
-      names.push(sub[1]);
+    if (sub && WRAPPED.has(sub[1])) {
+      // Check if it's a default import or { default as X }
+      if (/^[A-Za-z_$][\w$]*$/.test(clause)) {
+        // Default import: import X from ...
+        names.push(sub[1]);
+      } else {
+        // Named import: import { default as X } from ...
+        const brace = /\{([\s\S]*)\}/.exec(clause);
+        if (brace) {
+          for (const raw of brace[1].split(",")) {
+            const spec = raw.trim();
+            if (!spec) continue;
+            // Check for "default" or "default as X" — alias is irrelevant; path decides primitive
+            if (/^default(\s+as\s+[A-Za-z_$][\w$]*)?$/.test(spec)) {
+              names.push(sub[1]);
+            }
+          }
+        }
+      }
     }
   }
   return names;
