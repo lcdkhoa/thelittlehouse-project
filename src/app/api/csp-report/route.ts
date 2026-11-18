@@ -1,6 +1,6 @@
 import { clientIp } from "@/lib/client-ip";
 import { logEvent } from "@/lib/observability";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { createMemoryLimiter } from "@/lib/memory-rate-limit";
 
 /**
  * Nhận báo cáo vi phạm CSP Report-Only (D-457 H4). Công khai: trình duyệt gửi
@@ -13,7 +13,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BODY_CHARS = 8192;
+const MAX_BODY_BYTES = 8192;
 const NO_CONTENT = () => new Response(null, { status: 204 });
 const KEYWORD = /^[a-z-]{1,40}$/;
 const DIRECTIVE = /^[a-z-]{1,64}$/;
@@ -93,32 +93,88 @@ function extract(body: unknown): Violation | null {
   return null;
 }
 
+/** In-process limiter pinned on globalThis so it survives hot reloads. */
+function getCspReportLimiter() {
+  const g = globalThis as unknown as {
+    __cspReportLimiter?: ReturnType<typeof createMemoryLimiter>;
+  };
+  if (!g.__cspReportLimiter) {
+    g.__cspReportLimiter = createMemoryLimiter({ maxKeys: 10_000 });
+  }
+  return g.__cspReportLimiter;
+}
+
+/** Exported for tests to reset the limiter between runs. */
+export function __resetCspReportLimiterForTests(): void {
+  const g = globalThis as unknown as {
+    __cspReportLimiter?: ReturnType<typeof createMemoryLimiter>;
+  };
+  delete g.__cspReportLimiter;
+}
+
 export async function POST(req: Request): Promise<Response> {
-  try {
-    await enforceRateLimit(clientIp(req), { name: "csp-report", limit: 30, windowSec: 60 });
-  } catch {
-    // Quá tải (RateLimitError) hoặc store lỗi: báo cáo là thứ có thể bỏ, không bao
-    // giờ trả lỗi cho người gửi.
+  const ip = clientIp(req);
+  const limiter = getCspReportLimiter();
+
+  // Rate limit: 30 reports per IP per 60 seconds.
+  if (!limiter.hit(`ip:${ip}`, 30, 60)) {
     return NO_CONTENT();
   }
 
-  const text = await req.text();
-  if (text.length > MAX_BODY_CHARS) return NO_CONTENT();
+  // Body size check: if content-length header exceeds cap, reject without reading.
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const len = Number.parseInt(contentLength, 10);
+    if (!Number.isNaN(len) && len > MAX_BODY_BYTES) {
+      return NO_CONTENT();
+    }
+  }
+
+  // Read body with a reader, stop as soon as we exceed the cap.
+  let bodyText = "";
+  if (req.body) {
+    const reader = req.body.getReader();
+    const decoder = new TextDecoder();
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_BODY_BYTES) {
+          await reader.cancel();
+          return NO_CONTENT();
+        }
+        bodyText += decoder.decode(value, { stream: true });
+      }
+      bodyText += decoder.decode(); // flush
+    } catch {
+      // If reading fails, treat as no body.
+      return NO_CONTENT();
+    }
+  }
+
+  if (bodyText.length === 0) {
+    return NO_CONTENT();
+  }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(bodyText);
   } catch {
     return NO_CONTENT();
   }
 
   const v = extract(parsed);
   if (v) {
-    logEvent("warn", "api", "csp report-only violation", {
-      directive: v.directive,
-      blocked: v.blocked,
-      page: v.page,
-    });
+    const dedupeKey = `seen:${v.directive}|${v.blocked}|${v.page}`;
+    if (limiter.claim(dedupeKey, 600)) {
+      logEvent("info", "api", "csp report-only violation", {
+        directive: v.directive,
+        blocked: v.blocked,
+        page: v.page,
+      });
+    }
   }
   return NO_CONTENT();
 }

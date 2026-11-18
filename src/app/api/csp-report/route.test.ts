@@ -7,24 +7,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * script sample (a `?share=` token lives in the query).
  */
 
-vi.mock("@/lib/rate-limit", () => {
-  class RateLimitError extends Error {
-    constructor(message = "Too many requests") {
-      super(message);
-      this.name = "RateLimitError";
-    }
-  }
-  return { RateLimitError, enforceRateLimit: vi.fn() };
+vi.mock("@/lib/memory-rate-limit", () => {
+  const mockHit = vi.fn(() => true);
+  const mockClaim = vi.fn(() => true);
+  return {
+    createMemoryLimiter: vi.fn(() => ({
+      hit: mockHit,
+      claim: mockClaim,
+    })),
+  };
 });
 
 vi.mock("@/lib/observability", () => ({ logEvent: vi.fn() }));
 
 import { logEvent } from "@/lib/observability";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
+import { createMemoryLimiter } from "@/lib/memory-rate-limit";
 import * as route from "./route";
 
 const mockedLog = vi.mocked(logEvent);
-const mockedLimit = vi.mocked(enforceRateLimit);
+const mockedCreateLimiter = vi.mocked(createMemoryLimiter);
 
 function report(body: string, contentType = "application/csp-report"): Request {
   return new Request("https://app.test/api/csp-report", {
@@ -63,10 +64,18 @@ function loggedFields(): Record<string, unknown> {
   return mockedLog.mock.calls[0][3] as Record<string, unknown>;
 }
 
+function getLimiterMock() {
+  // The limiter is created lazily on first POST call, so we get it from the mock results
+  const results = mockedCreateLimiter.mock.results;
+  expect(results.length).toBeGreaterThan(0);
+  return results[0].value;
+}
+
 describe("POST /api/csp-report", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockedLimit.mockResolvedValue(undefined);
+    // Reset the limiter between tests
+    route.__resetCspReportLimiterForTests();
   });
 
   it("exports POST only — GET falls through to Next's 405", () => {
@@ -79,19 +88,16 @@ describe("POST /api/csp-report", () => {
     expect(route.dynamic).toBe("force-dynamic");
   });
 
-  it("rate-limits by client IP under its own name", async () => {
+  it("rate-limits by client IP using in-process memory limiter", async () => {
     await route.POST(report(legacy()));
-    expect(mockedLimit).toHaveBeenCalledWith("203.0.113.5", {
-      name: "csp-report",
-      limit: 30,
-      windowSec: 60,
-    });
+    const limiter = getLimiterMock();
+    expect(limiter.hit).toHaveBeenCalledWith("ip:203.0.113.5", 30, 60);
   });
 
-  it("accepts the legacy csp-report shape: 204 and one warn log with origin and path only", async () => {
+  it("accepts the legacy csp-report shape: 204 and one info log with origin and path only", async () => {
     const res = await route.POST(report(legacy()));
     expect(res.status).toBe(204);
-    expect(mockedLog).toHaveBeenCalledWith("warn", "api", "csp report-only violation", {
+    expect(mockedLog).toHaveBeenCalledWith("info", "api", "csp report-only violation", {
       directive: "script-src-elem",
       blocked: "https://evil.example",
       page: "/courses/x/learn",
@@ -153,10 +159,76 @@ describe("POST /api/csp-report", () => {
     expect(serialized).not.toContain("q=1");
   });
 
-  it("body longer than 8192 characters: 204 and no log", async () => {
+  it("body longer than 8192 bytes via content-length: 204 and no log", async () => {
     const big = legacy({ "script-sample": "x".repeat(9000) });
     expect(big.length).toBeGreaterThan(8192);
-    const res = await route.POST(report(big));
+    const res = await route.POST(
+      new Request("https://app.test/api/csp-report", {
+        method: "POST",
+        body: big,
+        headers: {
+          "content-type": "application/csp-report",
+          "cf-connecting-ip": "203.0.113.5",
+          "content-length": String(big.length),
+        },
+      }),
+    );
+    expect(res.status).toBe(204);
+    expect(mockedLog).not.toHaveBeenCalled();
+  });
+
+  it("content-length > 8192 with small body: rejects without reading the stream", async () => {
+    // Create a stream that provides a small valid report.
+    // If the route reads it (mutation), the report gets parsed and logged.
+    // If the route respects content-length (original), it returns early and never reads the stream.
+    const smallBody = legacy(); // small valid report (~300 bytes)
+    const stream = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode(smallBody));
+        controller.close();
+      },
+    });
+
+    // Build request as object cast to Request to ensure content-length is preserved
+    const req = new Request("https://app.test/api/csp-report", {
+      method: "POST",
+      body: stream,
+      duplex: "half",
+      headers: new Headers({
+        "content-type": "application/csp-report",
+        "cf-connecting-ip": "203.0.113.9",
+        "content-length": "9000", // Lies: says 9000 but body is small
+      }),
+    });
+
+    const res = await route.POST(req);
+
+    expect(res.status).toBe(204);
+    // With original code: route returns early due to content-length > 8192, no log.
+    // With mutation (contentLength !== null → false): route reads stream, parses valid report, logs it.
+    expect(mockedLog).not.toHaveBeenCalled();
+  });
+
+  it("body longer than 8192 bytes via stream reading: 204 and no log", async () => {
+    const bigBody = JSON.stringify({
+      "csp-report": {
+        "document-uri": "https://host/page",
+        "blocked-uri": "https://evil.example",
+        "violated-directive": "script-src",
+        "effective-directive": "script-src",
+        "script-sample": "x".repeat(9000),
+      },
+    });
+    const res = await route.POST(
+      new Request("https://app.test/api/csp-report", {
+        method: "POST",
+        body: bigBody,
+        headers: {
+          "content-type": "application/csp-report",
+          "cf-connecting-ip": "203.0.113.5",
+        },
+      }),
+    );
     expect(res.status).toBe(204);
     expect(mockedLog).not.toHaveBeenCalled();
   });
@@ -173,11 +245,45 @@ describe("POST /api/csp-report", () => {
     expect(mockedLog).not.toHaveBeenCalled();
   });
 
-  it("rate-limited: 204 and no log, the sender is not told", async () => {
-    mockedLimit.mockRejectedValueOnce(new RateLimitError());
+  it("rate-limited (hit returns false): 204 and no log, the sender is not told", async () => {
+    // First call to create the limiter
+    await route.POST(report(legacy()));
+    const limiter = getLimiterMock();
+    limiter.hit.mockReturnValueOnce(false);
+    mockedLog.mockClear();
     const res = await route.POST(report(legacy()));
     expect(res.status).toBe(204);
     expect(mockedLog).not.toHaveBeenCalled();
+  });
+
+  it("deduplicates: same directive|blocked|page within 10 minutes logs only once", async () => {
+    // First call: claim returns true (not seen before) -> logs
+    await route.POST(report(legacy()));
+    expect(mockedLog).toHaveBeenCalledTimes(1);
+
+    // Second call: claim returns false (already seen) -> no log
+    mockedLog.mockClear();
+    const limiter = getLimiterMock();
+    limiter.claim.mockReturnValueOnce(false);
+    await route.POST(report(legacy()));
+    expect(mockedLog).not.toHaveBeenCalled();
+  });
+
+  it("different directive|blocked|page combinations are logged separately", async () => {
+    // First call to create the limiter
+    await route.POST(report(legacy()));
+    const limiter = getLimiterMock();
+    limiter.claim.mockReturnValue(true);
+
+    expect(mockedLog).toHaveBeenCalledTimes(1);
+
+    mockedLog.mockClear();
+    await route.POST(report(legacy({ "violated-directive": "style-src" })));
+    expect(mockedLog).toHaveBeenCalledTimes(1);
+
+    mockedLog.mockClear();
+    await route.POST(report(legacy({ "blocked-uri": "https://other.example" })));
+    expect(mockedLog).toHaveBeenCalledTimes(1);
   });
 
   it("always answers with an empty 204", async () => {
