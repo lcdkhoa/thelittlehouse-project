@@ -123,3 +123,11 @@ describe("ctaUrl rejects protocol-relative paths", () => {
     expect(announcement("/courses/x").success).toBe(true);
   });
 });
+
+describe("course coverImage (courseUpdateSchema.coverImage)", () => {
+  it("rejects javascript: and accepts an https URL or null", () => {
+    expect(courseUpdateSchema.safeParse({ coverImage: "javascript:x" }).success).toBe(false);
+    expect(courseUpdateSchema.safeParse({ coverImage: "https://a.b/c.png" }).success).toBe(true);
+    expect(courseUpdateSchema.safeParse({ coverImage: null }).success).toBe(true);
+  });
+});

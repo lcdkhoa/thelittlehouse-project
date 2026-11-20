@@ -335,3 +335,45 @@ describe("CourseOverview — teacher card", () => {
     expect(screen.getByText("Loves math")).toBeInTheDocument();
   });
 });
+
+describe("CourseOverview — ảnh bìa không tin được (D-460 H2)", () => {
+  const coverWith = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>("div")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+
+  it("giữ payload trong ngoặc kép của url() nên nó không thành khai báo CSS", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            coverImage: "https://x.test/a.png);position:fixed;inset:0",
+          },
+        })}
+      />,
+    );
+
+    const el = coverWith(container);
+    expect(el).toBeTruthy();
+    const css = getComputedStyle(el as HTMLElement);
+    expect(css.position).not.toBe("fixed");
+    expect(css.backgroundImage).toContain('url("https://x.test/a.png);position:fixed;inset:0")');
+  });
+
+  it("bỏ ảnh bìa javascript: và rơi về ô bìa gradient", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: { ...overview().course, coverImage: "javascript:alert(1)" },
+        })}
+      />,
+    );
+
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>("div"))) {
+      expect(getComputedStyle(el).backgroundImage).not.toContain("javascript");
+    }
+  });
+});

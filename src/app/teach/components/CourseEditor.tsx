@@ -39,6 +39,7 @@ import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useSearchParams } from "next/navigation";
+import { cssUrl } from "@/utils/css-url";
 import {
   useEffect,
   useMemo,
@@ -2530,7 +2531,7 @@ function CoverReposition({
           cursor: "grab",
           touchAction: "none",
           userSelect: "none",
-          backgroundImage: `url(${url})`,
+          backgroundImage: cssUrl(url) ?? undefined,
           backgroundSize: "cover",
           backgroundPosition: `${pos.x}% ${pos.y}%`,
           "&:active": { cursor: "grabbing" },

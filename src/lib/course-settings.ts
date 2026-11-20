@@ -7,6 +7,7 @@
  * viewer (see `CourseBackground` below).
  */
 
+import { cssUrl } from "@/utils/css-url";
 import type { Theme } from "@mui/material/styles";
 
 export interface CourseSettings {
@@ -56,14 +57,18 @@ export function normalizeCourseBackground(
 }
 
 /**
- * The player ground `sx` for a course background. Empty when unset so the
- * neutral `background.body` ground shows through.
+ * The player ground `sx` for a course background. Empty when unset — or when
+ * the stored image is not a usable http(s) URL — so the neutral
+ * `background.body` ground shows through.
  */
 export function courseBackgroundSx(bg: CourseBackground) {
   if (bg.bgType === "color" && bg.bgColor) return { bgcolor: bg.bgColor };
-  if (bg.bgType === "image" && bg.bgImage) {
+  if (bg.bgType === "image") {
+    // Author data: quote and validate it before it reaches CSS (D-460 H2).
+    const image = cssUrl(bg.bgImage);
+    if (!image) return {};
     return {
-      backgroundImage: `url(${bg.bgImage})`,
+      backgroundImage: image,
       backgroundSize: "cover",
       backgroundPosition: "center",
       backgroundAttachment: "fixed",

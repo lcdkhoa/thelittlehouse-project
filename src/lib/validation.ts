@@ -137,7 +137,7 @@ const courseCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   excerpt: z.string().trim().min(1, "excerpt is required"),
   description: z.string().trim().min(1).optional(),
-  coverImage: z.string().trim().min(1).nullable().optional(),
+  coverImage: httpUrl().nullable().optional(),
   coverPosition: z.string().trim().min(1).nullable().optional(),
   // Subject classification (lĩnh vực) — FK to a Category; null clears it. See D-96.
   categoryId: z.string().trim().min(1).nullable().optional(),

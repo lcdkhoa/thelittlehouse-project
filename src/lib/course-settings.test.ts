@@ -93,7 +93,7 @@ describe("courseBackgroundSx", () => {
   it("paints a fixed cover image only when both the type and the URL are set", () => {
     const sx = courseBackgroundSx({ bgType: "image", bgColor: null, bgImage: "http://x/b.png" });
     expect(sx).toMatchObject({
-      backgroundImage: "url(http://x/b.png)",
+      backgroundImage: 'url("http://x/b.png")',
       backgroundSize: "cover",
       backgroundAttachment: "fixed",
     });
@@ -163,5 +163,21 @@ describe("hoverScrollbarSx", () => {
     const theme = { palette: { divider: "#e0e0e0" } } as unknown as Theme;
     const sx = hoverScrollbarSx(theme);
     expect(sx["&:hover::-webkit-scrollbar-thumb"].backgroundColor).toBe("#e0e0e0");
+  });
+});
+
+describe("courseBackgroundSx — stored image URLs (D-460 H2)", () => {
+  it("wraps a valid image URL in a quoted url()", () => {
+    const sx = courseBackgroundSx({
+      bgType: "image",
+      bgColor: null,
+      bgImage: "https://a.b/i.png",
+    });
+    expect(sx).toMatchObject({ backgroundImage: 'url("https://a.b/i.png")' });
+  });
+
+  it("drops a non-http image URL, leaving no background at all", () => {
+    const image = "javascript:x";
+    expect(courseBackgroundSx({ bgType: "image", bgColor: null, bgImage: image })).toEqual({});
   });
 });
