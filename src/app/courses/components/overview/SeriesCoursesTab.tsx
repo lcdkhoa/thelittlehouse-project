@@ -6,6 +6,7 @@ import { GraduationCapIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
 import type { OverviewData, OverviewSeriesCourse } from "./types";
 
@@ -50,7 +51,7 @@ export default function SeriesCoursesTab({
               ? {
                   backgroundImage: cover,
                   backgroundSize: "cover",
-                  backgroundPosition: course.coverPosition ?? "center",
+                  backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 }
               : {
                   background: "var(--lh-media-gradient)",

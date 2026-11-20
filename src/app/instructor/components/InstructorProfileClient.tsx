@@ -7,6 +7,7 @@ import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernChip from "@/components/ModernChip";
 import PageContainer from "@/components/PageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
 
 /**
@@ -120,7 +121,7 @@ export default function InstructorProfileClient({
                           ? {
                               backgroundImage: cover,
                               backgroundSize: "cover",
-                              backgroundPosition: course.coverPosition ?? "center",
+                              backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                             }
                           : {
                               background: "var(--lh-media-gradient)",

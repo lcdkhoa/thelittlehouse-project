@@ -237,4 +237,51 @@ describe("MyNotesList — ảnh bìa không tin được (D-460 H2)", () => {
     );
     expect(hasJavascript).toBe(false);
   });
+
+  it("không thoát khỏi rule khi coverPosition chứa ngoặc nhọn", () => {
+    const { container } = renderWithProviders(
+      <MyNotesList
+        initialNotes={[
+          note({
+            course: {
+              id: "c1",
+              slug: "course-1",
+              title: "Algebra",
+              coverImage: "https://x.test/a.png",
+              coverPosition: "center}body{display:none",
+            },
+          }),
+        ]}
+      />,
+    );
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(cover!).backgroundPosition).not.toContain("body");
+  });
+
+  it("giữ nguyên background-position hợp lệ", () => {
+    const { container } = renderWithProviders(
+      <MyNotesList
+        initialNotes={[
+          note({
+            course: {
+              id: "c1",
+              slug: "course-1",
+              title: "Algebra",
+              coverImage: "https://x.test/a.png",
+              coverPosition: "48% 7%",
+            },
+          }),
+        ]}
+      />,
+    );
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).backgroundPosition).toBe("48% 7%");
+  });
 });

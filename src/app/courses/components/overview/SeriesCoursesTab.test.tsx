@@ -124,4 +124,51 @@ describe("SeriesCoursesTab — ảnh bìa không tin được (D-460 H2)", () =>
     );
     expect(hasJavascript).toBe(false);
   });
+
+  it("không thoát khỏi rule khi coverPosition chứa ngoặc nhọn", () => {
+    const { container } = render({
+      series: seriesFixture({
+        courses: [
+          {
+            id: "c1",
+            slug: "algebra",
+            title: "Algebra",
+            excerpt: "Intro",
+            coverImage: "https://x.test/a.png",
+            coverPosition: "center}body{display:none",
+            level: "BEGINNER",
+          },
+        ],
+      }),
+    });
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(cover!).backgroundPosition).not.toContain("body");
+  });
+
+  it("giữ nguyên background-position hợp lệ", () => {
+    const { container } = render({
+      series: seriesFixture({
+        courses: [
+          {
+            id: "c1",
+            slug: "algebra",
+            title: "Algebra",
+            excerpt: "Intro",
+            coverImage: "https://x.test/a.png",
+            coverPosition: "48% 7%",
+            level: "BEGINNER",
+          },
+        ],
+      }),
+    });
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).backgroundPosition).toBe("48% 7%");
+  });
 });

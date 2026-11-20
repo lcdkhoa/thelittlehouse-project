@@ -376,4 +376,43 @@ describe("CourseOverview — ảnh bìa không tin được (D-460 H2)", () => {
       expect(getComputedStyle(el).backgroundImage).not.toContain("javascript");
     }
   });
+
+  it("không thoát khỏi rule khi coverPosition chứa ngoặc nhọn", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            coverImage: "https://x.test/a.png",
+            coverPosition: "center}body{display:none",
+          },
+        })}
+      />,
+    );
+
+    const el = coverWith(container);
+    expect(el).toBeTruthy();
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(el as HTMLElement).backgroundPosition).not.toContain("body");
+  });
+
+  it("giữ nguyên background-position hợp lệ", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            coverImage: "https://x.test/a.png",
+            coverPosition: "48% 7%",
+          },
+        })}
+      />,
+    );
+
+    const el = coverWith(container);
+    expect(el).toBeTruthy();
+    expect(getComputedStyle(el as HTMLElement).backgroundPosition).toBe("48% 7%");
+  });
 });

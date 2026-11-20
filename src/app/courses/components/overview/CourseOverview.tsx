@@ -12,6 +12,7 @@ import ModernShareButton from "@/components/ModernShareButton";
 import PageContainer from "@/components/PageContainer";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { categoryBrowseHref, levelBrowseHref, type CourseLevel } from "@/lib/browse-routes";
+import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
 import { resolveLocale } from "@/utils/resolve-locale";
 import EnrollCta from "./EnrollCta";
@@ -300,7 +301,7 @@ export default function CourseOverview({
                   borderRadius: "var(--lh-radius-md)",
                   backgroundImage: cover,
                   backgroundSize: "cover",
-                  backgroundPosition: course.coverPosition ?? "center",
+                  backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 }}
               />
             ) : (

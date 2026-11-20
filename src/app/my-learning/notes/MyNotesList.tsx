@@ -16,6 +16,7 @@ import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
+import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
 import NoteCard from "@/app/courses/components/notes/NoteCard";
 import type { LessonNoteDto } from "@/app/courses/components/notes/useLessonNotes";
@@ -178,7 +179,7 @@ function CourseNotesCard({ group, onOpen }: { group: CourseGroup; onOpen: () => 
               ? {
                   backgroundImage: cover,
                   backgroundSize: "cover",
-                  backgroundPosition: course.coverPosition ?? "center",
+                  backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 }
               : null),
           }}
