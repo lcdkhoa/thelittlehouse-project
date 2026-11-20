@@ -1,10 +1,16 @@
 import { rosterFilterFromQuery } from "@/lib/classroom-filters";
-import { Box } from "@mui/material";
+import { Box, Stack } from "@mui/material";
+import Link from "next/link";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
 import { getSeatStatus } from "@/lib/class-seats";
+import { getCodeMap } from "@/lib/student-code-service";
 import { prisma } from "@/lib/prisma";
+import { getT } from "@/i18n/server";
+import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import { SparkleIcon } from "@/components/icons";
 import { requireClassroomAccess } from "../access";
 import AddStudentsDialog from "./AddStudentsDialog";
 import RosterTable, { type RosterRow } from "./RosterTable";
@@ -22,7 +28,13 @@ export default async function ClassroomStudentsPage({
 }) {
   const { courseId } = await params;
   const { class: requestedClassId, filter } = await searchParams;
-  const { course, classes, activeClass } = await requireClassroomAccess(courseId, requestedClassId);
+  const { user, course, classes, activeClass } = await requireClassroomAccess(
+    courseId,
+    requestedClassId,
+  );
+  const canEditCodes =
+    activeClass?.kind === "MANAGED" && (user.role === "admin" || course.ownerId === user.id);
+  const t = await getT();
 
   const classKind = activeClass?.kind ?? "OPEN";
   const classStatus = activeClass?.status ?? "ACTIVE";
@@ -50,6 +62,10 @@ export default async function ClassroomStudentsPage({
         periodTo: new Date(0),
       });
   const openLearnersPromise = managedActive ? getOpenLearners(courseId) : Promise.resolve([]);
+  const codeMapPromise =
+    activeClass?.kind === "MANAGED"
+      ? getCodeMap(activeClass.id)
+      : Promise.resolve(new Map<string, string>());
 
   let memberIds: string[] = [];
   let rosterUsers: {
@@ -79,7 +95,7 @@ export default async function ClassroomStudentsPage({
     }));
   }
 
-  const [progress, gb, enrollments, lessons, seats, openLearners] = await Promise.all([
+  const [progress, gb, enrollments, lessons, seats, openLearners, codeMap] = await Promise.all([
     getCourseProgress(courseId, classOpts),
     buildGradebook(courseId, { ...classOpts, now }),
     memberIds.length > 0
@@ -94,6 +110,7 @@ export default async function ClassroomStudentsPage({
     }),
     seatsPromise,
     openLearnersPromise,
+    codeMapPromise,
   ]);
 
   const titleById = new Map(lessons.map((l) => [l.id, l.title]));
@@ -121,6 +138,7 @@ export default async function ClassroomStudentsPage({
         name: u.name?.trim() || u.email,
         email: u.email,
         image: u.image,
+        code: codeMap.get(u.id) ?? null,
         currentLesson: lastLessonId ? (titleById.get(lastLessonId) ?? null) : null,
         completed,
         total: progress.totalLessons,
@@ -135,6 +153,27 @@ export default async function ClassroomStudentsPage({
   const accountRem = Math.max(0, seats.accountLimit - seats.accountUsed);
   const classRem = managedActive ? Math.max(0, seats.perClassLimit - managedActive.seatCount) : 0;
   const seatsRemaining = managedActive ? Math.min(accountRem, classRem) : 0;
+  const missingCodes = rows.filter((r) => !r.code).length;
+  const codesNotice =
+    canEditCodes && activeClass && missingCodes > 0 ? (
+      <ModernAlert severity="warning">
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+        >
+          <Box component="span">{t("teach.class.codes.missing", { n: missingCodes })}</Box>
+          <ModernButton
+            component={Link}
+            href={`?class=${activeClass.id}&codes=auto`}
+            startIcon={<SparkleIcon size={16} />}
+            size="small"
+          >
+            {t("teach.class.codes.create")}
+          </ModernButton>
+        </Stack>
+      </ModernAlert>
+    ) : null;
 
   return (
     <>
@@ -165,6 +204,8 @@ export default async function ClassroomStudentsPage({
         initialProgressFilter={rosterFilterFromQuery(filter)}
         transferTargets={transferTargets}
         classTitle={activeClass?.title ?? null}
+        canEditCodes={canEditCodes}
+        codesNotice={codesNotice}
       />
     </>
   );

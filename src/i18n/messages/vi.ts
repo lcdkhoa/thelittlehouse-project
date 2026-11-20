@@ -91,6 +91,10 @@ export const vi = {
       classNotFound: "Không tìm thấy lớp học này trong khoá.",
       openClass: "Chỉ lớp học được quản lý (MANAGED) mới có sổ điểm để xuất dữ liệu.",
     },
+    studentCodes: {
+      openClass: "Lớp tự học không có mã học sinh.",
+      conflict: "Một số mã không lưu được. Xem lỗi ở từng dòng.",
+    },
     /** Transcript tự động (D-394). Server chỉ trả KHOÁ; câu chữ nằm ở đây. */
     asr: {
       audioOnly: "Chỉ tệp âm thanh mới tạo transcript tự động được.",
@@ -3599,6 +3603,30 @@ export const vi = {
       },
     },
     class: {
+      codes: {
+        column: "Mã HS",
+        add: "Thêm mã",
+        addAria: "Thêm mã cho {name}",
+        editAria: "Sửa mã {code} của {name}",
+        inputAria: "Mã học sinh của {name}",
+        save: "Lưu mã",
+        hint: "Enter để lưu · Esc để huỷ · để trống là bỏ mã",
+        saved: "Đã lưu mã {code} cho {name}",
+        removed: "Đã bỏ mã của {name}",
+        missing: "{n} em chưa có mã học sinh. Mã dùng để ghép các trang tính khi xuất Sổ điểm.",
+        create: "Tạo mã",
+        errors: {
+          empty: "Nhập mã, hoặc để trống để bỏ mã.",
+          tooLong: "Mã dài tối đa 20 ký tự.",
+          badChars: "Mã chỉ gồm chữ, số và các dấu - _ . /",
+          taken: "Mã {code} đã dùng cho {name}.",
+          reserved: "Mã này thuộc về một em đã rời lớp và không cấp lại.",
+          notMember: "Em này không còn ở trong lớp.",
+          duplicateStudent: "Em này xuất hiện hai lần trong cùng một lần lưu.",
+          badCode: "Mã không hợp lệ.",
+          saveFailed: "Không lưu được mã. Thử lại sau.",
+        },
+      },
       openClassLabel: "Học tự do",
       // Đ-7: Select chọn lớp đang xem — xem ghi chú ở en.ts.
       pickClass: "Lớp đang xem",

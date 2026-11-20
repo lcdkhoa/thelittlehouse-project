@@ -32,6 +32,7 @@ import { isBehind } from "@/lib/classroom-filters";
 import type { FilterValues } from "@/lib/filter-params";
 import RemoveStudentButton from "./RemoveStudentButton";
 import ResetProgressDialog from "./ResetProgressDialog";
+import StudentCodeCell from "./StudentCodeCell";
 import TransferClassDialog, { type TransferTarget } from "./TransferClassDialog";
 
 export interface RosterRow {
@@ -45,6 +46,7 @@ export interface RosterRow {
   percent: number;
   avgPercent: number | null;
   missing: number;
+  code: string | null;
 }
 
 /** Derived progress buckets — no DB column; OR-combined when multiple selected. */
@@ -72,6 +74,8 @@ export default function RosterTable({
   initialProgressFilter,
   transferTargets = [],
   classTitle = null,
+  canEditCodes = false,
+  codesNotice = null,
 }: {
   courseId: string;
   courseTitle: string;
@@ -85,6 +89,10 @@ export default function RosterTable({
   transferTargets?: TransferTarget[];
   /** Title of the class being viewed, for the move confirmation text. */
   classTitle?: string | null;
+  /** Owner/admin may edit Mã HS inline. */
+  canEditCodes?: boolean;
+  /** Banner rendered above the table (missing codes + "Tạo mã"). */
+  codesNotice?: React.ReactNode;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -126,7 +134,10 @@ export default function RosterTable({
   const progress = filters.progress ?? [];
   const data = rows.filter((r) => {
     const matchText =
-      !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle);
+      !needle ||
+      r.name.toLowerCase().includes(needle) ||
+      r.email.toLowerCase().includes(needle) ||
+      (r.code ?? "").toLowerCase().includes(needle);
     // Multiple buckets combine with OR — "not started OR completed".
     const matchProgress =
       progress.length === 0 || progress.some((key) => PROGRESS_PREDICATES[key]?.(r));
@@ -154,6 +165,23 @@ export default function RosterTable({
   };
 
   const columns: ModernTableColumn<RosterRow>[] = [
+    ...(classKind === "MANAGED"
+      ? ([
+          {
+            key: "code",
+            title: t("teach.class.codes.column"),
+            renderFn: (r: RosterRow) => (
+              <StudentCodeCell
+                classId={classId!}
+                userId={r.userId}
+                studentName={r.name}
+                code={r.code}
+                canEdit={canEditCodes}
+              />
+            ),
+          },
+        ] as ModernTableColumn<RosterRow>[])
+      : []),
     {
       key: "student",
       title: t("teach.gradebook.student"),
@@ -318,6 +346,7 @@ export default function RosterTable({
         }
         bodyPadding={false}
       >
+        {codesNotice ? <Box sx={{ p: 2, pb: 0 }}>{codesNotice}</Box> : null}
         {classKind === "OPEN" && rows.length === 0 ? (
           <Box sx={{ p: 2 }}>
             <ModernEmptyState

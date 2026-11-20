@@ -91,6 +91,10 @@ export const en: Messages = {
       classNotFound: "This class was not found in the course.",
       openClass: "Only managed (MANAGED) classes have a gradebook to export.",
     },
+    studentCodes: {
+      openClass: "Self-paced classes have no student codes.",
+      conflict: "Some codes could not be saved. See the error on each line.",
+    },
     /** Automatic transcript (D-394). The server returns KEYS only; wording lives here. */
     asr: {
       audioOnly: "Only audio files can be transcribed automatically.",
@@ -3604,6 +3608,30 @@ export const en: Messages = {
       },
     },
     class: {
+      codes: {
+        column: "Student code",
+        add: "Add code",
+        addAria: "Add a code for {name}",
+        editAria: "Edit {name}'s code {code}",
+        inputAria: "Student code for {name}",
+        save: "Save code",
+        hint: "Enter to save · Esc to cancel · leave empty to remove",
+        saved: "Saved code {code} for {name}",
+        removed: "Removed {name}'s code",
+        missing: "{n} students have no student code. Codes link the sheets when you export the gradebook.",
+        create: "Create codes",
+        errors: {
+          empty: "Enter a code, or leave it empty to remove it.",
+          tooLong: "Codes are at most 20 characters.",
+          badChars: "Use only letters, digits and - _ . /",
+          taken: "Code {code} already belongs to {name}.",
+          reserved: "This code belonged to a student who left the class and is not reused.",
+          notMember: "This student is no longer in the class.",
+          duplicateStudent: "This student appears twice in the same save.",
+          badCode: "This code is not valid.",
+          saveFailed: "Could not save the code. Try again later.",
+        },
+      },
       openClassLabel: "Self-paced learners",
       // Đ-7: Select chọn lớp đang xem. FormControl bọc nó KHÔNG có InputLabel
       // nên combobox vô danh — đo được.
