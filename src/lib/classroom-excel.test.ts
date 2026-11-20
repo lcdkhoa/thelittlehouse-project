@@ -12,10 +12,12 @@ import { buildGradebook } from "./gradebook";
 import { getCourseProgress } from "./course-progress";
 import { getClassMemberIds } from "./class-roster";
 import { prisma } from "./prisma";
+import { getCodeMap } from "./student-code-service";
 
 vi.mock("./gradebook", () => ({ buildGradebook: vi.fn() }));
 vi.mock("./course-progress", () => ({ getCourseProgress: vi.fn() }));
 vi.mock("./class-roster", () => ({ getClassMemberIds: vi.fn() }));
+vi.mock("./student-code-service", () => ({ getCodeMap: vi.fn() }));
 vi.mock("./prisma", () => ({
   prisma: {
     user: { findMany: vi.fn() },
@@ -51,6 +53,7 @@ describe("classroom-excel utilities", () => {
 describe("buildClassroomWorkbook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getCodeMap).mockResolvedValue(new Map());
   });
 
   it("generates a workbook with 3 sheets and expected column headers and rows", async () => {
@@ -260,21 +263,21 @@ describe("buildClassroomWorkbook", () => {
     const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
 
     const sheet1 = wb.getWorksheet("Bang-diem")!;
-    expect(sheet1.getRow(2).getCell(3).value).toBe("'+student@example.com");
+    expect(sheet1.getRow(2).getCell(4).value).toBe("'+student@example.com");
 
     const sheet2 = wb.getWorksheet("Tien-do-hoc-tap")!;
     const rowS2 = sheet2.getRow(2);
-    expect(rowS2.getCell(3).value).toBe("'+student@example.com");
-    expect(rowS2.getCell(9).value).toBe("Chưa bắt đầu");
+    expect(rowS2.getCell(4).value).toBe("'+student@example.com");
+    expect(rowS2.getCell(10).value).toBe("Chưa bắt đầu");
 
     const sheet3 = wb.getWorksheet("Lich-su-kiem-tra")!;
     const rowS3 = sheet3.getRow(2);
-    expect(rowS3.getCell(3).value).toBe("'+student@example.com");
-    // Column 6: Bắt đầu lúc
+    expect(rowS3.getCell(4).value).toBe("'+student@example.com");
+    // Column 7: Bắt đầu lúc
     // Literal Vietnam time (UTC+7) — not formatDateTime(x) vs formatDateTime(x).
-    expect(rowS3.getCell(6).value).toBe("01/09/2026 17:00:00");
-    // Column 7: Nộp bài lúc (10:00:00Z + 900s = 10:15:00Z)
-    expect(rowS3.getCell(7).value).toBe("01/09/2026 17:15:00");
+    expect(rowS3.getCell(7).value).toBe("01/09/2026 17:00:00");
+    // Column 8: Nộp bài lúc (10:00:00Z + 900s = 10:15:00Z)
+    expect(rowS3.getCell(8).value).toBe("01/09/2026 17:15:00");
   });
 });
 
@@ -321,12 +324,15 @@ describe("D-407 fixes", () => {
     vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue((opts.attempts ?? []) as never);
   }
 
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getCodeMap).mockResolvedValue(new Map());
+  });
 
   it("dates are Vietnam time: 20:30Z on 1 Sep is 03:30 on 2 Sep (not the server's UTC)", async () => {
     seed();
     const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
-    expect(wb.getWorksheet("Tien-do-hoc-tap")!.getRow(2).getCell(4).value).toBe("02/09/2026 03:30");
+    expect(wb.getWorksheet("Tien-do-hoc-tap")!.getRow(2).getCell(5).value).toBe("02/09/2026 03:30");
   });
 
   it("orders attempts by createdAt — a legacy attempt (null startedAt) is not pushed last", async () => {
@@ -355,20 +361,20 @@ describe("D-407 fixes", () => {
     });
     const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
     const row = wb.getWorksheet("Lich-su-kiem-tra")!.getRow(2);
-    expect(row.getCell(5).value).toBe("Lần 1");
-    expect(row.getCell(6).value).toBe("—");
-    expect(row.getCell(7).value).toBe("01/09/2026 08:00:00");
-    expect(row.getCell(8).value).toBe("45s");
+    expect(row.getCell(6).value).toBe("Lần 1");
+    expect(row.getCell(7).value).toBe("—");
+    expect(row.getCell(8).value).toBe("01/09/2026 08:00:00");
+    expect(row.getCell(9).value).toBe("45s");
   });
 
   it("average is a NUMBER in a bold cell (sortable), averaged on % of each item's max", async () => {
     seed();
     const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
     const sheet = wb.getWorksheet("Bang-diem")!;
-    // STT, name, email, Quiz 1, Essay, average ⇒ column 6. (90% + 70%) / 2 = 80.
-    expect(sheet.getRow(1).getCell(6).value).toBe("Điểm trung bình (%)");
-    expect(sheet.getRow(2).getCell(6).value).toBe(80);
-    expect(sheet.getRow(2).getCell(6).font?.bold).toBe(true);
+    // STT, Mã HS, name, email, Quiz 1, Essay, average ⇒ column 7. (90% + 70%) / 2 = 80.
+    expect(sheet.getRow(1).getCell(7).value).toBe("Điểm trung bình (%)");
+    expect(sheet.getRow(2).getCell(7).value).toBe(80);
+    expect(sheet.getRow(2).getCell(7).font?.bold).toBe(true);
   });
 
   it("falls back to the schema default passing score (70) when the quiz row is missing", async () => {
@@ -388,7 +394,7 @@ describe("D-407 fixes", () => {
       ],
     });
     const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
-    expect(wb.getWorksheet("Lich-su-kiem-tra")!.getRow(2).getCell(10).value).toBe("Đạt");
+    expect(wb.getWorksheet("Lich-su-kiem-tra")!.getRow(2).getCell(11).value).toBe("Đạt");
   });
 
   it("English teacher ⇒ English sheet names, headers and statuses", async () => {
@@ -411,11 +417,11 @@ describe("D-407 fixes", () => {
       creator: "Nhà Nhỏ",
     });
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Gradebook", "Progress", "Quiz-attempts"]);
-    expect(wb.getWorksheet("Gradebook")!.getRow(1).getCell(2).value).toBe("Full name");
-    expect(wb.getWorksheet("Progress")!.getRow(2).getCell(9).value).toBe("In progress");
+    expect(wb.getWorksheet("Gradebook")!.getRow(1).getCell(3).value).toBe("Full name");
+    expect(wb.getWorksheet("Progress")!.getRow(2).getCell(10).value).toBe("In progress");
     const att = wb.getWorksheet("Quiz-attempts")!.getRow(2);
-    expect(att.getCell(5).value).toBe("Attempt 1");
-    expect(att.getCell(10).value).toBe("Passed");
+    expect(att.getCell(6).value).toBe("Attempt 1");
+    expect(att.getCell(11).value).toBe("Passed");
   });
 
   it("workbook author is the brand passed in, not a hardcoded name", async () => {
@@ -434,7 +440,122 @@ describe("D-407 fixes", () => {
       totalStudents: 0,
     } as never);
     const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
-    expect(wb.getWorksheet("Bang-diem")!.getRow(1).getCell(4).value).toBe("'=HYPERLINK() (/100)");
+    expect(wb.getWorksheet("Bang-diem")!.getRow(1).getCell(5).value).toBe("'=HYPERLINK() (/100)");
+  });
+});
+
+describe("Mã HS column", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getCodeMap).mockResolvedValue(new Map());
+    vi.mocked(getClassMemberIds).mockResolvedValue([]);
+    vi.mocked(buildGradebook).mockResolvedValue({ items: [], students: [], totalStudents: 0 });
+    vi.mocked(prisma.user.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.classMembership.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([]);
+    vi.mocked(getCourseProgress).mockResolvedValue({
+      totalLessons: 0,
+      lessonIds: [],
+      totalStudents: 0,
+      byUser: new Map(),
+      byModule: [],
+    });
+  });
+
+  it("adds a Mã HS column after STT in all three sheets", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    vi.mocked(getCodeMap).mockResolvedValue(new Map([["u1", "12B2-07"]]));
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: "u1", name: "Nguyen Van A", email: "a@example.com" } as never,
+    ]);
+    vi.mocked(buildGradebook).mockResolvedValue({
+      items: [{ lessonId: "l1", assignmentId: null, title: "Quiz 1", type: "QUIZ", max: 100 }],
+      students: [
+        {
+          user: { id: "u1", name: "Nguyen Van A", email: "a@example.com", image: null },
+          cells: { l1: { score: 90 } },
+        },
+      ],
+      totalStudents: 1,
+    } as never);
+    vi.mocked(getCourseProgress).mockResolvedValue({
+      totalLessons: 10,
+      lessonIds: ["l1"],
+      totalStudents: 1,
+      byUser: new Map([["u1", { completed: 8, lastLessonId: "l1" }]]),
+      byModule: [],
+    } as never);
+    vi.mocked(prisma.classMembership.findMany).mockResolvedValue([
+      { userId: "u1", joinedAt: new Date("2026-09-01T10:00:00Z") } as never,
+    ]);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([
+      { userId: "u1", lastLessonId: "l1", completedAt: null } as never,
+    ]);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      { id: "l1", title: "Quiz 1", type: "QUIZ", quiz: { passingScore: 80 } } as never,
+    ]);
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
+      {
+        id: "att-1",
+        userId: "u1",
+        lessonId: "l1",
+        score: 90,
+        passed: true,
+        startedAt: new Date("2026-09-01T10:05:00Z"),
+        createdAt: new Date("2026-09-01T10:20:00Z"),
+        durationSeconds: 900,
+      } as never,
+    ]);
+
+    const wb = await buildClassroomWorkbook("course-1", "class-1", OPTS);
+
+    for (const name of ["Bang-diem", "Tien-do-hoc-tap", "Lich-su-kiem-tra"]) {
+      const sheet = wb.getWorksheet(name)!;
+      expect(sheet.getRow(1).getCell(2).value).toBe("Mã HS");
+      expect(sheet.getRow(2).getCell(2).value).toBe("12B2-07");
+    }
+
+    // Gradebook: STT, Mã HS, name, email, Quiz 1 ⇒ the average is still the last column.
+    const gbSheet = wb.getWorksheet("Bang-diem")!;
+    expect(gbSheet.getRow(1).getCell(6).value).toBe("Điểm trung bình (%)");
+    expect(gbSheet.getRow(2).getCell(6).value).toBe(90);
+  });
+
+  it("leaves Mã HS empty for a student without a code and blocks formula injection", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2"]);
+    vi.mocked(getCodeMap).mockResolvedValue(new Map([["u1", "=1+1"]]));
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: "u1", name: "Student 1", email: "s1@example.com" },
+      { id: "u2", name: "Student 2", email: "s2@example.com" },
+    ] as never);
+    vi.mocked(buildGradebook).mockResolvedValue({
+      items: [],
+      students: [
+        {
+          user: { id: "u1", name: "Student 1", email: "s1@example.com", image: null },
+          cells: {},
+        },
+        {
+          user: { id: "u2", name: "Student 2", email: "s2@example.com", image: null },
+          cells: {},
+        },
+      ],
+      totalStudents: 2,
+    } as never);
+
+    const wb = await buildClassroomWorkbook("c1", "cls1", OPTS);
+    const gbSheet = wb.getWorksheet("Bang-diem")!;
+    // '=1+1' stays inert: the leading quote keeps it harmless in a re-saved CSV.
+    expect(gbSheet.getRow(2).getCell(2).value).toBe("'=1+1");
+    // A student without a code gets an empty cell, not a missing column.
+    expect(gbSheet.getRow(3).getCell(2).value).toBe("");
+  });
+
+  it("fetches codes for the exported class", async () => {
+    await buildClassroomWorkbook("course-1", "class-42", OPTS);
+    expect(getCodeMap).toHaveBeenCalledWith("class-42");
   });
 });
 

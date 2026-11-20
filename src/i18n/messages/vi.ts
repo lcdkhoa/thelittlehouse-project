@@ -3399,6 +3399,7 @@ export const vi = {
         sheetProgress: "Tien-do-hoc-tap",
         sheetAttempts: "Lich-su-kiem-tra",
         colIndex: "STT",
+        colStudentCode: "Mã HS",
         colName: "Họ và tên",
         colEmail: "Email",
         colAverage: "Điểm trung bình (%)",

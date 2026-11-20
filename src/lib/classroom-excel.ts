@@ -5,6 +5,7 @@ import { getClassMemberIds } from "./class-roster";
 import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
+import { getCodeMap } from "./student-code-service";
 
 /**
  * Teachers read every timestamp in Vietnam time. The production container runs
@@ -134,7 +135,7 @@ export async function buildClassroomWorkbook(
   const memberIds = await getClassMemberIds(classId);
   const k = (key: string) => t(`teach.gradebook.excel.${key}`);
 
-  const [gb, progress, users, memberships, enrollments, lessons] = await Promise.all([
+  const [gb, progress, users, memberships, enrollments, lessons, codeByUser] = await Promise.all([
     buildGradebook(courseId, { classId }),
     // Same roster as `{ classId }`, without a second `getClassMemberIds` round-trip.
     getCourseProgress(courseId, memberIds),
@@ -166,6 +167,7 @@ export async function buildClassroomWorkbook(
         quiz: { select: { passingScore: true } },
       },
     }),
+    getCodeMap(classId),
   ]);
 
   const joinedAtByUser = new Map<string, Date>();
@@ -229,18 +231,19 @@ export async function buildClassroomWorkbook(
 
   // ── Sheet 1: Gradebook ───────────────────────────────────────────────────
   const sheet1 = wb.addWorksheet(k("sheetGradebook"), {
-    views: [{ state: "frozen", ySplit: 1, xSplit: 3 }],
+    views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
   });
 
   const gbHeaders = [
     k("colIndex"),
+    k("colStudentCode"),
     k("colName"),
     k("colEmail"),
     ...gb.items.map((i) => `${sanitizeExcelText(i.title)} (/${i.max})`),
     k("colAverage"),
   ];
   sheet1.addRow(gbHeaders);
-  const avgCol = 3 + gb.items.length + 1;
+  const avgCol = 4 + gb.items.length + 1;
 
   gb.students.forEach((s, idx) => {
     const pcts = gb.items
@@ -259,6 +262,7 @@ export async function buildClassroomWorkbook(
 
     const row = sheet1.addRow([
       idx + 1,
+      sanitizeExcelText(codeByUser.get(s.user.id) ?? ""),
       sanitizeExcelText(s.user.name),
       sanitizeExcelText(s.user.email),
       ...scores,
@@ -266,7 +270,7 @@ export async function buildClassroomWorkbook(
     ]);
 
     row.getCell(1).alignment = { horizontal: "center" };
-    for (let colIdx = 4; colIdx <= avgCol; colIdx++) {
+    for (let colIdx = 5; colIdx <= avgCol; colIdx++) {
       row.getCell(colIdx).alignment = { horizontal: "center" };
     }
     row.getCell(avgCol).font = { bold: true };
@@ -275,11 +279,12 @@ export async function buildClassroomWorkbook(
 
   // ── Sheet 2: Roster & Progress ─────────────────────────────────────────────
   const sheet2 = wb.addWorksheet(k("sheetProgress"), {
-    views: [{ state: "frozen", ySplit: 1, xSplit: 3 }],
+    views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
   });
 
   sheet2.addRow([
     k("colIndex"),
+    k("colStudentCode"),
     k("colName"),
     k("colEmail"),
     k("colJoinedAt"),
@@ -306,6 +311,7 @@ export async function buildClassroomWorkbook(
 
     const row = sheet2.addRow([
       idx + 1,
+      sanitizeExcelText(codeByUser.get(u.id) ?? ""),
       sanitizeExcelText(u.name),
       sanitizeExcelText(u.email),
       formatDateTime(joined),
@@ -316,17 +322,18 @@ export async function buildClassroomWorkbook(
       statusText,
     ]);
 
-    for (const c of [1, 4, 6, 7, 8, 9]) row.getCell(c).alignment = { horizontal: "center" };
+    for (const c of [1, 5, 7, 8, 9, 10]) row.getCell(c).alignment = { horizontal: "center" };
   });
   applySheetStyling(sheet2);
 
   // ── Sheet 3: Quiz Attempts ─────────────────────────────────────────────────
   const sheet3 = wb.addWorksheet(k("sheetAttempts"), {
-    views: [{ state: "frozen", ySplit: 1, xSplit: 3 }],
+    views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
   });
 
   sheet3.addRow([
     k("colIndex"),
+    k("colStudentCode"),
     k("colName"),
     k("colEmail"),
     k("colQuiz"),
@@ -360,6 +367,7 @@ export async function buildClassroomWorkbook(
 
     const row = sheet3.addRow([
       attemptRowIdx++,
+      sanitizeExcelText(codeByUser.get(att.userId) ?? ""),
       sanitizeExcelText(u.name),
       sanitizeExcelText(u.email),
       sanitizeExcelText(q.title),
@@ -371,7 +379,7 @@ export async function buildClassroomWorkbook(
       isPassed ? k("resultPassed") : k("resultFailed"),
     ]);
 
-    for (const c of [1, 5, 6, 7, 8, 9, 10]) row.getCell(c).alignment = { horizontal: "center" };
+    for (const c of [1, 6, 7, 8, 9, 10, 11]) row.getCell(c).alignment = { horizontal: "center" };
   }
   applySheetStyling(sheet3);
 

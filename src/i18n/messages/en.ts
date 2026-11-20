@@ -3404,6 +3404,7 @@ export const en: Messages = {
         sheetProgress: "Progress",
         sheetAttempts: "Quiz-attempts",
         colIndex: "No.",
+        colStudentCode: "Student code",
         colName: "Full name",
         colEmail: "Email",
         colAverage: "Average (%)",
