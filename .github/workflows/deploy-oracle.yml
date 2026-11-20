@@ -87,6 +87,8 @@ jobs:
           TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}
           STUDENT_EMAIL: ${{ secrets.LAYOUT_STUDENT_EMAIL }}
           STUDENT_PASSWORD: ${{ secrets.LAYOUT_STUDENT_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           if [ -z "$BASE" ]; then
             echo "::warning::Thiếu biến PROD_BASE_URL ⇒ BỎ QUA smoke layout. Đây KHÔNG phải 'đã kiểm và đạt'."
@@ -101,6 +103,9 @@ jobs:
           fi
           if [ -z "$STUDENT_EMAIL" ] || [ -z "$STUDENT_PASSWORD" ]; then
             echo "::warning::Thiếu secret LAYOUT_STUDENT_EMAIL hoặc LAYOUT_STUDENT_PASSWORD ⇒ test khung học sinh sẽ ĐỎ (bắt buộc, D-433)."
+          fi
+          if [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ]; then
+            echo "::warning::Thiếu secret ADMIN_EMAIL hoặc ADMIN_PASSWORD ⇒ test khung quản trị sẽ ĐỎ (bắt buộc, D-393)."
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
       - if: steps.cfg.outputs.run == 'true'
@@ -119,3 +124,5 @@ jobs:
           TEACHER_PASSWORD: ${{ secrets.LAYOUT_TEACHER_PASSWORD }}
           STUDENT_EMAIL: ${{ secrets.LAYOUT_STUDENT_EMAIL }}
           STUDENT_PASSWORD: ${{ secrets.LAYOUT_STUDENT_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
