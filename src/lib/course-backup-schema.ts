@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   assignmentSchema,
   COMPLETION_RULES,
+  httpUrl,
   LESSON_TYPES,
   mediaFields,
   QUESTION_TYPES,
@@ -113,8 +114,8 @@ const backupLessonSchema = z
     sortOrder: z.number().int(),
     optional: z.boolean(),
     estimatedMinutes: z.number().int().positive().nullable(),
-    videoUrl: z.string().nullable(),
-    audioUrl: z.string().nullable().optional(),
+    videoUrl: httpUrl().nullable(),
+    audioUrl: httpUrl().nullable().optional(),
     completionRule: z.enum(COMPLETION_RULES),
     completionThreshold: z.number().int().positive().nullable(),
     completionEnforced: z.boolean(),

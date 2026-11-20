@@ -75,3 +75,100 @@ describe("SeriesCoursesTab", () => {
     expect(screen.getByText("Math track")).toBeInTheDocument();
   });
 });
+
+describe("SeriesCoursesTab — ảnh bìa không tin được (D-460 H2)", () => {
+  it("quotes a hostile cover URL so it cannot inject declarations", () => {
+    const { container } = render({
+      series: seriesFixture({
+        courses: [
+          {
+            id: "c1",
+            slug: "algebra",
+            title: "Algebra",
+            excerpt: "Intro",
+            coverImage: "https://x.test/a.png);position:fixed;inset:0",
+            coverPosition: "top",
+            level: "BEGINNER",
+          },
+        ],
+      }),
+    });
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).position).not.toBe("fixed");
+    expect(getComputedStyle(cover!).backgroundImage).toContain(
+      'url("https://x.test/a.png);position:fixed;inset:0")',
+    );
+  });
+
+  it("rejects a javascript: cover URL", () => {
+    const { container } = render({
+      series: seriesFixture({
+        courses: [
+          {
+            id: "c1",
+            slug: "algebra",
+            title: "Algebra",
+            excerpt: "Intro",
+            coverImage: "javascript:alert(1)",
+            coverPosition: null,
+            level: "BEGINNER",
+          },
+        ],
+      }),
+    });
+    const hasJavascript = Array.from(container.querySelectorAll<HTMLElement>("*")).some((el) =>
+      getComputedStyle(el).backgroundImage.includes("javascript"),
+    );
+    expect(hasJavascript).toBe(false);
+  });
+
+  it("không thoát khỏi rule khi coverPosition chứa ngoặc nhọn", () => {
+    const { container } = render({
+      series: seriesFixture({
+        courses: [
+          {
+            id: "c1",
+            slug: "algebra",
+            title: "Algebra",
+            excerpt: "Intro",
+            coverImage: "https://x.test/a.png",
+            coverPosition: "center}body{display:none",
+            level: "BEGINNER",
+          },
+        ],
+      }),
+    });
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(cover!).backgroundPosition).not.toContain("body");
+  });
+
+  it("giữ nguyên background-position hợp lệ", () => {
+    const { container } = render({
+      series: seriesFixture({
+        courses: [
+          {
+            id: "c1",
+            slug: "algebra",
+            title: "Algebra",
+            excerpt: "Intro",
+            coverImage: "https://x.test/a.png",
+            coverPosition: "48% 7%",
+            level: "BEGINNER",
+          },
+        ],
+      }),
+    });
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).backgroundPosition).toBe("48% 7%");
+  });
+});

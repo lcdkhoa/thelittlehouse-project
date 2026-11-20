@@ -266,6 +266,72 @@ describe("databaseHooks.user.create.before — role clamping + brand capture", (
   });
 });
 
+describe("databaseHooks.user image guard (D-460 H3)", () => {
+  async function loadAssertHttpImage() {
+    const mod = await import("./auth-server");
+    return mod.assertHttpImage;
+  }
+
+  it("rejects a javascript: image with the profile-image error", async () => {
+    const assertHttpImage = await loadAssertHttpImage();
+    expect(() => assertHttpImage({ image: "javascript:x" })).toThrow(
+      "errors.field.profileImageInvalid",
+    );
+  });
+
+  it("accepts http(s), null, empty, and absent image values", async () => {
+    const assertHttpImage = await loadAssertHttpImage();
+    for (const data of [
+      { image: "https://lh3.googleusercontent.com/a" },
+      { image: null },
+      { image: "" },
+      { emailVerified: true },
+    ]) {
+      expect(() => assertHttpImage(data)).not.toThrow();
+    }
+  });
+
+  it("guards databaseHooks.user.update.before without changing non-image data", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { update: { before: (data: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.update.before;
+
+    await expect(before({ image: "javascript:x" }, null)).rejects.toThrow(
+      "errors.field.profileImageInvalid",
+    );
+    await expect(before({ emailVerified: true }, null)).resolves.toBeUndefined();
+    await expect(
+      before({ image: "https://res.cloudinary.com/x/a.png" }, null),
+    ).resolves.toBeUndefined();
+  });
+
+  it("guards databaseHooks.user.create.before and preserves OAuth sign-up data", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    await expect(
+      before(
+        { email: "a@test.dev", image: "javascript:x" },
+        { body: {}, headers: fakeHeaders({ host: "unknown.example.com" }) },
+      ),
+    ).rejects.toThrow("errors.field.profileImageInvalid");
+
+    const result = (await before(
+      { email: "a@test.dev", image: "https://lh3.googleusercontent.com/a" },
+      { body: {}, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    )) as { data: { image: string; role: string } };
+    expect(result.data.image).toBe("https://lh3.googleusercontent.com/a");
+    expect(result.data.role).toBe("student");
+  });
+});
+
 describe("databaseHooks.user.create.after — invite→notification backfill", () => {
   it("turns pending course invites into notifications for the new user", async () => {
     const options = await loadAuthOptions();

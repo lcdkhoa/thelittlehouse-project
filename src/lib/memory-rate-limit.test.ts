@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryLimiter } from "./memory-rate-limit";
 
-function clock(start = 1_000_000) {
+function clock(start = 0) {
   let t = start;
   return {
     now: () => t,
@@ -11,53 +11,58 @@ function clock(start = 1_000_000) {
   };
 }
 
-describe("createMemoryLimiter — hit (sliding log)", () => {
+describe("createMemoryLimiter — hit (two-bucket sliding window)", () => {
   it("lets `limit` hits through and rejects the next one", () => {
     const c = clock();
     const l = createMemoryLimiter({ now: c.now });
-    expect(l.hit("k", 2, 10)).toBe(true);
-    expect(l.hit("k", 2, 10)).toBe(true);
-    expect(l.hit("k", 2, 10)).toBe(false);
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
   });
 
-  it("lets one more through once the first hit slides out of the window", () => {
+  it("rejects immediately in the next window", () => {
     const c = clock();
     const l = createMemoryLimiter({ now: c.now });
-    expect(l.hit("k", 2, 10)).toBe(true); // t0
-    c.advance(1000);
-    expect(l.hit("k", 2, 10)).toBe(true); // t0+1s
-    c.advance(1000);
-    expect(l.hit("k", 2, 10)).toBe(false); // t0+2s, window full
-    c.advance(8000); // t0+10s: the t0 hit has left the window
-    expect(l.hit("k", 2, 10)).toBe(true);
-    expect(l.hit("k", 2, 10)).toBe(false);
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    c.advance(10_000);
+    expect(l.hit("k", 10, 10)).toBe(false);
   });
 
-  it("keeps keys independent", () => {
+  it("carries a weighted previous window into the next one", () => {
     const c = clock();
     const l = createMemoryLimiter({ now: c.now });
-    expect(l.hit("a", 1, 10)).toBe(true);
-    expect(l.hit("a", 1, 10)).toBe(false);
-    expect(l.hit("b", 1, 10)).toBe(true);
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    c.advance(15_000);
+    for (let i = 0; i < 5; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
   });
 
-  it("does not store a rejected hit: after the window only `limit` pass again", () => {
+  it("drops the previous window after a gap of two windows", () => {
     const c = clock();
     const l = createMemoryLimiter({ now: c.now });
-    expect(l.hit("k", 2, 10)).toBe(true); // t0
-    expect(l.hit("k", 2, 10)).toBe(true); // t0
-    c.advance(5000);
-    expect(l.hit("k", 2, 10)).toBe(false); // rejected at t0+5s
-    expect(l.hit("k", 2, 10)).toBe(false);
-    c.advance(5000); // t0+10s: both t0 hits expired; a stored rejection would still count
-    expect(l.hit("k", 2, 10)).toBe(true);
-    expect(l.hit("k", 2, 10)).toBe(true);
-    expect(l.hit("k", 2, 10)).toBe(false);
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    c.advance(30_000);
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
   });
 
-  it("treats limit 0 as always rejected", () => {
-    const l = createMemoryLimiter({ now: clock().now });
-    expect(l.hit("k", 0, 10)).toBe(false);
+  it("does not count rejected hits", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ now: c.now });
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
+    expect(l.hit("k", 10, 10)).toBe(false);
+    c.advance(15_000);
+    for (let i = 0; i < 5; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
+  });
+
+  it("weights the previous window at a late boundary", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ now: c.now });
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    c.advance(19_000);
+    for (let i = 0; i < 9; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
   });
 });
 
@@ -81,46 +86,86 @@ describe("createMemoryLimiter — claim (idempotency)", () => {
   });
 });
 
-describe("createMemoryLimiter — bounded memory", () => {
-  it("drops expired entries before live ones when full", () => {
+describe("createMemoryLimiter — bounded memory and sweeping", () => {
+  it("sweeps expired keys from the front in batches", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 5, sweepBatch: 2, now: c.now });
+    for (const key of ["a", "b", "c", "d", "e"]) {
+      expect(l.hit(key, 10, 10)).toBe(true);
+    }
+    c.advance(30_000);
+    expect(l.hit("f", 10, 10)).toBe(true);
+    expect(l.size()).toBeLessThanOrEqual(5);
+    for (let i = 0; i < 10; i++) expect(l.hit("a", 10, 10)).toBe(true);
+    expect(l.hit("a", 10, 10)).toBe(false);
+  });
+
+  it("observes the sweep removing only the batch of expired front keys", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 100, sweepBatch: 2, now: c.now });
+    for (const key of ["a", "b", "c", "d", "e"]) {
+      expect(l.hit(key, 10, 10)).toBe(true);
+    }
+    c.advance(30_000);
+    expect(l.hit("f", 10, 10)).toBe(true);
+    expect(l.size()).toBe(4);
+    expect(l.hit("g", 10, 10)).toBe(true);
+    expect(l.size()).toBe(3);
+  });
+
+  it("drops the previous window after a gap of two windows when sweep is disabled", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ sweepBatch: 0, now: c.now });
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    c.advance(20_000);
+    for (let i = 0; i < 10; i++) expect(l.hit("k", 10, 10)).toBe(true);
+    expect(l.hit("k", 10, 10)).toBe(false);
+  });
+
+  it("never sweeps a live key", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ sweepBatch: 64, now: c.now });
+    expect(l.hit("live", 1, 10)).toBe(true);
+    expect(l.hit("live", 1, 10)).toBe(false);
+    c.advance(5_000);
+    for (let i = 0; i < 50; i++) expect(l.hit(`k-${i}`, 1, 10)).toBe(true);
+    expect(l.hit("live", 1, 10)).toBe(false);
+  });
+
+  it("evicts the oldest key when a new one arrives at capacity", () => {
     const c = clock();
     const l = createMemoryLimiter({ maxKeys: 3, now: c.now });
-    // b is the OLDEST insert but live; a expires first. Expired-first must drop a, not b.
-    expect(l.hit("b", 1, 60)).toBe(true); // live until t0+60s
-    expect(l.hit("a", 1, 10)).toBe(true); // expires at t0+10s
-    expect(l.hit("c", 1, 60)).toBe(true);
+    expect(l.hit("a", 1, 10)).toBe(true);
+    expect(l.hit("b", 1, 10)).toBe(true);
+    expect(l.hit("c", 1, 10)).toBe(true);
+    expect(l.hit("d", 1, 10)).toBe(true);
     expect(l.size()).toBe(3);
-
-    c.advance(12_000);
-    expect(l.hit("d", 1, 60)).toBe(true); // full ⇒ a (expired) goes, not b or c
-    expect(l.size()).toBe(3);
-    expect(l.hit("b", 1, 60)).toBe(false); // b still counted, so it was not evicted
-    expect(l.hit("c", 1, 60)).toBe(false);
+    expect(l.hit("a", 1, 10)).toBe(true);
   });
 
-  it("when nothing is expired, drops the oldest-inserted key to make room", () => {
+  it("evicts the key closest to expiry when the sweep cannot free room", () => {
     const c = clock();
-    const l = createMemoryLimiter({ maxKeys: 3, now: c.now });
-    expect(l.hit("b", 1, 60)).toBe(true);
-    expect(l.hit("c", 1, 60)).toBe(true);
-    expect(l.hit("d", 1, 60)).toBe(true);
-    expect(l.hit("e", 1, 60)).toBe(true); // evicts b, the oldest
-    expect(l.size()).toBe(3);
-    expect(l.hit("b", 1, 60)).toBe(true); // b was forgotten ⇒ fresh allowance
+    const l = createMemoryLimiter({ maxKeys: 2, sweepBatch: 0, now: c.now });
+    expect(l.hit("day", 1, 86_400)).toBe(true);
+    expect(l.hit("m1", 1, 60)).toBe(true);
+    c.advance(200_000);
+    // Store full and sweep disabled: the expired minute entry (expiry 120 000) goes,
+    // not the live day entry (expiry far later).
+    expect(l.hit("m2", 1, 60)).toBe(true);
+    expect(l.hit("day", 1, 86_400)).toBe(false);
   });
 
-  it("never grows past maxKeys however many keys arrive", () => {
+  it("never removes a live key in another window's inner map", () => {
     const c = clock();
-    const l = createMemoryLimiter({ maxKeys: 50, now: c.now });
-    for (let i = 0; i < 1000; i++) l.hit(`ip-${i}`, 5, 60);
-    expect(l.size()).toBeLessThanOrEqual(50);
-  });
-
-  it("defaults maxKeys to 50 000 and now to the wall clock", () => {
-    const l = createMemoryLimiter();
-    expect(l.hit("k", 1, 60)).toBe(true);
-    expect(l.hit("k", 1, 60)).toBe(false);
-    expect(l.size()).toBe(1);
+    const l = createMemoryLimiter({ maxKeys: 71, now: c.now });
+    for (let i = 0; i < 70; i++) expect(l.hit(`day-${i}`, 1, 86_400)).toBe(true);
+    expect(l.hit("m", 1, 60)).toBe(true);
+    expect(l.size()).toBe(71);
+    c.advance(120_000);
+    // Sweeping the expired minute key from its own inner Map frees the slot, so the
+    // 70 live day keys are never evicted and keep enforcing.
+    expect(l.hit("m2", 1, 60)).toBe(true);
+    for (let i = 0; i < 70; i++) expect(l.hit(`day-${i}`, 1, 86_400)).toBe(false);
   });
 });
 
@@ -163,5 +208,13 @@ describe("createMemoryLimiter — separate hit/claim budgets (C1)", () => {
     expect(l.hit("hit-a", 1, 60)).toBe(false);
     expect(l.hit("hit-b", 1, 60)).toBe(false);
     expect(l.hit("hit-c", 1, 60)).toBe(false);
+  });
+
+  it("claims are untouched by a hit flood", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 3, now: c.now });
+    expect(l.claim("c1", 60)).toBe(true);
+    for (let i = 0; i < 1_000; i++) l.hit(`hit-${i}`, 5, 60);
+    expect(l.claim("c1", 60)).toBe(false);
   });
 });

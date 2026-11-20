@@ -125,3 +125,41 @@ describe("TeachCourseCard", () => {
     await waitFor(() => expect(screen.getByText("boom")).toBeInTheDocument());
   });
 });
+
+describe("TeachCourseCard — ảnh bìa không tin được (D-460 H2)", () => {
+  it("quotes a hostile cover URL so it cannot inject declarations", () => {
+    const { container } = renderWithProviders(
+      withSnackbar(
+        <TeachCourseCard
+          course={{
+            ...base,
+            visibility: "PUBLIC",
+            coverImage: "https://x.test/a.png);position:fixed;inset:0",
+          }}
+        />,
+      ),
+    );
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).position).not.toBe("fixed");
+    expect(getComputedStyle(cover!).backgroundImage).toContain(
+      'url("https://x.test/a.png);position:fixed;inset:0")',
+    );
+  });
+
+  it("rejects a javascript: cover URL", () => {
+    const { container } = renderWithProviders(
+      withSnackbar(
+        <TeachCourseCard
+          course={{ ...base, visibility: "PUBLIC", coverImage: "javascript:alert(1)" }}
+        />,
+      ),
+    );
+    const hasJavascript = Array.from(container.querySelectorAll<HTMLElement>("*")).some((el) =>
+      getComputedStyle(el).backgroundImage.includes("javascript"),
+    );
+    expect(hasJavascript).toBe(false);
+  });
+});

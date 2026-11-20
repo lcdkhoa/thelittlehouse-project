@@ -6,6 +6,7 @@ import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { safeInternalPath } from "@/utils/safe-internal-path";
 import NotificationListItem, { type NotificationItem } from "./NotificationListItem";
 
 const PAGE_SIZE = 20;
@@ -86,7 +87,8 @@ export default function NotificationInbox() {
         body: JSON.stringify({ action: "read" }),
       }).catch(() => {});
     }
-    if (item.ctaUrl) router.push(item.ctaUrl);
+    const to = safeInternalPath(item.ctaUrl);
+    if (to) router.push(to);
   };
 
   const dismissItem = (item: NotificationItem) => {

@@ -188,3 +188,100 @@ describe("MyNotesList — detail panel", () => {
     expect(await screen.findByText(/couldn't save your note/i)).toBeInTheDocument();
   });
 });
+
+describe("MyNotesList — ảnh bìa không tin được (D-460 H2)", () => {
+  it("quotes a hostile cover URL so it cannot inject declarations", () => {
+    const { container } = renderWithProviders(
+      <MyNotesList
+        initialNotes={[
+          note({
+            course: {
+              id: "c1",
+              slug: "course-1",
+              title: "Algebra",
+              coverImage: "https://x.test/a.png);position:fixed;inset:0",
+              coverPosition: null,
+            },
+          }),
+        ]}
+      />,
+    );
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).position).not.toBe("fixed");
+    expect(getComputedStyle(cover!).backgroundImage).toContain(
+      'url("https://x.test/a.png);position:fixed;inset:0")',
+    );
+  });
+
+  it("rejects a javascript: cover URL", () => {
+    const { container } = renderWithProviders(
+      <MyNotesList
+        initialNotes={[
+          note({
+            course: {
+              id: "c1",
+              slug: "course-1",
+              title: "Algebra",
+              coverImage: "javascript:alert(1)",
+              coverPosition: null,
+            },
+          }),
+        ]}
+      />,
+    );
+    const hasJavascript = Array.from(container.querySelectorAll<HTMLElement>("*")).some((el) =>
+      getComputedStyle(el).backgroundImage.includes("javascript"),
+    );
+    expect(hasJavascript).toBe(false);
+  });
+
+  it("không thoát khỏi rule khi coverPosition chứa ngoặc nhọn", () => {
+    const { container } = renderWithProviders(
+      <MyNotesList
+        initialNotes={[
+          note({
+            course: {
+              id: "c1",
+              slug: "course-1",
+              title: "Algebra",
+              coverImage: "https://x.test/a.png",
+              coverPosition: "center}body{display:none",
+            },
+          }),
+        ]}
+      />,
+    );
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(cover!).backgroundPosition).not.toContain("body");
+  });
+
+  it("giữ nguyên background-position hợp lệ", () => {
+    const { container } = renderWithProviders(
+      <MyNotesList
+        initialNotes={[
+          note({
+            course: {
+              id: "c1",
+              slug: "course-1",
+              title: "Algebra",
+              coverImage: "https://x.test/a.png",
+              coverPosition: "48% 7%",
+            },
+          }),
+        ]}
+      />,
+    );
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).backgroundPosition).toBe("48% 7%");
+  });
+});

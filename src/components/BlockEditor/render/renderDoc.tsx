@@ -95,13 +95,17 @@ function renderText(node: PMNode, key: number): ReactNode {
           </Box>
         );
         break;
-      case "link":
-        el = (
-          <a href={safeHref(mark.attrs?.href)} target="_blank" rel="noopener noreferrer">
-            {el}
-          </a>
-        );
+      case "link": {
+        const href = safeHref(mark.attrs?.href);
+        if (href !== "#") {
+          el = (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {el}
+            </a>
+          );
+        }
         break;
+      }
     }
   }
   return <span key={key}>{el}</span>;

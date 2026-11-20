@@ -11,6 +11,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
+import { safeInternalPath } from "@/utils/safe-internal-path";
 
 type Status = { kind: "idle" } | { kind: "ok" };
 
@@ -60,7 +61,8 @@ export default function BroadcastForm() {
     const fields: Record<string, string> = {};
     if (!title.trim()) fields.title = "errors.field.broadcastTitleRequired";
     if (!body.trim()) fields.body = "errors.field.broadcastBodyRequired";
-    if (ctaUrl.trim() !== "" && !ctaUrl.trim().startsWith("/")) {
+    const cta = ctaUrl.trim();
+    if (cta !== "" && safeInternalPath(cta) === null) {
       fields.ctaUrl = "admin.notifications.ctaError";
     }
     if (Object.keys(fields).length === 0) return true;
@@ -239,7 +241,8 @@ export default function BroadcastForm() {
             const next = e.target.value;
             setCtaUrl(next);
             if (fieldErrors.ctaUrl) {
-              if (next.trim() !== "" && !next.trim().startsWith("/")) {
+              const cta = next.trim();
+              if (cta !== "" && safeInternalPath(cta) === null) {
                 setFieldError("ctaUrl", "admin.notifications.ctaError");
               } else {
                 clearField("ctaUrl");

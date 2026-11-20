@@ -237,10 +237,10 @@ model PlanPrice {
 // stacking, best-for-buyer wins). Pure math lives in src/lib/discount-core.ts.
 model Discount {
   id                    String    @id @default(cuid())
-  kind                  String    @default("CODE") // "CODE" | "AUTO"
+  kind                  String    @default("CODE") // allowed: src/lib/status-values.ts DISCOUNT_KINDS; CHECK discounts_kind_check
   code                  String?   @unique // CODE only; stored UPPERCASE
   name                  String // internal label (admin list)
-  type                  String // "PERCENT" | "FIXED"
+  type                  String // allowed: src/lib/status-values.ts DISCOUNT_TYPES; CHECK discounts_type_check
   value                 Int // PERCENT: 1–99; FIXED: VND
   maxDiscountAmount     Int? // PERCENT only: cap on the VND reduction
   minOrderAmount        Int? // minimum order total to qualify
@@ -278,7 +278,7 @@ model Order {
   originalAmount Int? // pre-discount price; null = no discount
   discountAmount Int       @default(0)
   provider       String // "MOMO" | "VNPAY" | "VIETQR"
-  status         String    @default("PENDING")
+  status         String    @default("PENDING") // allowed: src/lib/status-values.ts ORDER_STATUSES; CHECK orders_status_check
   gatewayTxnRef  String?
   rawPayload     Json?
   paidAt         DateTime?
@@ -302,7 +302,7 @@ model SubscriptionEvent {
   id            String    @id @default(cuid())
   userId        String
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type          String // GRANT | RENEW | UPGRADE | DOWNGRADE | EXPIRE | ADMIN
+  type          String // allowed: src/lib/status-values.ts SUBSCRIPTION_EVENT_TYPES; CHECK subscription_events_type_check
   fromTier      String?
   toTier        String?
   fromExpiresAt DateTime?
@@ -775,7 +775,7 @@ model CertRevocationRequest {
   certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
   requestedById String
   reason        String
-  status        String      @default("pending") // "pending" | "approved" | "rejected"
+  status        String      @default("pending") // allowed: src/lib/status-values.ts CERT_REVOCATION_STATUSES; CHECK cert_revocation_requests_status_check
   resolvedById  String?
   resolvedAt    DateTime?
   createdAt     DateTime    @default(now())
@@ -1881,7 +1881,7 @@ model DeviceLoginRequest {
   // merely learns requestId (QR image, logs, history) can read device info but
   // never the token. See docs/auth.md §7 / audit SEC-H3.
   pollSecret   String?
-  status       String   @default("PENDING") // PENDING → APPROVED → CONSUMED | EXPIRED
+  status       String   @default("PENDING") // allowed: src/lib/status-values.ts DEVICE_LOGIN_STATUSES; CHECK device_login_requests_status_check
   token        String?
   approvedById String?
   userAgent    String?

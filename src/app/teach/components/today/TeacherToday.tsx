@@ -337,6 +337,8 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
                   <Stack spacing={1.5}>
                     {data.live.map((session) => {
                       const sessionDate = new Date(session.startsAt);
+                      const href = safeHref(session.url);
+                      const safe = href !== "#";
                       const sessionDayStart = vnDayStart(sessionDate);
                       const isToday = sessionDayStart.getTime() === startOfToday.getTime();
 
@@ -408,20 +410,31 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
                                 {sessionDateTimeStr} · {resolveLocale(session.courseTitle, locale)}
                               </Typography>
                             </Box>
-                            <ModernButton
-                              component="a"
-                              href={safeHref(session.url)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              buttonVariant="secondary"
-                              size="small"
-                              sx={{ flexShrink: 0 }}
-                            >
-                              {t("teach.today.sections.joinSession")}
-                              <Box component="span" sx={visuallyHidden}>
-                                {" " + t("teach.today.sections.openInNewTab")}
-                              </Box>
-                            </ModernButton>
+                            {safe ? (
+                              <ModernButton
+                                component="a"
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                buttonVariant="secondary"
+                                size="small"
+                                sx={{ flexShrink: 0 }}
+                              >
+                                {t("teach.today.sections.joinSession")}
+                                <Box component="span" sx={visuallyHidden}>
+                                  {" " + t("teach.today.sections.openInNewTab")}
+                                </Box>
+                              </ModernButton>
+                            ) : (
+                              <ModernButton
+                                buttonVariant="secondary"
+                                size="small"
+                                sx={{ flexShrink: 0 }}
+                                disabled
+                              >
+                                {t("teach.today.sections.joinSession")}
+                              </ModernButton>
+                            )}
                           </Box>
                         </Box>
                       );

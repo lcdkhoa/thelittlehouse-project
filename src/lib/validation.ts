@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isHttpUrl } from "@/utils/http-url";
+import { CSS_HEX_COLOR_RE, CSS_POSITION_RE } from "@/utils/css-safe";
 import { PATTERN_INTENSITIES } from "@/styles/page-pattern";
 import { THEME_IDS } from "@/themes/registry";
 import {
@@ -18,6 +20,7 @@ import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES } from "@/configs/admin-audit-actions";
+import { DISCOUNT_KINDS, DISCOUNT_TYPES } from "@/lib/status-values";
 
 /**
  * Input validation schemas (zod) for the content CRUD API.
@@ -27,19 +30,6 @@ import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES } from "@/configs/admin-audi
  * malformed/unsafe input never reaches the database.
  */
 
-/**
- * An author-supplied link that a browser will follow (D-457 H2). Zod's `.url()` accepts
- * any scheme (`javascript:`, `data:`), so every URL field that becomes an `href` or a
- * `src` goes through this instead.
- */
-const isHttpUrl = (v: string) => {
-  try {
-    const { protocol } = new URL(v);
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
-};
 export const httpUrl = (message?: string) =>
   z
     .string()
@@ -149,8 +139,13 @@ const courseCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   excerpt: z.string().trim().min(1, "excerpt is required"),
   description: z.string().trim().min(1).optional(),
-  coverImage: z.string().trim().min(1).nullable().optional(),
-  coverPosition: z.string().trim().min(1).nullable().optional(),
+  coverImage: httpUrl().nullable().optional(),
+  coverPosition: z
+    .string()
+    .trim()
+    .regex(CSS_POSITION_RE, "invalid cover position")
+    .nullable()
+    .optional(),
   // Subject classification (lĩnh vực) — FK to a Category; null clears it. See D-96.
   categoryId: z.string().trim().min(1).nullable().optional(),
   // Level / target audience (cấp học) — orthogonal axis to categoryId.
@@ -165,7 +160,7 @@ const courseCreateShape = {
   // owner-only in the PATCH route, and setting a non-"none" type is plan-gated
   // (customize_appearance). Going back to "none" is always free.
   bgType: z.enum(["none", "color", "image"]).optional(),
-  bgColor: z.string().trim().max(64).nullable().optional(),
+  bgColor: z.string().trim().regex(CSS_HEX_COLOR_RE, "must be a hex color").nullable().optional(),
   bgImage: httpUrl().nullable().optional(),
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
   outcomes: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
@@ -1431,12 +1426,17 @@ export const lessonNoteUpdateSchema = z
 // course invites). z.enum per D-15.
 export const BROADCAST_TYPES = ["MARKETING", "SYSTEM"] as const;
 
-// CTA must be an internal path ("/...") — blocks open-redirects. Plain string
-// elsewhere; never rendered as HTML.
+// CTA must be an internal path ("/...") — blocks open-redirects. "//host" and
+// "/\host" are protocol-relative (another origin), so they are refused too.
+// Plain string elsewhere; never rendered as HTML.
 const internalPath = z
   .string()
   .trim()
-  .regex(/^\/[^\s]*$/, "ctaUrl must be an internal path starting with /");
+  .regex(/^\/[^\s]*$/, "ctaUrl must be an internal path starting with /")
+  .refine(
+    (v) => !v.startsWith("//") && !v.startsWith("/\\"),
+    "ctaUrl must be an internal path starting with /",
+  );
 
 // Admin-created campaign / announcement. audience is implicitly ALL.
 export const notificationBroadcastSchema = z.object({
@@ -1617,12 +1617,12 @@ const discountKindCodeRule = (
 };
 
 const discountBase = z.object({
-  kind: z.enum(["CODE", "AUTO"]).optional(),
+  kind: z.enum(DISCOUNT_KINDS).optional(),
   // Regex is enforced kind-aware by discountKindCodeRule (required for CODE,
   // forbidden for AUTO), so the field itself is just an optional trimmed string.
   code: z.string().trim().optional(),
   name: z.string().trim().min(1, "name is required"),
-  type: z.enum(["PERCENT", "FIXED"]),
+  type: z.enum(DISCOUNT_TYPES),
   value: z.number().int().min(1),
   maxDiscountAmount: z.number().int().min(1).nullable().optional(),
   minOrderAmount: z.number().int().min(1, "errors.field.minOrderMin").nullable().optional(),

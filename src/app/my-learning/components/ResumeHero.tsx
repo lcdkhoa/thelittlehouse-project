@@ -7,6 +7,7 @@ import ModernButton from "@/components/ModernButton";
 import { BookOpenIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
+import { cssUrl } from "@/utils/css-url";
 import type { SerializedEnrollment } from "../data";
 
 export interface ResumeHeroProps {
@@ -51,6 +52,7 @@ export default function ResumeHero({ enrollment, completedLessonIds }: ResumeHer
     );
   }
 
+  const cover = cssUrl(enrollment.course.coverImage);
   const progress = computeCourseProgress(enrollment.course.modules, completedSet);
 
   // Tìm tên bài học hiện tại để tiếp tục
@@ -98,13 +100,13 @@ export default function ResumeHero({ enrollment, completedLessonIds }: ResumeHer
               borderColor: "divider",
             }}
           >
-            {enrollment.course.coverImage ? (
+            {cover ? (
               <Box
                 data-testid="resume-hero-cover"
                 sx={{
                   width: "100%",
                   height: "100%",
-                  backgroundImage: `url(${enrollment.course.coverImage})`,
+                  backgroundImage: cover,
                   backgroundSize: "cover",
                   backgroundPosition: "center",
                 }}

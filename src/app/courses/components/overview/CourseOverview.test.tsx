@@ -335,3 +335,84 @@ describe("CourseOverview — teacher card", () => {
     expect(screen.getByText("Loves math")).toBeInTheDocument();
   });
 });
+
+describe("CourseOverview — ảnh bìa không tin được (D-460 H2)", () => {
+  const coverWith = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>("div")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+
+  it("giữ payload trong ngoặc kép của url() nên nó không thành khai báo CSS", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            coverImage: "https://x.test/a.png);position:fixed;inset:0",
+          },
+        })}
+      />,
+    );
+
+    const el = coverWith(container);
+    expect(el).toBeTruthy();
+    const css = getComputedStyle(el as HTMLElement);
+    expect(css.position).not.toBe("fixed");
+    expect(css.backgroundImage).toContain('url("https://x.test/a.png);position:fixed;inset:0")');
+  });
+
+  it("bỏ ảnh bìa javascript: và rơi về ô bìa gradient", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: { ...overview().course, coverImage: "javascript:alert(1)" },
+        })}
+      />,
+    );
+
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>("div"))) {
+      expect(getComputedStyle(el).backgroundImage).not.toContain("javascript");
+    }
+  });
+
+  it("không thoát khỏi rule khi coverPosition chứa ngoặc nhọn", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            coverImage: "https://x.test/a.png",
+            coverPosition: "center}body{display:none",
+          },
+        })}
+      />,
+    );
+
+    const el = coverWith(container);
+    expect(el).toBeTruthy();
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(el as HTMLElement).backgroundPosition).not.toContain("body");
+  });
+
+  it("giữ nguyên background-position hợp lệ", () => {
+    const { container } = renderWithProviders(
+      <CourseOverview
+        {...baseProps}
+        data={overview({
+          course: {
+            ...overview().course,
+            coverImage: "https://x.test/a.png",
+            coverPosition: "48% 7%",
+          },
+        })}
+      />,
+    );
+
+    const el = coverWith(container);
+    expect(el).toBeTruthy();
+    expect(getComputedStyle(el as HTMLElement).backgroundPosition).toBe("48% 7%");
+  });
+});

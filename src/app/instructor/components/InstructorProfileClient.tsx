@@ -7,6 +7,8 @@ import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernChip from "@/components/ModernChip";
 import PageContainer from "@/components/PageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { cssPosition } from "@/utils/css-safe";
+import { cssUrl } from "@/utils/css-url";
 
 /**
  * Instructor profile page body (D-147): header (avatar + name + bio — never an
@@ -87,75 +89,80 @@ export default function InstructorProfileClient({
         </Typography>
       ) : (
         <Grid container spacing={3}>
-          {profile.courses.map((course) => (
-            <Grid key={course.id} size={{ xs: 12, sm: 6, md: 4 }}>
-              <Link
-                href={`/courses/${course.slug}`}
-                style={{
-                  textDecoration: "none",
-                  color: "inherit",
-                  display: "block",
-                  height: "100%",
-                }}
-              >
-                <Card
-                  variant="outlined"
-                  sx={{
-                    borderRadius: "var(--lh-radius-md)",
-                    overflow: "hidden",
+          {profile.courses.map((course) => {
+            const cover = cssUrl(course.coverImage);
+            return (
+              <Grid key={course.id} size={{ xs: 12, sm: 6, md: 4 }}>
+                <Link
+                  href={`/courses/${course.slug}`}
+                  style={{
+                    textDecoration: "none",
+                    color: "inherit",
+                    display: "block",
                     height: "100%",
-                    display: "flex",
-                    flexDirection: "column",
-                    transition: "border-color 0.2s ease, box-shadow 0.2s ease",
-                    "&:hover": { borderColor: "primary.main", boxShadow: 3 },
                   }}
                 >
-                  <Box
+                  <Card
+                    variant="outlined"
                     sx={{
-                      aspectRatio: "16/9",
-                      ...(course.coverImage
-                        ? {
-                            backgroundImage: `url(${course.coverImage})`,
-                            backgroundSize: "cover",
-                            backgroundPosition: course.coverPosition ?? "center",
-                          }
-                        : {
-                            background: "var(--lh-media-gradient)",
-                            display: "grid",
-                            placeItems: "center",
-                            color: "primary.main",
-                          }),
+                      borderRadius: "var(--lh-radius-md)",
+                      overflow: "hidden",
+                      height: "100%",
+                      display: "flex",
+                      flexDirection: "column",
+                      transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+                      "&:hover": { borderColor: "primary.main", boxShadow: 3 },
                     }}
                   >
-                    {!course.coverImage ? (
-                      <GraduationCapIcon size={40} sx={{ opacity: 0.5 }} />
-                    ) : null}
-                  </Box>
-                  <CardContent sx={{ flexGrow: 1 }}>
-                    {course.level && course.level !== "MOI_CAP" ? (
-                      <ModernChip tone="neutral" label={levelLabel(course.level)} sx={{ mb: 1 }} />
-                    ) : null}
-                    <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
-                      {course.title}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
+                    <Box
                       sx={{
-                        mt: 0.5,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden",
+                        aspectRatio: "16/9",
+                        ...(cover
+                          ? {
+                              backgroundImage: cover,
+                              backgroundSize: "cover",
+                              backgroundPosition: cssPosition(course.coverPosition) ?? "center",
+                            }
+                          : {
+                              background: "var(--lh-media-gradient)",
+                              display: "grid",
+                              placeItems: "center",
+                              color: "primary.main",
+                            }),
                       }}
                     >
-                      {course.excerpt}
-                    </Typography>
-                  </CardContent>
-                </Card>
-              </Link>
-            </Grid>
-          ))}
+                      {!cover ? <GraduationCapIcon size={40} sx={{ opacity: 0.5 }} /> : null}
+                    </Box>
+                    <CardContent sx={{ flexGrow: 1 }}>
+                      {course.level && course.level !== "MOI_CAP" ? (
+                        <ModernChip
+                          tone="neutral"
+                          label={levelLabel(course.level)}
+                          sx={{ mb: 1 }}
+                        />
+                      ) : null}
+                      <Typography variant="h6" sx={{ fontSize: "var(--lh-text-lg)" }}>
+                        {course.title}
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          mt: 0.5,
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {course.excerpt}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </Grid>
+            );
+          })}
         </Grid>
       )}
     </PageContainer>

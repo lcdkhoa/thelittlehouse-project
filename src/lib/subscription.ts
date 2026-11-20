@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { addDays, computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
+import type { SubscriptionEventType } from "@/lib/status-values";
 
 /** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
 export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
@@ -142,7 +143,7 @@ export async function downgradeByCredit(
     await tx.subscriptionEvent.create({
       data: {
         userId: user.id,
-        type: "DOWNGRADE",
+        type: "DOWNGRADE" satisfies SubscriptionEventType,
         /* v8 ignore next -- unreachable: effectiveTier() forces a nullish user.tier
            to "free", which throws DOWNGRADE_NO_ACTIVE_PLAN above before this line
            can run, so user.tier is always a real (truthy) value here. */
@@ -236,7 +237,7 @@ export async function grantTierByAdmin(
     await tx.subscriptionEvent.create({
       data: {
         userId: user.id,
-        type: "ADMIN",
+        type: "ADMIN" satisfies SubscriptionEventType,
         fromTier: user.tier ?? "free",
         toTier: next.tier,
         fromExpiresAt: user.tierExpiresAt,
@@ -281,7 +282,7 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
         await tx.subscriptionEvent.create({
           data: {
             userId: u.id,
-            type: "EXPIRE",
+            type: "EXPIRE" satisfies SubscriptionEventType,
             fromTier: u.tier ?? "free",
             toTier: "free",
             fromExpiresAt: u.tierExpiresAt,

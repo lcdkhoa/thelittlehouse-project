@@ -5,6 +5,7 @@ import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { certRevokeResolveSchema } from "@/lib/validation";
 import type { AdminAuditAction, AdminAuditResource } from "@/configs/admin-audit-actions";
+import type { CertRevocationStatus } from "@/lib/status-values";
 
 // Typed against the shared registry so a renamed/typo'd action would fail to
 // compile rather than silently vanish from the /admin/audits filter.
@@ -47,7 +48,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         }),
         prisma.certRevocationRequest.updateMany({
           where: { certificateId: cert.id, status: "pending" },
-          data: { status: "approved", resolvedById: admin.id, resolvedAt: new Date() },
+          data: {
+            status: "approved" satisfies CertRevocationStatus,
+            resolvedById: admin.id,
+            resolvedAt: new Date(),
+          },
         }),
         prisma.adminAuditLog.create({
           data: {
@@ -72,7 +77,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await prisma.$transaction([
         prisma.certRevocationRequest.updateMany({
           where: { certificateId: cert.id, status: "pending" },
-          data: { status: "rejected", resolvedById: admin.id, resolvedAt: new Date() },
+          data: {
+            status: "rejected" satisfies CertRevocationStatus,
+            resolvedById: admin.id,
+            resolvedAt: new Date(),
+          },
         }),
         prisma.adminAuditLog.create({
           data: {

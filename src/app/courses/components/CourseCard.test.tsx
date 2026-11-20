@@ -255,3 +255,45 @@ describe("CourseCard — tiến độ", () => {
     expect(screen.queryByText("100%")).not.toBeInTheDocument();
   });
 });
+
+describe("CourseCard — ảnh bìa không tin được (D-460 H2)", () => {
+  it("giữ payload bên trong cặp ngoặc kép của url() nên nó không thành khai báo CSS", () => {
+    const { container } = renderCard({
+      course: course({ coverImage: "https://x.test/a.png);position:fixed;inset:0" }),
+    });
+
+    const cover = container.querySelector(".course-cover-image") as HTMLElement;
+    const css = getComputedStyle(cover);
+    expect(css.position).not.toBe("fixed");
+    expect(css.backgroundImage).toContain('url("https://x.test/a.png);position:fixed;inset:0")');
+  });
+
+  it("bỏ ảnh bìa javascript: và rơi về khung nền gradient", () => {
+    const { container } = renderCard({ course: course({ coverImage: "javascript:alert(1)" }) });
+
+    const cover = container.querySelector(".course-cover-image") as HTMLElement;
+    expect(getComputedStyle(cover).backgroundImage).not.toContain("javascript");
+  });
+
+  it("bỏ coverPosition chứa `}` nên không chèn được rule trang (D-460 R1)", () => {
+    const { container } = renderCard({
+      course: course({
+        coverImage: "https://x.test/a.png",
+        coverPosition: "center}body{display:none",
+      }),
+    });
+
+    const cover = container.querySelector(".course-cover-image") as HTMLElement;
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(cover).backgroundPosition).not.toContain("body");
+  });
+
+  it("vẫn dùng vị trí % % hợp lệ do giáo viên chọn", () => {
+    const { container } = renderCard({
+      course: course({ coverImage: "https://x.test/a.png", coverPosition: "48% 7%" }),
+    });
+
+    const cover = container.querySelector(".course-cover-image") as HTMLElement;
+    expect(getComputedStyle(cover).backgroundPosition).toBe("48% 7%");
+  });
+});

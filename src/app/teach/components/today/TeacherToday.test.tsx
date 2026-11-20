@@ -425,23 +425,28 @@ describe("TeacherToday — safe join URL (D-457 H1)", () => {
       ],
     });
 
-  it("url javascript: ⇒ nút Vào buổi học có href '#'", () => {
+  it("url javascript: ⇒ nút Vào buổi học là button disabled, không href/target", () => {
     renderWithProviders(<TeacherToday data={liveWith("javascript:alert(1)")} now={FIXED_NOW} />, {
       locale: "vi",
     });
-    expect(screen.getByRole("link", { name: /vào buổi học/i })).toHaveAttribute("href", "#");
+    const joinBtn = screen.getByRole("button", { name: /vào buổi học/i });
+    expect(joinBtn).toBeDisabled();
+    expect(joinBtn).not.toHaveAttribute("href");
+    expect(joinBtn).not.toHaveAttribute("target");
+    expect(joinBtn).toHaveTextContent("Vào buổi học");
   });
 
-  it("url https ⇒ href giữ nguyên", () => {
+  it("url https ⇒ nút Vào buổi học mở tab mới, không disabled", () => {
     renderWithProviders(
-      <TeacherToday data={liveWith("https://meet.google.com/ok")} now={FIXED_NOW} />,
+      <TeacherToday data={liveWith("https://meet.example/x")} now={FIXED_NOW} />,
       {
         locale: "vi",
       },
     );
-    expect(screen.getByRole("link", { name: /vào buổi học/i })).toHaveAttribute(
-      "href",
-      "https://meet.google.com/ok",
-    );
+    const joinBtn = screen.getByRole("link", { name: /vào buổi học/i });
+    expect(joinBtn).toHaveAttribute("href", "https://meet.example/x");
+    expect(joinBtn).toHaveAttribute("target", "_blank");
+    expect(joinBtn.getAttribute("rel")).toContain("noopener");
+    expect(joinBtn).not.toBeDisabled();
   });
 });
