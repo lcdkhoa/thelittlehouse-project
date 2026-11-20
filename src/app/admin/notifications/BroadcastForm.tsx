@@ -241,7 +241,8 @@ export default function BroadcastForm() {
             const next = e.target.value;
             setCtaUrl(next);
             if (fieldErrors.ctaUrl) {
-              if (next.trim() !== "" && !next.trim().startsWith("/")) {
+              const cta = next.trim();
+              if (cta !== "" && safeInternalPath(cta) === null) {
                 setFieldError("ctaUrl", "admin.notifications.ctaError");
               } else {
                 clearField("ctaUrl");

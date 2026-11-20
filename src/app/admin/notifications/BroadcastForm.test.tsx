@@ -175,6 +175,25 @@ describe("BroadcastForm — CTA link validation", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps the CTA error while a protocol-relative link is typed into a red field", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<BroadcastForm />);
+    await compose(u);
+    await u.type(field.cta(), "https://x.test");
+    await u.click(sendBtn());
+    expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
+
+    await u.clear(field.cta());
+    await u.type(field.cta(), "//evil.example");
+    expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
+
+    await u.clear(field.cta());
+    await u.type(field.cta(), "/courses/x");
+    expect(
+      screen.queryByText("Link must be an internal path starting with /"),
+    ).not.toBeInTheDocument();
+  });
+
   it("keeps a required field red while editing until it has non-whitespace content", async () => {
     const u = userEvent.setup();
     renderWithProviders(<BroadcastForm />);

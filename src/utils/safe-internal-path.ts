@@ -1,5 +1,5 @@
 /**
- * Makes a user-supplied link target safe for `router.push` (D-455 hardening wave 3).
+ * Makes a user-supplied link target safe for `router.push` (D-460 H1, hardening wave 3).
  *
  * Returns the trimmed value only when it is a same-site path ("/..."). Anything else —
  * an absolute URL, a scheme, and in particular a protocol-relative "//host" or "/\host",
