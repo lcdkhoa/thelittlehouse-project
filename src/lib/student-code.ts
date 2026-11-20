@@ -5,13 +5,13 @@ const CODE_CHARS = /^[\p{L}\p{N}_./-]+$/u;
 const NAME_COLLATOR = new Intl.Collator("vi", { sensitivity: "base" });
 
 export function normalizeCode(code: string): string {
-  return code.trim().toUpperCase();
+  return code.normalize("NFC").trim().toUpperCase();
 }
 
 export type CodeFormatError = "empty" | "tooLong" | "badChars";
 
 export function validateCodeFormat(raw: string): CodeFormatError | null {
-  const value = raw.trim();
+  const value = raw.normalize("NFC").trim();
   if (value === "") return "empty";
   if (value.length > STUDENT_CODE_MAX_LEN) return "tooLong";
   if (!CODE_CHARS.test(value)) return "badChars";
@@ -25,7 +25,7 @@ export type PatternError =
 export function parsePattern(
   raw: string,
 ): { ok: true; pattern: ParsedPattern } | { ok: false; error: PatternError } {
-  const value = raw.trim();
+  const value = raw.normalize("NFC").trim();
   if (value === "") return { ok: false, error: "patternEmpty" };
   if (value.length > STUDENT_CODE_MAX_LEN) return { ok: false, error: "patternTooLong" };
   const runs = value.match(/#+/g);
@@ -202,8 +202,8 @@ export function planPaste(
       .split(/\s*[,;\t]\s*/)
       .map((part) => part.trim())
       .filter(Boolean);
-    const email = parts[0] ?? "";
-    const code = parts[1] ?? "";
+    const email = (parts[0] ?? "").normalize("NFC");
+    const code = (parts[1] ?? "").normalize("NFC");
     const row: PasteRow = { line, email, code, status: "new" };
 
     if (parts.length !== 2 || !email.includes("@")) {
@@ -338,11 +338,11 @@ export function planPaste(
   return { ok: true, rows: entries.map((entry) => entry.row) };
 }
 
-export type Assignment = { userId: string; code: string | null };
+export type Assignment = { userId: string; code: string | null; expected: string | null };
 export type BatchConflict = {
   userId: string;
   code?: string;
-  reason: "notMember" | "badCode" | "duplicateStudent" | "taken" | "reserved";
+  reason: "notMember" | "badCode" | "duplicateStudent" | "taken" | "reserved" | "stale";
   takenBy?: string;
 };
 
@@ -359,6 +359,10 @@ export function checkBatch(ctx: CodeContext, assignments: Assignment[]): BatchCo
     const member = membersById.get(assignment.userId);
     if (!member) {
       conflicts.push({ userId: assignment.userId, reason: "notMember" });
+      continue;
+    }
+    if (normalizeCode(member.code ?? "") !== normalizeCode(assignment.expected ?? "")) {
+      conflicts.push({ userId: assignment.userId, reason: "stale" });
       continue;
     }
     if (seenUsers.has(assignment.userId)) {

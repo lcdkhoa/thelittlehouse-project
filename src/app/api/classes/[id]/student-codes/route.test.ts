@@ -153,8 +153,8 @@ describe("GET /api/classes/[id]/student-codes — RBAC thật (không mock requi
 
 describe("PUT /api/classes/[id]/student-codes — RBAC thật (không mock requirePermission)", () => {
   const assignments = [
-    { userId: "u1", code: "12B2-01" },
-    { userId: "u2", code: null },
+    { userId: "u1", code: "12B2-01", expected: "12B2-01" },
+    { userId: "u2", code: null, expected: null },
   ];
 
   it("chủ khoá ⇒ 200, ghi lô với actorId = owner", async () => {
@@ -221,9 +221,17 @@ describe("PUT /api/classes/[id]/student-codes — RBAC thật (không mock requi
     mockGetSession.mockResolvedValue(session({ id: "owner1" }));
 
     const res = await PUT(
-      putReq({ assignments: [{ userId: "u1", code: "x".repeat(41) }] }),
+      putReq({ assignments: [{ userId: "u1", code: "x".repeat(41), expected: null }] }),
       params,
     );
+    expect(res.status).toBe(400);
+    expect(saveCodes).not.toHaveBeenCalled();
+  });
+
+  it("thiếu expected ⇒ 400, không ghi", async () => {
+    mockGetSession.mockResolvedValue(session({ id: "owner1" }));
+
+    const res = await PUT(putReq({ assignments: [{ userId: "u1", code: "12B2-01" }] }), params);
     expect(res.status).toBe(400);
     expect(saveCodes).not.toHaveBeenCalled();
   });

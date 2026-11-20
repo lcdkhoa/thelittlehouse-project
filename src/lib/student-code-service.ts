@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { getClassMemberIds } from "@/lib/class-roster";
 import { DomainError } from "@/lib/domain-error";
@@ -97,8 +97,11 @@ export async function getCodeContext(
 }
 
 /** userId → mã, chỉ học sinh của lớp. Nguồn cho Sổ điểm và bảng Học sinh. */
-export async function getCodeMap(classId: string): Promise<Map<string, string>> {
-  const ids = await getClassMemberIds(classId);
+export async function getCodeMap(
+  classId: string,
+  memberIds?: string[],
+): Promise<Map<string, string>> {
+  const ids = memberIds ?? (await getClassMemberIds(classId));
   const map = new Map<string, string>();
   if (ids.length === 0) return map;
 
@@ -121,52 +124,70 @@ export async function saveCodes(
   assignments: Assignment[],
   actorId: string,
 ): Promise<{ saved: number }> {
-  return prisma.$transaction(
-    async (tx) => {
-      const klass = await tx.class.findUnique({
-        where: { id: classId },
-        select: { kind: true },
-      });
-      if (!klass) throw new DomainError("CLASS_NOT_FOUND", 404);
-      // Lớp OPEN không có roster cố định (ai ghi danh cũng vào) ⇒ mã học sinh vô nghĩa.
-      if (klass.kind !== "MANAGED") {
-        throw new DomainError("errors.studentCodes.openClass", 400);
-      }
-
-      // Đọc lại TRONG transaction: học sinh có thể vừa rời lớp sau khi hộp thoại mở.
-      const ctx = await getCodeContext(classId, tx);
-      const conflicts = checkBatch(ctx, assignments);
-      if (conflicts.length > 0) throw new StudentCodeConflictError(conflicts);
-
-      // Xoá rồi tạo, KHÔNG upsert từng dòng: hoán đổi A↔B sẽ vấp unique
-      // `(classId, codeNorm)` ngay ở dòng đầu nếu ghi lần lượt. Xoá hết mã của các em
-      // trong lô trước thì bên trong transaction không còn dòng nào giữ mã cũ, nên
-      // `createMany` một lượt luôn thoả unique index.
-      await tx.classStudentCode.deleteMany({
-        where: { classId, userId: { in: assignments.map((assignment) => assignment.userId) } },
-      });
-
-      const data: {
-        classId: string;
-        userId: string;
-        code: string;
-        codeNorm: string;
-        updatedById: string;
-      }[] = [];
-      for (const assignment of assignments) {
-        if (assignment.code === null) continue; // null = bỏ mã, đã xoá ở trên.
-        data.push({
-          classId,
-          userId: assignment.userId,
-          code: assignment.code.trim(),
-          codeNorm: normalizeCode(assignment.code),
-          updatedById: actorId,
+  return prisma
+    .$transaction(
+      async (tx) => {
+        const klass = await tx.class.findUnique({
+          where: { id: classId },
+          select: { kind: true },
         });
-      }
-      if (data.length > 0) await tx.classStudentCode.createMany({ data });
+        if (!klass) throw new DomainError("CLASS_NOT_FOUND", 404);
+        // Lớp OPEN không có roster cố định (ai ghi danh cũng vào) ⇒ mã học sinh vô nghĩa.
+        if (klass.kind !== "MANAGED") {
+          throw new DomainError("errors.studentCodes.openClass", 400);
+        }
 
-      return { saved: assignments.length };
-    },
-    { isolationLevel: "Serializable" },
-  );
+        // Đọc lại TRONG transaction: học sinh có thể vừa rời lớp sau khi hộp thoại mở.
+        const ctx = await getCodeContext(classId, tx);
+        const conflicts = checkBatch(ctx, assignments);
+        if (conflicts.length > 0) throw new StudentCodeConflictError(conflicts);
+
+        // Xoá rồi tạo, KHÔNG upsert từng dòng: hoán đổi A↔B sẽ vấp unique
+        // `(classId, codeNorm)` ngay ở dòng đầu nếu ghi lần lượt. Xoá hết mã của các em
+        // trong lô trước thì bên trong transaction không còn dòng nào giữ mã cũ, nên
+        // `createMany` một lượt luôn thoả unique index.
+        await tx.classStudentCode.deleteMany({
+          where: { classId, userId: { in: assignments.map((assignment) => assignment.userId) } },
+        });
+
+        const data: {
+          classId: string;
+          userId: string;
+          code: string;
+          codeNorm: string;
+          updatedById: string;
+        }[] = [];
+        for (const assignment of assignments) {
+          if (assignment.code === null) continue; // null = bỏ mã, đã xoá ở trên.
+          data.push({
+            classId,
+            userId: assignment.userId,
+            code: assignment.code.normalize("NFC").trim(),
+            codeNorm: normalizeCode(assignment.code),
+            updatedById: actorId,
+          });
+        }
+        if (data.length > 0) await tx.classStudentCode.createMany({ data });
+
+        return { saved: assignments.length };
+      },
+      { isolationLevel: "Serializable" },
+    )
+    .catch((error: unknown) => {
+      // Serializable: hai lần lưu song song ⇒ Prisma ném P2034 (hoặc P2002 khi
+      // unique index vừa bị chen ngang). Đây là xung đột phiên bản, không phải 500:
+      // client tải lại ngữ cảnh rồi lưu lại, đúng như khi `checkBatch` báo lỗi.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || error.code === "P2002")
+      ) {
+        throw new StudentCodeConflictError(
+          assignments.map((assignment) => ({
+            userId: assignment.userId,
+            reason: "stale" as const,
+          })),
+        );
+      }
+      throw error;
+    });
 }

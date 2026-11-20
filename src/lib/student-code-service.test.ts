@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
@@ -128,13 +129,23 @@ describe("getCodeMap", () => {
     expect(map.size).toBe(0);
     expect(prismaMock.classStudentCode.findMany).not.toHaveBeenCalled();
   });
+
+  it("nhận memberIds ⇒ không đọc lại roster", async () => {
+    prismaMock.classStudentCode.findMany.mockResolvedValue([{ userId: "u1", code: "12B2-01" }]);
+
+    const map = await getCodeMap("cls1", ["u1"]);
+
+    expect([...map.entries()]).toEqual([["u1", "12B2-01"]]);
+    expect(prismaMock.class.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.classMembership.findMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("saveCodes", () => {
   it("lớp OPEN ⇒ DomainError 400, không ghi dòng nào", async () => {
     prismaMock.class.findUnique.mockResolvedValue({ kind: "OPEN" });
 
-    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-01" }], "actor");
+    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-01", expected: null }], "actor");
     const error = await attempt.catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(DomainError);
@@ -152,7 +163,11 @@ describe("saveCodes", () => {
     ]);
     prismaMock.classStudentCode.findMany.mockResolvedValue([]);
 
-    const attempt = saveCodes("cls1", [{ userId: "u-ghost", code: "12B2-01" }], "actor");
+    const attempt = saveCodes(
+      "cls1",
+      [{ userId: "u-ghost", code: "12B2-01", expected: null }],
+      "actor",
+    );
     const error = await attempt.catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(StudentCodeConflictError);
@@ -182,9 +197,9 @@ describe("saveCodes", () => {
     const attempt = saveCodes(
       "cls1",
       [
-        { userId: "u1", code: "12B2-02" },
-        { userId: "u3", code: "12B2-10" },
-        { userId: "u4", code: "12B2-11" },
+        { userId: "u1", code: "12B2-02", expected: null },
+        { userId: "u3", code: "12B2-10", expected: null },
+        { userId: "u4", code: "12B2-11", expected: null },
       ],
       "actor",
     );
@@ -206,7 +221,11 @@ describe("saveCodes", () => {
     ]);
     prismaMock.classStudentCode.findMany.mockResolvedValue([{ userId: "u1", code: "12B2-01" }]);
 
-    const result = await saveCodes("cls1", [{ userId: "u1", code: null }], "actor");
+    const result = await saveCodes(
+      "cls1",
+      [{ userId: "u1", code: null, expected: "12B2-01" }],
+      "actor",
+    );
 
     expect(result).toEqual({ saved: 1 });
     expect(prismaMock.classStudentCode.deleteMany).toHaveBeenCalledWith({
@@ -230,8 +249,8 @@ describe("saveCodes", () => {
     const result = await saveCodes(
       "cls1",
       [
-        { userId: "u1", code: "aa-02" },
-        { userId: "u2", code: "aa-01" },
+        { userId: "u1", code: "aa-02", expected: "AA-01" },
+        { userId: "u2", code: "aa-01", expected: "AA-02" },
       ],
       "actor",
     );
@@ -272,7 +291,7 @@ describe("saveCodes", () => {
     ]);
     prismaMock.classStudentCode.findMany.mockResolvedValue([]);
 
-    await saveCodes("cls1", [{ userId: "u1", code: "12B2-01" }], "actor");
+    await saveCodes("cls1", [{ userId: "u1", code: "12B2-01", expected: null }], "actor");
 
     expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: "Serializable",
@@ -298,7 +317,11 @@ describe("saveCodes", () => {
     tx.classStudentCode.deleteMany.mockResolvedValue({ count: 1 });
     tx.classStudentCode.createMany.mockResolvedValue({ count: 1 });
 
-    const result = await saveCodes("cls1", [{ userId: "u1", code: "12B2-01" }], "actor");
+    const result = await saveCodes(
+      "cls1",
+      [{ userId: "u1", code: "12B2-01", expected: null }],
+      "actor",
+    );
 
     expect(result).toEqual({ saved: 1 });
     expect(tx.classMembership.findMany).toHaveBeenCalled();
@@ -307,6 +330,84 @@ describe("saveCodes", () => {
     expect(prismaMock.classMembership.findMany).not.toHaveBeenCalled();
     expect(prismaMock.user.findMany).not.toHaveBeenCalled();
     expect(prismaMock.classStudentCode.findMany).not.toHaveBeenCalled();
+  });
+
+  it("transaction ném P2034 ⇒ StudentCodeConflictError stale cho mọi dòng", async () => {
+    prismaMock.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("serialization failure", {
+        code: "P2034",
+        clientVersion: "test",
+      }),
+    );
+
+    const attempt = saveCodes(
+      "cls1",
+      [
+        { userId: "u1", code: "12B2-01", expected: null },
+        { userId: "u2", code: null, expected: "12B2-02" },
+      ],
+      "actor",
+    );
+    const error = await attempt.catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(StudentCodeConflictError);
+    expect((error as StudentCodeConflictError).conflicts).toEqual([
+      { userId: "u1", reason: "stale" },
+      { userId: "u2", reason: "stale" },
+    ]);
+  });
+
+  it("transaction ném P2002 ⇒ StudentCodeConflictError stale cho mọi dòng", async () => {
+    prismaMock.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("unique constraint", {
+        code: "P2002",
+        clientVersion: "test",
+      }),
+    );
+
+    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-01", expected: null }], "actor");
+    const error = await attempt.catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(StudentCodeConflictError);
+    expect((error as StudentCodeConflictError).conflicts).toEqual([
+      { userId: "u1", reason: "stale" },
+    ]);
+  });
+
+  it("lỗi khác ⇒ ném lại nguyên vẹn", async () => {
+    const boom = new Error("boom");
+    prismaMock.$transaction.mockRejectedValueOnce(boom);
+
+    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-01", expected: null }], "actor");
+
+    await expect(attempt).rejects.toBe(boom);
+  });
+
+  it("lưu mã ở dạng NFC", async () => {
+    prismaMock.class.findUnique.mockResolvedValue({ kind: "MANAGED", status: "ACTIVE" });
+    prismaMock.classMembership.findMany.mockResolvedValue([{ userId: "u1" }]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "Trần Gia Bảo", email: "bao@example.com" },
+    ]);
+    prismaMock.classStudentCode.findMany.mockResolvedValue([]);
+
+    await saveCodes(
+      "cls1",
+      [{ userId: "u1", code: "Bảo-01".normalize("NFD"), expected: null }],
+      "actor",
+    );
+
+    expect(prismaMock.classStudentCode.createMany.mock.calls[0][0]).toEqual({
+      data: [
+        {
+          classId: "cls1",
+          userId: "u1",
+          code: "Bảo-01",
+          codeNorm: "BẢO-01",
+          updatedById: "actor",
+        },
+      ],
+    });
   });
 });
 

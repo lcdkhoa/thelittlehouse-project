@@ -209,7 +209,13 @@ export const classEndSchema = z.object({
 // (`checkBatch`), zod chỉ chặn hình dạng và kích thước.
 export const studentCodesPutSchema = z.object({
   assignments: z
-    .array(z.object({ userId: z.string().min(1), code: z.string().max(40).nullable() }))
+    .array(
+      z.object({
+        userId: z.string().min(1),
+        code: z.string().max(40).nullable(),
+        expected: z.string().max(40).nullable(),
+      }),
+    )
     .min(1)
     .max(500),
 });
