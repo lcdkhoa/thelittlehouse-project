@@ -19,6 +19,7 @@ import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES } from "@/configs/admin-audit-actions";
+import { DISCOUNT_KINDS, DISCOUNT_TYPES } from "@/lib/status-values";
 
 /**
  * Input validation schemas (zod) for the content CRUD API.
@@ -1610,12 +1611,12 @@ const discountKindCodeRule = (
 };
 
 const discountBase = z.object({
-  kind: z.enum(["CODE", "AUTO"]).optional(),
+  kind: z.enum(DISCOUNT_KINDS).optional(),
   // Regex is enforced kind-aware by discountKindCodeRule (required for CODE,
   // forbidden for AUTO), so the field itself is just an optional trimmed string.
   code: z.string().trim().optional(),
   name: z.string().trim().min(1, "name is required"),
-  type: z.enum(["PERCENT", "FIXED"]),
+  type: z.enum(DISCOUNT_TYPES),
   value: z.number().int().min(1),
   maxDiscountAmount: z.number().int().min(1).nullable().optional(),
   minOrderAmount: z.number().int().min(1, "errors.field.minOrderMin").nullable().optional(),
