@@ -343,19 +343,35 @@ describe("LiveSessionsPanel — class audience (P3-5)", () => {
 });
 
 describe("LiveSessionsPanel — safe join URL (D-457 H1)", () => {
-  it("url javascript: ⇒ nút Join có href '#'", async () => {
+  it("url javascript: ⇒ nút Join là button disabled, không href/target", async () => {
     apiClientMock.mockResolvedValue([{ ...SESSION, url: "javascript:alert(1)" }]);
     renderPanel({ isTeacher: true });
     await screen.findByText("Kickoff call");
-    expect(screen.getByRole("link", { name: "Join" })).toHaveAttribute("href", "#");
+    const join = screen.getByRole("button", { name: "Join" });
+    expect(join).toBeDisabled();
+    expect(join).not.toHaveAttribute("href");
+    expect(join).not.toHaveAttribute("target");
+    expect(join).toHaveTextContent("Join");
   });
 
-  it("url https ⇒ href giữ nguyên", async () => {
+  it("student + buổi học đang mở + url javascript: ⇒ nút Join là button disabled", async () => {
+    apiClientMock.mockResolvedValue([{ ...SESSION, url: "javascript:alert(1)" }]);
+    renderPanel({ isTeacher: false });
+    await screen.findByText("Kickoff call");
+    const join = screen.getByRole("button", { name: "Join" });
+    expect(join).toBeDisabled();
+    expect(join).not.toHaveAttribute("href");
+    expect(join).toHaveTextContent("Join");
+  });
+
+  it("url https ⇒ nút Join có href, target _blank, rel noopener và không disabled", async () => {
+    apiClientMock.mockResolvedValue([{ ...SESSION, url: "https://meet.example/x" }]);
     renderPanel({ isTeacher: true });
     await screen.findByText("Kickoff call");
-    expect(screen.getByRole("link", { name: "Join" })).toHaveAttribute(
-      "href",
-      "https://zoom.us/j/1",
-    );
+    const join = screen.getByRole("link", { name: "Join" });
+    expect(join).toHaveAttribute("href", "https://meet.example/x");
+    expect(join).toHaveAttribute("target", "_blank");
+    expect(join.getAttribute("rel")).toContain("noopener");
+    expect(join).not.toBeDisabled();
   });
 });

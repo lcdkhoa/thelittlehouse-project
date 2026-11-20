@@ -30,18 +30,20 @@ export default function ExternalEmbed({
   const [loaded, setLoaded] = useState(false);
   const resolved = resolveEmbedSource(url);
 
-  const externalLink = (
-    <MuiLink
-      href={safeHref(url)}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      variant="caption"
-      sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
-    >
-      <ExternalLinkIcon size={14} />
-      {t("editor.embed.openNewTab")}
-    </MuiLink>
-  );
+  const href = safeHref(url);
+  const externalLink =
+    href === "#" ? null : (
+      <MuiLink
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        variant="caption"
+        sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+      >
+        <ExternalLinkIcon size={14} />
+        {t("editor.embed.openNewTab")}
+      </MuiLink>
+    );
 
   // Nguồn không hợp lệ / chưa xác minh ⇒ thẻ link, không tệ hơn hiện trạng của
   // giáo viên (link trần), và KHÔNG BAO GIỜ thành iframe.
@@ -64,7 +66,7 @@ export default function ExternalEmbed({
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
           {t("editor.embed.blocked")}
         </Typography>
-        <Box sx={{ mt: 1 }}>{externalLink}</Box>
+        {externalLink ? <Box sx={{ mt: 1 }}>{externalLink}</Box> : null}
       </Box>
     );
   }
@@ -81,7 +83,7 @@ export default function ExternalEmbed({
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {t("editor.embed.sourceLabel").replace("{host}", host)}
         </Typography>
-        <Box sx={{ ml: "auto" }}>{externalLink}</Box>
+        {externalLink ? <Box sx={{ ml: "auto" }}>{externalLink}</Box> : null}
       </Stack>
       <Box
         sx={{

@@ -309,6 +309,8 @@ export default function LiveSessionsPanel({
           ) : (
             items.map((s) => {
               const status = getStatus(s, now);
+              const href = safeHref(s.url);
+              const safe = href !== "#";
               return (
                 <Box
                   key={s.id}
@@ -345,16 +347,27 @@ export default function LiveSessionsPanel({
 
                   {/* Join button for students within window, or always for teachers */}
                   {(status === "joinable" || isTeacher) && s.url ? (
-                    <ModernButton
-                      size="small"
-                      buttonVariant={status === "joinable" ? "primary" : "secondary"}
-                      href={safeHref(s.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      startIcon={<VideoIcon size={18} />}
-                    >
-                      {t("teach.classroom.liveSessions.join")}
-                    </ModernButton>
+                    safe ? (
+                      <ModernButton
+                        size="small"
+                        buttonVariant={status === "joinable" ? "primary" : "secondary"}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        startIcon={<VideoIcon size={18} />}
+                      >
+                        {t("teach.classroom.liveSessions.join")}
+                      </ModernButton>
+                    ) : (
+                      <ModernButton
+                        size="small"
+                        buttonVariant={status === "joinable" ? "primary" : "secondary"}
+                        startIcon={<VideoIcon size={18} />}
+                        disabled
+                      >
+                        {t("teach.classroom.liveSessions.join")}
+                      </ModernButton>
+                    )
                   ) : null}
 
                   {isTeacher ? (

@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
@@ -28,6 +29,7 @@ import { AUTH } from "@/configs/constants";
 import { getLocale } from "../i18n/server";
 import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/registry";
 import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
+import { isHttpUrl } from "@/utils/http-url";
 
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
@@ -188,6 +190,17 @@ function extractDeviceIdFromContext(ctx: unknown): string | null {
   }
 }
 
+/**
+ * D-460 H3: Better Auth's update-user endpoint bypasses `updateProfileSchema`.
+ */
+export function assertHttpImage(data: Record<string, unknown>): void {
+  const image = data.image;
+  if (typeof image !== "string" || image.trim() === "") return;
+  if (!isHttpUrl(image.trim())) {
+    throw new APIError("BAD_REQUEST", { message: "errors.field.profileImageInvalid" });
+  }
+}
+
 export const auth = betterAuth({
   baseURL: appUrl,
   trustedOrigins,
@@ -290,6 +303,7 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user, ctx) => {
+          assertHttpImage(user as Record<string, unknown>);
           const requested = (ctx?.body as { intendedRole?: string } | undefined)?.intendedRole;
           const role = requested === "teacher" ? "teacher" : "student";
           // Chỉ luồng đăng ký bằng email+mật khẩu mới gửi `intendedRole` (trang
@@ -346,6 +360,11 @@ export const auth = betterAuth({
           } catch (err) {
             console.error("[auth-server] invite→notification backfill failed", err);
           }
+        },
+      },
+      update: {
+        before: async (data) => {
+          assertHttpImage(data as Record<string, unknown>);
         },
       },
     },

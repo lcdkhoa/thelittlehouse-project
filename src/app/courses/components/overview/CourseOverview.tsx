@@ -12,6 +12,8 @@ import ModernShareButton from "@/components/ModernShareButton";
 import PageContainer from "@/components/PageContainer";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { categoryBrowseHref, levelBrowseHref, type CourseLevel } from "@/lib/browse-routes";
+import { cssPosition } from "@/utils/css-safe";
+import { cssUrl } from "@/utils/css-url";
 import { resolveLocale } from "@/utils/resolve-locale";
 import EnrollCta from "./EnrollCta";
 import ClassInviteBanner from "./ClassInviteBanner";
@@ -47,6 +49,9 @@ export default function CourseOverview({
   const { course, instructor, stats, series } = data;
   const levelLabel = (lvl: string) => t(`courses.index.levels.${lvl}`);
   const hasSeries = !!series && series.courses.length > 1;
+
+  // Author-supplied cover: quoted and validated before it reaches CSS (D-460 H2).
+  const cover = cssUrl(course.coverImage);
 
   const visChip =
     course.visibility === "DRAFT"
@@ -289,14 +294,14 @@ export default function CourseOverview({
             }}
           >
             {/* Bìa khoá học */}
-            {course.coverImage ? (
+            {cover ? (
               <Box
                 sx={{
                   aspectRatio: "16/10",
                   borderRadius: "var(--lh-radius-md)",
-                  backgroundImage: `url(${course.coverImage})`,
+                  backgroundImage: cover,
                   backgroundSize: "cover",
-                  backgroundPosition: course.coverPosition ?? "center",
+                  backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 }}
               />
             ) : (

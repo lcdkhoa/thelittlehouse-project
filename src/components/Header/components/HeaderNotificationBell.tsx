@@ -21,6 +21,7 @@ import NotificationListItem, {
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
+import { safeInternalPath } from "@/utils/safe-internal-path";
 import { utilityControlBoxSx } from "./UtilityControls";
 
 // Realtime (Supabase) pushes inbox changes instantly. Polling stays as a slower
@@ -146,7 +147,8 @@ export default function HeaderNotificationBell() {
         body: JSON.stringify({ action: "read" }),
       }).catch(() => {});
     }
-    if (item.ctaUrl) router.push(item.ctaUrl);
+    const to = safeInternalPath(item.ctaUrl);
+    if (to) router.push(to);
   };
 
   const markAllRead = async () => {

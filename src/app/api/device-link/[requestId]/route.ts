@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { matchesPollSecret, pollCookieName } from "@/lib/device-link";
 import { prisma } from "@/lib/prisma";
+import type { DeviceLoginStatus } from "@/lib/status-values";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     // Single-use claim: only the poll that wins this update gets the token.
     const claimed = await prisma.deviceLoginRequest.updateMany({
       where: { requestId, status: "APPROVED" },
-      data: { status: "CONSUMED", token: null },
+      data: { status: "CONSUMED" satisfies DeviceLoginStatus, token: null },
     });
     return jsonOk({ ...base, token: claimed.count === 1 ? r.token : null });
   } catch (error) {

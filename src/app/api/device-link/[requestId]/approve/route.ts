@@ -3,6 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deviceApproveSchema } from "@/lib/validation";
+import type { DeviceLoginStatus } from "@/lib/status-values";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     await prisma.deviceLoginRequest.update({
       where: { requestId },
-      data: { status: "APPROVED", token, approvedById: user.id },
+      data: { status: "APPROVED" satisfies DeviceLoginStatus, token, approvedById: user.id },
     });
     return jsonOk({ ok: true });
   } catch (error) {

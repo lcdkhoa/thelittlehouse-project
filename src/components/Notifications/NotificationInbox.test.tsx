@@ -126,6 +126,32 @@ describe("NotificationInbox", () => {
     );
   });
 
+  it("does not navigate when the item's ctaUrl is protocol-relative", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([item({ ctaUrl: "//evil.example" })], 1) as Response);
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
+    await u.click(await screen.findByText("Welcome"));
+
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when the item's ctaUrl starts with a backslash", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([item({ ctaUrl: "/\\evil" })], 1) as Response);
+    const u = userEvent.setup();
+    renderWithProviders(
+      <SnackbarProvider>
+        <NotificationInbox />
+      </SnackbarProvider>,
+    );
+    await u.click(await screen.findByText("Welcome"));
+
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("does not navigate when the clicked item has no ctaUrl", async () => {
     vi.mocked(fetch).mockResolvedValue(page([item({ ctaUrl: null })], 1) as Response);
     const u = userEvent.setup();

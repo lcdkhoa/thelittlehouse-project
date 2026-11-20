@@ -211,6 +211,8 @@ export default function ScheduleList({ overdue, overdueTotal, upcoming, now }: S
                 const targetHref = item.lessonId
                   ? `/courses/${item.courseSlug}/learn?lesson=${item.lessonId}`
                   : `/courses/${item.courseSlug}`;
+                const liveHref = safeHref(item.liveUrl);
+                const safeLive = liveHref !== "#";
 
                 return (
                   <Box
@@ -318,18 +320,23 @@ export default function ScheduleList({ overdue, overdueTotal, upcoming, now }: S
                               variant="outlined"
                               sx={{ fontSize: "var(--lh-text-2xs)", fontWeight: 600 }}
                             />
-                            {item.liveUrl && (
-                              <ModernButton
-                                component="a"
-                                href={safeHref(item.liveUrl)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                size="small"
-                                buttonVariant="primary"
-                              >
-                                {t("myLearning.today.joinLive")}
-                              </ModernButton>
-                            )}
+                            {item.liveUrl &&
+                              (safeLive ? (
+                                <ModernButton
+                                  component="a"
+                                  href={liveHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  size="small"
+                                  buttonVariant="primary"
+                                >
+                                  {t("myLearning.today.joinLive")}
+                                </ModernButton>
+                              ) : (
+                                <ModernButton size="small" buttonVariant="primary" disabled>
+                                  {t("myLearning.today.joinLive")}
+                                </ModernButton>
+                              ))}
                           </>
                         )}
                       </Stack>

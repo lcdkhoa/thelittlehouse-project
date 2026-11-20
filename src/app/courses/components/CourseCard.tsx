@@ -17,6 +17,8 @@ import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import { BookOpenIcon, BookIcon, StackIcon, ClockIcon, CheckCircleIcon } from "@/components/icons";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
+import { cssPosition } from "@/utils/css-safe";
+import { cssUrl } from "@/utils/css-url";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 
 /**
@@ -120,6 +122,9 @@ export default function CourseCard({
   // the course carries its color from the catalog into the player.
   const accent = isCourseAccentKey(course.accentKey) ? COURSE_ACCENTS[course.accentKey] : null;
 
+  // Author-supplied cover: quoted and validated before it reaches CSS (D-460 H2).
+  const cover = cssUrl(course.coverImage);
+
   return (
     <Link
       href={`/courses/${course.slug}`}
@@ -156,15 +161,15 @@ export default function CourseCard({
       >
         {/* Cover image container */}
         <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>
-          {course.coverImage ? (
+          {cover ? (
             <Box
               className="course-cover-image"
               sx={{
                 width: "100%",
                 height: "100%",
-                backgroundImage: `url(${course.coverImage})`,
+                backgroundImage: cover,
                 backgroundSize: "cover",
-                backgroundPosition: course.coverPosition ?? "center",
+                backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 transition: "transform 0.5s ease",
               }}
             />

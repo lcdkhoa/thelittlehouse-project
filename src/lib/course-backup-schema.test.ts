@@ -171,6 +171,31 @@ describe("courseBackupSchema — lesson", () => {
     (b.modules[0].lessons[0] as Record<string, unknown>).content = { type: "doc", content: [] };
     expect(ok(b)).toBe(true);
   });
+
+  it("rejects a javascript: videoUrl (D-460 H3)", () => {
+    const b = clone(validBackup);
+    (b.modules[0].lessons[0] as Record<string, unknown>).videoUrl = "javascript:alert(1)";
+    expect(ok(b)).toBe(false);
+  });
+
+  it("accepts an https videoUrl and a null videoUrl", () => {
+    const b = clone(validBackup);
+    (b.modules[0].lessons[0] as Record<string, unknown>).videoUrl =
+      "https://www.youtube.com/watch?v=x";
+    expect(ok(b)).toBe(true);
+    (b.modules[0].lessons[0] as Record<string, unknown>).videoUrl = null;
+    expect(ok(b)).toBe(true);
+  });
+
+  it("rejects a data: audioUrl (D-460 H3)", () => {
+    const b = clone(validBackup);
+    (b.modules[0].lessons[0] as Record<string, unknown>).audioUrl = "data:audio/mp3;base64,AA";
+    expect(ok(b)).toBe(false);
+  });
+
+  it("still accepts the existing round-trip fixture", () => {
+    expect(ok(clone(validBackup))).toBe(true);
+  });
 });
 
 describe("courseBackupSchema — quiz + questions + options", () => {

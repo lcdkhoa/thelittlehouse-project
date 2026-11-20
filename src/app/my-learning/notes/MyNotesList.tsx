@@ -16,6 +16,8 @@ import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
+import { cssPosition } from "@/utils/css-safe";
+import { cssUrl } from "@/utils/css-url";
 import NoteCard from "@/app/courses/components/notes/NoteCard";
 import type { LessonNoteDto } from "@/app/courses/components/notes/useLessonNotes";
 
@@ -153,6 +155,7 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
 function CourseNotesCard({ group, onOpen }: { group: CourseGroup; onOpen: () => void }) {
   const { t } = useTranslation();
   const { course } = group;
+  const cover = cssUrl(course.coverImage);
   return (
     <Card
       elevation={0}
@@ -172,18 +175,16 @@ function CourseNotesCard({ group, onOpen }: { group: CourseGroup; onOpen: () => 
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            ...(course.coverImage
+            ...(cover
               ? {
-                  backgroundImage: `url(${course.coverImage})`,
+                  backgroundImage: cover,
                   backgroundSize: "cover",
-                  backgroundPosition: course.coverPosition ?? "center",
+                  backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 }
               : null),
           }}
         >
-          {!course.coverImage ? (
-            <GraduationCapIcon size={36} sx={{ color: "text.secondary" }} />
-          ) : null}
+          {!cover ? <GraduationCapIcon size={36} sx={{ color: "text.secondary" }} /> : null}
         </Box>
         <CardContent sx={{ p: 2 }}>
           <Typography

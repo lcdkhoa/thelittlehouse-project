@@ -278,7 +278,7 @@ describe("PlayerShell — custom background scope (D-243)", () => {
     renderWithProviders(
       <PlayerShell
         {...baseProps}
-        courseBg={{ bgType: "color", bgColor: "rgb(10, 20, 30)", bgImage: null }}
+        courseBg={{ bgType: "color", bgColor: "#0a141e", bgImage: null }}
       />,
     );
     const ground = screen.getByTestId("player-ground");
@@ -286,6 +286,20 @@ describe("PlayerShell — custom background scope (D-243)", () => {
     // The ground wraps BOTH the rail and the pane — not just the content pane.
     expect(ground).toContainElement(screen.getByText("rail-slot"));
     expect(ground).toContainElement(screen.getByText("pane-slot"));
+  });
+
+  it("drops a stored colour that would escape the rule (D-460 R1)", () => {
+    renderWithProviders(
+      <PlayerShell
+        {...baseProps}
+        courseBg={{ bgType: "color", bgColor: "red;}body{display:none", bgImage: null }}
+      />,
+    );
+    const ground = screen.getByTestId("player-ground");
+    const groundCs = getComputedStyle(ground);
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(groundCs.backgroundColor).not.toBe("red");
+    expect(groundCs.backgroundColor).not.toBe("rgb(255, 0, 0)");
   });
 
   it("paints a custom image on the whole player ground", () => {

@@ -12,6 +12,7 @@ import { adminOrderNotificationEmail } from "@/lib/email/templates";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
 import { clientIp } from "@/lib/client-ip";
 import { checkoutSchema } from "@/lib/validation";
+import type { OrderStatus } from "@/lib/status-values";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
         amount: finalAmount,
         currency: "VND",
         provider,
-        status: "PENDING",
+        status: "PENDING" satisfies OrderStatus,
         expiresAt,
         // Discount snapshot — frozen here so later edits to the Discount row
         // never rewrite order history.
