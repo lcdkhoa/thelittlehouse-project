@@ -42,11 +42,13 @@ const makeCtx = (): CodeContext => ({
 describe("student-code", () => {
   it("normalizeCode", () => {
     expect(normalizeCode("  12b2-01 ")).toBe("12B2-01");
+    expect(normalizeCode("Bảo-01".normalize("NFD"))).toBe(normalizeCode("Bảo-01".normalize("NFC")));
   });
 
   it("validateCodeFormat", () => {
     expect(validateCodeFormat("  12B2-01 ")).toBeNull();
     expect(validateCodeFormat("ĐỘI-01")).toBeNull();
+    expect(validateCodeFormat("Bảo-01".normalize("NFD"))).toBeNull();
     expect(validateCodeFormat("   ")).toBe("empty");
     expect(validateCodeFormat("A".repeat(21))).toBe("tooLong");
     expect(validateCodeFormat("12B2 01")).toBe("badChars");
@@ -325,39 +327,64 @@ describe("student-code", () => {
 
   it("checkBatch", () => {
     const ctx = makeCtx();
-    expect(checkBatch(ctx, [{ userId: "u-ghost", code: "12B2-30" }])).toEqual([
+    expect(checkBatch(ctx, [{ userId: "u-ghost", code: "12B2-30", expected: null }])).toEqual([
       { userId: "u-ghost", reason: "notMember" },
     ]);
-    expect(checkBatch(ctx, [{ userId: "u-anh", code: "12B2 30" }])).toEqual([
+    expect(checkBatch(ctx, [{ userId: "u-anh", code: "12B2 30", expected: "12B2-01" }])).toEqual([
       { userId: "u-anh", reason: "badCode" },
     ]);
     expect(
       checkBatch(ctx, [
-        { userId: "u-bao", code: "12B2-10" },
-        { userId: "u-bao", code: "12B2-11" },
+        { userId: "u-bao", code: "12B2-10", expected: "12B2-02" },
+        { userId: "u-bao", code: "12B2-11", expected: "12B2-02" },
       ]),
     ).toEqual([{ userId: "u-bao", reason: "duplicateStudent" }]);
-    expect(checkBatch(ctx, [{ userId: "u-huy", code: "12B2-03" }])).toEqual([
+    expect(checkBatch(ctx, [{ userId: "u-huy", code: "12B2-03", expected: "12B2-06" }])).toEqual([
       { userId: "u-huy", code: "12B2-03", reason: "taken", takenBy: "Lê Ngọc Châu" },
     ]);
-    expect(checkBatch(ctx, [{ userId: "u-linh", code: "12B2-09" }])).toEqual([
+    expect(checkBatch(ctx, [{ userId: "u-linh", code: "12B2-09", expected: null }])).toEqual([
       { userId: "u-linh", reason: "reserved" },
     ]);
     expect(
       checkBatch(ctx, [
-        { userId: "u-anh", code: "12B2-02" },
-        { userId: "u-bao", code: "12B2-01" },
+        { userId: "u-anh", code: "12B2-02", expected: "12B2-01" },
+        { userId: "u-bao", code: "12B2-01", expected: "12B2-02" },
       ]),
     ).toEqual([]);
-    expect(checkBatch(ctx, [{ userId: "u-anh", code: null }])).toEqual([]);
+    expect(checkBatch(ctx, [{ userId: "u-anh", code: null, expected: "12B2-01" }])).toEqual([]);
     expect(
       checkBatch(ctx, [
-        { userId: "u-linh", code: "12B2-10" },
-        { userId: "u-minh", code: "12B2-10" },
+        { userId: "u-linh", code: "12B2-10", expected: null },
+        { userId: "u-minh", code: "12B2-10", expected: null },
       ]),
     ).toEqual([
       { userId: "u-linh", code: "12B2-10", reason: "taken", takenBy: "Trịnh Đức Minh" },
       { userId: "u-minh", code: "12B2-10", reason: "taken", takenBy: "Bùi Khánh Linh" },
+    ]);
+  });
+
+  it("checkBatch stale detection", () => {
+    const ctx = makeCtx();
+    expect(checkBatch(ctx, [{ userId: "u-ha", code: "12B2-99", expected: null }])).toEqual([
+      { userId: "u-ha", reason: "stale" },
+    ]);
+    expect(checkBatch(ctx, [{ userId: "u-bao", code: "12B2-99", expected: "12B2-01" }])).toEqual([
+      { userId: "u-bao", reason: "stale" },
+    ]);
+    expect(checkBatch(ctx, [{ userId: "u-ha", code: "12B2-99", expected: "  12b2-05  " }])).toEqual(
+      [],
+    );
+  });
+
+  it("checkBatch detects taken when existing code is NFC and new is NFD", () => {
+    const nfcCode = "BẢO-01".normalize("NFC");
+    const nfdCode = "BẢO-01".normalize("NFD");
+    const nfcCtx: CodeContext = {
+      members: [m("u-1", "Học Sinh 1", nfcCode), m("u-2", "Học Sinh 2", null)],
+      reservedCodes: [],
+    };
+    expect(checkBatch(nfcCtx, [{ userId: "u-2", code: nfdCode, expected: null }])).toEqual([
+      { userId: "u-2", code: nfdCode, reason: "taken", takenBy: "Học Sinh 1" },
     ]);
   });
 });
