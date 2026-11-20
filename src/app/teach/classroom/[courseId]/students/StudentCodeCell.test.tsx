@@ -14,7 +14,7 @@ vi.mock("@/lib/api-fetch", () => ({ apiFetch: apiFetchMock }));
 
 type CellProps = ComponentProps<typeof StudentCodeCell>;
 
-function renderCell(props: Partial<CellProps> = {}) {
+function renderCell(props: Partial<CellProps> = {}, locale: "en" | "vi" = "en") {
   return renderWithProviders(
     <StudentCodeCell
       classId="c1"
@@ -24,7 +24,7 @@ function renderCell(props: Partial<CellProps> = {}) {
       canEdit={false}
       {...props}
     />,
-    { locale: "en" },
+    { locale },
   );
 }
 
@@ -136,5 +136,89 @@ describe("StudentCodeCell", () => {
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
     expect(onKeyDown).not.toHaveBeenCalled();
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("closes without saving when the value is unchanged", async () => {
+    const user = userEvent.setup();
+    renderCell({ canEdit: true, code: "12B2-07" });
+    await user.click(screen.getByRole("button", { name: /Edit Ann Lee/i }));
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("closes without saving when an empty cell stays empty", async () => {
+    const user = userEvent.setup();
+    renderCell({ canEdit: true });
+    await user.click(screen.getByRole("button", { name: /Add a code/i }));
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's translated error on a non-409 failure", async () => {
+    apiFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: "errors.studentCodes.openClass" }), {
+        status: 400,
+      }),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true }, "vi");
+    await user.click(screen.getByRole("button", { name: /Thêm mã/i }));
+    await user.type(screen.getByRole("textbox"), "12B2-07{Enter}");
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Lớp tự học không có mã học sinh."),
+    );
+  });
+
+  it("falls back to the generic save error for an unknown error key", async () => {
+    apiFetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: "some.unknown.key" }), { status: 500 }),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true }, "vi");
+    await user.click(screen.getByRole("button", { name: /Thêm mã/i }));
+    await user.type(screen.getByRole("textbox"), "12B2-07{Enter}");
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Không lưu được mã. Thử lại sau."),
+    );
+  });
+
+  it("shows the network error when the request throws", async () => {
+    apiFetchMock.mockRejectedValue(new Error("network"));
+    const user = userEvent.setup();
+    renderCell({ canEdit: true }, "vi");
+    await user.click(screen.getByRole("button", { name: /Thêm mã/i }));
+    await user.type(screen.getByRole("textbox"), "12B2-07{Enter}");
+    await waitFor(() =>
+      expect(snackbar.error).toHaveBeenCalledWith("Lỗi kết nối. Vui lòng thử lại."),
+    );
+  });
+
+  it("clears the red field once the typed value becomes valid", async () => {
+    const defaultHint = "Enter để lưu · Esc để huỷ · để trống là bỏ mã";
+    const user = userEvent.setup();
+    renderCell({ canEdit: true }, "vi");
+    await user.click(screen.getByRole("button", { name: /Thêm mã/i }));
+    await user.type(screen.getByRole("textbox"), "12B2 07{Enter}");
+    await waitFor(() => expect(screen.queryByText(defaultHint)).not.toBeInTheDocument());
+    expect(apiFetchMock).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "12B2-07");
+    expect(await screen.findByText(defaultHint)).toBeInTheDocument();
+  });
+
+  it("Save button saves like Enter", async () => {
+    apiFetchMock.mockResolvedValue(Response.json({ success: true, data: { saved: 1 } }));
+    const user = userEvent.setup();
+    renderCell({ canEdit: true }, "vi");
+    await user.click(screen.getByRole("button", { name: /Thêm mã/i }));
+    await user.type(screen.getByRole("textbox"), "12B2-09");
+    await user.click(screen.getByRole("button", { name: "Lưu mã" }));
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
+    expect(apiFetchMock.mock.calls[0][1]).toMatchObject({
+      body: JSON.stringify({ assignments: [{ userId: "u1", code: "12B2-09" }] }),
+    });
   });
 });
