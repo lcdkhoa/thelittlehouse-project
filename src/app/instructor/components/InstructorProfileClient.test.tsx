@@ -72,3 +72,51 @@ describe("InstructorProfileClient", () => {
     expect(screen.getByText("This instructor has no public courses yet.")).toBeInTheDocument();
   });
 });
+
+describe("InstructorProfileClient — ảnh bìa không tin được (D-460 H2)", () => {
+  it("quotes a hostile cover URL so it cannot inject declarations", () => {
+    const { container } = render({
+      courses: [
+        {
+          id: "c1",
+          slug: "algebra",
+          title: "Algebra",
+          excerpt: "Intro",
+          coverImage: "https://x.test/a.png);position:fixed;inset:0",
+          coverPosition: null,
+          level: "BEGINNER",
+          accentKey: null,
+        },
+      ],
+    });
+    const cover = Array.from(container.querySelectorAll<HTMLElement>("*")).find((el) =>
+      getComputedStyle(el).backgroundImage.includes("x.test"),
+    );
+    expect(cover).toBeDefined();
+    expect(getComputedStyle(cover!).position).not.toBe("fixed");
+    expect(getComputedStyle(cover!).backgroundImage).toContain(
+      'url("https://x.test/a.png);position:fixed;inset:0")',
+    );
+  });
+
+  it("rejects a javascript: cover URL", () => {
+    const { container } = render({
+      courses: [
+        {
+          id: "c1",
+          slug: "algebra",
+          title: "Algebra",
+          excerpt: "Intro",
+          coverImage: "javascript:alert(1)",
+          coverPosition: null,
+          level: "BEGINNER",
+          accentKey: null,
+        },
+      ],
+    });
+    const hasJavascript = Array.from(container.querySelectorAll<HTMLElement>("*")).some((el) =>
+      getComputedStyle(el).backgroundImage.includes("javascript"),
+    );
+    expect(hasJavascript).toBe(false);
+  });
+});

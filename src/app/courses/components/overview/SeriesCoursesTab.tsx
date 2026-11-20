@@ -6,6 +6,7 @@ import { GraduationCapIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { cssUrl } from "@/utils/css-url";
 import type { OverviewData, OverviewSeriesCourse } from "./types";
 
 /**
@@ -26,6 +27,7 @@ export default function SeriesCoursesTab({
 
   const row = (course: OverviewSeriesCourse, index: number) => {
     const isCurrent = course.id === currentCourseId;
+    const cover = cssUrl(course.coverImage);
     const card = (
       <Card
         variant="outlined"
@@ -44,9 +46,9 @@ export default function SeriesCoursesTab({
           sx={{
             width: { xs: 96, sm: 148 },
             flexShrink: 0,
-            ...(course.coverImage
+            ...(cover
               ? {
-                  backgroundImage: `url(${course.coverImage})`,
+                  backgroundImage: cover,
                   backgroundSize: "cover",
                   backgroundPosition: course.coverPosition ?? "center",
                 }
@@ -58,7 +60,7 @@ export default function SeriesCoursesTab({
                 }),
           }}
         >
-          {!course.coverImage ? <GraduationCapIcon size={32} sx={{ opacity: 0.5 }} /> : null}
+          {!cover ? <GraduationCapIcon size={32} sx={{ opacity: 0.5 }} /> : null}
         </Box>
         <CardContent sx={{ py: 1.5, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>

@@ -15,6 +15,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { cssUrl } from "@/utils/css-url";
 
 interface CourseCard {
   id: string;
@@ -44,6 +45,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
 
   const isOwner = user?.role === "admin" || !course.ownerId || course.ownerId === user?.id;
 
+  const cover = cssUrl(course.coverImage);
   const vis: { tone: ChipTone; label: string } =
     course.visibility === "PUBLIC"
       ? { tone: "success", label: t("teach.visibility.public") }
@@ -93,9 +95,9 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                 borderRadius: "var(--lh-radius-xs)",
                 overflow: "hidden",
                 display: { xs: "none", sm: "block" },
-                ...(course.coverImage
+                ...(cover
                   ? {
-                      backgroundImage: `url(${course.coverImage})`,
+                      backgroundImage: cover,
                       backgroundSize: "cover",
                       backgroundPosition: "center",
                     }
@@ -107,7 +109,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                     }),
               }}
             >
-              {!course.coverImage ? <BookOpenIcon size={22} sx={{ opacity: 0.5 }} /> : null}
+              {!cover ? <BookOpenIcon size={22} sx={{ opacity: 0.5 }} /> : null}
             </Box>
 
             <Box
