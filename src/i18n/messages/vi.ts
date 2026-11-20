@@ -3604,6 +3604,9 @@ export const vi = {
     },
     class: {
       codes: {
+        exportMissing:
+          "{n} em chưa có mã học sinh. Cột Mã HS của các em này sẽ để trống trong file.",
+        createFirst: "Tạo mã trước",
         summaryNew: "{n} gán mới",
         summaryChange: "{n} đổi mã",
         summarySame: "{n} giữ nguyên",

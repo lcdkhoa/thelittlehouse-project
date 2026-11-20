@@ -11,6 +11,8 @@ vi.mock("@/lib/gradebook", () => ({
 vi.mock("@/lib/course-progress", () => ({ getCourseProgress: vi.fn() }));
 vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getCatalog: vi.fn() }));
+vi.mock("@/lib/student-code-service", () => ({ getCodeMap: vi.fn() }));
+vi.mock("@/lib/class-roster", () => ({ getClassMemberIds: vi.fn() }));
 vi.mock("@/i18n/server", () => ({ getT: vi.fn(async () => (k: string) => k) }));
 // Stub the heavy client view: it only reports what the OWNER gate resolves to,
 // which class the export would use, and the new progress/grade-target props.
@@ -19,6 +21,8 @@ vi.mock("@/app/teach/components/GradebookView", () => ({
     paginationParams?: Record<string, string>;
     progress?: Record<string, number>;
     gradeTarget?: { count: number; href: string } | null;
+    missingCodeCount?: number;
+    createCodesHref?: string | null;
   }) {
     const ownerCanExport = useOwnerFeature("gradebook_export");
     return (
@@ -27,6 +31,8 @@ vi.mock("@/app/teach/components/GradebookView", () => ({
         <span>class:{props.paginationParams?.class ?? "none"}</span>
         <span>progress:{JSON.stringify(props.progress)}</span>
         <span>grade-target:{JSON.stringify(props.gradeTarget)}</span>
+        <span>missing-code-count:{props.missingCodeCount ?? 0}</span>
+        <span>create-codes-href:{props.createCodesHref ?? "null"}</span>
       </div>
     );
   },
@@ -38,6 +44,8 @@ import { buildGradebook, getClassPendingGrading } from "@/lib/gradebook";
 import { getCourseProgress } from "@/lib/course-progress";
 import { getCourseOwner } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
+import { getClassMemberIds } from "@/lib/class-roster";
+import { getCodeMap } from "@/lib/student-code-service";
 
 const catalog = {
   plans: [
@@ -51,10 +59,18 @@ const catalog = {
   cells: { ultra: { gradebook_export: { enabled: true, value: null } } },
 };
 
-function access(kind: "MANAGED" | "OPEN" | null) {
+function access(
+  kind: "MANAGED" | "OPEN" | null,
+  overrides: { userId?: string; role?: string; ownerId?: string } = {},
+) {
   vi.mocked(requireClassroomAccess).mockResolvedValue({
-    user: { id: "u1", role: "teacher" },
-    course: { id: "c1", title: "Course", slug: "course", ownerId: "u-owner" },
+    user: { id: overrides.userId ?? "u1", role: overrides.role ?? "teacher" },
+    course: {
+      id: "c1",
+      title: "Course",
+      slug: "course",
+      ownerId: overrides.ownerId ?? "u-owner",
+    },
     classes: [],
     activeClass: kind ? { id: `cls-${kind}`, kind } : null,
   } as never);
@@ -99,6 +115,8 @@ beforeEach(() => {
     count: 0,
     firstLessonId: null,
   } as never);
+  vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2", "u3"]);
+  vi.mocked(getCodeMap).mockResolvedValue(new Map([["u1", "HS001"]]));
 });
 
 describe("ClassroomGradebookPage — owner-tier snapshot (D-219/D-406)", () => {
@@ -203,5 +221,59 @@ describe("ClassroomGradebookPage — progress and pending grading (Task 2)", () 
     expect(getClassPendingGrading).not.toHaveBeenCalled();
     expect(screen.getByText("progress:{}")).toBeInTheDocument();
     expect(screen.getByText("grade-target:null")).toBeInTheDocument();
+  });
+});
+
+describe("ClassroomGradebookPage — missing student codes (Task 8)", () => {
+  it("counts class members without a code", async () => {
+    access("MANAGED");
+    owner("ultra");
+    await renderPage();
+
+    expect(getClassMemberIds).toHaveBeenCalledWith("cls-MANAGED");
+    expect(getCodeMap).toHaveBeenCalledWith("cls-MANAGED");
+    expect(screen.getByText("missing-code-count:2")).toBeInTheDocument();
+  });
+
+  it("owner gets the create-codes link", async () => {
+    access("MANAGED", { ownerId: "u1" });
+    owner("ultra");
+    await renderPage();
+
+    expect(
+      screen.getByText(
+        "create-codes-href:/teach/classroom/c1/students?class=cls-MANAGED&codes=auto",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("co-teacher gets no create-codes link", async () => {
+    access("MANAGED", { ownerId: "u-owner" });
+    owner("ultra");
+    await renderPage();
+
+    expect(screen.getByText("create-codes-href:null")).toBeInTheDocument();
+  });
+
+  it("admin gets the create-codes link", async () => {
+    access("MANAGED", { role: "admin", ownerId: "u-owner" });
+    owner("ultra");
+    await renderPage();
+
+    expect(
+      screen.getByText(
+        "create-codes-href:/teach/classroom/c1/students?class=cls-MANAGED&codes=auto",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("no class ⇒ no member/code lookup and zero missing codes", async () => {
+    access(null);
+    owner("ultra");
+    await renderPage();
+
+    expect(getClassMemberIds).not.toHaveBeenCalled();
+    expect(getCodeMap).not.toHaveBeenCalled();
+    expect(screen.getByText("missing-code-count:0")).toBeInTheDocument();
   });
 });

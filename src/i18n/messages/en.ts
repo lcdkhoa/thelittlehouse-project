@@ -3609,6 +3609,9 @@ export const en: Messages = {
     },
     class: {
       codes: {
+        exportMissing:
+          "{n} students have no student code. Their Student code cells will be empty in the file.",
+        createFirst: "Create codes first",
         summaryNew: "{n} new",
         summaryChange: "{n} changed",
         summarySame: "{n} unchanged",
