@@ -63,10 +63,6 @@ export default async function ClassroomStudentsPage({
         periodTo: new Date(0),
       });
   const openLearnersPromise = managedActive ? getOpenLearners(courseId) : Promise.resolve([]);
-  const codeMapPromise =
-    activeClass?.kind === "MANAGED"
-      ? getCodeMap(activeClass.id)
-      : Promise.resolve(new Map<string, string>());
 
   let memberIds: string[] = [];
   let rosterUsers: {
@@ -111,7 +107,9 @@ export default async function ClassroomStudentsPage({
     }),
     seatsPromise,
     openLearnersPromise,
-    codeMapPromise,
+    activeClass?.kind === "MANAGED"
+      ? getCodeMap(activeClass.id, memberIds)
+      : Promise.resolve(new Map<string, string>()),
   ]);
 
   const titleById = new Map(lessons.map((l) => [l.id, l.title]));
@@ -176,19 +174,25 @@ export default async function ClassroomStudentsPage({
       </ModernAlert>
     ) : null;
 
+  const showCodesLink = canEditCodes && activeClass?.kind === "MANAGED";
+  const showAddStudents = Boolean(managedActive);
+  const showActionRow = showCodesLink || showAddStudents;
+
   return (
     <>
-      {canEditCodes && activeClass?.kind === "MANAGED" ? (
+      {showActionRow ? (
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, mb: 2 }}>
-          <ModernButton
-            component={Link}
-            href={`?class=${activeClass.id}&codes=auto`}
-            startIcon={<TagIcon size={18} />}
-            buttonVariant="secondary"
-          >
-            {t("teach.class.codes.openDialog")}
-          </ModernButton>
-          {managedActive ? (
+          {showCodesLink && activeClass ? (
+            <ModernButton
+              component={Link}
+              href={`?class=${activeClass.id}&codes=auto`}
+              startIcon={<TagIcon size={18} />}
+              buttonVariant="secondary"
+            >
+              {t("teach.class.codes.openDialog")}
+            </ModernButton>
+          ) : null}
+          {showAddStudents && managedActive ? (
             <AddStudentsDialog
               classId={managedActive.id}
               learners={openLearners.map((l) => ({

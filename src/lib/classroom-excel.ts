@@ -167,7 +167,7 @@ export async function buildClassroomWorkbook(
         quiz: { select: { passingScore: true } },
       },
     }),
-    getCodeMap(classId),
+    getCodeMap(classId, memberIds),
   ]);
 
   const joinedAtByUser = new Map<string, Date>();

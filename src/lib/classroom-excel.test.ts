@@ -554,8 +554,9 @@ describe("Mã HS column", () => {
   });
 
   it("fetches codes for the exported class", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
     await buildClassroomWorkbook("course-1", "class-42", OPTS);
-    expect(getCodeMap).toHaveBeenCalledWith("class-42");
+    expect(getCodeMap).toHaveBeenCalledWith("class-42", ["u1"]);
   });
 });
 

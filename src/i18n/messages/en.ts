@@ -3689,6 +3689,7 @@ export const en: Messages = {
           duplicateStudent: "This student appears twice in the same save.",
           badCode: "This code is not valid.",
           saveFailed: "Could not save the code. Try again later.",
+          stale: "This student's code was just changed elsewhere. Reload the page and try again.",
           loadFailed: "Could not load the class list. Try again later.",
           patternEmpty: "The code pattern cannot be empty.",
           patternTooLong: "The code pattern is longer than 20 characters.",

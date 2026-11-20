@@ -3683,6 +3683,7 @@ export const vi = {
           duplicateStudent: "Em này xuất hiện hai lần trong cùng một lần lưu.",
           badCode: "Mã không hợp lệ.",
           saveFailed: "Không lưu được mã. Thử lại sau.",
+          stale: "Mã của em này vừa được đổi ở nơi khác. Tải lại trang rồi thử lại.",
           loadFailed: "Không tải được danh sách lớp. Thử lại sau.",
           patternEmpty: "Mẫu mã không được để trống.",
           patternTooLong: "Mẫu mã dài quá 20 ký tự.",

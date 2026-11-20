@@ -105,7 +105,7 @@ export default function StudentCodeCell({
       const res = await apiFetch(`/api/classes/${classId}/student-codes`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignments: [{ userId, code: next }] }),
+        body: JSON.stringify({ assignments: [{ userId, code: next, expected: code }] }),
       });
       const body = (await res.json().catch(() => null)) as ConflictBody | null;
 
@@ -123,9 +123,13 @@ export default function StudentCodeCell({
 
       if (res.status === 409) {
         const conflict = body?.details?.conflicts?.[0];
+        if (!conflict || conflict.reason === "stale") {
+          setFieldError({ key: "teach.class.codes.errors.stale" });
+          return;
+        }
         setFieldError({
-          key: `teach.class.codes.errors.${conflict?.reason ?? "badCode"}`,
-          params: { code: conflict?.code ?? next ?? "", name: conflict?.takenBy ?? "" },
+          key: `teach.class.codes.errors.${conflict.reason ?? "badCode"}`,
+          params: { code: conflict.code ?? next ?? "", name: conflict.takenBy ?? "" },
         });
         return;
       }

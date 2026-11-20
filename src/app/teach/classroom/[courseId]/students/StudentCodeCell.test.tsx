@@ -67,7 +67,7 @@ describe("StudentCodeCell", () => {
       "/api/classes/c1/student-codes",
       expect.objectContaining({
         method: "PUT",
-        body: JSON.stringify({ assignments: [{ userId: "u1", code: "12B2-07" }] }),
+        body: JSON.stringify({ assignments: [{ userId: "u1", code: "12B2-07", expected: null }] }),
       }),
     );
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
@@ -83,7 +83,9 @@ describe("StudentCodeCell", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
     expect(apiFetchMock.mock.calls[0][1]).toMatchObject({
-      body: JSON.stringify({ assignments: [{ userId: "u1", code: null }] }),
+      body: JSON.stringify({
+        assignments: [{ userId: "u1", code: null, expected: "12B2-07" }],
+      }),
     });
   });
 
@@ -107,6 +109,50 @@ describe("StudentCodeCell", () => {
     await user.click(screen.getByRole("button", { name: /Add a code/i }));
     await user.type(screen.getByRole("textbox"), "12B2-05{Enter}");
     expect(await screen.findByText(/Nguyễn Thu Hà/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    expect(snackbar.success).not.toHaveBeenCalled();
+  });
+
+  it("shows stale message when 409 conflict reason is stale", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: "errors.studentCodes.conflict",
+          details: {
+            conflicts: [{ userId: "u1", reason: "stale" }],
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true });
+    await user.click(screen.getByRole("button", { name: /Add a code/i }));
+    await user.type(screen.getByRole("textbox"), "12B2-05{Enter}");
+    expect(await screen.findByText(/was just changed elsewhere/i)).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    expect(snackbar.success).not.toHaveBeenCalled();
+  });
+
+  it("shows stale message when 409 has empty conflicts", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: "errors.studentCodes.conflict",
+          details: {
+            conflicts: [],
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true });
+    await user.click(screen.getByRole("button", { name: /Add a code/i }));
+    await user.type(screen.getByRole("textbox"), "12B2-05{Enter}");
+    expect(await screen.findByText(/was just changed elsewhere/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toBeInTheDocument();
     expect(snackbar.success).not.toHaveBeenCalled();
   });
@@ -218,7 +264,7 @@ describe("StudentCodeCell", () => {
     await user.click(screen.getByRole("button", { name: "Lưu mã" }));
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
     expect(apiFetchMock.mock.calls[0][1]).toMatchObject({
-      body: JSON.stringify({ assignments: [{ userId: "u1", code: "12B2-09" }] }),
+      body: JSON.stringify({ assignments: [{ userId: "u1", code: "12B2-09", expected: null }] }),
     });
   });
 });

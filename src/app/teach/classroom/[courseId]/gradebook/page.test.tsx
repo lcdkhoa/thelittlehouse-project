@@ -231,7 +231,7 @@ describe("ClassroomGradebookPage — missing student codes (Task 8)", () => {
     await renderPage();
 
     expect(getClassMemberIds).toHaveBeenCalledWith("cls-MANAGED");
-    expect(getCodeMap).toHaveBeenCalledWith("cls-MANAGED");
+    expect(getCodeMap).toHaveBeenCalledWith("cls-MANAGED", ["u1", "u2", "u3"]);
     expect(screen.getByText("missing-code-count:2")).toBeInTheDocument();
   });
 

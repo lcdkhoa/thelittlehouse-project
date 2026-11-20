@@ -163,6 +163,7 @@ describe("ClassroomStudentsPage — student codes", () => {
     const { container } = await renderPage();
     const { rows } = readProps(container);
     expect(rows[0].code).toBe("12B2-07");
+    expect(getCodeMap).toHaveBeenCalledWith("k1", ["u1"]);
   });
 
   it("lets the course owner edit codes", async () => {
@@ -277,6 +278,7 @@ describe("ClassroomStudentsPage — student codes", () => {
       screen.queryByRole("link", { name: "teach.class.codes.openDialog" }),
     ).not.toBeInTheDocument();
     expect(container.querySelector("[data-student-codes-dialog]")).not.toBeInTheDocument();
+    expect(screen.getByText("add")).toBeInTheDocument();
   });
 
   it("shows the student-codes link but not AddStudentsDialog for an ENDED class", async () => {
