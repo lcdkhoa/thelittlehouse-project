@@ -44,7 +44,7 @@ const ctx: CodeContext = {
     {
       userId: "u1",
       name: "Phạm Minh Anh",
-      email: "anh@example.com",
+      email: "anh.pham@example.com",
       code: "12B2-01",
       firstJoinedAt: "2026-01-01",
     },
@@ -170,8 +170,16 @@ describe("StudentCodesDialog", () => {
     const user = userEvent.setup();
     renderDialog();
     await screen.findByText("12B2-10");
+    const pattern = screen.getByRole("textbox", { name: /Mẫu mã/ });
+    await user.clear(pattern);
+    await user.type(pattern, "HS-##");
     await user.click(screen.getByLabelText(/Đánh số lại cả lớp/));
-    expect(await screen.findByText(/Mã của 3 em sẽ đổi/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Mã của 8 em sẽ đổi. Các file Sổ điểm đã xuất trước đây sẽ không còn khớp mã.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Mã của 10 em sẽ đổi/)).not.toBeInTheDocument();
   });
 
   it("assigns only the valid paste rows", async () => {
@@ -193,7 +201,9 @@ describe("StudentCodesDialog", () => {
       "/api/classes/k1/student-codes",
       expect.objectContaining({
         method: "PUT",
-        body: JSON.stringify({ assignments: [{ userId: "u9", code: "12B2-10" }] }),
+        body: JSON.stringify({
+          assignments: [{ userId: "u9", code: "12B2-10", expected: null }],
+        }),
       }),
     );
   });
@@ -205,7 +215,7 @@ describe("StudentCodesDialog", () => {
     const paste = await screen.findByLabelText("Danh sách email và mã");
     await user.type(
       paste,
-      "linh.bui@example.com, 12B2-10{enter}anh@example.com, 12B2-01{enter}bao@example.com, 12B2-03",
+      "linh.bui@example.com, 12B2-10{enter}anh.pham@example.com, 12B2-01{enter}bao@example.com, 12B2-03",
     );
     await user.click(await screen.findByRole("button", { name: /Gán 1 mã/ }));
     await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledTimes(2));
@@ -214,7 +224,29 @@ describe("StudentCodesDialog", () => {
       "/api/classes/k1/student-codes",
       expect.objectContaining({
         method: "PUT",
-        body: JSON.stringify({ assignments: [{ userId: "u9", code: "12B2-10" }] }),
+        body: JSON.stringify({
+          assignments: [{ userId: "u9", code: "12B2-10", expected: null }],
+        }),
+      }),
+    );
+  });
+
+  it("pastes a code change and sends expected equal to the student's current code", async () => {
+    mocks.searchParams = new URLSearchParams("class=k1&codes=paste");
+    const user = userEvent.setup();
+    renderDialog();
+    const paste = await screen.findByLabelText("Danh sách email và mã");
+    await user.type(paste, "anh.pham@example.com, 12B2-20");
+    await user.click(await screen.findByRole("button", { name: /Gán 1 mã/ }));
+    await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledTimes(2));
+    expect(mocks.apiFetch).toHaveBeenNthCalledWith(
+      2,
+      "/api/classes/k1/student-codes",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({
+          assignments: [{ userId: "u1", code: "12B2-20", expected: "12B2-01" }],
+        }),
       }),
     );
   });
@@ -225,6 +257,30 @@ describe("StudentCodesDialog", () => {
     await screen.findByText("12B2-10");
     await user.click(screen.getByRole("button", { name: "Tạo 2 mã" }));
     expect(await screen.findByText("Đã tạo 2 mã học sinh")).toBeInTheDocument();
+    expect(mocks.apiFetch).toHaveBeenCalledWith(
+      "/api/classes/k1/student-codes",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({
+          assignments: [
+            { userId: "u9", code: "12B2-10", expected: null },
+            { userId: "u10", code: "12B2-11", expected: null },
+          ],
+        }),
+      }),
+    );
+  });
+
+  it("falls back to HS-## when class title produces an invalid pattern", async () => {
+    renderWithProviders(
+      <SnackbarProvider>
+        <StudentCodesDialog classId="k1" classTitle="Lớp 12B2 (2025-2026)" />
+      </SnackbarProvider>,
+      { locale: "vi" },
+    );
+    const patternInput = await screen.findByRole("textbox", { name: /Mẫu mã/ });
+    expect(patternInput).toHaveValue("HS-##");
+    expect(patternInput).not.toHaveAttribute("aria-invalid", "true");
   });
 
   it("shows a success toast after assigning paste rows", async () => {

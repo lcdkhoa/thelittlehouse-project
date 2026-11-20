@@ -28,6 +28,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiFetch } from "@/lib/api-fetch";
 import {
+  parsePattern,
   planAuto,
   planPaste,
   type CodeContext,
@@ -35,6 +36,13 @@ import {
   type PasteStatus,
   type PatternError,
 } from "@/lib/student-code";
+
+function computeDefaultPattern(classTitle: string): string {
+  const stripped = classTitle.replace(/\s+/g, "");
+  const candidate = `${stripped}-##`;
+  if (candidate !== "-##" && parsePattern(candidate).ok) return candidate;
+  return "HS-##";
+}
 
 type Tab = "generate" | "paste";
 
@@ -71,7 +79,7 @@ export default function StudentCodesDialog({
   const [loadError, setLoadError] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [pattern, setPattern] = useState(() => `${classTitle.replace(/\s+/g, "") || "HS"}-##`);
+  const [pattern, setPattern] = useState(() => computeDefaultPattern(classTitle));
   const [start, setStart] = useState("1");
   const [order, setOrder] = useState<"name" | "joined">("name");
   const [scope, setScope] = useState<"blank" | "all">("blank");
@@ -123,7 +131,7 @@ export default function StudentCodesDialog({
 
   const save = useCallback(
     async (
-      assignments: { userId: string; code: string | null }[],
+      assignments: { userId: string; code: string | null; expected: string | null }[],
       kind: "generated" | "assigned",
     ) => {
       if (saving) return;
@@ -180,7 +188,11 @@ export default function StudentCodesDialog({
       return;
     }
     void save(
-      plan.rows.map((row) => ({ userId: row.userId, code: row.newCode })),
+      plan.rows.map((row) => ({
+        userId: row.userId,
+        code: row.newCode,
+        expected: row.oldCode ?? null,
+      })),
       "generated",
     );
   }, [plan, save, snackbar, t]);
@@ -195,7 +207,11 @@ export default function StudentCodesDialog({
         (row): row is PasteRow & { userId: string } =>
           (row.status === "new" || row.status === "change") && typeof row.userId === "string",
       )
-      .map((row) => ({ userId: row.userId, code: row.code }));
+      .map((row) => ({
+        userId: row.userId,
+        code: row.code,
+        expected: row.oldCode ?? null,
+      }));
     if (assignments.length === 0) {
       document.getElementById("student-code-paste")?.focus();
       return;
@@ -225,7 +241,11 @@ export default function StudentCodesDialog({
   }
 
   const renumberCount = plan?.ok
-    ? plan.rows.filter((row) => row.oldCode !== row.newCode).length
+    ? plan.rows.filter(
+        (row) =>
+          row.oldCode !== null &&
+          row.oldCode.trim().toUpperCase() !== row.newCode.trim().toUpperCase(),
+      ).length
     : 0;
   const showRenumber = scope === "all" && renumberCount > 0;
 
