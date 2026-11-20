@@ -182,6 +182,31 @@ describe("StudentCodesDialog", () => {
     expect(screen.queryByText(/Mã của 10 em sẽ đổi/)).not.toBeInTheDocument();
   });
 
+  it("sends expected code for existing students and null for uncoded when renumbering the whole class", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await screen.findByText("12B2-10");
+    await user.click(screen.getByLabelText(/Đánh số lại cả lớp/));
+    await user.click(screen.getByRole("button", { name: "Tạo 10 mã" }));
+    await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledTimes(2));
+
+    const putCall = mocks.apiFetch.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === "PUT",
+    );
+    expect(putCall).toBeDefined();
+    const body = JSON.parse(String((putCall![1] as RequestInit).body)) as {
+      assignments: { userId: string; code: string; expected: string | null }[];
+    };
+
+    const anhItem = body.assignments.find((item) => item.userId === "u1");
+    const linhItem = body.assignments.find((item) => item.userId === "u9");
+
+    expect(anhItem).toBeDefined();
+    expect(anhItem?.expected).toBe("12B2-01");
+    expect(linhItem).toBeDefined();
+    expect(linhItem?.expected).toBeNull();
+  });
+
   it("assigns only the valid paste rows", async () => {
     mocks.searchParams = new URLSearchParams("class=k1&codes=paste");
     const user = userEvent.setup();
