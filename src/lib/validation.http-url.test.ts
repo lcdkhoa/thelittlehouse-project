@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  courseAnnouncementSchema,
   courseUpdateSchema,
   discussionMessageSchema,
   httpUrl,
   lessonUpdateSchema,
   mediaFields,
+  notificationBroadcastSchema,
   questionDataSchema,
   updateProfileSchema,
 } from "./validation";
@@ -95,5 +97,29 @@ describe("URL fields reject non-http schemes through their real schema", () => {
     expect(
       discussionMessageSchema.safeParse({ imageUrl: "https://res.example/i.png" }).success,
     ).toBe(true);
+  });
+});
+
+/**
+ * The same schema serves the admin broadcast composer and the teacher
+ * announcement form (owner or co-teacher). A stored ctaUrl ends up in
+ * router.push, so a protocol-relative value must never pass validation.
+ */
+describe("ctaUrl rejects protocol-relative paths", () => {
+  const broadcast = (ctaUrl: string) =>
+    notificationBroadcastSchema.safeParse({ type: "SYSTEM", title: "t", body: "b", ctaUrl });
+  const announcement = (ctaUrl: string) =>
+    courseAnnouncementSchema.safeParse({ title: "t", body: "b", classId: "c1", ctaUrl });
+
+  it("admin broadcast rejects //host and /\\host, accepts an internal path", () => {
+    expect(broadcast("//evil.example").success).toBe(false);
+    expect(broadcast("/\\evil").success).toBe(false);
+    expect(broadcast("/courses/x").success).toBe(true);
+  });
+
+  it("teacher announcement (owner or co-teacher) rejects //host and /\\host", () => {
+    expect(announcement("//evil.example").success).toBe(false);
+    expect(announcement("/\\evil").success).toBe(false);
+    expect(announcement("/courses/x").success).toBe(true);
   });
 });

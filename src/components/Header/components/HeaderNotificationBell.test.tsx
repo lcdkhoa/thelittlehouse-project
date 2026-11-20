@@ -126,6 +126,26 @@ describe("HeaderNotificationBell — badge + dropdown", () => {
     await waitFor(() => expect(screen.queryByText("Welcome")).not.toBeInTheDocument());
   });
 
+  it("does not navigate when the clicked item's ctaUrl is protocol-relative", async () => {
+    vi.mocked(fetch).mockResolvedValue(listResponse([item({ ctaUrl: "//evil.example" })], 1));
+    const u = userEvent.setup();
+    renderWithProviders(<HeaderNotificationBell />);
+    await u.click(await screen.findByRole("button"));
+    await u.click(await screen.findByText("Welcome"));
+
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when the clicked item's ctaUrl is a backslash escape", async () => {
+    vi.mocked(fetch).mockResolvedValue(listResponse([item({ ctaUrl: "/\\evil" })], 1));
+    const u = userEvent.setup();
+    renderWithProviders(<HeaderNotificationBell />);
+    await u.click(await screen.findByRole("button"));
+    await u.click(await screen.findByText("Welcome"));
+
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("marks all read and hides the mark-all-read button", async () => {
     vi.mocked(fetch).mockResolvedValue(listResponse([item()], 1));
     const u = userEvent.setup();

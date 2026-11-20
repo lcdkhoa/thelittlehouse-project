@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isHttpUrl } from "@/utils/http-url";
 import { PATTERN_INTENSITIES } from "@/styles/page-pattern";
 import { THEME_IDS } from "@/themes/registry";
 import {
@@ -27,19 +28,6 @@ import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_RESOURCES } from "@/configs/admin-audi
  * malformed/unsafe input never reaches the database.
  */
 
-/**
- * An author-supplied link that a browser will follow (D-457 H2). Zod's `.url()` accepts
- * any scheme (`javascript:`, `data:`), so every URL field that becomes an `href` or a
- * `src` goes through this instead.
- */
-const isHttpUrl = (v: string) => {
-  try {
-    const { protocol } = new URL(v);
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
-};
 export const httpUrl = (message?: string) =>
   z
     .string()
@@ -1431,12 +1419,17 @@ export const lessonNoteUpdateSchema = z
 // course invites). z.enum per D-15.
 export const BROADCAST_TYPES = ["MARKETING", "SYSTEM"] as const;
 
-// CTA must be an internal path ("/...") — blocks open-redirects. Plain string
-// elsewhere; never rendered as HTML.
+// CTA must be an internal path ("/...") — blocks open-redirects. "//host" and
+// "/\host" are protocol-relative (another origin), so they are refused too.
+// Plain string elsewhere; never rendered as HTML.
 const internalPath = z
   .string()
   .trim()
-  .regex(/^\/[^\s]*$/, "ctaUrl must be an internal path starting with /");
+  .regex(/^\/[^\s]*$/, "ctaUrl must be an internal path starting with /")
+  .refine(
+    (v) => !v.startsWith("//") && !v.startsWith("/\\"),
+    "ctaUrl must be an internal path starting with /",
+  );
 
 // Admin-created campaign / announcement. audience is implicitly ALL.
 export const notificationBroadcastSchema = z.object({
