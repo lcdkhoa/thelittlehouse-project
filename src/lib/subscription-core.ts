@@ -5,6 +5,8 @@
  * mixing reduces to a ratio of monthly prices. See payment design spec §6.
  */
 
+import type { SubscriptionEventType } from "@/lib/status-values";
+
 export const DAY_MS = 86_400_000;
 /**
  * Purchasable term lengths in days. QUARTER = 90 (3 × the canonical 30-day
@@ -70,7 +72,7 @@ export interface GrantInput {
 export interface GrantResult {
   tier: string;
   expiresAt: Date;
-  eventType: "GRANT" | "RENEW" | "UPGRADE";
+  eventType: Extract<SubscriptionEventType, "GRANT" | "RENEW" | "UPGRADE">;
 }
 export interface DowngradeInput {
   now: Date;

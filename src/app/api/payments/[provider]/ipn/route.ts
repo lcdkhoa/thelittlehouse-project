@@ -5,6 +5,7 @@ import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { handleApiError, jsonError } from "@/lib/api-helpers";
 import { logEvent } from "@/lib/observability";
+import type { OrderStatus } from "@/lib/status-values";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,7 +102,7 @@ async function processIpn(req: NextRequest, providerName: string) {
     await prisma.order.updateMany({
       where: { id: order.id, status: "PENDING" },
       data: {
-        status: "FAILED",
+        status: "FAILED" satisfies OrderStatus,
         rawPayload: paramsMap,
       },
     });
@@ -125,7 +126,7 @@ async function processIpn(req: NextRequest, providerName: string) {
         status: "PENDING",
       },
       data: {
-        status: "PAID",
+        status: "PAID" satisfies OrderStatus,
         paidAt,
         gatewayTxnRef,
         rawPayload: paramsMap,

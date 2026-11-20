@@ -11,6 +11,7 @@ import { adminOrderAutoActivatedEmail } from "@/lib/email/templates";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { logEvent } from "@/lib/observability";
 import { vietqrWebhookSchema } from "@/lib/validation";
+import type { OrderStatus } from "@/lib/status-values";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -144,7 +145,7 @@ export async function POST(req: NextRequest) {
       const updateRes = await tx.order.updateMany({
         where: { id: order.id, status: "PENDING" },
         data: {
-          status: "PAID",
+          status: "PAID" satisfies OrderStatus,
           paidAt: new Date(),
           rawPayload: {
             ...prevPayload,

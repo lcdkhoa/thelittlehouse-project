@@ -6,6 +6,7 @@ import { refreshUserSessionCache } from "@/lib/session-cache";
 import { logAdminAction } from "@/lib/admin-audit";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { adminOrderStatusSchema } from "@/lib/validation";
+import type { OrderStatus } from "@/lib/status-values";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         const updateRes = await tx.order.updateMany({
           where: { id: order.id, status: "PENDING" },
           data: {
-            status: "PAID",
+            status: "PAID" satisfies OrderStatus,
             paidAt: new Date(),
             rawPayload: { ...prevPayload, activatedByAdmin: admin.email },
           },
@@ -76,7 +77,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const updateRes = await prisma.order.updateMany({
         where: { id: order.id, status: "PENDING" },
         data: {
-          status: "CANCELED",
+          status: "CANCELED" satisfies OrderStatus,
           rawPayload: { ...prevPayload, canceledByAdmin: admin.email },
         },
       });
