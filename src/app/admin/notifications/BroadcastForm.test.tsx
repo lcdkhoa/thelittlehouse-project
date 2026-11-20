@@ -183,12 +183,12 @@ describe("BroadcastForm — CTA link validation", () => {
     await u.click(sendBtn());
     expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
 
-    await u.clear(field.cta());
-    await u.type(field.cta(), "//evil.example");
+    await u.tripleClick(field.cta());
+    await u.paste("//evil.example");
     expect(screen.getByText("Link must be an internal path starting with /")).toBeInTheDocument();
 
-    await u.clear(field.cta());
-    await u.type(field.cta(), "/courses/x");
+    await u.tripleClick(field.cta());
+    await u.paste("/courses/x");
     expect(
       screen.queryByText("Link must be an internal path starting with /"),
     ).not.toBeInTheDocument();
