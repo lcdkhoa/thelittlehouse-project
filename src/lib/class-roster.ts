@@ -131,15 +131,20 @@ export function pickDefaultClass(classes: ClassSummary[]): ClassSummary | null {
  * `totalStudents` phình lên.
  *
  * Lớp ACTIVE ⇒ chỉ membership đang mở. Lớp ENDED ⇒ toàn bộ (§3.3).
+ *
+ * `db` cho phép `saveCodes` đọc roster bằng đúng client của transaction đang mở.
  */
-export async function getClassMemberIds(classId: string): Promise<string[]> {
-  const klass = await prisma.class.findUnique({
+export async function getClassMemberIds(
+  classId: string,
+  db: Pick<typeof prisma, "class" | "classMembership"> = prisma,
+): Promise<string[]> {
+  const klass = await db.class.findUnique({
     where: { id: classId },
     select: { status: true },
   });
   if (!klass) return [];
 
-  const rows = await prisma.classMembership.findMany({
+  const rows = await db.classMembership.findMany({
     where: klass.status === "ENDED" ? { classId } : { classId, leftAt: null },
     select: { userId: true },
     orderBy: { joinedAt: "asc" },
