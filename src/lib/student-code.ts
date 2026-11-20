@@ -1,7 +1,7 @@
 export const STUDENT_CODE_MAX_LEN = 20;
 export const PASTE_MAX_LINES = 500;
 
-const CODE_CHARS = /^[\p{L}\p{N}\-_.\/]+$/u;
+const CODE_CHARS = /^[\p{L}\p{N}_./-]+$/u;
 const NAME_COLLATOR = new Intl.Collator("vi", { sensitivity: "base" });
 
 export function normalizeCode(code: string): string {
