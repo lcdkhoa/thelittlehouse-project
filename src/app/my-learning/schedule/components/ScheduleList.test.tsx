@@ -151,7 +151,7 @@ describe("ScheduleList", () => {
   });
 });
 
-describe("ScheduleList — safe live URL (D-457 H1)", () => {
+describe("ScheduleList — unsafe live URL không render link (D-457 H4)", () => {
   const now = new Date("2026-11-10T05:00:00Z");
   const liveItem = (liveUrl: string): UpcomingItem => ({
     courseId: "c1",
@@ -166,26 +166,27 @@ describe("ScheduleList — safe live URL (D-457 H1)", () => {
     liveUrl,
   });
 
-  it("liveUrl javascript: ⇒ nút 'Vào buổi học' có href '#'", () => {
+  it("liveUrl javascript: ⇒ nút 'Vào buổi học' là button disabled, không href/target", () => {
     renderWithProviders(
       <ScheduleList overdue={[]} upcoming={[liveItem("javascript:alert(1)")]} now={now} />,
       { locale: "vi" },
     );
-    expect(screen.getByRole("link", { name: "Vào buổi học" })).toHaveAttribute("href", "#");
+    const join = screen.getByRole("button", { name: "Vào buổi học" });
+    expect(join).toBeDisabled();
+    expect(join).not.toHaveAttribute("href");
+    expect(join).not.toHaveAttribute("target");
+    expect(screen.getByText("Vào buổi học")).toBeVisible();
   });
 
-  it("liveUrl https ⇒ href giữ nguyên", () => {
+  it("liveUrl https ⇒ link mở tab mới, rel noopener", () => {
     renderWithProviders(
-      <ScheduleList
-        overdue={[]}
-        upcoming={[liveItem("https://meet.google.com/abc-xyz")]}
-        now={now}
-      />,
+      <ScheduleList overdue={[]} upcoming={[liveItem("https://meet.example/x")]} now={now} />,
       { locale: "vi" },
     );
-    expect(screen.getByRole("link", { name: "Vào buổi học" })).toHaveAttribute(
-      "href",
-      "https://meet.google.com/abc-xyz",
-    );
+    const join = screen.getByRole("link", { name: "Vào buổi học" });
+    expect(join).toHaveAttribute("href", "https://meet.example/x");
+    expect(join).toHaveAttribute("target", "_blank");
+    expect(join.getAttribute("rel")).toContain("noopener");
+    expect(join).not.toBeDisabled();
   });
 });

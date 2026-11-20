@@ -80,15 +80,19 @@ describe("ExternalEmbed", () => {
   });
 });
 
-describe("ExternalEmbed — safe href (D-457 H1)", () => {
-  it("URL javascript: không bao giờ thành href của thẻ link mở tab mới", () => {
-    renderT(<ExternalEmbed url="javascript:alert(1)" />);
+describe("ExternalEmbed — unsafe URL không render link (D-457 H4)", () => {
+  it("URL javascript: ⇒ không có thẻ <a> nào, text vẫn hiển thị", () => {
+    const { container } = renderT(<ExternalEmbed url="javascript:alert(1)" />);
     expect(document.querySelector("iframe")).toBeNull();
-    expect(screen.getByRole("link")).toHaveAttribute("href", "#");
+    expect(container.querySelector("a")).toBeNull();
+    expect(screen.getByText("javascript:alert(1)")).toBeInTheDocument();
   });
 
-  it("URL https ngoài allowlist giữ nguyên href", () => {
-    renderT(<ExternalEmbed url="https://example.com/x" />);
-    expect(screen.getByRole("link")).toHaveAttribute("href", "https://example.com/x");
+  it("URL https ngoài allowlist vẫn là thẻ link mở tab mới", () => {
+    const { container } = renderT(<ExternalEmbed url="https://example.com/page" />);
+    const link = container.querySelector("a");
+    expect(link).not.toBeNull();
+    expect(link).toHaveAttribute("href", "https://example.com/page");
+    expect(link).toHaveAttribute("target", "_blank");
   });
 });
