@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-11-18T06:30:00.260Z",
-  "fileCount": 165,
-  "totalBytes": 758469,
-  "zipBytes": 418548,
-  "zipSha256": "56675732ea58eefdaac6f363e7f4efc4cfe5f4141e7666a96c706be6b0d838a4",
+  "packedAt": "2026-11-20T06:33:34.367Z",
+  "fileCount": 166,
+  "totalBytes": 762183,
+  "zipBytes": 420790,
+  "zipSha256": "4630f1ba0c666fc83dec2e005a4c509d383594fc00bc170c17d82b9a3e22911f",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 20913
+      "bytes": 21145
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -215,7 +215,11 @@
     },
     {
       "name": "hardening-wave-2-d457.md",
-      "bytes": 3313
+      "bytes": 4080
+    },
+    {
+      "name": "hardening-wave-3-d460.md",
+      "bytes": 2715
     },
     {
       "name": "help-guide-mdx-redesign.md",
