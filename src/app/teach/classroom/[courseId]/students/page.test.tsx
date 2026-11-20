@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "../../../../../../test/render";
+import { renderWithProviders, screen } from "../../../../../../test/render";
 
 vi.mock("../access", () => ({ requireClassroomAccess: vi.fn() }));
 vi.mock("@/lib/classroom-filters", () => ({ rosterFilterFromQuery: vi.fn(() => null) }));
@@ -22,6 +22,17 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("./AddStudentsDialog", () => ({
   default: function AddStudentsDialogStub() {
     return <div>add</div>;
+  },
+}));
+vi.mock("./StudentCodesDialog", () => ({
+  default: function StudentCodesDialogStub(props: { classId: string; classTitle: string }) {
+    return (
+      <div
+        data-student-codes-dialog
+        data-class-id={props.classId}
+        data-class-title={props.classTitle}
+      />
+    );
   },
 }));
 vi.mock("./RosterTable", () => ({
@@ -245,5 +256,42 @@ describe("ClassroomStudentsPage — student codes", () => {
       "u2",
       "u1",
     ]);
+  });
+
+  it("shows the student-codes link and dialog to the owner of an ACTIVE class", async () => {
+    vi.mocked(requireClassroomAccess).mockResolvedValue(
+      access({ course: { id: "c1", title: "Course", ownerId: "t1" } }) as never,
+    );
+    const { container } = await renderPage();
+    expect(screen.getByRole("link", { name: "teach.class.codes.openDialog" })).toHaveAttribute(
+      "href",
+      "?class=k1&codes=auto",
+    );
+    expect(container.querySelector("[data-student-codes-dialog]")).toBeInTheDocument();
+    expect(screen.getByText("add")).toBeInTheDocument();
+  });
+
+  it("hides the student-codes link and dialog from a co-teacher", async () => {
+    const { container } = await renderPage();
+    expect(
+      screen.queryByRole("link", { name: "teach.class.codes.openDialog" }),
+    ).not.toBeInTheDocument();
+    expect(container.querySelector("[data-student-codes-dialog]")).not.toBeInTheDocument();
+  });
+
+  it("shows the student-codes link but not AddStudentsDialog for an ENDED class", async () => {
+    vi.mocked(requireClassroomAccess).mockResolvedValue(
+      access({
+        course: { id: "c1", title: "Course", ownerId: "t1" },
+        activeClass: { id: "k1", kind: "MANAGED", status: "ENDED", seatCount: 0, title: "Class 1" },
+      }) as never,
+    );
+    const { container } = await renderPage();
+    expect(screen.getByRole("link", { name: "teach.class.codes.openDialog" })).toHaveAttribute(
+      "href",
+      "?class=k1&codes=auto",
+    );
+    expect(container.querySelector("[data-student-codes-dialog]")).toBeInTheDocument();
+    expect(screen.queryByText("add")).not.toBeInTheDocument();
   });
 });

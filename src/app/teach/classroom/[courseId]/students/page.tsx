@@ -10,9 +10,10 @@ import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import { SparkleIcon } from "@/components/icons";
+import { SparkleIcon, TagIcon } from "@/components/icons";
 import { requireClassroomAccess } from "../access";
 import AddStudentsDialog from "./AddStudentsDialog";
+import StudentCodesDialog from "./StudentCodesDialog";
 import RosterTable, { type RosterRow } from "./RosterTable";
 
 export const runtime = "nodejs";
@@ -177,18 +178,28 @@ export default async function ClassroomStudentsPage({
 
   return (
     <>
-      {managedActive ? (
-        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
-          <AddStudentsDialog
-            classId={managedActive.id}
-            learners={openLearners.map((l) => ({
-              id: l.id,
-              name: l.name,
-              email: l.email,
-              image: l.image,
-            }))}
-            seatsRemaining={seatsRemaining}
-          />
+      {canEditCodes && activeClass?.kind === "MANAGED" ? (
+        <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, mb: 2 }}>
+          <ModernButton
+            component={Link}
+            href={`?class=${activeClass.id}&codes=auto`}
+            startIcon={<TagIcon size={18} />}
+            buttonVariant="secondary"
+          >
+            {t("teach.class.codes.openDialog")}
+          </ModernButton>
+          {managedActive ? (
+            <AddStudentsDialog
+              classId={managedActive.id}
+              learners={openLearners.map((l) => ({
+                id: l.id,
+                name: l.name,
+                email: l.email,
+                image: l.image,
+              }))}
+              seatsRemaining={seatsRemaining}
+            />
+          ) : null}
         </Box>
       ) : null}
       <RosterTable
@@ -207,6 +218,9 @@ export default async function ClassroomStudentsPage({
         canEditCodes={canEditCodes}
         codesNotice={codesNotice}
       />
+      {canEditCodes && activeClass ? (
+        <StudentCodesDialog classId={activeClass.id} classTitle={activeClass.title ?? ""} />
+      ) : null}
     </>
   );
 }
