@@ -9,11 +9,6 @@ import {
   Radio,
   RadioGroup,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   Typography,
 } from "@mui/material";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -24,6 +19,8 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip, { type ChipTone } from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
+import ModernTable from "@/components/ModernTable";
+import type { ModernTableColumn } from "@/components/ModernTable/types";
 import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { CheckIcon, ClipboardCheckIcon, SparkleIcon } from "@/components/icons";
@@ -279,6 +276,57 @@ export default function StudentCodesDialog({
     },
   ].filter((item) => item.count > 0);
 
+  const pasteColumns: ModernTableColumn<PasteRow>[] = [
+    {
+      key: "line",
+      title: t("teach.class.codes.colLine"),
+      renderFn: (row) => row.line,
+    },
+    {
+      key: "email",
+      title: t("teach.class.codes.colEmail"),
+      renderFn: (row) => {
+        const member = row.userId
+          ? ctx?.members.find((item) => item.userId === row.userId)
+          : undefined;
+        return (
+          <>
+            <Box component="span">{row.email}</Box>
+            {member ? (
+              <Typography variant="caption" color="text.secondary" component="div">
+                {member.name}
+              </Typography>
+            ) : null}
+          </>
+        );
+      },
+    },
+    {
+      key: "code",
+      title: t("teach.class.codes.colNew"),
+      renderFn: (row) => (
+        <Box component="span" sx={{ fontFamily: "var(--font-mono)" }}>
+          {row.code}
+        </Box>
+      ),
+    },
+    {
+      key: "result",
+      title: t("teach.class.codes.colResult"),
+      renderFn: (row) => (
+        <ModernChip
+          tone={statusTone[row.status]}
+          label={t(`teach.class.codes.status.${row.status}`, {
+            line: row.refLine ?? "",
+            name: row.ownerName ?? "",
+            old: row.oldCode ?? "",
+            code: row.code,
+          })}
+        />
+      ),
+    },
+  ];
+
   if (!open) return null;
 
   return (
@@ -433,26 +481,26 @@ export default function StudentCodesDialog({
                         overflow: "auto",
                       }}
                     >
-                      <Table size="small" stickyHeader>
-                        <TableHead>
-                          <TableRow>
-                            <TableCell>{t("teach.class.codes.colStudent")}</TableCell>
-                            <TableCell>{t("teach.class.codes.colCurrent")}</TableCell>
-                            <TableCell>{t("teach.class.codes.colNew")}</TableCell>
-                          </TableRow>
-                        </TableHead>
-                        <TableBody>
-                          {plan.rows.map((row) => (
-                            <TableRow key={row.userId}>
-                              <TableCell>{row.name}</TableCell>
-                              <TableCell>{row.oldCode ?? "—"}</TableCell>
-                              <TableCell sx={{ fontFamily: "var(--font-mono)" }}>
+                      <ModernTable
+                        columns={[
+                          { key: "name", title: t("teach.class.codes.colStudent") },
+                          { key: "oldCode", title: t("teach.class.codes.colCurrent") },
+                          {
+                            key: "newCode",
+                            title: t("teach.class.codes.colNew"),
+                            renderFn: (row) => (
+                              <Box component="span" sx={{ fontFamily: "var(--font-mono)" }}>
                                 {row.newCode}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                              </Box>
+                            ),
+                          },
+                        ]}
+                        data={plan.rows}
+                        rowKey="userId"
+                        paginated={false}
+                        flush
+                        stickyHeader
+                      />
                     </Box>
                   </Box>
                 ) : null}
@@ -496,54 +544,14 @@ export default function StudentCodesDialog({
                         overflow: "auto",
                       }}
                     >
-                      <Table size="small" stickyHeader>
-                        <TableHead>
-                          <TableRow>
-                            <TableCell>{t("teach.class.codes.colLine")}</TableCell>
-                            <TableCell>{t("teach.class.codes.colEmail")}</TableCell>
-                            <TableCell>{t("teach.class.codes.colNew")}</TableCell>
-                            <TableCell>{t("teach.class.codes.colResult")}</TableCell>
-                          </TableRow>
-                        </TableHead>
-                        <TableBody>
-                          {pasteRows.map((row) => {
-                            const member = row.userId
-                              ? ctx.members.find((item) => item.userId === row.userId)
-                              : undefined;
-                            return (
-                              <TableRow key={`${row.line}-${row.email}`}>
-                                <TableCell>{row.line}</TableCell>
-                                <TableCell>
-                                  <Box component="span">{row.email}</Box>
-                                  {member ? (
-                                    <Typography
-                                      variant="caption"
-                                      color="text.secondary"
-                                      component="div"
-                                    >
-                                      {member.name}
-                                    </Typography>
-                                  ) : null}
-                                </TableCell>
-                                <TableCell sx={{ fontFamily: "var(--font-mono)" }}>
-                                  {row.code}
-                                </TableCell>
-                                <TableCell>
-                                  <ModernChip
-                                    tone={statusTone[row.status]}
-                                    label={t(`teach.class.codes.status.${row.status}`, {
-                                      line: row.refLine ?? "",
-                                      name: row.ownerName ?? "",
-                                      old: row.oldCode ?? "",
-                                      code: row.code,
-                                    })}
-                                  />
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
+                      <ModernTable
+                        columns={pasteColumns}
+                        data={pasteRows}
+                        rowKey={(row) => `${row.line}`}
+                        paginated={false}
+                        flush
+                        stickyHeader
+                      />
                     </Box>
                   </Box>
                 ) : null}
