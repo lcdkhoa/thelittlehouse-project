@@ -7,6 +7,7 @@
  * viewer (see `CourseBackground` below).
  */
 
+import { cssHexColor } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
 import type { Theme } from "@mui/material/styles";
 
@@ -62,7 +63,10 @@ export function normalizeCourseBackground(
  * `background.body` ground shows through.
  */
 export function courseBackgroundSx(bg: CourseBackground) {
-  if (bg.bgType === "color" && bg.bgColor) return { bgcolor: bg.bgColor };
+  if (bg.bgType === "color") {
+    const color = cssHexColor(bg.bgColor);
+    return color ? { bgcolor: color } : {};
+  }
   if (bg.bgType === "image") {
     // Author data: quote and validate it before it reaches CSS (D-460 H2).
     const image = cssUrl(bg.bgImage);

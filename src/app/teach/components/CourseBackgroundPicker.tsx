@@ -19,6 +19,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useBrand } from "@/brands/BrandContext";
 import type { BrandRamps } from "@/brands/types";
 import type { CourseBackground } from "@/lib/course-settings";
+import { cssHexColor } from "@/utils/css-safe";
 
 // Curated background swatches drawn from the active brand's 50-tints so they
 // stay on-identity (real hex — the pick is persisted on the course row).
@@ -140,7 +141,7 @@ export default function CourseBackgroundPicker({
               width: 28,
               height: 28,
               borderRadius: "var(--lh-radius-xs)",
-              bgcolor: value.bgColor ?? "transparent",
+              bgcolor: cssHexColor(value.bgColor) ?? "transparent",
               border: "2px solid",
               borderColor: "primary.main",
             }}

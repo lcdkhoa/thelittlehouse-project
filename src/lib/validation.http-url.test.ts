@@ -131,3 +131,19 @@ describe("course coverImage (courseUpdateSchema.coverImage)", () => {
     expect(courseUpdateSchema.safeParse({ coverImage: null }).success).toBe(true);
   });
 });
+
+describe("course CSS fields (D-460 R1)", () => {
+  it("rejects a coverPosition that would escape the rule, keeps real positions", () => {
+    expect(
+      courseUpdateSchema.safeParse({ coverPosition: "center}body{display:none" }).success,
+    ).toBe(false);
+    expect(courseUpdateSchema.safeParse({ coverPosition: "48% 7%" }).success).toBe(true);
+    expect(courseUpdateSchema.safeParse({ coverPosition: null }).success).toBe(true);
+  });
+
+  it("rejects a bgColor that is not a hex colour, keeps #rrggbb and null", () => {
+    expect(courseUpdateSchema.safeParse({ bgColor: "red;}body{x" }).success).toBe(false);
+    expect(courseUpdateSchema.safeParse({ bgColor: "#A1B2C3" }).success).toBe(true);
+    expect(courseUpdateSchema.safeParse({ bgColor: null }).success).toBe(true);
+  });
+});

@@ -17,6 +17,7 @@ import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import { BookOpenIcon, BookIcon, StackIcon, ClockIcon, CheckCircleIcon } from "@/components/icons";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
+import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 
@@ -168,7 +169,7 @@ export default function CourseCard({
                 height: "100%",
                 backgroundImage: cover,
                 backgroundSize: "cover",
-                backgroundPosition: course.coverPosition ?? "center",
+                backgroundPosition: cssPosition(course.coverPosition) ?? "center",
                 transition: "transform 0.5s ease",
               }}
             />

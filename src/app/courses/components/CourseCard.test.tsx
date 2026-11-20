@@ -274,4 +274,26 @@ describe("CourseCard — ảnh bìa không tin được (D-460 H2)", () => {
     const cover = container.querySelector(".course-cover-image") as HTMLElement;
     expect(getComputedStyle(cover).backgroundImage).not.toContain("javascript");
   });
+
+  it("bỏ coverPosition chứa `}` nên không chèn được rule trang (D-460 R1)", () => {
+    const { container } = renderCard({
+      course: course({
+        coverImage: "https://x.test/a.png",
+        coverPosition: "center}body{display:none",
+      }),
+    });
+
+    const cover = container.querySelector(".course-cover-image") as HTMLElement;
+    expect(getComputedStyle(document.body).display).not.toBe("none");
+    expect(getComputedStyle(cover).backgroundPosition).not.toContain("body");
+  });
+
+  it("vẫn dùng vị trí % % hợp lệ do giáo viên chọn", () => {
+    const { container } = renderCard({
+      course: course({ coverImage: "https://x.test/a.png", coverPosition: "48% 7%" }),
+    });
+
+    const cover = container.querySelector(".course-cover-image") as HTMLElement;
+    expect(getComputedStyle(cover).backgroundPosition).toBe("48% 7%");
+  });
 });

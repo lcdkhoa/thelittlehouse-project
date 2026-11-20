@@ -181,3 +181,17 @@ describe("courseBackgroundSx — stored image URLs (D-460 H2)", () => {
     expect(courseBackgroundSx({ bgType: "image", bgColor: null, bgImage: image })).toEqual({});
   });
 });
+
+describe("courseBackgroundSx — stored colour values (D-460 R1)", () => {
+  it("paints a valid #rrggbb colour", () => {
+    expect(courseBackgroundSx({ bgType: "color", bgColor: "#123456", bgImage: null })).toEqual({
+      bgcolor: "#123456",
+    });
+  });
+
+  it("drops a colour that would escape the rule, leaving no background", () => {
+    expect(
+      courseBackgroundSx({ bgType: "color", bgColor: "red;}body{display:none", bgImage: null }),
+    ).toEqual({});
+  });
+});

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isHttpUrl } from "@/utils/http-url";
+import { CSS_HEX_COLOR_RE, CSS_POSITION_RE } from "@/utils/css-safe";
 import { PATTERN_INTENSITIES } from "@/styles/page-pattern";
 import { THEME_IDS } from "@/themes/registry";
 import {
@@ -139,7 +140,12 @@ const courseCreateShape = {
   excerpt: z.string().trim().min(1, "excerpt is required"),
   description: z.string().trim().min(1).optional(),
   coverImage: httpUrl().nullable().optional(),
-  coverPosition: z.string().trim().min(1).nullable().optional(),
+  coverPosition: z
+    .string()
+    .trim()
+    .regex(CSS_POSITION_RE, "invalid cover position")
+    .nullable()
+    .optional(),
   // Subject classification (lĩnh vực) — FK to a Category; null clears it. See D-96.
   categoryId: z.string().trim().min(1).nullable().optional(),
   // Level / target audience (cấp học) — orthogonal axis to categoryId.
@@ -154,7 +160,7 @@ const courseCreateShape = {
   // owner-only in the PATCH route, and setting a non-"none" type is plan-gated
   // (customize_appearance). Going back to "none" is always free.
   bgType: z.enum(["none", "color", "image"]).optional(),
-  bgColor: z.string().trim().max(64).nullable().optional(),
+  bgColor: z.string().trim().regex(CSS_HEX_COLOR_RE, "must be a hex color").nullable().optional(),
   bgImage: httpUrl().nullable().optional(),
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
   outcomes: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
