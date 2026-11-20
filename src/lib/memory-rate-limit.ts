@@ -10,9 +10,12 @@
  * slightly at a window edge — the same trade-off in production.
  *
  * Memory is bounded: hits and claims each have their own `maxKeys` budget.
- * Expired entries are swept from the front of each Map in small batches; if the
- * store is still full when a new key arrives, the oldest-inserted key in that
- * namespace goes. The two namespaces never evict each other.
+ * Hit entries live in one inner Map per window size, so inside a Map expiry is
+ * non-decreasing in insertion order and the front sweep is exact: expired
+ * entries leave the front, a live entry is never scanned past. When a new hit
+ * key arrives at the budget, the entry closest to expiry across all inner Maps
+ * goes. Claims keep a single Map swept the same way. The two namespaces never
+ * evict each other.
  */
 
 export type MemoryLimiter = {
@@ -38,38 +41,78 @@ export function createMemoryLimiter(
   const maxKeys = opts.maxKeys ?? 50_000;
   const now = opts.now ?? Date.now;
   const sweepBatch = opts.sweepBatch ?? 64;
-  const hitEntries = new Map<string, HitEntry>();
+  // One inner Map per window size: inside a Map `expiresAt` is non-decreasing
+  // in insertion order, so the front sweep stops exactly at the first live entry.
+  const hitEntries = new Map<number, Map<string, HitEntry>>();
   const claimEntries = new Map<string, ClaimEntry>();
 
   function hitSize(): number {
-    return hitEntries.size;
+    let total = 0;
+    for (const windowMap of hitEntries.values()) total += windowMap.size;
+    return total;
   }
 
   function claimSize(): number {
     return claimEntries.size;
   }
 
-  // Delete at most `sweepBatch` entries from the front of `map` if they expired.
-  function sweep<T extends { expiresAt: number }>(map: Map<string, T>, t: number) {
-    let scanned = 0;
-    for (const [k, e] of map) {
-      if (scanned >= sweepBatch) break;
-      scanned += 1;
-      if (e.expiresAt <= t) map.delete(k);
+  // Delete expired entries from the front of every inner hit Map, stopping at the
+  // first live entry of a Map or after `sweepBatch` deletions in total.
+  function sweepHits(t: number): void {
+    let deleted = 0;
+    for (const [windowMs, windowMap] of hitEntries) {
+      if (deleted >= sweepBatch) break;
+      for (const [k, e] of windowMap) {
+        if (deleted >= sweepBatch || e.expiresAt > t) break;
+        windowMap.delete(k);
+        deleted += 1;
+      }
+      if (windowMap.size === 0) hitEntries.delete(windowMs);
     }
   }
 
-  // Make room for one NEW key in the hit namespace.
-  function reserveHit() {
+  // Claims share one ttl-ordered Map: expired front entries go, a live one stops it.
+  function sweepClaims(t: number): void {
+    let deleted = 0;
+    for (const [k, e] of claimEntries) {
+      if (deleted >= sweepBatch || e.expiresAt > t) break;
+      claimEntries.delete(k);
+      deleted += 1;
+    }
+  }
+
+  // Make room for one NEW key in the hit namespace: evict the front entry of the
+  // inner Map whose front entry expires first (undefined front = empty Map).
+  function reserveHit(): void {
     while (hitSize() >= maxKeys) {
-      const oldest = hitEntries.keys().next().value;
-      if (oldest === undefined) break;
-      hitEntries.delete(oldest);
+      let victimWindow: number | undefined;
+      let victimExpiry = Number.POSITIVE_INFINITY;
+      for (const [windowMs, windowMap] of hitEntries) {
+        const front = windowMap.keys().next().value;
+        if (front === undefined) {
+          hitEntries.delete(windowMs);
+          continue;
+        }
+        const entry = windowMap.get(front);
+        if (entry && entry.expiresAt < victimExpiry) {
+          victimExpiry = entry.expiresAt;
+          victimWindow = windowMs;
+        }
+      }
+      if (victimWindow === undefined) break;
+      const victimMap = hitEntries.get(victimWindow);
+      const front = victimMap?.keys().next().value;
+      if (!victimMap || front === undefined) {
+        hitEntries.delete(victimWindow);
+        continue;
+      }
+      victimMap.delete(front);
+      if (victimMap.size === 0) hitEntries.delete(victimWindow);
     }
   }
 
   // Make room for one NEW key in the claim namespace.
-  function reserveClaim() {
+  function reserveClaim(): void {
     while (claimSize() >= maxKeys) {
       const oldest = claimEntries.keys().next().value;
       if (oldest === undefined) break;
@@ -80,10 +123,11 @@ export function createMemoryLimiter(
   return {
     hit(key, limit, windowSec) {
       const t = now();
-      sweep(hitEntries, t);
+      sweepHits(t);
       const windowMs = windowSec * 1000;
       const idx = Math.floor(t / windowMs);
-      const existing = hitEntries.get(key);
+      const windowMap = hitEntries.get(windowMs);
+      const existing = windowMap?.get(key);
       let entry: HitEntry;
 
       if (!existing) {
@@ -102,28 +146,32 @@ export function createMemoryLimiter(
       const elapsed = t - idx * windowMs;
       const estimate = entry.prev * (1 - elapsed / windowMs) + entry.curr;
       if (estimate >= limit) {
-        // Rejected: do not count this call; persist the shifted entry if it existed.
-        if (existing) {
-          hitEntries.delete(key);
-          hitEntries.set(key, entry);
+        // Rejected: do not count this call; persist the shifted entry if it existed
+        // at the back of its Map so insertion order stays in expiry order.
+        if (windowMap && existing) {
+          windowMap.delete(key);
+          windowMap.set(key, entry);
         }
         return false;
       }
 
       entry.curr += 1;
       entry.expiresAt = (idx + 2) * windowMs;
-      if (existing) {
-        hitEntries.delete(key);
-      } else {
-        reserveHit();
+      if (windowMap && existing) {
+        windowMap.delete(key);
+        windowMap.set(key, entry);
+        return true;
       }
-      hitEntries.set(key, entry);
+      reserveHit();
+      const target = hitEntries.get(windowMs) ?? new Map<string, HitEntry>();
+      hitEntries.set(windowMs, target);
+      target.set(key, entry);
       return true;
     },
 
     claim(key, ttlSec) {
       const t = now();
-      sweep(claimEntries, t);
+      sweepClaims(t);
       const existing = claimEntries.get(key);
       if (existing && existing.expiresAt > t) return false;
       if (!existing) reserveClaim();

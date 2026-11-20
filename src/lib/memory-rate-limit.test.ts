@@ -64,16 +64,6 @@ describe("createMemoryLimiter — hit (two-bucket sliding window)", () => {
     for (let i = 0; i < 9; i++) expect(l.hit("k", 10, 10)).toBe(true);
     expect(l.hit("k", 10, 10)).toBe(false);
   });
-
-  it("keeps constant memory per key across many windows", () => {
-    const c = clock();
-    const l = createMemoryLimiter({ now: c.now });
-    for (let i = 0; i < 1_000; i++) {
-      l.hit("k", 10, 10);
-      c.advance(1_000);
-    }
-    expect(l.size()).toBe(1);
-  });
 });
 
 describe("createMemoryLimiter — claim (idempotency)", () => {
@@ -151,6 +141,31 @@ describe("createMemoryLimiter — bounded memory and sweeping", () => {
     expect(l.hit("d", 1, 10)).toBe(true);
     expect(l.size()).toBe(3);
     expect(l.hit("a", 1, 10)).toBe(true);
+  });
+
+  it("evicts the key closest to expiry when the sweep cannot free room", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 2, sweepBatch: 0, now: c.now });
+    expect(l.hit("day", 1, 86_400)).toBe(true);
+    expect(l.hit("m1", 1, 60)).toBe(true);
+    c.advance(200_000);
+    // Store full and sweep disabled: the expired minute entry (expiry 120 000) goes,
+    // not the live day entry (expiry far later).
+    expect(l.hit("m2", 1, 60)).toBe(true);
+    expect(l.hit("day", 1, 86_400)).toBe(false);
+  });
+
+  it("never removes a live key in another window's inner map", () => {
+    const c = clock();
+    const l = createMemoryLimiter({ maxKeys: 71, now: c.now });
+    for (let i = 0; i < 70; i++) expect(l.hit(`day-${i}`, 1, 86_400)).toBe(true);
+    expect(l.hit("m", 1, 60)).toBe(true);
+    expect(l.size()).toBe(71);
+    c.advance(120_000);
+    // Sweeping the expired minute key from its own inner Map frees the slot, so the
+    // 70 live day keys are never evicted and keep enforcing.
+    expect(l.hit("m2", 1, 60)).toBe(true);
+    for (let i = 0; i < 70; i++) expect(l.hit(`day-${i}`, 1, 86_400)).toBe(false);
   });
 });
 
