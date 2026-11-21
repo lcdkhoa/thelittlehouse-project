@@ -63,8 +63,6 @@ The agent is not a lawyer. Every legal claim carries the register's confidence t
 
 ## Existing debt is not precedent
 
-- Google Analytics 4 loads without consent and sends learning events (R-03).
-- The magic-link path creates accounts and stamps consent the user never gave (R-04).
 - The privacy page still cites Nghị định 13/2023, which expired on 2026-01-01.
 - `Order.rawPayload.bankNotification` keeps the bank's balance message (R-12).
 - Access logs are kept 30 days (R-10).

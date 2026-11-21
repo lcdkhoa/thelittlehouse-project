@@ -3,6 +3,7 @@
 // Không phụ thuộc thư viện: chỉ hiểu tập con Markdown mà file nguồn dùng
 // (#..####, đoạn, danh sách -, 1., bảng GFM, trích dẫn >, `code`, **đậm**, [link](url)).
 import { readFileSync, writeFileSync } from "node:fs";
+import process from "node:process";
 
 const SRC = "docs/legal-compliance.md";
 const OUT = "docs/legal-compliance.html";
@@ -19,14 +20,14 @@ const slug = (s) =>
 
 function inline(raw) {
   const codes = [];
-  let s = raw.replace(/`([^`]+)`/g, (_m, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  let s = raw.replace(/`([^`]+)`/g, (_m, c) => `${codes.push(c) - 1}`);
   s = esc(s);
   s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   s = s.replace(/\[(NV|TT|KT)\]/g, '<span class="cf cf-$1" title="độ tin cậy">$1</span>');
   s = s.replace(/(✅|🟡|❌|❓)/g, '<span class="st">$1</span>');
   s = s.replace(/\bR-(\d\d)\b/g, '<span class="rid">R-$1</span>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_m, i) => `<code>${esc(codes[+i])}</code>`);
+  return s.replace(/(\d+)/g, (_m, i) => `<code>${esc(codes[+i])}</code>`);
 }
 
 const cells = (line) =>
@@ -178,4 +179,4 @@ ${body}
 `;
 
 writeFileSync(OUT, html);
-console.log(`wrote ${OUT} (${title}; ${toc.length} sections)`);
+process.stdout.write(`wrote ${OUT} (${title}; ${toc.length} sections)\n`);
