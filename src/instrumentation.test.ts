@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { uninstallAccessLog } from "@/lib/observability/access-log";
 
 /**
  * The startup env report (D-401). `register()` must NEVER throw: a missing
@@ -28,6 +29,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   if (ORIGINAL_RUNTIME === undefined) delete process.env.NEXT_RUNTIME;
   else process.env.NEXT_RUNTIME = ORIGINAL_RUNTIME;
+  uninstallAccessLog();
 });
 
 describe("register", () => {
@@ -180,5 +182,81 @@ describe("onRequestError", () => {
 
     const logFile = path.join(tmpDir, "error.log");
     expect(fs.existsSync(logFile)).toBe(false);
+  });
+
+  it("adds redacted request metadata to reportError fields", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    const reportError = vi.fn();
+    vi.doMock("@/lib/observability", () => ({ reportError }));
+
+    vi.resetModules();
+    const { onRequestError } = await import("./instrumentation");
+
+    await onRequestError!(
+      new Error("boom"),
+      {
+        path: "/",
+        method: "POST",
+        headers: {
+          "user-agent": "curl/8",
+          "cf-connecting-ip": "198.51.100.23",
+          "content-type": "application/x-www-form-urlencoded",
+          "next-action": "x",
+          "cf-ipcountry": "US",
+        },
+      },
+      {
+        routerKind: "App Router",
+        routePath: "/",
+        routeType: "action",
+        revalidateReason: undefined,
+      },
+    );
+
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const args = reportError.mock.calls[0]?.[1] as { fields?: Record<string, unknown> };
+    expect(args.fields).toMatchObject({
+      ua: "curl/8",
+      ip: "198.51.100.0",
+      contentType: "application/x-www-form-urlencoded",
+      nextAction: true,
+      country: "US",
+    });
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain("198.51.100.23");
+
+    vi.doUnmock("@/lib/observability");
+  });
+});
+
+describe("register — access log", () => {
+  it("installs the http access log on the node runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    const installAccessLog = vi.fn();
+    vi.doMock("@/lib/observability/access-log", () => ({ installAccessLog }));
+    vi.doMock("@/lib/env-requirements", () => ({
+      checkEnv: () => ({ ok: true, missing: [], missingCritical: [], clientGaps: [] }),
+      formatEnvReport: () => "",
+    }));
+
+    vi.resetModules();
+    const { register } = await import("./instrumentation");
+    await register();
+
+    expect(installAccessLog).toHaveBeenCalledTimes(1);
+    vi.doUnmock("@/lib/observability/access-log");
+    vi.doUnmock("@/lib/env-requirements");
+  });
+
+  it("never loads the access log on the edge runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    const installAccessLog = vi.fn();
+    vi.doMock("@/lib/observability/access-log", () => ({ installAccessLog }));
+
+    vi.resetModules();
+    const { register } = await import("./instrumentation");
+    await register();
+
+    expect(installAccessLog).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/observability/access-log");
   });
 });

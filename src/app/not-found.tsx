@@ -3,10 +3,10 @@
 import { Grid, Typography } from "@mui/material";
 import Image from "next/image";
 import ButtonWithLink from "@/components/Buttons/ButtonWithLink";
-import { useDevice } from "@/contexts/DeviceContext";
 
+// This page can render without the root layout (server-action not-found path),
+// so it must not depend on any React context provider.
 export default function NotFound() {
-  const { isMobile } = useDevice();
   return (
     <Grid
       container
@@ -17,6 +17,7 @@ export default function NotFound() {
         alignItems: "center",
         justifyContent: "center",
         height: "100%",
+        "& img": { maxHeight: { xs: "40vh", md: "65vh" } },
       }}
     >
       <Grid sx={{ alignContent: "center" }}>
@@ -27,13 +28,12 @@ export default function NotFound() {
           height={600}
           style={{
             objectFit: "scale-down",
-            maxHeight: isMobile ? "40vh" : "65vh",
             width: "auto",
           }}
         />
       </Grid>
       <Grid sx={{ alignContent: "center" }}>
-        <Typography variant={!isMobile ? "body1" : "body1"} color="text.primary">
+        <Typography variant="body1" color="text.primary">
           You are lost ...
         </Typography>
         <ButtonWithLink url={"/"} onTarget={false}>

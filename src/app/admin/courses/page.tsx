@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import AppPage from "@/components/AppPage";
@@ -32,6 +33,7 @@ type SearchParams = Promise<{
  * that base scope — they never expand it to include DRAFT.
  */
 export default async function AdminCoursesPage({ searchParams }: { searchParams: SearchParams }) {
+  await requireAdminPage();
   const t = await getT();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();

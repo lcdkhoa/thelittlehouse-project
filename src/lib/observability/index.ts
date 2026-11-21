@@ -4,6 +4,7 @@ import { errorFingerprint } from "./fingerprint";
 import { createRotatingWriter } from "./log-file";
 import type { LogFileName, RotatingWriter } from "./log-file";
 import { LOG_LIMITS, maskEmails, redactFields, redactUrl, truncate } from "./redact";
+import { requestMeta } from "./request-meta";
 import type { ErrorContext, LogLine, LogSource } from "./types";
 
 export type { ErrorContext, LogLevel, LogLine, LogSource } from "./types";
@@ -127,6 +128,18 @@ function applyRequest(line: LogLine, ctx: ErrorContext): void {
     const ua = req.headers.get("user-agent");
     if (ua) line.ua = truncate(ua, 512);
   }
+
+  const meta = requestMeta(req.headers);
+  const fields: Record<string, unknown> = line.fields ?? {};
+  const metaKeys = ["ip", "ipHash", "country", "referer", "nextAction", "rid"] as const;
+  let fieldsChanged = false;
+  for (const key of metaKeys) {
+    if (meta[key] !== undefined && !(key in fields)) {
+      fields[key] = meta[key];
+      fieldsChanged = true;
+    }
+  }
+  if (fieldsChanged) line.fields = fields;
 }
 
 export function reportError(error: unknown, ctx: ErrorContext): void {

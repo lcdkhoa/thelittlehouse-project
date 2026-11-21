@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export type LogFileName = "error.log" | "app.log";
+export type LogFileName = "error.log" | "app.log" | "access.log";
 
 export interface RotatingWriter {
   write(line: string): boolean;

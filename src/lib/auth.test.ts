@@ -13,14 +13,18 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
+const { mockGetSession, mockHeaders } = vi.hoisted(() => ({
+  mockGetSession: vi.fn(),
+  mockHeaders: vi.fn(),
+}));
 vi.mock("./auth-server", () => ({
   auth: { api: { getSession: mockGetSession } },
 }));
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-}));
+const { mockNoteRequestUser } = vi.hoisted(() => ({ mockNoteRequestUser: vi.fn() }));
+vi.mock("@/lib/observability/access-log", () => ({ noteRequestUser: mockNoteRequestUser }));
+
+vi.mock("next/headers", () => ({ headers: mockHeaders }));
 
 import {
   assertLearner,
@@ -55,6 +59,9 @@ function sessionUser(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   mockGetSession.mockReset();
+  mockNoteRequestUser.mockReset();
+  mockHeaders.mockReset();
+  mockHeaders.mockResolvedValue(new Headers());
 });
 
 describe("can (capability matrix)", () => {
@@ -85,6 +92,19 @@ describe("getAuthContext", () => {
   it("returns a null user when the user is banned", async () => {
     mockGetSession.mockResolvedValue({ user: sessionUser({ banned: true }) });
     expect(await getAuthContext(makeReq())).toEqual({ user: null });
+  });
+
+  it("notes the resolved user against the request rid for the access log", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ id: "u1", role: "teacher" }) });
+    const req = { headers: new Headers({ "x-lh-rid": "r1" }) } as unknown as NextRequest;
+    await getAuthContext(req);
+    expect(mockNoteRequestUser).toHaveBeenCalledWith("r1", { userId: "u1", role: "teacher" });
+  });
+
+  it("does not note a user when there is no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+    await getAuthContext(makeReq());
+    expect(mockNoteRequestUser).not.toHaveBeenCalled();
   });
 
   it("maps a session, defaulting tier to free and parsing tierExpiresAt", async () => {
@@ -461,6 +481,27 @@ describe("getCurrentUser (Server Component / server action, no NextRequest)", ()
       themePreset: "sunrise",
     });
     expect(user?.tierExpiresAt).toEqual(new Date("2026-08-01T00:00:00.000Z"));
+  });
+
+  it("notes the user against the rid from headers() for the access log", async () => {
+    mockHeaders.mockResolvedValue(new Headers({ "x-lh-rid": "r2" }));
+    mockGetSession.mockResolvedValue({ user: sessionUser({ id: "u1", role: "teacher" }) });
+    await getCurrentUser();
+    expect(mockNoteRequestUser).toHaveBeenCalledWith("r2", { userId: "u1", role: "teacher" });
+  });
+
+  it("passes impersonatedBy through as impBy for the access log", async () => {
+    mockHeaders.mockResolvedValue(new Headers({ "x-lh-rid": "r3" }));
+    mockGetSession.mockResolvedValue({
+      user: sessionUser({ id: "u1", role: "teacher" }),
+      session: { impersonatedBy: "admin-1" },
+    });
+    await getCurrentUser();
+    expect(mockNoteRequestUser).toHaveBeenCalledWith("r3", {
+      userId: "u1",
+      role: "teacher",
+      impBy: "admin-1",
+    });
   });
 
   it("defaults tier to free, tierExpiresAt to null, and themePreset to null when absent", async () => {

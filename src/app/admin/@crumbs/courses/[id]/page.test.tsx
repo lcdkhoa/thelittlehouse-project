@@ -7,6 +7,18 @@ const mockGetCurrentUser = vi.fn();
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: () => mockGetCurrentUser(),
 }));
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: vi.fn(async () => ({
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  })),
+}));
 
 const mockFindUnique = vi.fn();
 vi.mock("@/lib/prisma", () => ({

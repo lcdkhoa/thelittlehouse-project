@@ -50,6 +50,11 @@ describe("POST /api/account/password", () => {
         body: expect.objectContaining({ currentPassword: "old", newPassword: "newpass123" }),
       }),
     );
+    expect(mockedChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({ revokeOtherSessions: true }),
+      }),
+    );
   });
 
   it("returns 400 when the new password is too short (zod)", async () => {

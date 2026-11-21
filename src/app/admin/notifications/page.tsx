@@ -3,6 +3,7 @@ import { Box } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import AppPage from "@/components/AppPage";
 import BroadcastForm from "./BroadcastForm";
 import BroadcastList from "./BroadcastList";
@@ -18,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // review recent broadcasts. Page is guarded by the admin layout's AuthGuard; the
 // POST endpoint re-checks `requireAdmin`.
 export default async function AdminNotificationsPage() {
+  await requireAdminPage();
   const t = await getT();
   const recent = await prisma.notification.findMany({
     where: { audience: "ALL" },

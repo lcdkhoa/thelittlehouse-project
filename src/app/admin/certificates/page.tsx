@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import AppPage from "@/components/AppPage";
 import RevocationQueue from "./RevocationQueue";
 
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminCertificatesPage() {
+  await requireAdminPage();
   const requests = await prisma.certRevocationRequest.findMany({
     where: { status: "pending" },
     orderBy: { createdAt: "asc" },

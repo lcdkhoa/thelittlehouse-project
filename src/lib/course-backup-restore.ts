@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { syncBodyMediaRefs } from "@/lib/media-body-refs";
 import { collectBodyMediaUrls, collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
+import { attachmentObjectSize } from "@/utils/attachment-content";
 import { deleteLessonContent, writeLessonContent } from "@/utils/lesson-content";
 import { lessonTypeHasBody } from "@/lib/validation";
 import type { CourseBackup, CourseBackupLesson } from "@/lib/course-backup-schema";
@@ -94,6 +95,31 @@ function hasReadableBody(lesson: CourseBackupLesson): boolean {
   return lessonTypeHasBody(lesson.type);
 }
 
+const ATTACHMENT_SIZE_CONCURRENCY = 8;
+
+/**
+ * Kích cỡ THẬT trên R2 cho từng tệp đính kèm (D-329) — chỉ để điền `sizeBytes`,
+ * KHÔNG phải điều kiện để restore thành công. `attachmentObjectSize` chỉ trả
+ * null khi 404; 403/5xx/throttle thì NÉM, nên một cú hiccup của R2 không được
+ * phép làm hỏng cả lượt restore (trước đây restore không cần R2 cho tệp). Rơi
+ * về null ⇒ dùng `sizeBytes` trong file, đúng như trước.
+ *
+ * Chạy theo lô 8: backup lớn không bắn hàng trăm HEAD song song vào R2.
+ */
+async function fetchAttachmentSizes(
+  entries: readonly { r2Key: string }[],
+): Promise<(number | null)[]> {
+  const sizes: (number | null)[] = [];
+  for (let i = 0; i < entries.length; i += ATTACHMENT_SIZE_CONCURRENCY) {
+    const chunk = entries.slice(i, i + ATTACHMENT_SIZE_CONCURRENCY);
+    const chunkSizes = await Promise.all(
+      chunk.map((a) => attachmentObjectSize(a.r2Key).catch(() => null)),
+    );
+    for (const size of chunkSizes) sizes.push(size);
+  }
+  return sizes;
+}
+
 /** Compute the diff without writing anything — used by the preview endpoint. */
 export async function previewCourseBackupRestore(
   courseId: string,
@@ -127,6 +153,14 @@ export async function restoreCourseBackup(
       }
     }
   }
+
+  const attachmentEntries = [
+    ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null as string | null })),
+    ...backup.modules.flatMap((m) =>
+      m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
+    ),
+  ];
+  const attachmentSizes = await fetchAttachmentSizes(attachmentEntries);
 
   await prisma.$transaction(
     async (tx) => {
@@ -295,23 +329,21 @@ export async function restoreCourseBackup(
       }
 
       // Tạo lại SAU khi module/lesson đã tồn tại (FK courseId/lessonId).
-      const attachmentRows = [
-        ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null as string | null })),
-        ...backup.modules.flatMap((m) =>
-          m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
-        ),
-      ].map((a) => ({
-        id: a.id,
-        courseId,
-        lessonId: a.lessonId,
-        name: a.name,
-        fileName: a.fileName,
-        r2Key: a.r2Key,
-        mime: a.mime,
-        sizeBytes: a.sizeBytes,
-        sortOrder: a.sortOrder,
-        ownerId,
-      }));
+      const attachmentRows = attachmentEntries.map((a, index) => {
+        const realSize = attachmentSizes[index];
+        return {
+          id: a.id,
+          courseId,
+          lessonId: a.lessonId,
+          name: a.name,
+          fileName: a.fileName,
+          r2Key: a.r2Key,
+          mime: a.mime,
+          sizeBytes: typeof realSize === "number" ? realSize : a.sizeBytes,
+          sortOrder: a.sortOrder,
+          ownerId,
+        };
+      });
       if (attachmentRows.length > 0) {
         await tx.lessonAttachment.createMany({ data: attachmentRows });
       }

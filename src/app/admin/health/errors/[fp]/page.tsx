@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import ErrorDetailView from "./ErrorDetailView";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminErrorDetailPage({ params }: Params) {
+  await requireAdminPage();
   const { fp } = await params;
 
   return (

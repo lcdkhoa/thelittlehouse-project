@@ -1,5 +1,7 @@
 import { RailCrumb } from "@/components/AppShell/ShellCrumbs";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 
-export default function AdminCrumbsCatchAllPage() {
+export default async function AdminCrumbsCatchAllPage() {
+  await requireAdminPage();
   return <RailCrumb />;
 }
