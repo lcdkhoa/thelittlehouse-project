@@ -187,10 +187,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Đ9/§5.9 — free learners may submit TEXT (self-check against sample answers)
     // but MUST NOT attach files: attachments cost the owner's storage and only
     // make sense when someone will grade them.
-    //
-    // NỢ CÓ Ý THỨC: đường UPLOAD lên R2 vẫn mở cho học viên tự do (hành vi hiện
-    // tại, không thuộc pha này) ⇒ họ vẫn tiêu được dung lượng của chủ khóa dù
-    // không đính kèm được. Chặn ở đây là chặn chỗ bài nộp NHẬN file.
     const isMember = await hasManagedMembership(user.id, gate.courseId);
     if (!isMember && (attachments?.length ?? 0) > 0) {
       throw new DomainError("FREE_LEARNER_NO_ATTACHMENTS", 403);
