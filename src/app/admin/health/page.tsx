@@ -4,6 +4,7 @@ import { getAdminBadges } from "@/lib/admin-overview";
 import { getLatestHealthSummary, resolveLiveHealthSummary } from "@/lib/health";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import HealthView from "./HealthView";
 
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AdminHealthPage() {
+  await requireAdminPage();
   const rawSummary = await getLatestHealthSummary();
   const now = new Date();
   const summary = await resolveLiveHealthSummary(rawSummary, now);

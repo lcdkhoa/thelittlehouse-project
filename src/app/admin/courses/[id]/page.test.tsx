@@ -10,6 +10,23 @@ const { notFoundMock, courseFindUnique, lessonProgressFindMany } = vi.hoisted(()
   courseFindUnique: vi.fn(),
   lessonProgressFindMany: vi.fn(),
 }));
+const { requireAdminPageMock, ADMIN } = vi.hoisted(() => {
+  const ADMIN = {
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  };
+  return { requireAdminPageMock: vi.fn(), ADMIN };
+});
+
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: requireAdminPageMock,
+}));
 
 vi.mock("next/navigation", () => ({
   notFound: notFoundMock,
@@ -54,6 +71,7 @@ const baseCourse = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  requireAdminPageMock.mockResolvedValue(ADMIN);
   lessonProgressFindMany.mockResolvedValue([]);
 });
 

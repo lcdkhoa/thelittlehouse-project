@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { auth } from "@/lib/auth-server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import UserActionsPanel from "./UserActionsPanel";
@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function AdminUserDetailPage({ params }: Params) {
+  const me = await requireAdminPage();
   const { id } = await params;
-  const me = await getCurrentUser();
 
   const user = await prisma.user.findUnique({
     where: { id },

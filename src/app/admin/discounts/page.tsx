@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import DiscountsManager from "./DiscountsManager";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Admin discount-code console (D-153). Guarded by the admin layout's AuthGuard;
 // every write re-checks requireAdmin server-side.
 export default async function AdminDiscountsPage() {
+  await requireAdminPage();
   const [discounts, plans] = await Promise.all([
     prisma.discount.findMany({
       orderBy: { createdAt: "desc" },

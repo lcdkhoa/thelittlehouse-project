@@ -3,6 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/admin-overview", () => ({
   getAdminBadges: vi.fn().mockResolvedValue({ certificates: 0, orders: 0, health: 3 }),
 }));
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: vi.fn(async () => ({
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  })),
+}));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {

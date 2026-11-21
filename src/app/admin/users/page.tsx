@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { listOverSeatOwnerIds } from "@/lib/class-seats";
-import { getCurrentUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import AppPage from "@/components/AppPage";
@@ -28,9 +28,9 @@ type SearchParams = Promise<{
 }>;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
+  const me = await requireAdminPage();
   const t = await getT();
   const sp = await searchParams;
-  const me = await getCurrentUser();
   const q = (sp.q ?? "").trim();
   const role = sp.role ?? "";
   const status = sp.status ?? "";
@@ -101,7 +101,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         status={status}
         filter={filter}
         tier={tier}
-        currentUserId={me?.id}
+        currentUserId={me.id}
       />
     </AppPage>
   );

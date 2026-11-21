@@ -10,6 +10,18 @@ vi.mock("next/navigation", () => ({
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: vi.fn(async () => ({
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  })),
+}));
 
 vi.mock("@/i18n/server", () => ({
   getT: async () => (k: string) => k,

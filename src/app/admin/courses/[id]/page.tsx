@@ -4,6 +4,7 @@ import { Box, Button, Chip } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import AppPage from "@/components/AppPage";
 import { BookOpenIcon, ExternalLinkIcon } from "@/components/icons";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 // per-lesson / per-course progress resets. Data is read here (RSC, admin-guarded
 // by the layout); mutations go through /api/admin/courses/[id]/reset-progress.
 export default async function AdminCourseProgressPage({ params }: Params) {
+  await requireAdminPage();
   const { id } = await params;
   const t = await getT();
 
