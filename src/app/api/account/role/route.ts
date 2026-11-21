@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
+import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { DomainError } from "@/lib/domain-error";
 import { prisma } from "@/lib/prisma";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { selfRoleSchema } from "@/lib/validation";
@@ -29,7 +31,27 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    const { role } = selfRoleSchema.parse(await req.json());
+    const { role, acceptTerms } = selfRoleSchema.parse(await req.json());
+
+    // R-04 / D-464: tài khoản tạo bằng Google có `termsAcceptedAt` null, và cổng
+    // chọn vai trò là chỗ DUY NHẤT thu được consent của họ. Chỉ hỏi khi người
+    // dùng CHƯA từng chấp nhận VÀ chưa đi qua cổng — tài khoản cũ (đã chọn vai
+    // trò, `termsAcceptedAt` cố ý null) đổi vai qua RoleSwitchModal không bị chặn.
+    // Kiểm TRƯỚC mọi lần ghi: ném sau khi ghi là đã ghi rồi.
+    const row = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { termsAcceptedAt: true },
+    });
+    const needsConsent = row?.termsAcceptedAt == null && user.roleChosenAt === null;
+    if (needsConsent && acceptTerms !== true) {
+      throw new DomainError("TERMS_NOT_ACCEPTED", 400, "acceptTerms");
+    }
+
+    // Dấu consent đi CÙNG lần ghi với vai trò. Đã có `termsAcceptedAt` thì
+    // `needsConsent` false ⇒ không bao giờ ghi đè mốc cũ (bằng chứng pháp lý).
+    const consentFields = needsConsent
+      ? { termsAcceptedAt: new Date(), termsVersion: LEGAL_EFFECTIVE_DATE }
+      : {};
 
     // Một lần ghi, cả hai trường. `roleChosenAt` là mốc "đã thực sự được hỏi vai
     // trò" (D-326) — với admin chỉ ghi mốc, KHÔNG ghi `role`: nếu bỏ luôn cả mốc
@@ -38,7 +60,9 @@ export async function POST(req: NextRequest) {
     const updated = await prisma.user.update({
       where: { id: user.id },
       data:
-        user.role === "admin" ? { roleChosenAt: new Date() } : { role, roleChosenAt: new Date() },
+        user.role === "admin"
+          ? { roleChosenAt: new Date(), ...consentFields }
+          : { role, roleChosenAt: new Date(), ...consentFields },
       select: { id: true, role: true },
     });
 

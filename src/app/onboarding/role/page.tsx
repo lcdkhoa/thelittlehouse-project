@@ -2,14 +2,17 @@
 
 import { Box, Stack } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useOnboardingNeedsConsent } from "@/app/onboarding/OnboardingConsentContext";
 import AuthShell from "@/components/Auth/AuthShell";
 import RoleChoiceCard, { ROLE_STEP_KEYS } from "@/components/Auth/RoleChoiceCard";
+import TermsConsent from "@/components/Auth/TermsConsent";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { readApiError } from "@/lib/api-fetch";
 import { homeFor } from "@/lib/home-for";
 import { readNextParam, safeNextPath } from "@/lib/safe-next";
 
@@ -28,6 +31,26 @@ export default function OnboardingRolePage() {
   const { signOut } = useAuth();
   const [pending, setPending] = useState<Choice | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // R-04 / D-464: consent chỉ hỏi khi tài khoản CHƯA từng chấp nhận điều khoản
+  // VÀ chưa chọn vai trò — layout server tính rồi truyền xuống qua context.
+  const needsConsent = useOnboardingNeedsConsent();
+  const [accepted, setAccepted] = useState(false);
+  const [consentError, setConsentError] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
+  const consentRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * Focus phải chạy SAU lần render đã mở khoá ô tick. Gọi `focus()` ngay trong
+   * cùng tick với `setPending(null)` là no-op: ô tick vẫn còn `disabled`.
+   */
+  useEffect(() => {
+    if (focusTick === 0) return;
+    const input = consentRef.current;
+    if (!input) return;
+    input.focus();
+    // `scrollIntoView` vắng ở jsdom và ở trình duyệt cũ — gọi có điều kiện.
+    input.scrollIntoView?.({ block: "nearest" });
+  }, [focusTick]);
 
   /**
    * Đăng xuất PHẢI kèm điều hướng. Chỉ gọi `signOut()` rồi đứng lại là bug đã
@@ -48,19 +71,44 @@ export default function OnboardingRolePage() {
     router.refresh();
   };
 
+  /**
+   * R-04 / D-464: chưa tick thì KHÔNG gọi API — tô đỏ ô tick, đưa con trỏ về
+   * đó (D-317), và để thẻ vai trò vẫn bấm được: không disable nút.
+   */
+  const flagConsent = () => {
+    setConsentError(true);
+    setFocusTick((n) => n + 1);
+  };
+
   const choose = async (role: Choice) => {
     // Chốt chống double-click: hai lần bấm = hai lần đóng dấu thừa, và lần thứ
     // hai có thể chạy đua với router.push.
     if (pending !== null) return;
+    // R-04 / D-464: consent là điều kiện THẬT của lần ghi đầu tiên — chặn ngay
+    // tại client để người dùng thấy ô tick đỏ tức thì, không chờ một vòng mạng.
+    if (needsConsent && !accepted) {
+      flagConsent();
+      return;
+    }
     setError(null);
     setPending(role);
     try {
       const res = await fetch("/api/account/role", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
+        body: JSON.stringify(needsConsent ? { role, acceptTerms: true } : { role }),
       });
-      if (!res.ok) throw new Error("save failed");
+      if (!res.ok) {
+        // R-04 / D-464: server là nguồn sự thật — 400 TERMS_NOT_ACCEPTED phải
+        // tô đỏ ô tick, không phải banner "không lưu được": người dùng bấm đúng.
+        const parsed = await readApiError(res);
+        if (res.status === 400 && parsed.error === "TERMS_NOT_ACCEPTED") {
+          setPending(null);
+          flagConsent();
+          return;
+        }
+        throw new Error("save failed");
+      }
       // Đích thật do `SocialButtons` gửi kèm khi tạo tài khoản mới bằng Google
       // (`newUserCallbackURL`), hoặc do `AuthGuard` gắn khi đá một tài khoản
       // OAuth đang đứng giữa chừng qua đây. Không đọc nó thì người nhận link
@@ -90,6 +138,20 @@ export default function OnboardingRolePage() {
         <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}
         </ModernAlert>
+      ) : null}
+      {needsConsent ? (
+        <Box sx={{ mb: 2 }}>
+          <TermsConsent
+            checked={accepted}
+            onChange={(value) => {
+              setAccepted(value);
+              if (value) setConsentError(false);
+            }}
+            error={consentError}
+            inputRef={consentRef}
+            disabled={pending !== null}
+          />
+        </Box>
       ) : null}
       <Stack spacing={1.75}>
         {(["student", "teacher"] as const).map((role) => (

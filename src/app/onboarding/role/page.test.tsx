@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OnboardingConsentProvider } from "../OnboardingConsentContext";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import OnboardingRolePage from "./page";
 
@@ -164,5 +165,76 @@ describe("OnboardingRolePage", () => {
     const student = screen.getByRole("button", { name: /^Học sinh/ });
     expect(within(student).getByText("Học bài đầu tiên")).toBeInTheDocument();
     expect(within(student).queryByText("Tạo khoá học")).toBeNull();
+  });
+
+  // R-04 / D-464: chưa tick mà bấm thẻ thì KHÔNG được gọi API (D-317: tô đỏ ô
+  // tick + đưa con trỏ về đó, thẻ vẫn bấm được — không disable nút).
+  describe("consent tại cổng (R-04 / D-464)", () => {
+    function renderWithConsent() {
+      return render(
+        <LocaleProvider>
+          <OnboardingConsentProvider needsConsent>
+            <OnboardingRolePage />
+          </OnboardingConsentProvider>
+        </LocaleProvider>,
+      );
+    }
+
+    const consentBox = () => screen.getByRole("checkbox");
+
+    it("needsConsent: bấm vai trò khi chưa tick KHÔNG gọi fetch và tô đỏ ô tick", () => {
+      renderWithConsent();
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
+
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(consentBox()).toHaveAttribute("aria-invalid", "true");
+      expect(document.activeElement).toBe(consentBox());
+    });
+
+    it("needsConsent: tick rồi chọn thì gửi kèm acceptTerms: true", async () => {
+      renderWithConsent();
+      fireEvent.click(consentBox());
+      expect(consentBox()).toBeChecked();
+
+      fireEvent.click(screen.getByRole("button", { name: /^Giáo viên/ }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/teach"));
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/account/role",
+        expect.objectContaining({ body: JSON.stringify({ role: "teacher", acceptTerms: true }) }),
+      );
+    });
+
+    it("needsConsent: server TERMS_NOT_ACCEPTED tô đỏ lại ô tick và mở khoá thẻ", async () => {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ success: false, error: "TERMS_NOT_ACCEPTED", field: "acceptTerms" }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+          ),
+        ) as unknown as typeof fetch;
+
+      renderWithConsent();
+      fireEvent.click(consentBox());
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
+
+      await waitFor(() => expect(consentBox()).toHaveAttribute("aria-invalid", "true"));
+      expect(document.activeElement).toBe(consentBox());
+      expect(screen.queryByText(/Không lưu được lựa chọn/i)).toBeNull();
+      expect(push).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByRole("button", { name: /^Học sinh/ })).toBeEnabled());
+    });
+
+    it("không cần consent: không có ô tick và body chỉ có role", async () => {
+      renderPage();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: /^Học sinh/ }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/my-learning"));
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/account/role",
+        expect.objectContaining({ body: JSON.stringify({ role: "student" }) }),
+      );
+    });
   });
 });

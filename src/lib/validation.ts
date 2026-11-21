@@ -81,6 +81,7 @@ export const updateThemeSchema = z
 // is never self-assignable (granted only via seed/admin promotion).
 export const selfRoleSchema = z.object({
   role: z.enum(["student", "teacher"]),
+  acceptTerms: z.boolean().optional(),
 });
 
 // Self-service profile update (PATCH /api/account/profile). All fields optional.
