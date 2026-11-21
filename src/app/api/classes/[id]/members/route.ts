@@ -5,6 +5,7 @@ import { admitToClass } from "@/lib/class-lifecycle";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { classMembersSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -15,12 +16,14 @@ type Params = { params: Promise<{ id: string }> };
 // ─── POST /api/classes/[id]/members ───────────────────────────────────────────
 // Nhận học viên vào lớp — MỘT trong hai chỗ TIÊU GHẾ (§5.1).
 //
-// Tự rẽ theo email (§5.4):
-//   đã có tài khoản (role student/admin) → nhận vào lớp ngay, TIÊU GHẾ
-//   là tài khoản giáo viên               → rejected (S7: assertLearner cấm họ học)
-//   chưa có tài khoản                    → ClassInvite PENDING, CHƯA tiêu ghế
-//   đang ở lớp MANAGED ACTIVE khác       → rejected IN_OTHER_CLASS, trừ khi body có
-//                                          `transfer: true` (P3-8, nút "Chuyển sang lớp…")
+// Tự rẽ theo email (§5.4, D-288):
+//   đã ghi danh khoá              → nhận vào lớp ngay, TIÊU GHẾ
+//   mọi email khác (chưa có tài khoản / có tài khoản chưa ghi danh /
+//   tài khoản giáo viên)          → ClassInvite PENDING, CHƯA tiêu ghế;
+//                                   phản hồi GIỐNG NHAU nên không dò được
+//                                   email nào có tài khoản
+//   đang ở lớp MANAGED ACTIVE khác → rejected IN_OTHER_CLASS, trừ khi body có
+//                                    `transfer: true` (P3-8, nút "Chuyển sang lớp…")
 //
 // Ghế chỉ bị tiêu khi CHẤP NHẬN, không phải khi MỜI — nếu không, giáo viên "giữ
 // chỗ" bằng 200 lời mời không ai nhận và trần thành vô nghĩa.
@@ -30,11 +33,16 @@ type Params = { params: Promise<{ id: string }> };
 // khi hết ghế không phải lỗi. Comment cũ ("không để lại lời mời rác") chỉ đúng
 // khi lô còn ≥1 người được admit (lúc đó assertSeats chặn cả lô trước khi tạo
 // invite).
+//
+// H3: chỉ email của học sinh ĐÃ GHI DANH khoá mới được nhận ngay; mọi email
+// khác nhận ClassInvite và phải tự bấm chấp nhận. Nhờ vậy cả 200 lẫn 403 khi
+// hết ghế đều không tiết lộ email nào có tài khoản.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: classId } = await params;
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "create", "class", { courseId });
+    await enforceRateLimit(ctx.user!.id, { name: "class-members", limit: 30, windowSec: 60 });
     const body = classMembersSchema.parse(await req.json().catch(() => ({})));
 
     const emails = body.emails ?? [];
@@ -53,12 +61,31 @@ export async function POST(req: NextRequest, { params }: Params) {
       reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" | "IN_OTHER_CLASS";
       classTitle?: string | null;
     };
-    const rejected: Reject[] = known
-      .filter((u) => u.role === "teacher")
-      .map((u) => ({ email: u.email, reason: "TEACHER_ACCOUNT" as const }));
-    const fromEmails = known.filter((u) => u.role !== "teacher").map((u) => u.id);
-    const knownEmails = new Set(known.map((u) => u.email));
-    const unknownEmails = emails.filter((e) => !knownEmails.has(e));
+    const rejected: Reject[] = [];
+
+    // D-288: chỉ học sinh ĐÃ GHI DANH khoá mới được nhận ngay; mọi email khác
+    // (chưa có tài khoản / có tài khoản chưa ghi danh / tài khoản giáo viên) đi
+    // qua ClassInvite. Phản hồi giống nhau nên không dò được tài khoản.
+    const enrolledByEmail = known.length
+      ? new Set(
+          (
+            await prisma.enrollment.findMany({
+              where: { courseId, userId: { in: known.map((u) => u.id) } },
+              select: { userId: true },
+            })
+          ).map((e) => e.userId),
+        )
+      : new Set<string>();
+
+    const fromEmails = known
+      .filter((u) => u.role !== "teacher" && enrolledByEmail.has(u.id))
+      .map((u) => u.id);
+    const admittedIds = new Set(fromEmails);
+    const knownByEmail = new Map(known.map((u) => [u.email, u]));
+    const inviteEmails = emails.filter((email) => {
+      const u = knownByEmail.get(email);
+      return !u || !admittedIds.has(u.id);
+    });
 
     // F1 (D-289 / D-150): userIds is an API surface, not a UI trust boundary.
     // Only accept ids that (1) are not role=teacher and (2) already have an
@@ -101,6 +128,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
     }
 
+    // Seat check (assertSeatsAvailable, inside admitToClass) runs BEFORE any
+    // invite write (H3): a batch with no seats left fails as a whole with 403
+    // and writes no invites. Only already-enrolled emails can be admitted, so
+    // that 403 says nothing about unknown emails.
     const result = await admitToClass({
       classId,
       userIds: [...fromUserIds, ...fromEmails],
@@ -128,17 +159,19 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
     }
 
-    // ClassInvite for unknown emails — all-or-nothing (F3). Seats are NOT
-    // re-checked here for invite-only batches (F2/b); see header comment.
-    if (unknownEmails.length > 0) {
+    // ClassInvite for every email that was not admitted — all-or-nothing (F3).
+    // Covers unknown emails, known-but-not-enrolled accounts and teacher
+    // accounts (D-288). Seats are NOT re-checked here for invite-only batches
+    // (F2/b); see header comment.
+    if (inviteEmails.length > 0) {
       const invitedById = ctx.user?.id ?? null;
       await prisma.$transaction(async (tx) => {
         await tx.classInvite.updateMany({
-          where: { classId, email: { in: unknownEmails } },
+          where: { classId, email: { in: inviteEmails } },
           data: { status: "PENDING", respondedAt: null, invitedById },
         });
         await tx.classInvite.createMany({
-          data: unknownEmails.map((email) => ({
+          data: inviteEmails.map((email) => ({
             classId,
             courseId,
             email,
@@ -148,18 +181,18 @@ export async function POST(req: NextRequest, { params }: Params) {
         });
       });
 
-      // Same delivery path as POST …/invites. unknownEmails have no account
-      // yet, so this loop is empty today — keep the shape so both routes stay
-      // aligned when a later signup-matching flow needs it.
+      // Same delivery path as POST …/invites. Only invitees that already have a
+      // non-teacher account get a notification — teacher accounts must accept
+      // nothing (acceptClassInvite refuses them).
       const invitees = await prisma.user.findMany({
-        where: { email: { in: unknownEmails } },
-        select: { id: true },
+        where: { email: { in: inviteEmails } },
+        select: { id: true, role: true },
       });
       const courseForInvite = await prisma.course.findUnique({
         where: { id: courseId },
         select: { title: true },
       });
-      for (const u of invitees) {
+      for (const u of invitees.filter((i) => i.role !== "teacher")) {
         try {
           await createTransactionalNotification({
             userId: u.id,
@@ -206,7 +239,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
     }
 
-    return jsonOk({ ...result, invited: unknownEmails, rejected });
+    return jsonOk({ ...result, invited: inviteEmails, rejected });
   } catch (error) {
     return handleApiError(error, "POST /api/classes/[id]/members", req);
   }

@@ -3778,7 +3778,7 @@ export const en: Messages = {
       admitByEmailPlaceholder: "email@example.com",
       admitByEmailSubmit: "Send",
       admitByEmailHelp:
-        "Existing student accounts are admitted immediately; new emails get an invite.",
+        "Students already enrolled in this course join the class at once; other emails get an invite they must accept.",
       resultAdmitted: "Admitted {count}",
       resultSkipped: "Skipped {count} (already in class)",
       resultInvited: "Invited {count} email(s)",

@@ -3767,7 +3767,7 @@ export const vi = {
       admitByEmailTitle: "Mời / nhận bằng email",
       admitByEmailPlaceholder: "email@example.com",
       admitByEmailSubmit: "Gửi",
-      admitByEmailHelp: "Email đã có tài khoản học sinh sẽ được nhận ngay; email mới nhận lời mời.",
+      admitByEmailHelp: "Học sinh đã ghi danh khoá sẽ được nhận vào lớp ngay; các email khác nhận lời mời và cần bấm chấp nhận.",
       resultAdmitted: "Đã nhận {count} người",
       resultSkipped: "Bỏ qua {count} (đã ở trong lớp)",
       resultInvited: "Đã gửi lời mời tới {count} email",
