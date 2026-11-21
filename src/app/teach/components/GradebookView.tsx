@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Box, LinearProgress, Stack, Typography } from "@mui/material";
-import { DownloadIcon, LockIcon } from "@/components/icons";
+import { DownloadIcon, LockIcon, SparkleIcon } from "@/components/icons";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernTable from "@/components/ModernTable";
@@ -78,6 +79,8 @@ export default function GradebookView({
   studentLinkBase,
   progress,
   gradeTarget,
+  missingCodeCount = 0,
+  createCodesHref = null,
 }: {
   courseId: string;
   items: GradebookItem[];
@@ -105,6 +108,16 @@ export default function GradebookView({
   progress: Record<string, number>;
   /** "Grade N" primary button target; null ⇒ no button. */
   gradeTarget: { count: number; href: string } | null;
+  /**
+   * Number of class members without a student code. When > 0 and the export is
+   * allowed, the gradebook warns that their Student code cells will be empty.
+   */
+  missingCodeCount?: number;
+  /**
+   * Link to the students page with the code dialog open. Rendered only when the
+   * viewer may create codes (owner/admin); null hides the shortcut.
+   */
+  createCodesHref?: string | null;
   /**
    * Pagination base path. BẮT BUỘC từ D-283: mặc định cũ trỏ về
    * `/teach/courses/[id]/gradebook`, nay chỉ còn là trang chuyển hướng — một
@@ -337,32 +350,56 @@ export default function GradebookView({
   return (
     <>
       {exportClassId ? (
-        <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mb: 2 }}>
-          <ModernButton
-            buttonVariant="secondary"
-            {...(canExport
-              ? {
-                  onClick: handleExport,
-                  loading: exporting,
-                  startIcon: <DownloadIcon size={18} />,
-                }
-              : {
-                  startIcon: <LockIcon size={18} />,
-                  onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
-                })}
-          >
-            {t("teach.gradebook.export")}
-          </ModernButton>
-          {gradeTarget ? (
+        <>
+          <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mb: 2 }}>
             <ModernButton
-              component={Link}
-              href={`${gradeTarget.href}?class=${encodeURIComponent(exportClassId)}`}
-              buttonVariant="primary"
+              buttonVariant="secondary"
+              {...(canExport
+                ? {
+                    onClick: handleExport,
+                    loading: exporting,
+                    startIcon: <DownloadIcon size={18} />,
+                  }
+                : {
+                    startIcon: <LockIcon size={18} />,
+                    onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
+                  })}
             >
-              {t("teach.today.gradeAction", { count: gradeTarget.count })}
+              {t("teach.gradebook.export")}
             </ModernButton>
+            {gradeTarget ? (
+              <ModernButton
+                component={Link}
+                href={`${gradeTarget.href}?class=${encodeURIComponent(exportClassId)}`}
+                buttonVariant="primary"
+              >
+                {t("teach.today.gradeAction", { count: gradeTarget.count })}
+              </ModernButton>
+            ) : null}
+          </Stack>
+          {canExport && missingCodeCount > 0 ? (
+            <ModernAlert severity="warning" sx={{ mb: 2 }}>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                sx={{ alignItems: { sm: "center" }, gap: 1 }}
+              >
+                <Typography variant="body2">
+                  {t("teach.class.codes.exportMissing", { n: missingCodeCount })}
+                </Typography>
+                {createCodesHref ? (
+                  <ModernButton
+                    component={Link}
+                    href={createCodesHref}
+                    size="small"
+                    startIcon={<SparkleIcon size={16} />}
+                  >
+                    {t("teach.class.codes.createFirst")}
+                  </ModernButton>
+                ) : null}
+              </Stack>
+            </ModernAlert>
           ) : null}
-        </Stack>
+        </>
       ) : null}
 
       <Box sx={{ overflowX: "auto" }}>

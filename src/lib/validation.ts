@@ -204,6 +204,22 @@ export const classEndSchema = z.object({
   mode: z.enum(["review", "remove"]).default("review"),
 });
 
+// Mã học sinh theo lớp (spec 2026-11-20): một lô gán/bỏ mã, tất cả hoặc không.
+// `code: null` = bỏ mã. Luật định dạng mã nằm ở `src/lib/student-code.ts`
+// (`checkBatch`), zod chỉ chặn hình dạng và kích thước.
+export const studentCodesPutSchema = z.object({
+  assignments: z
+    .array(
+      z.object({
+        userId: z.string().min(1),
+        code: z.string().max(40).nullable(),
+        expected: z.string().max(40).nullable(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
 // Nhận học viên vào lớp: userIds (từ panel "Học tự do") và/hoặc emails (ô nhập).
 // Phải có ít nhất một trong hai, và tổng không quá 200 mỗi lượt.
 export const classMembersSchema = z

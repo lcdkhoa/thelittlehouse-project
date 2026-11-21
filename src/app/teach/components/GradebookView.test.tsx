@@ -518,3 +518,59 @@ describe("GradebookView table (Task 2)", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("GradebookView missing student codes (Task 8)", () => {
+  const withClass = { paginationParams: { class: "cls-101" } };
+
+  it("warns and links to create codes when the viewer may create them", () => {
+    flags.ownerGradebookExport = true;
+    renderGradebook({ ...withClass, missingCodeCount: 3, createCodesHref: "/x?codes=auto" }, "vi");
+
+    expect(screen.getByText(/3 em chưa có mã học sinh/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tạo mã trước" })).toHaveAttribute(
+      "href",
+      "/x?codes=auto",
+    );
+  });
+
+  it("warns without the create link for a co-teacher", () => {
+    flags.ownerGradebookExport = true;
+    renderGradebook({ ...withClass, missingCodeCount: 3, createCodesHref: null }, "vi");
+
+    expect(screen.getByText(/3 em chưa có mã học sinh/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Tạo mã trước" })).not.toBeInTheDocument();
+  });
+
+  it("does not warn when export is locked", () => {
+    flags.ownerGradebookExport = false;
+    renderGradebook({ ...withClass, missingCodeCount: 3, createCodesHref: "/x?codes=auto" }, "vi");
+
+    expect(screen.queryByText(/em chưa có mã học sinh/)).not.toBeInTheDocument();
+  });
+
+  it("does not warn when every student already has a code", () => {
+    flags.ownerGradebookExport = true;
+    renderGradebook({ ...withClass, missingCodeCount: 0, createCodesHref: "/x?codes=auto" }, "vi");
+
+    expect(screen.queryByText(/em chưa có mã học sinh/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the export button working while the warning is shown", async () => {
+    flags.ownerGradebookExport = true;
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Blob(["xlsx"]), {
+        headers: { "Content-Disposition": 'attachment; filename="gradebook.xlsx"' },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+
+    renderGradebook({ ...withClass, missingCodeCount: 3, createCodesHref: "/x?codes=auto" }, "vi");
+    fireEvent.click(screen.getByRole("button", { name: "Xuất báo cáo Excel" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    vi.restoreAllMocks();
+  });
+});
