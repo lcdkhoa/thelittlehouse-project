@@ -6,6 +6,18 @@ import AdminHealthErrorCrumbsPage from "./errors/[fp]/page";
 vi.mock("@/i18n/server", () => ({
   getT: async () => (key: string) => key,
 }));
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: vi.fn(async () => ({
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  })),
+}));
 
 describe("Admin health crumbs", () => {
   it("renders health trail", async () => {

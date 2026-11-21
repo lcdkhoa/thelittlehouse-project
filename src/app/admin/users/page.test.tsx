@@ -19,8 +19,17 @@ vi.mock("@/contexts/SnackbarContext", () => ({
   useSnackbar: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
 }));
 
-vi.mock("@/lib/auth", () => ({
-  getCurrentUser: async () => ({ id: "admin-1", role: "admin" }),
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: vi.fn(async () => ({
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  })),
 }));
 
 vi.mock("@/lib/prisma", () => ({

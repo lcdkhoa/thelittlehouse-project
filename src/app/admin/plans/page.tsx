@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/admin-page-guard";
 import PlansManager from "./PlansManager";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Admin plans/features/matrix editor. Guarded by the admin layout's AuthGuard;
 // every write re-checks requireAdmin server-side.
 export default async function AdminPlansPage() {
+  await requireAdminPage();
   const [plans, features] = await Promise.all([
     prisma.plan.findMany({
       orderBy: { rank: "asc" },

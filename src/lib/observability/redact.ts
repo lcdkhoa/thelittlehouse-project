@@ -2,7 +2,24 @@ export const LOG_LIMITS = { msg: 1024, stack: 8192, line: 16384 } as const;
 
 // Khoá nhạy cảm trong query string: che khi tên khoá chứa từ khoá (giữ hành vi cũ)
 const SENSITIVE_QUERY_KEY_RE =
-  /(token|share|secret|key|code|signature|password|cookie|authorization)/i;
+  /(token|share|secret|key|code|state|signature|password|cookie|authorization)/i;
+// Khoá query chỉ nhạy cảm khi tên khớp chính xác (không so khớp chuỗi con)
+const EXACT_SENSITIVE_QUERY_KEYS = new Set(["req"]);
+
+// Tham số redirect có thể mang URL lồng nhau; so khớp không phân biệt hoa thường
+const REDIRECT_QUERY_KEYS = new Set([
+  "next",
+  "callbackurl",
+  "redirect",
+  "redirectto",
+  "returnto",
+  "newusercallbackurl",
+  "errorcallbackurl",
+]);
+
+const MAX_REDIRECT_DEPTH = 2;
+
+const TOKEN_PATH_PREFIXES = ["/api/auth/reset-password/", "/api/device-link/"];
 
 // Khoá nhạy cảm của field log: che theo phân tích từng từ
 const STRONG_SENSITIVE_WORDS = new Set([
@@ -39,7 +56,7 @@ const STRONG_SENSITIVE_WORDS = new Set([
 
 const SENSITIVE_KEY_PREFIXES = new Set(["api", "secret", "private", "access", "signing"]);
 
-const EMAIL_RE = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
+const EMAIL_RE = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*(@|%40)([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 
 export function truncate(text: string, max: number): string {
   if (typeof text !== "string") return "";
@@ -50,13 +67,20 @@ export function truncate(text: string, max: number): string {
 
 export function maskEmails(text: string): string {
   if (typeof text !== "string") return "";
-  return text.replace(EMAIL_RE, (_match: string, first: string, domain: string) => {
-    return `${first}***${domain}`;
-  });
+  return text.replace(
+    EMAIL_RE,
+    (_match: string, first: string, separator: string, domain: string) => {
+      return `${first}***${separator}${domain}`;
+    },
+  );
 }
 
 function isSensitiveQueryKey(key: string): boolean {
-  return SENSITIVE_QUERY_KEY_RE.test(key);
+  return EXACT_SENSITIVE_QUERY_KEYS.has(key.toLowerCase()) || SENSITIVE_QUERY_KEY_RE.test(key);
+}
+
+function isRedirectQueryKey(key: string): boolean {
+  return REDIRECT_QUERY_KEYS.has(key.toLowerCase());
 }
 
 function splitFieldKeyIntoWords(key: string): string[] {
@@ -93,21 +117,56 @@ function isSensitiveFieldKey(key: string): boolean {
   return false;
 }
 
+function redactTokenPath(path: string): string {
+  let result = path;
+  for (const prefix of TOKEN_PATH_PREFIXES) {
+    const startIndex = result.indexOf(prefix);
+    if (startIndex === -1) continue;
+    const tokenStart = startIndex + prefix.length;
+    let tokenEnd = tokenStart;
+    while (tokenEnd < result.length && result[tokenEnd] !== "/" && result[tokenEnd] !== "?") {
+      tokenEnd++;
+    }
+    if (tokenEnd === tokenStart) continue;
+    result = `${result.slice(0, tokenStart)}***${result.slice(tokenEnd)}`;
+  }
+  return result;
+}
+
 export function redactUrl(url: string): string {
+  return redactUrlAtDepth(url, 0);
+}
+
+function redactUrlAtDepth(url: string, depth: number): string {
   if (typeof url !== "string" || url.length === 0) return "";
   const queryIndex = url.indexOf("?");
-  if (queryIndex === -1) return url;
-  const pathPart = url.slice(0, queryIndex);
+  const pathPart = queryIndex === -1 ? url : url.slice(0, queryIndex);
+  const redactedPath = redactTokenPath(pathPart);
+  if (queryIndex === -1) return redactedPath;
   const searchPart = url.slice(queryIndex + 1);
-  if (searchPart.length === 0) return pathPart;
+  if (searchPart.length === 0) return redactedPath;
   const pairs = searchPart.split("&").map((pair) => {
     const eq = pair.indexOf("=");
     if (eq === -1) return pair;
     const key = pair.slice(0, eq);
+    const value = pair.slice(eq + 1);
+    if (isRedirectQueryKey(key)) {
+      if (depth >= MAX_REDIRECT_DEPTH) return `${key}=***`;
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(value);
+      } catch {
+        return `${key}=***`;
+      }
+      const redactedNested = redactUrlAtDepth(decoded, depth + 1);
+      // Giữ nguyên dạng không mã hoá để không đổi output cũ
+      if (!value.includes("%")) return `${key}=${redactedNested}`;
+      return `${key}=${encodeURIComponent(redactedNested)}`;
+    }
     if (!isSensitiveQueryKey(key)) return pair;
     return `${key}=***`;
   });
-  return `${pathPart}?${pairs.join("&")}`;
+  return `${redactedPath}?${pairs.join("&")}`;
 }
 
 function redactValue(value: unknown, depth: number): unknown {

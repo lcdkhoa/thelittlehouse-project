@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
 import { cache } from "react";
+import { noteRequestUser } from "@/lib/observability/access-log";
 import { auth } from "./auth-server";
 import { prisma } from "./prisma";
 
@@ -100,25 +101,39 @@ function readRoleChosenAt(user: unknown): Date | null {
   return raw ? new Date(raw) : null;
 }
 
+function noteSessionUser(rid: string | null, user: AuthUser, impBy?: string | null): void {
+  try {
+    noteRequestUser(rid, {
+      userId: user.id,
+      role: user.role,
+      ...(typeof impBy === "string" && impBy.length > 0 ? { impBy } : {}),
+    });
+  } catch {
+    // Observability must never break auth.
+  }
+}
+
 /** Resolve the auth context for a request from the Better Auth session. */
 export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session?.user) return { user: null };
   if ((session.user as { banned?: boolean | null }).banned) return { user: null };
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
-  return {
-    user: {
-      id: session.user.id,
-      email: session.user.email,
-      role: normalizeRole((session.user as { role?: string }).role),
-      tier: (session.user as { tier?: string }).tier ?? "free",
-      tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
-      themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
-      patternIntensity:
-        (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
-      roleChosenAt: readRoleChosenAt(session.user),
-    },
+  const role = normalizeRole((session.user as { role?: string }).role);
+  const user: AuthUser = {
+    id: session.user.id,
+    email: session.user.email,
+    role,
+    tier: (session.user as { tier?: string }).tier ?? "free",
+    tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
+    themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
+    patternIntensity:
+      (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
+    roleChosenAt: readRoleChosenAt(session.user),
   };
+  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
+  noteSessionUser(req.headers.get("x-lh-rid"), user, impBy);
+  return { user };
 }
 
 interface PermissionOptions {
@@ -274,11 +289,12 @@ export async function requireAdmin(req: NextRequest): Promise<AuthUser> {
  * hits the session table — see auth-server.ts).
  */
 export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const h = await headers();
+  const session = await auth.api.getSession({ headers: h });
   if (!session?.user) return null;
   if ((session.user as { banned?: boolean | null }).banned) return null;
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
-  return {
+  const user: AuthUser = {
     id: session.user.id,
     email: session.user.email,
     role: normalizeRole((session.user as { role?: string }).role),
@@ -289,4 +305,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
   };
+  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
+  noteSessionUser(h.get("x-lh-rid"), user, impBy);
+  return user;
 });

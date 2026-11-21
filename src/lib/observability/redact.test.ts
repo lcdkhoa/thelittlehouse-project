@@ -14,6 +14,54 @@ describe("redactUrl", () => {
     expect(redactUrl("/api/x/y?")).toBe("/api/x/y");
   });
 
+  it("che token trong path reset-password", () => {
+    expect(redactUrl("/api/auth/reset-password/abc123?callbackURL=/x")).toBe(
+      "/api/auth/reset-password/***?callbackURL=/x",
+    );
+    expect(redactUrl("/api/auth/reset-password/abc123")).toBe("/api/auth/reset-password/***");
+    expect(redactUrl("/api/auth/reset-password/abc123/extra?callbackURL=/x")).toBe(
+      "/api/auth/reset-password/***/extra?callbackURL=/x",
+    );
+  });
+
+  it("che state ở OAuth callback", () => {
+    expect(redactUrl("/api/auth/callback/google?code=c&state=s")).toBe(
+      "/api/auth/callback/google?code=***&state=***",
+    );
+  });
+
+  it("che token trong URL lồng ở tham số redirect", () => {
+    const result = redactUrl("/login?next=%2Fcourses%2Fx%2Flearn%3Fshare%3DTOKEN123");
+    expect(result).not.toContain("TOKEN123");
+    expect(result).toContain("next=");
+    expect(result).toContain("%2Fcourses%2Fx%2Flearn");
+  });
+
+  it("che token và callback URL lồng trong verify-email", () => {
+    const result = redactUrl("/api/auth/verify-email?token=abc&callbackURL=%2Fc%3Fshare%3DS3CR3T");
+    expect(result).not.toContain("abc");
+    expect(result).not.toContain("S3CR3T");
+  });
+
+  it("che redirect value khi decode lỗi", () => {
+    expect(redactUrl("/login?next=%E0%A4%A")).toBe("/login?next=***");
+  });
+
+  it("che chính xác tham số req của link-device", () => {
+    expect(redactUrl("/link-device?req=R1D")).toBe("/link-device?req=***");
+    expect(redactUrl("/link-device?REQ=R1D")).toBe("/link-device?REQ=***");
+    expect(redactUrl("/x?request=1")).toBe("/x?request=1");
+    expect(redactUrl("/x?Request=1")).toBe("/x?Request=1");
+  });
+
+  it("che request id trong path device-link", () => {
+    expect(redactUrl("/api/device-link/R1D/approve")).toBe("/api/device-link/***/approve");
+  });
+
+  it("không đổi path không liên quan", () => {
+    expect(redactUrl("/api/x/y")).toBe("/api/x/y");
+  });
+
   it("vẫn che theo quy tắc chứa chuỗi trong query", () => {
     expect(redactUrl("/x?orderCode=LH1&page=1")).toBe("/x?orderCode=***&page=1");
   });
@@ -23,6 +71,17 @@ describe("maskEmails", () => {
   it("che phần tên của email", () => {
     expect(maskEmails("sent to khoa@gmail.com")).toBe("sent to k***@gmail.com");
     expect(maskEmails("a@b.vn")).toBe("a***@b.vn");
+  });
+
+  it("che email mã hoá URL với separator %40", () => {
+    expect(maskEmails("x alice%40example.com y")).toBe("x a***%40example.com y");
+  });
+
+  it("redactUrl + maskEmails không để lộ email mã hoá hay token", () => {
+    const redacted = maskEmails(redactUrl("/api/courses?email=alice%40example.com&token=abc"));
+    expect(redacted).not.toContain("alice%40");
+    expect(redacted).not.toContain("abc");
+    expect(redacted).toContain("a***%40example.com");
   });
 });
 

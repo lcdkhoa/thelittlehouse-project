@@ -5,6 +5,12 @@ import { courseBackupSchema, type CourseBackup } from "@/lib/course-backup-schem
 
 const MAX_BYTES = 30 * 1024 * 1024;
 
+/** A backup may only reference attachment objects under the target course. */
+export function isOwnAttachmentKey(courseId: string, key: string): boolean {
+  const prefix = `courses/${courseId}/attachments/`;
+  return key.startsWith(prefix) && !key.includes("..") && !key.includes("\\");
+}
+
 /**
  * Parse + validate an uploaded course backup file. Shared by the restore
  * preview and commit routes so they can never disagree about what's a valid
@@ -36,6 +42,18 @@ export async function parseCourseBackupUpload(
   // different course (tenant isolation).
   if (backup.courseId !== courseId) {
     throw new DomainError("This backup file belongs to a different course", 400);
+  }
+
+  const attachmentKeys = [
+    ...(backup.courseAttachments ?? []).map((a) => a.r2Key),
+    ...backup.modules.flatMap((m) =>
+      m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => a.r2Key)),
+    ),
+  ];
+  for (const key of attachmentKeys) {
+    if (!isOwnAttachmentKey(courseId, key)) {
+      throw new DomainError("This backup file belongs to a different course", 400);
+    }
   }
 
   return backup;

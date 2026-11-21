@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { renderWithProviders, screen } from "../../../../../test/render";
-import AdminCourseProgressPage from "./page";
+import AdminCourseProgressPage, { generateMetadata } from "./page";
 
 const { notFoundMock, courseFindUnique, lessonProgressFindMany } = vi.hoisted(() => ({
   notFoundMock: vi.fn((): never => {
@@ -9,6 +9,24 @@ const { notFoundMock, courseFindUnique, lessonProgressFindMany } = vi.hoisted(()
   }),
   courseFindUnique: vi.fn(),
   lessonProgressFindMany: vi.fn(),
+}));
+const { requireAdminPageMock, isAdminPageViewerMock, ADMIN } = vi.hoisted(() => {
+  const ADMIN = {
+    id: "admin-1",
+    email: "a@x.dev",
+    role: "admin",
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+    patternIntensity: null,
+    roleChosenAt: null,
+  };
+  return { requireAdminPageMock: vi.fn(), isAdminPageViewerMock: vi.fn(), ADMIN };
+});
+
+vi.mock("@/lib/admin-page-guard", () => ({
+  requireAdminPage: requireAdminPageMock,
+  isAdminPageViewer: isAdminPageViewerMock,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -54,10 +72,19 @@ const baseCourse = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  requireAdminPageMock.mockResolvedValue(ADMIN);
+  isAdminPageViewerMock.mockResolvedValue(true);
   lessonProgressFindMany.mockResolvedValue([]);
 });
 
 describe("AdminCourseProgressPage", () => {
+  it("generateMetadata returns {} for a non-admin before querying prisma", async () => {
+    isAdminPageViewerMock.mockResolvedValue(false);
+
+    await expect(generateMetadata({ params: Promise.resolve({ id: "c1" }) })).resolves.toEqual({});
+    expect(courseFindUnique).not.toHaveBeenCalled();
+  });
+
   it("identity strip shows owner and visibility", async () => {
     courseFindUnique.mockResolvedValue(baseCourse);
     renderWithProviders(await AdminCourseProgressPage({ params: Promise.resolve({ id: "c1" }) }));

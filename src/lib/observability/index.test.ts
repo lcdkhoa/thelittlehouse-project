@@ -61,6 +61,20 @@ describe("reportError", () => {
     expect(String(line?.fp)).toMatch(/^[0-9a-f]{16}$/);
   });
 
+  it("ghi ip đã che từ request", () => {
+    reportError(new Error("boom"), {
+      source: "api",
+      req: new Request("https://x.dev/api/a", {
+        headers: { "cf-connecting-ip": "203.0.113.9" },
+      }),
+    });
+    const line = readLines("error.log")[0];
+    const fields = line?.fields as Record<string, unknown> | undefined;
+    expect(fields?.ip).toBe("203.0.113.0");
+    const raw = fs.readFileSync(path.join(dir, "error.log"), "utf8");
+    expect(raw).not.toContain("203.0.113.9");
+  });
+
   it("không ném với lỗi lạ", () => {
     expect(() => reportError("chuỗi thường", { source: "cron" })).not.toThrow();
     expect(() => reportError(undefined, { source: "render" })).not.toThrow();
