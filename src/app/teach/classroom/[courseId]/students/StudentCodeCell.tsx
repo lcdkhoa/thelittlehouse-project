@@ -84,9 +84,10 @@ export default function StudentCodeCell({
     if (pending) return;
     const trimmed = value.trim();
     const next = trimmed === "" ? null : trimmed;
+    const nextNfc = next === null ? null : next.normalize("NFC");
 
-    if (next !== null) {
-      const formatError = validateCodeFormat(next);
+    if (nextNfc !== null) {
+      const formatError = validateCodeFormat(nextNfc);
       if (formatError) {
         setFieldError({ key: `teach.class.codes.errors.${formatError}` });
         return;
@@ -94,7 +95,7 @@ export default function StudentCodeCell({
     }
 
     // Same value ⇒ nothing to save, just close the editor.
-    if (next === code) {
+    if (nextNfc === code) {
       setEditing(false);
       setFieldError(null);
       return;
@@ -105,7 +106,7 @@ export default function StudentCodeCell({
       const res = await apiFetch(`/api/classes/${classId}/student-codes`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignments: [{ userId, code: next, expected: code }] }),
+        body: JSON.stringify({ assignments: [{ userId, code: nextNfc, expected: code }] }),
       });
       const body = (await res.json().catch(() => null)) as ConflictBody | null;
 
@@ -125,6 +126,7 @@ export default function StudentCodeCell({
         const conflict = body?.details?.conflicts?.[0];
         if (!conflict || conflict.reason === "stale") {
           setFieldError({ key: "teach.class.codes.errors.stale" });
+          router.refresh();
           return;
         }
         setFieldError({

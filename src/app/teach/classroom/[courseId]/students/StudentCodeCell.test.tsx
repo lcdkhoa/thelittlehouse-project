@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { renderWithProviders, screen, userEvent, waitFor } from "../../../../../../test/render";
 import StudentCodeCell from "./StudentCodeCell";
 
@@ -155,6 +155,66 @@ describe("StudentCodeCell", () => {
     expect(await screen.findByText(/was just changed elsewhere/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toBeInTheDocument();
     expect(snackbar.success).not.toHaveBeenCalled();
+  });
+
+  it("refreshes on a stale 409 and retries with the refreshed code", async () => {
+    apiFetchMock
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            success: false,
+            error: "errors.studentCodes.conflict",
+            details: { conflicts: [{ userId: "u1", reason: "stale" }] },
+          },
+          { status: 409 },
+        ),
+      )
+      .mockResolvedValueOnce(Response.json({ success: true, data: { saved: 1 } }));
+
+    function Harness() {
+      const [code, setCode] = useState<string | null>("12B2-07");
+      return (
+        <>
+          <button type="button" onClick={() => setCode("12B2-09")}>
+            refresh-props
+          </button>
+          <StudentCodeCell classId="c1" userId="u1" studentName="Ann Lee" code={code} canEdit />
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />, { locale: "en" });
+
+    await user.click(screen.getByRole("button", { name: /Edit Ann Lee/i }));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "12B2-08{Enter}");
+
+    expect(await screen.findByText(/was just changed elsewhere/i)).toBeInTheDocument();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox")).toHaveValue("12B2-08");
+
+    await user.click(screen.getByRole("button", { name: "refresh-props" }));
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2));
+    expect(apiFetchMock.mock.calls[1][1]).toMatchObject({
+      body: JSON.stringify({
+        assignments: [{ userId: "u1", code: "12B2-08", expected: "12B2-09" }],
+      }),
+    });
+  });
+
+  it("treats an NFD retype of the same code as no edit", async () => {
+    const user = userEvent.setup();
+    renderCell({ canEdit: true, code: "Bảo-01" });
+    await user.click(screen.getByRole("button", { name: /Edit Ann Lee/i }));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "Bảo-01".normalize("NFD"));
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
   it("cancels on Escape without calling the API", async () => {

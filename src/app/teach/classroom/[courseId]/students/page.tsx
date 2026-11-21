@@ -221,7 +221,11 @@ export default async function ClassroomStudentsPage({
         codesNotice={codesNotice}
       />
       {canEditCodes && activeClass ? (
-        <StudentCodesDialog classId={activeClass.id} classTitle={activeClass.title ?? ""} />
+        <StudentCodesDialog
+          key={activeClass.id}
+          classId={activeClass.id}
+          classTitle={activeClass.title ?? ""}
+        />
       ) : null}
     </>
   );

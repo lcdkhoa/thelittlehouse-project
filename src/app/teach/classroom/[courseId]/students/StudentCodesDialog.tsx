@@ -28,6 +28,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiFetch } from "@/lib/api-fetch";
 import {
+  normalizeCode,
   parsePattern,
   planAuto,
   planPaste,
@@ -242,9 +243,7 @@ export default function StudentCodesDialog({
 
   const renumberCount = plan?.ok
     ? plan.rows.filter(
-        (row) =>
-          row.oldCode !== null &&
-          row.oldCode.trim().toUpperCase() !== row.newCode.trim().toUpperCase(),
+        (row) => row.oldCode !== null && normalizeCode(row.oldCode) !== normalizeCode(row.newCode),
       ).length
     : 0;
   const showRenumber = scope === "all" && renumberCount > 0;

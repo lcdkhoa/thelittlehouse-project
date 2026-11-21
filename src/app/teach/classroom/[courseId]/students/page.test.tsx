@@ -54,6 +54,7 @@ vi.mock("./RosterTable", () => ({
 }));
 
 import ClassroomStudentsPage from "./page";
+import StudentCodesDialog from "./StudentCodesDialog";
 import { requireClassroomAccess } from "../access";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
@@ -116,6 +117,23 @@ function collectNonSerializableProps(node: unknown, acc: string[] = []): string[
   }
 
   return acc;
+}
+
+function findElement(
+  node: unknown,
+  predicate: (element: ReactElement) => boolean,
+): ReactElement | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isValidElement(node)) return null;
+  const element = node as ReactElement;
+  if (predicate(element)) return element;
+  return findElement(element.props.children, predicate);
 }
 
 async function renderPage() {
@@ -320,6 +338,21 @@ describe("ClassroomStudentsPage — student codes", () => {
     );
     expect(container.querySelector("[data-student-codes-dialog]")).toBeInTheDocument();
     expect(screen.getByText("add")).toBeInTheDocument();
+  });
+
+  it("keys the student-codes dialog by the active class", async () => {
+    vi.mocked(requireClassroomAccess).mockResolvedValue(
+      access({ course: { id: "c1", title: "Course", ownerId: "t1" } }) as never,
+    );
+
+    const ui = await ClassroomStudentsPage({
+      params: Promise.resolve({ courseId: "c1" }),
+      searchParams: Promise.resolve({}),
+    });
+    const dialog = findElement(ui, (element) => element.type === StudentCodesDialog);
+
+    expect(dialog).not.toBeNull();
+    expect(dialog?.key).toBe("k1");
   });
 
   it("hides the student-codes link and dialog from a co-teacher", async () => {
