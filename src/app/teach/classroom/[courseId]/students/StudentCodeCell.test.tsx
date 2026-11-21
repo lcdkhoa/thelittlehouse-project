@@ -40,6 +40,16 @@ describe("StudentCodeCell", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
+  it("keeps the read-only code on one line", () => {
+    renderCell({ code: "test-01" });
+    expect(getComputedStyle(screen.getByText("test-01")).whiteSpace).toBe("nowrap");
+  });
+
+  it("keeps the editable display code on one line", () => {
+    renderCell({ canEdit: true, code: "test-01" });
+    expect(getComputedStyle(screen.getByText("test-01")).whiteSpace).toBe("nowrap");
+  });
+
   it("opens the editor from the add button", async () => {
     const user = userEvent.setup();
     renderCell({ canEdit: true });

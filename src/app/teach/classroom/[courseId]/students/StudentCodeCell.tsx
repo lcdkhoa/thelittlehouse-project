@@ -158,7 +158,7 @@ export default function StudentCodeCell({
     <Box onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       {!canEdit ? (
         code ? (
-          <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)" }}>
+          <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
             {code}
           </Typography>
         ) : (
@@ -214,7 +214,7 @@ export default function StudentCodeCell({
           aria-label={t("teach.class.codes.editAria", { name: studentName, code })}
           onClick={startEdit}
         >
-          <Box component="span" sx={{ fontFamily: "var(--font-mono)" }}>
+          <Box component="span" sx={{ fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
             {code}
           </Box>
         </ModernButton>
