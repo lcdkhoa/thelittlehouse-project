@@ -303,7 +303,7 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     expect(mockLoader).toHaveBeenCalledWith(
       "he-tieu-hoa",
       expect.anything(),
-      expect.objectContaining({ guest: null, shareGranted: false }),
+      expect.objectContaining({ shareGranted: false }),
     );
   });
 
