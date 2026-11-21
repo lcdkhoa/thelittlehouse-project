@@ -49,7 +49,9 @@ describe("redactUrl", () => {
 
   it("che chính xác tham số req của link-device", () => {
     expect(redactUrl("/link-device?req=R1D")).toBe("/link-device?req=***");
+    expect(redactUrl("/link-device?REQ=R1D")).toBe("/link-device?REQ=***");
     expect(redactUrl("/x?request=1")).toBe("/x?request=1");
+    expect(redactUrl("/x?Request=1")).toBe("/x?Request=1");
   });
 
   it("che request id trong path device-link", () => {

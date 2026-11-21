@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { auth } from "@/lib/auth-server";
-import { requireAdminPage } from "@/lib/admin-page-guard";
+import { isAdminPageViewer, requireAdminPage } from "@/lib/admin-page-guard";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import UserActionsPanel from "./UserActionsPanel";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  await requireAdminPage();
+  if (!(await isAdminPageViewer())) return {};
   const { id } = await params;
   const user = await prisma.user.findUnique({
     where: { id },

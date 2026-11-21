@@ -21,8 +21,19 @@ const ORIGINAL_ACCESS_LOG = process.env.ACCESS_LOG;
 
 let tmpDir: string;
 
+function deferredSignal(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+const slowRequest = deferredSignal();
+
 function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
   if (req.url?.startsWith("/api/slow")) {
+    slowRequest.resolve();
     setTimeout(() => {
       res.statusCode = 200;
       res.end(String(req.headers["x-lh-rid"]));
@@ -196,7 +207,8 @@ describe("access log (real http server)", () => {
       const request = fetch(`${base}/api/slow`, { signal: controller.signal }).catch(
         () => undefined,
       );
-      setTimeout(() => controller.abort(), 50);
+      await slowRequest.promise;
+      controller.abort();
       await request;
       const lines = await waitForLines(1);
       expect(lines).toHaveLength(1);

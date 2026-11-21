@@ -137,3 +137,17 @@ GET/HEAD)`.
   `userId`; email trong query bị che; `ACCESS_LOG=off` ⇒ không ghi. Cài hai lần ⇒ chỉ vá một lần.
 - Đo thật (controller): `npm run build` + `next start`, gửi vài request (trang, API, request bot
   giả lập) và dán các dòng `access.log` vào Decision Log.
+
+## Bổ sung sau đo thật và review vòng 1 (D-462)
+
+- `maskEmails` che cả dạng `%40` (đo thật: `alice%40example.com` lọt log).
+- `generateMetadata` có query Prisma trong trang admin cũng gọi `requireAdminPage()` trước; test
+  cấu trúc kiểm cả phần này.
+- `redactUrl`: giá trị của `next`, `callbackURL`, `redirect`, `redirectTo`, `returnTo`,
+  `newUserCallbackURL`, `errorCallbackURL` được giải mã, redact đệ quy (sâu tối đa 2), mã hoá lại;
+  khoá `req` (khớp chính xác) bị che; `/api/device-link/<id>` bị che segment.
+- Access log: thêm `impBy` (admin đang mạo danh), `aborted: true` khi client huỷ trước khi xong;
+  quy tắc bỏ qua theo đuôi file không áp cho `/api/`.
+- Restore: lỗi R2 khi lấy kích cỡ ⇒ dùng `sizeBytes` trong file; chạy lô 8.
+- Giữ `access.log.*` 30 ngày bằng cron `deploy/crontab.oracle`; `ACCESS_LOG` ghi trong
+  `.env.sample`.

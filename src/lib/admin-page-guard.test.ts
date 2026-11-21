@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUser: getCurrentUserMock,
 }));
 
-import { requireAdminPage } from "./admin-page-guard";
+import { isAdminPageViewer, requireAdminPage } from "./admin-page-guard";
 
 const admin = {
   id: "admin-1",
@@ -66,6 +66,36 @@ describe("requireAdminPage", () => {
     getCurrentUserMock.mockResolvedValue(admin);
 
     await expect(requireAdminPage()).resolves.toBe(admin);
+    expect(notFoundMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("isAdminPageViewer", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns false when there is no signed-in user", async () => {
+    getCurrentUserMock.mockResolvedValue(null);
+    await expect(isAdminPageViewer()).resolves.toBe(false);
+    expect(notFoundMock).not.toHaveBeenCalled();
+  });
+
+  it("returns false for a student", async () => {
+    getCurrentUserMock.mockResolvedValue(student);
+    await expect(isAdminPageViewer()).resolves.toBe(false);
+    expect(notFoundMock).not.toHaveBeenCalled();
+  });
+
+  it("returns false for a teacher", async () => {
+    getCurrentUserMock.mockResolvedValue(teacher);
+    await expect(isAdminPageViewer()).resolves.toBe(false);
+    expect(notFoundMock).not.toHaveBeenCalled();
+  });
+
+  it("returns true for an admin without calling notFound", async () => {
+    getCurrentUserMock.mockResolvedValue(admin);
+    await expect(isAdminPageViewer()).resolves.toBe(true);
     expect(notFoundMock).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ const { notFoundMock, courseFindUnique, lessonProgressFindMany } = vi.hoisted(()
   courseFindUnique: vi.fn(),
   lessonProgressFindMany: vi.fn(),
 }));
-const { requireAdminPageMock, ADMIN } = vi.hoisted(() => {
+const { requireAdminPageMock, isAdminPageViewerMock, ADMIN } = vi.hoisted(() => {
   const ADMIN = {
     id: "admin-1",
     email: "a@x.dev",
@@ -21,11 +21,12 @@ const { requireAdminPageMock, ADMIN } = vi.hoisted(() => {
     patternIntensity: null,
     roleChosenAt: null,
   };
-  return { requireAdminPageMock: vi.fn(), ADMIN };
+  return { requireAdminPageMock: vi.fn(), isAdminPageViewerMock: vi.fn(), ADMIN };
 });
 
 vi.mock("@/lib/admin-page-guard", () => ({
   requireAdminPage: requireAdminPageMock,
+  isAdminPageViewer: isAdminPageViewerMock,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -72,16 +73,15 @@ const baseCourse = {
 beforeEach(() => {
   vi.clearAllMocks();
   requireAdminPageMock.mockResolvedValue(ADMIN);
+  isAdminPageViewerMock.mockResolvedValue(true);
   lessonProgressFindMany.mockResolvedValue([]);
 });
 
 describe("AdminCourseProgressPage", () => {
-  it("generateMetadata is admin-guarded before querying prisma", async () => {
-    requireAdminPageMock.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+  it("generateMetadata returns {} for a non-admin before querying prisma", async () => {
+    isAdminPageViewerMock.mockResolvedValue(false);
 
-    await expect(generateMetadata({ params: Promise.resolve({ id: "c1" }) })).rejects.toThrow(
-      "NEXT_NOT_FOUND",
-    );
+    await expect(generateMetadata({ params: Promise.resolve({ id: "c1" }) })).resolves.toEqual({});
     expect(courseFindUnique).not.toHaveBeenCalled();
   });
 

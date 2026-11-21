@@ -76,7 +76,7 @@ export function maskEmails(text: string): string {
 }
 
 function isSensitiveQueryKey(key: string): boolean {
-  return EXACT_SENSITIVE_QUERY_KEYS.has(key) || SENSITIVE_QUERY_KEY_RE.test(key);
+  return EXACT_SENSITIVE_QUERY_KEYS.has(key.toLowerCase()) || SENSITIVE_QUERY_KEY_RE.test(key);
 }
 
 function isRedirectQueryKey(key: string): boolean {

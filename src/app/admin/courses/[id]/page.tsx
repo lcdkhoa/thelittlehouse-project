@@ -4,7 +4,7 @@ import { Box, Button, Chip } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import { requireAdminPage } from "@/lib/admin-page-guard";
+import { isAdminPageViewer, requireAdminPage } from "@/lib/admin-page-guard";
 import AppPage from "@/components/AppPage";
 import { BookOpenIcon, ExternalLinkIcon } from "@/components/icons";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  await requireAdminPage();
+  if (!(await isAdminPageViewer())) return {};
   const { id } = await params;
   const course = await prisma.course.findUnique({
     where: { id },

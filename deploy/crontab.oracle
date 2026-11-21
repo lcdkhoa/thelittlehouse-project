@@ -15,5 +15,8 @@ SHELL=/bin/bash
 # Sức khoẻ hệ thống + bản tin lỗi (D-448, Phase 5c-2). 15 phút một lượt.
 */15 * * * * /home/ubuntu/littlehouse/deploy/run-cron.sh health-check >> /home/ubuntu/cron.log 2>&1
 # Dọn log truy cập đã xoay vòng, giữ 30 ngày — tối thiểu hoá dữ liệu (D-462).
-30 1 * * * find /var/log/littlehouse -name "access.log.*" -mtime +30 -delete >> /home/ubuntu/cron.log 2>&1
+# Chạy trong container `app` (uid 1001): thư mục log thuộc uid 1001 nên crontab
+# của host `ubuntu` không xoá được file ở đó. File đã xoay vòng bị xoá 30 ngày
+# sau lần ghi cuối.
+30 1 * * * cd /home/ubuntu/littlehouse && docker compose --env-file .env.deploy exec -T app find /app/logs -name "access.log.*" -mtime +30 -delete >> /home/ubuntu/cron.log 2>&1
 

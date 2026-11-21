@@ -16,3 +16,13 @@ export async function requireAdminPage(): Promise<AuthUser> {
   if (!user || user.role !== "admin") notFound();
   return user;
 }
+
+/**
+ * Non-throwing admin check for `generateMetadata`. Metadata must never throw:
+ * a `notFound()` there can race the layout `AuthGuard`'s redirect to /login,
+ * so callers return `{}` instead. Never throws for a non-admin.
+ */
+export async function isAdminPageViewer(): Promise<boolean> {
+  const user = await getCurrentUser();
+  return user?.role === "admin";
+}

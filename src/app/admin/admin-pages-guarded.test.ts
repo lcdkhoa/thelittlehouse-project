@@ -27,7 +27,7 @@ function extractGenerateMetadata(source: string): string | null {
   const block: string[] = [];
   for (const line of lines) {
     block.push(line);
-    if (line === "}" && block.length > 1) break;
+    if (line.trimEnd() === "}" && block.length > 1) break;
   }
   return block.join("\n");
 }
@@ -66,7 +66,23 @@ describe("admin server pages guard themselves", () => {
     const metadataSource = extractGenerateMetadata(source);
     expect(metadataSource).not.toBeNull();
     if (metadataSource?.includes("prisma")) {
-      expect(metadataSource).toMatch(/await\s+requireAdminPage\(\)/);
+      expect(metadataSource).toMatch(/await\s+requireAdminPage\(\)|await\s+isAdminPageViewer\(\)/);
     }
+  });
+
+  it("extracts only the generateMetadata body even on a CRLF checkout", () => {
+    const source = [
+      "export async function generateMetadata(): Promise<Metadata> {",
+      "  return {};",
+      "}",
+      "",
+      "export default async function Page() {",
+      "  await requireAdminPage();",
+      "  return null;",
+      "}",
+    ].join("\r\n");
+    const metadataSource = extractGenerateMetadata(source);
+    expect(metadataSource).not.toBeNull();
+    expect(metadataSource).not.toContain("requireAdminPage");
   });
 });
