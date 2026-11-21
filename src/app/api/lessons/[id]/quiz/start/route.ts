@@ -1,13 +1,10 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { assertLearner, AuthError, getAuthContext } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
-import { signGuest } from "@/lib/guest-sign";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
+import { RateLimitError } from "@/lib/rate-limit";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
@@ -40,50 +37,28 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const ctx = await getAuthContext(req);
-    const user = ctx.user;
+    const user = await requireAuth(req);
     // Mô phỏng học sinh chặt (D-349) — chốt thứ hai nằm ở guard khoá module bên
     // dưới; thiếu nó thì khoá chỉ là trang trí, server vẫn phát đề.
     const simulate = req.nextUrl?.searchParams?.get("simulate") === "1";
-    const shareToken = req.nextUrl?.searchParams?.get("share");
-    const anon = !user;
+    const preview = req.nextUrl?.searchParams?.get("preview") === "1";
 
-    if (anon) {
-      await enforceRateLimit("guest-quiz-start:" + clientIp(req), {
-        name: "quiz-start",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
+    const gate = await getLessonGate(id, user, { simulate });
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
 
-    const gate = await getLessonGate(id, user, {
-      simulate,
-      guestToken: shareToken ?? undefined,
-    });
-    if (!gate) return jsonError(404, "Lesson not found");
-
-    // Share token access (D-233, D-443, D-444): a visitor (guest or logged-in non-enrolled user)
-    // whose token matches the lesson's course walks the exact student exam draw
-    // but persists NOTHING — just like preview. The token grants access in place of canView.
-    const hasShareAccess =
-      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
-    if (!user && !hasShareAccess) return jsonError(401, "Authentication required");
-    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
 
-    // Full-simulation preview (D-227): an owner/admin previewing their own course
-    // walks the exact student exam path to truly experience it — draws the served
-    // set + returns the timer — but persists NOTHING (no attempt, no enrollment
-    // requirement, no cap). Honored only for owner/admin so students can't dodge
-    // attempt tracking with ?preview=1.
-    const preview = req.nextUrl?.searchParams?.get("preview") === "1" && gate.isOwnerOrAdmin;
-    // Ephemeral = draw without persisting: owner/admin preview OR non-enrolled viewer OR anonymous guest.
-    const ephemeral = preview || !gate.canView || !user;
-    // Teachers author, they don't learn (D-150) — but preview is an authoring
-    // affordance, and ephemeral share draws have no persisted attempt, so the learner guard is skipped.
-    if (!ephemeral) assertLearner(user!);
+    // Full-simulation preview (D-227, D-349): an owner/admin previewing or simulating
+    // their own course walks the exact student exam path to truly experience it —
+    // draws the served set + returns the timer — but persists NOTHING (no attempt,
+    // no enrollment requirement, no cap). Honored only for owner/admin so students
+    // can't dodge attempt tracking with ?preview=1 or ?simulate=1.
+    const ephemeral = (preview || simulate) && gate.isOwnerOrAdmin;
+    // Teachers author, they don't learn (D-150) — but preview/simulate is an authoring
+    // affordance, and ephemeral draws have no persisted attempt, so the learner guard is skipped.
+    if (!ephemeral) assertLearner(user);
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -166,9 +141,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         type: q.type,
         points: q.points,
         ...(q.mediaUrl ? { mediaUrl: q.mediaUrl, mediaKind: q.mediaKind ?? null } : {}),
-        // Audio budget (D-250, D-443 #18): signed-in learner, teacher simulation, or guest.
-        // For guest/simulate, audioPlaysUsed is 0; client counts locally.
-        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate || anon)
+        // Audio budget (D-250): signed-in learner or teacher simulation.
+        // For simulate, audioPlaysUsed is 0; client counts locally.
+        ...(q.mediaKind === "AUDIO" && (!ephemeral || simulate)
           ? {
               audioMaxPlays: resolveAudioMaxPlays(q.data),
               audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
@@ -277,22 +252,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       return { ...base, options: opts, data: null };
     });
 
-    let guestTicket: string | undefined;
-    if (anon && hasShareAccess) {
-      const durationSec = quiz.timeLimitSeconds ?? 3600;
-      guestTicket = signGuest(
-        {
-          lessonId: id,
-          courseId: gate.courseId,
-          startedAt: startedAt?.toISOString() ?? new Date().toISOString(),
-          served: served.map((s: ServedEntry) => s.questionId),
-          token: shareToken ?? undefined,
-        },
-        "quiz",
-        durationSec + 600,
-      );
-    }
-
     return jsonOk({
       attemptId,
       startedAt,
@@ -301,7 +260,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       questions,
       // Proctoring policy (D-182). null = this course is not proctored.
       proctor: await getProctorPolicy(gate.courseId),
-      guestTicket,
     });
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/start", req);

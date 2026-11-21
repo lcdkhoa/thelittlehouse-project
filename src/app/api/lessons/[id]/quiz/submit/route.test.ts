@@ -14,7 +14,13 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, requireAuth: vi.fn(), getAuthContext: vi.fn(), assertLearner: vi.fn() };
+  const getAuthContext = vi.fn();
+  const requireAuth = vi.fn(async (req) => {
+    const ctx = await getAuthContext(req);
+    if (!ctx?.user) throw new AuthError(401, "Authentication required");
+    return ctx.user;
+  });
+  return { AuthError, requireAuth, getAuthContext, assertLearner: vi.fn() };
 });
 
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
@@ -41,13 +47,10 @@ import { getProctorPolicy } from "@/lib/proctor-config";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { verifyShareToken } from "@/lib/share-access";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
-import { enforceRateLimit } from "@/lib/rate-limit";
-import { signGuest } from "@/lib/guest-sign";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
-const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
 // A logged-in user by default; guest tests override to null.
 function asUser(user: unknown) {
@@ -121,6 +124,72 @@ beforeEach(() => {
 });
 
 describe("POST /api/lessons/[id]/quiz/submit", () => {
+  it("không phiên ⇒ 401 kể cả có token share và guestTicket", async () => {
+    asUser(null);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, guestTicket: "some-ticket" }, "?share=tok"),
+      params,
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("có phiên, chưa ghi danh PRIVATE, ?share= hợp lệ ⇒ 404, 0 QuizAttempt", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    expect(res.status).toBe(404);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("học sinh ghi danh gắn ?simulate=1 ⇒ vẫn ghi nhận QuizAttempt và LessonProgress (ephemeral=false)", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a-real" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?simulate=1"), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
+    expect(prismaMock.lessonProgress.upsert).toHaveBeenCalledOnce();
+  });
+
+  it("chủ khoá ?simulate=1 ⇒ chấm điểm, 0 QuizAttempt, 0 LessonProgress", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?simulate=1"), params);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.score).toBe(100);
+    expect(body.data.results[0].explanation).toBe("math");
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("admin ?simulate=1 ⇒ chấm điểm, 0 QuizAttempt, 0 LessonProgress (đồng nhất chủ khoá)", async () => {
+    asUser({ id: "u-admin", role: "admin" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?simulate=1"), params);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.score).toBe(100);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
   it("grades a correct answer as 100 and marks the lesson complete", async () => {
     asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
@@ -702,378 +771,6 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
   });
 });
 
-// ─── Guest via share token (D-233) ───────────────────────────────────────────
-// A guest grades through the exact same path as a real learner but persists
-// nothing: no QuizAttempt, no LessonProgress, no enrollment write, no cert.
-describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
-  beforeEach(() => {
-    mockedGetProctorPolicy.mockResolvedValue(null);
-    asUser(null);
-    mockedVerifyShareToken.mockResolvedValue(true);
-    // canView false — the token grants access instead of visibility.
-    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
-  });
-
-  it("grades a submission identically but persists nothing", async () => {
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expect(body.data.passed).toBe(true);
-    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
-    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
-  });
-
-  it("trial guest without token grades regular quiz without persisting (D-444)", async () => {
-    mockedGetLessonGate.mockResolvedValue(learnerGate as never); // canView: true (trial lesson)
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, ""), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expect(body.data.passed).toBe(true);
-    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-  });
-
-  it("allows a logged-in user with a valid share token to grade ephemerally without persisting", async () => {
-    asUser({ id: "u-stu", role: "student" });
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expect(body.data.passed).toBe(true);
-    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
-    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
-  });
-
-  it("exam guest grades with valid guestTicket without persisting (D-443 #20/#21)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [
-        legacyQuiz.questions[0], // que1 → correct o1
-        {
-          id: "que2",
-          type: "SINGLE_CHOICE",
-          prompt: "unserved",
-          explanation: null,
-          points: 1,
-          data: null,
-          options: [
-            { id: "o3", text: "a", isCorrect: true },
-            { id: "o4", text: "b", isCorrect: false },
-          ],
-        },
-      ],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const guestTicket = signGuest(
-      {
-        lessonId: "l1",
-        startedAt: new Date().toISOString(),
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq(
-        { answers: { que1: ["o1"] }, servedQuestionIds: ["que1"], guestTicket },
-        "?share=tok",
-        { "x-forwarded-for": "198.51.100.12" },
-      ),
-      params,
-    );
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    // Only the served que1 is graded → 100, not 50.
-    expect(body.data.score).toBe(100);
-    expect(prismaMock.quizAttempt.findFirst).not.toHaveBeenCalled();
-    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-    expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
-      "guest-quiz-submit:198.51.100.12",
-      expect.objectContaining({ name: "quiz-submit", limit: 60, windowSec: 60 }),
-    );
-  });
-
-  it("exam guest rejects missing guestTicket with 400 (D-443 #20)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    expect(res.status).toBe(400);
-  });
-
-  it("exam guest rejects tampered or invalid guestTicket with 400 (D-443 #20)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const res = await POST(
-      makeReq({ answers: { que1: ["o1"] }, guestTicket: "invalid.signature" }, "?share=tok"),
-      params,
-    );
-    expect(res.status).toBe(400);
-  });
-
-  it("exam guest rejects ticket issued for a different lesson with 400 (ticket.lessonId !== id) (D-443 S3)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const guestTicket = signGuest(
-      {
-        lessonId: "different-lesson-id",
-        startedAt: new Date().toISOString(),
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=tok"),
-      params,
-    );
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toBe("Invalid guest ticket");
-  });
-
-  it("exam guest rejects ticket issued for a different course with 400 (ticket.courseId !== gate.courseId)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const guestTicket = signGuest(
-      {
-        lessonId: "l1",
-        courseId: "different-course",
-        startedAt: new Date().toISOString(),
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=tok"),
-      params,
-    );
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toBe("Invalid guest ticket");
-  });
-
-  it("exam guest rejects ticket with token mismatch (ticket.token !== shareToken)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const guestTicket = signGuest(
-      {
-        lessonId: "l1",
-        courseId: "c1",
-        token: "original-tok",
-        startedAt: new Date().toISOString(),
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=different-tok"),
-      params,
-    );
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toBe("Invalid guest ticket");
-  });
-
-  it("trial guest without token grades with valid guestTicket without token and without persisting (D-444)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-    mockedGetLessonGate.mockResolvedValue(learnerGate as never); // canView: true (trial lesson)
-
-    const guestTicket = signGuest(
-      {
-        lessonId: "l1",
-        courseId: "c1",
-        startedAt: new Date().toISOString(),
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq({ answers: { que1: ["o1"] }, servedQuestionIds: ["que1"], guestTicket }, ""),
-      params,
-    );
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expect(prismaMock.quizAttempt.findFirst).not.toHaveBeenCalled();
-    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-  });
-
-  it("exam guest rejects mismatched servedQuestionIds with 400 (D-443 #21)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 600,
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    const guestTicket = signGuest(
-      {
-        lessonId: "l1",
-        startedAt: new Date().toISOString(),
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq(
-        { answers: { que1: ["o1"] }, servedQuestionIds: ["que2"], guestTicket },
-        "?share=tok",
-      ),
-      params,
-    );
-    expect(res.status).toBe(400);
-  });
-
-  it("exam guest rejects overdue submission with 409 QUIZ_TIME_EXPIRED (D-443 #20)", async () => {
-    const twoQExam = {
-      ...legacyQuiz,
-      timeLimitSeconds: 60, // 1 minute limit
-      lesson: { type: "QUIZ" },
-      questions: [legacyQuiz.questions[0]],
-    };
-    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
-
-    // started 10 minutes ago
-    const startedAt = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const guestTicket = signGuest(
-      {
-        lessonId: "l1",
-        startedAt,
-        served: ["que1"],
-      },
-      "quiz",
-      1200,
-    );
-
-    const res = await POST(
-      makeReq({ answers: { que1: ["o1"] }, guestTicket }, "?share=tok"),
-      params,
-    );
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error).toBe("QUIZ_TIME_EXPIRED");
-  });
-
-  it("a guest is blocked by a locked module (403)", async () => {
-    mockedGetLessonGate.mockResolvedValue({
-      ...learnerGate,
-      canView: false,
-      lock: { locked: true },
-    } as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    expect(res.status).toBe(403);
-  });
-
-  it("a guest on a VIDEO quiz grades without the persistence status lookup", async () => {
-    prismaMock.quiz.findUnique.mockResolvedValue({
-      ...legacyQuiz,
-      lesson: { type: "VIDEO" },
-    });
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const body = await res.json();
-    expect(res.status).toBe(200);
-    expect(body.data.passed).toBe(true);
-    // The VIDEO status lookup keys on user.id and is skipped for a guest.
-    expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("parity: a guest and an authenticated learner score identically on the same answers", async () => {
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-
-    // Guest submission (no persistence).
-    const guestRes = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const guestBody = await guestRes.json();
-
-    // Authenticated learner submission (persists).
-    resetPrismaMock();
-    vi.clearAllMocks();
-    mockedGetProctorPolicy.mockResolvedValue(null);
-    asUser({ id: "u-stu", role: "student" });
-    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-    mockedGetLimit.mockResolvedValue(5);
-    prismaMock.quizAttempt.count.mockResolvedValue(0);
-    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
-    prismaMock.lessonProgress.upsert.mockResolvedValue({});
-    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
-    const learnerRes = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
-    const learnerBody = await learnerRes.json();
-
-    expect(guestBody.data.score).toBe(learnerBody.data.score);
-    expect(guestBody.data.passed).toBe(learnerBody.data.passed);
-    // The learner persisted exactly one attempt; the guest persisted none.
-    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
-  });
-});
-
 // D-251: submitting IS the reveal moment for an `after_submit` transcript, so it
 // rides the same channel as `explanation` — but only on the PERSISTED path. The
 // ephemeral (guest/preview) path now returns the key-free public shape instead
@@ -1125,23 +822,6 @@ describe("POST /api/lessons/[id]/quiz/submit — audio transcript (D-251)", () =
     const body = await submit();
 
     expect(body.data.results[0].audioTranscript).toBe(TEXT);
-  });
-
-  it("keeps the transcript hidden from a guest along with the rest of the key (H5, D-464)", async () => {
-    asUser(null);
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedGetProctorPolicy.mockResolvedValue(null);
-    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
-
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const body = await res.json();
-
-    // The ephemeral branch now returns the key-free public shape, so the
-    // after-submit transcript goes with the rest of the reveal.
-    expect(body.data.score).toBe(100);
-    expect(body.data.results[0].audioTranscript).toBeUndefined();
-    expect(body.data.results[0].keyHidden).toBe(true);
   });
 
   it("falls back to the file-level transcript", async () => {
@@ -1216,117 +896,10 @@ describe("POST /api/lessons/[id]/quiz/submit — simulate (D-349)", () => {
 
 // ─── H5 (D-464, interim): ephemeral grading must not hand back the answer key ─
 describe("POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral path", () => {
-  // These field names ARE the answer key. A guest, a share-link viewer or an
-  // anonymous trial submitter must never see one.
-  const ANSWER_KEY_FIELDS = [
-    "correctBlanks",
-    "correctPairs",
-    "correctChart",
-    "correctClassification",
-    "correctOrdering",
-    "explanation",
-    "group",
-    "children",
-  ];
-
-  function collectKeys(value: unknown, out: string[] = []): string[] {
-    if (Array.isArray(value)) {
-      for (const item of value) collectKeys(item, out);
-    } else if (value && typeof value === "object") {
-      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-        out.push(key);
-        collectKeys(nested, out);
-      }
-    }
-    return out;
-  }
-
-  function collectValuesForKey(value: unknown, key: string, out: unknown[] = []): unknown[] {
-    if (Array.isArray(value)) {
-      for (const item of value) collectValuesForKey(item, key, out);
-    } else if (value && typeof value === "object") {
-      for (const [entryKey, nested] of Object.entries(value as Record<string, unknown>)) {
-        if (entryKey === key) out.push(nested);
-        collectValuesForKey(nested, key, out);
-      }
-    }
-    return out;
-  }
-
-  /** Fails if an answer-key field, or a non-empty correctOptionIds, survives. */
-  function expectNoAnswerKey(body: unknown) {
-    const keys = collectKeys(body);
-    for (const field of ANSWER_KEY_FIELDS) expect(keys).not.toContain(field);
-    const optionIdLists = collectValuesForKey(body, "correctOptionIds");
-    expect(optionIdLists.length).toBeGreaterThan(0);
-    for (const ids of optionIdLists) expect(ids).toEqual([]);
-  }
-
   beforeEach(() => {
     mockedGetProctorPolicy.mockResolvedValue(null);
     mockedRequireWithin.mockResolvedValue(undefined);
     mockedGetLimit.mockResolvedValue(5);
-  });
-
-  it("share-token guest submit returns no answer key", async () => {
-    asUser(null);
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expect(body.data.passed).toBe(true);
-    expect(body.data.passingScore).toBe(50);
-    expect(body.data.earned).toBe(1);
-    expect(body.data.totalPoints).toBe(1);
-    expectNoAnswerKey(body);
-    // Verdicts survive; the reveal does not.
-    expect(body.data.results[0]).toEqual({
-      questionId: "que1",
-      correct: true,
-      earned: 1,
-      points: 1,
-      correctOptionIds: [],
-      keyHidden: true,
-    });
-    // Nothing persisted — this is the ephemeral branch.
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
-  });
-
-  it("anonymous trial submit returns no answer key", async () => {
-    asUser(null);
-    mockedGetLessonGate.mockResolvedValue(learnerGate as never); // canView: true (trial lesson)
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expect(body.data.passed).toBe(true);
-    expectNoAnswerKey(body);
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
-  });
-
-  it("signed-in non-enrolled viewer with a share token gets no answer key", async () => {
-    asUser({ id: "u-viewer", role: "student" });
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-
-    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.score).toBe(100);
-    expectNoAnswerKey(body);
-    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
-    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
   it("owner preview=1 still returns the full answer key (D-227)", async () => {
