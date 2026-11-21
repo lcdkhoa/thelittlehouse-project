@@ -252,6 +252,9 @@ export const vi = {
       forgotPassword: "Quên mật khẩu?",
       useQr: "Đăng nhập bằng mã QR",
       magicLinkFailed: "Không thể gửi liên kết đăng nhập.",
+      magicNoAccountTitle: "Email này chưa có tài khoản.",
+      magicNoAccountBody: "Hãy tạo tài khoản trước. Từ lần sau bạn đăng nhập bằng liên kết qua email được.",
+      magicNoAccountCta: "Tạo tài khoản",
       signInFailed: "Đăng nhập thất bại.",
     },
     signup: {

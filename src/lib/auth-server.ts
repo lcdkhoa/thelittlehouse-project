@@ -522,6 +522,8 @@ export const auth = betterAuth({
 
   plugins: [
     magicLink({
+      // R-04, D-464: account creation only through /signup with a real consent tick.
+      disableSignUp: true,
       sendMagicLink: async ({ email, url }) => {
         const locale = await getLocale();
         const { brand, origin } = await emailBrandContext();

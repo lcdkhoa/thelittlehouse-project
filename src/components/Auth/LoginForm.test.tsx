@@ -267,4 +267,38 @@ describe("LoginForm", () => {
     renderWithProviders(<LoginForm />, { locale: "vi" });
     expect(screen.queryByText(/chưa xác minh/i)).not.toBeInTheDocument();
   });
+
+  it("magic link request passes errorCallbackURL /login", async () => {
+    window.history.pushState(null, "", "/login");
+    const u = userEvent.setup();
+    renderForm();
+    await u.click(screen.getByText(/sign in with email link/i));
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.click(screen.getByRole("button", { name: /send sign-in link/i }));
+
+    await waitFor(() =>
+      expect(signInMagicLink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: "jane@example.com",
+          callbackURL: "/",
+          errorCallbackURL: "/login",
+        }),
+      ),
+    );
+  });
+
+  it("?error=new_user_signup_disabled shows the no-account notice with a link to /signup", async () => {
+    window.history.pushState(null, "", "/login?error=new_user_signup_disabled");
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    expect(await screen.findByText(/Email này chưa có tài khoản/i)).toBeInTheDocument();
+    const cta = screen.getByRole("link", { name: /Tạo tài khoản/i });
+    expect(cta).toHaveAttribute("href", "/signup");
+  });
+
+  it("other error codes do not show the no-account notice", () => {
+    window.history.pushState(null, "", "/login?error=some_unknown_thing");
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    expect(screen.queryByText(/Email này chưa có tài khoản/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Tạo tài khoản/i })).not.toBeInTheDocument();
+  });
 });

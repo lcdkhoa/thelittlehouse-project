@@ -247,6 +247,9 @@ export const en: Messages = {
       forgotPassword: "Forgot password?",
       useQr: "Sign in with QR code",
       magicLinkFailed: "Could not send the sign-in link.",
+      magicNoAccountTitle: "This email has no account yet.",
+      magicNoAccountBody: "Create an account first. After that you can sign in with an email link.",
+      magicNoAccountCta: "Create account",
       signInFailed: "Sign-in failed.",
     },
     signup: {

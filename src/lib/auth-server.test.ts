@@ -813,6 +813,10 @@ describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificatio
     expect(mockWithOrigin).toHaveBeenCalledWith("https://app.test/magic?t=x", null);
     expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
   });
+  it("magicLink is configured with disableSignUp: true", async () => {
+    await loadAuthOptions();
+    expect(capturedMagicLinkOptions.current.disableSignUp).toBe(true);
+  });
 });
 
 describe("emailAndPassword.onExistingUserSignUp — duplicate-signup notification", () => {
