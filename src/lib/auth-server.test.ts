@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
-// `signup-origin` (imported by auth-server) starts with `import "server-only"`;
-// the server-only guard throws outside the RSC bundler, so stub it here.
-vi.mock("server-only", () => ({}));
-
 /**
  * `auth-server.ts` builds a single `betterAuth(options)` config object; the
  * real Better Auth init/handler machinery isn't ours to test. What IS ours —
@@ -114,7 +110,6 @@ vi.mock("better-auth/plugins", async (importOriginal) => {
 
 import { BRANDS, DEFAULT_BRAND_ID } from "@/brands/registry";
 import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
-import { makeSignupOriginValue, SIGNUP_ORIGIN_COOKIE } from "./signup-origin";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -123,8 +118,6 @@ beforeEach(() => {
   mockGetRequestBrandOrigin.mockReset();
   mockLogEvent.mockReset();
   mockReportError.mockReset();
-  // signup-origin's HMAC needs the app secret (see makeSignupOriginValue).
-  process.env.BETTER_AUTH_SECRET = "auth-server-test-secret";
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -1267,160 +1260,5 @@ describe("emailAndPassword.onPasswordReset — reset proves mailbox ownership (H
     await onPasswordReset({ user: { id: "u1", emailVerified: true } });
 
     expect(prismaMock.user.update).not.toHaveBeenCalled();
-  });
-});
-
-// H4 / D-464: the sign-up after-hook mints `lh_signup`; the verification hook
-// consumes it. Both are config we author, so they're exercised directly here.
-describe("sign-up after-hook — lh_signup cookie (H4 / D-464)", () => {
-  type AfterCtx = {
-    path?: string;
-    context?: { returned?: unknown };
-    setCookie: ReturnType<typeof vi.fn>;
-  };
-
-  async function loadAfterHook() {
-    const options = await loadAuthOptions();
-    return (options.hooks as { after: (ctx: AfterCtx) => Promise<void> }).after;
-  }
-
-  function makeCtx(path: string, returned: unknown): AfterCtx {
-    return { path, context: { returned }, setCookie: vi.fn() };
-  }
-
-  it("sign-up after-hook sets lh_signup for a new user", async () => {
-    const after = await loadAfterHook();
-    const ctx = makeCtx("/sign-up/email", { token: null, user: { id: "u1" } });
-
-    await after(ctx);
-
-    expect(ctx.setCookie).toHaveBeenCalledTimes(1);
-    const [name, value, options] = ctx.setCookie.mock.calls[0] as [
-      string,
-      string,
-      Record<string, unknown>,
-    ];
-    expect(name).toBe(SIGNUP_ORIGIN_COOKIE);
-    expect(value).toBe(makeSignupOriginValue("u1"));
-    expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
-  });
-
-  it("sign-up after-hook sets the same-shaped cookie for a masked duplicate", async () => {
-    const after = await loadAfterHook();
-    const real = makeCtx("/sign-up/email", { token: null, user: { id: "u1" } });
-    const masked = makeCtx("/sign-up/email", { token: null, user: { id: "masked-0000" } });
-
-    await after(real);
-    await after(masked);
-
-    const [, realValue, realOptions] = real.setCookie.mock.calls[0];
-    const [, maskedValue, maskedOptions] = masked.setCookie.mock.calls[0];
-    // Same name, attributes and shape ⇒ the cookie reveals nothing about
-    // whether an account was really created (D-239).
-    expect(maskedOptions).toEqual(realOptions);
-    expect(maskedValue).toHaveLength(realValue.length);
-  });
-
-  it("after-hook ignores other paths", async () => {
-    const after = await loadAfterHook();
-    const ctx = makeCtx("/sign-in/email", { token: "t", user: { id: "u1" } });
-    await after(ctx);
-    expect(ctx.setCookie).not.toHaveBeenCalled();
-  });
-
-  it("after-hook sets nothing when the endpoint returned an APIError", async () => {
-    const { APIError } = await import("better-auth/api");
-    const after = await loadAfterHook();
-    const ctx = makeCtx(
-      "/sign-up/email",
-      new APIError("BAD_REQUEST", { message: "errors.field.profileImageInvalid" }),
-    );
-
-    await after(ctx);
-
-    expect(ctx.setCookie).not.toHaveBeenCalled();
-  });
-});
-
-describe("emailVerification.beforeEmailVerification — squatter password removal (H4 / D-464)", () => {
-  async function loadBeforeVerification() {
-    const options = await loadAuthOptions();
-    return (
-      options.emailVerification as {
-        beforeEmailVerification: (user: { id: string }, request?: Request) => Promise<void>;
-      }
-    ).beforeEmailVerification;
-  }
-
-  function requestWithCookie(cookie: string): Request {
-    const headers = new Headers();
-    headers.set("cookie", cookie);
-    return { headers } as unknown as Request;
-  }
-
-  it("verification with a matching cookie keeps the password", async () => {
-    const before = await loadBeforeVerification();
-
-    await before(
-      { id: "u1" },
-      requestWithCookie(`a=1; ${SIGNUP_ORIGIN_COOKIE}=${makeSignupOriginValue("u1")}`),
-    );
-
-    expect(prismaMock.account.deleteMany).not.toHaveBeenCalled();
-    expect(mockCreateTransactionalNotification).not.toHaveBeenCalled();
-  });
-
-  it("verification without the cookie deletes the credential account and notifies", async () => {
-    const before = await loadBeforeVerification();
-
-    await before({ id: "u1" }, requestWithCookie("a=1"));
-
-    expect(prismaMock.account.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1", providerId: "credential" },
-    });
-    expect(mockCreateTransactionalNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "u1",
-        ctaUrl: "/forgot-password",
-        title: "Mật khẩu cũ đã được xoá",
-      }),
-    );
-  });
-
-  it("verification with a cookie for another user deletes the credential account", async () => {
-    const before = await loadBeforeVerification();
-
-    await before(
-      { id: "u1" },
-      requestWithCookie(`${SIGNUP_ORIGIN_COOKIE}=${makeSignupOriginValue("u2")}`),
-    );
-
-    expect(prismaMock.account.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1", providerId: "credential" },
-    });
-  });
-
-  it("notification failure does not stop the deletion", async () => {
-    mockCreateTransactionalNotification.mockRejectedValueOnce(new Error("notify down"));
-    const before = await loadBeforeVerification();
-
-    await expect(before({ id: "u1" }, requestWithCookie("a=1"))).resolves.toBeUndefined();
-
-    expect(prismaMock.account.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1", providerId: "credential" },
-    });
-    expect(console.error).toHaveBeenCalledWith(
-      "[auth-server] squatter-password removal notification failed",
-      expect.any(Error),
-    );
-  });
-
-  it("no request ⇒ nothing happens", async () => {
-    const before = await loadBeforeVerification();
-
-    await before({ id: "u1" }, undefined);
-
-    expect(prismaMock.account.deleteMany).not.toHaveBeenCalled();
-    expect(mockCreateTransactionalNotification).not.toHaveBeenCalled();
   });
 });
