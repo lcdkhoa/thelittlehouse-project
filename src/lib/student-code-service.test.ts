@@ -458,6 +458,74 @@ describe("saveCodes", () => {
       ],
     });
   });
+
+  it("P2034 lần đầu, lần hai vấp xung đột thật trong transaction ⇒ báo taken, không đọc lại ngoài transaction", async () => {
+    const tx = {
+      class: { findUnique: vi.fn() },
+      classMembership: { findMany: vi.fn(), groupBy: vi.fn() },
+      user: { findMany: vi.fn() },
+      classStudentCode: { findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
+    };
+    prismaMock.$transaction
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("serialization failure", {
+          code: "P2034",
+          clientVersion: "test",
+        }),
+      )
+      .mockImplementationOnce(async (cb: (client: unknown) => unknown) => cb(tx));
+
+    tx.class.findUnique.mockResolvedValue({ kind: "MANAGED", status: "ACTIVE" });
+    tx.classMembership.findMany.mockResolvedValue([{ userId: "u1" }, { userId: "u2" }]);
+    tx.user.findMany.mockResolvedValue([
+      { id: "u1", name: "Nguyễn Minh Anh", email: "anh@example.com" },
+      { id: "u2", name: "Trần Gia Bảo", email: "bao@example.com" },
+    ]);
+    tx.classMembership.groupBy.mockResolvedValue([]);
+    tx.classStudentCode.findMany.mockResolvedValue([{ userId: "u2", code: "12B2-02" }]);
+
+    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-02", expected: null }], "actor");
+    const error = await attempt.catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(StudentCodeConflictError);
+    expect((error as StudentCodeConflictError).conflicts).toEqual([
+      { userId: "u1", code: "12B2-02", reason: "taken", takenBy: "Trần Gia Bảo" },
+    ]);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(2);
+    expect(tx.classMembership.findMany).toHaveBeenCalledTimes(1);
+    // Đọc lại NGOÀI transaction không chạy: client toàn cục không bị đụng tới.
+    expect(prismaMock.classMembership.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.classStudentCode.findMany).not.toHaveBeenCalled();
+  });
+
+  it("P2002, lượt đọc lại ngoài transaction lỗi ⇒ vẫn trả xung đột stale, không phải lỗi thô", async () => {
+    prismaMock.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("unique constraint", {
+        code: "P2002",
+        clientVersion: "test",
+      }),
+    );
+    // Lượt đọc lại NGOÀI transaction tự nó lỗi (pool timeout) — không được thành 500.
+    prismaMock.class.findUnique.mockResolvedValue({ status: "ACTIVE" });
+    prismaMock.classMembership.findMany.mockRejectedValue(new Error("pool timeout"));
+
+    const attempt = saveCodes(
+      "cls1",
+      [
+        { userId: "u1", code: "12B2-01", expected: null },
+        { userId: "u2", code: null, expected: null },
+      ],
+      "actor",
+    );
+    const error = await attempt.catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(StudentCodeConflictError);
+    expect((error as StudentCodeConflictError).conflicts).toEqual([
+      { userId: "u1", reason: "stale" },
+      { userId: "u2", reason: "stale" },
+    ]);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("getClassMemberIds", () => {

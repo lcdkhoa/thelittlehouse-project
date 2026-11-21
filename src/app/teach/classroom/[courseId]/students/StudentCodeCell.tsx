@@ -26,7 +26,13 @@ interface FieldError {
 interface ConflictBody {
   error?: string;
   details?: {
-    conflicts?: { userId?: string; reason?: string; code?: string; takenBy?: string }[];
+    conflicts?: {
+      userId?: string;
+      reason?: string;
+      code?: string;
+      current?: string | null;
+      takenBy?: string;
+    }[];
   };
 }
 
@@ -125,7 +131,18 @@ export default function StudentCodeCell({
       if (res.status === 409) {
         const conflict = body?.details?.conflicts?.[0];
         if (!conflict || conflict.reason === "stale") {
-          setFieldError({ key: "teach.class.codes.errors.stale" });
+          // Hiện mã em đang giữ trên server để lần lưu sau không ghi đè mù.
+          const current = conflict?.current;
+          if (typeof current === "string") {
+            setFieldError({
+              key: "teach.class.codes.errors.stale",
+              params: { code: current },
+            });
+          } else if (current === null) {
+            setFieldError({ key: "teach.class.codes.errors.staleRemoved" });
+          } else {
+            setFieldError({ key: "teach.class.codes.errors.staleUnknown" });
+          }
           router.refresh();
           return;
         }

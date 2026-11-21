@@ -199,9 +199,16 @@ export async function saveCodes(
       }
     }
 
-    // Đọc lại NGOÀI transaction để biết lý do thật (taken / notMember / ...).
-    const ctx = await getCodeContext(classId);
-    const conflicts = checkBatch(ctx, assignments);
+    // Đọc lại NGOÀI transaction để biết lý do thật (taken / notMember / ...). Ảnh chụp này
+    // chỉ là best-effort: lớp bị xoá giữa cuộc đua hiện ra thành `notMember`, và nếu chính
+    // lượt đọc lại lỗi (pool timeout, ...) thì vẫn trả stale thay vì để lỗi thô thành 500.
+    let conflicts: BatchConflict[] = [];
+    try {
+      const ctx = await getCodeContext(classId);
+      conflicts = checkBatch(ctx, assignments);
+    } catch {
+      conflicts = [];
+    }
     throw new StudentCodeConflictError(conflicts.length > 0 ? conflicts : staleConflicts());
   }
 }

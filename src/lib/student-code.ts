@@ -342,6 +342,11 @@ export type Assignment = { userId: string; code: string | null; expected: string
 export type BatchConflict = {
   userId: string;
   code?: string;
+  /**
+   * Mã em đang giữ trên server ngay lúc kiểm. Chỉ có ở `reason: "stale"`;
+   * `null` nghĩa là em chưa có mã. Không dùng `code` (đó là mã định ghi).
+   */
+  current?: string | null;
   reason: "notMember" | "badCode" | "duplicateStudent" | "taken" | "reserved" | "stale";
   takenBy?: string;
 };
@@ -362,7 +367,7 @@ export function checkBatch(ctx: CodeContext, assignments: Assignment[]): BatchCo
       continue;
     }
     if (normalizeCode(member.code ?? "") !== normalizeCode(assignment.expected ?? "")) {
-      conflicts.push({ userId: assignment.userId, reason: "stale" });
+      conflicts.push({ userId: assignment.userId, reason: "stale", current: member.code ?? null });
       continue;
     }
     if (seenUsers.has(assignment.userId)) {

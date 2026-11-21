@@ -167,6 +167,72 @@ describe("StudentCodeCell", () => {
     expect(snackbar.success).not.toHaveBeenCalled();
   });
 
+  it("shows the code the student holds now on a stale 409", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: "errors.studentCodes.conflict",
+          details: {
+            conflicts: [{ userId: "u1", reason: "stale", current: "12B2-09" }],
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true, code: "12B2-07" });
+    await user.click(screen.getByRole("button", { name: /Edit Ann Lee/i }));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "12B2-08{Enter}");
+    expect(await screen.findByText(/changed this student's code to 12B2-09/i)).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("12B2-08");
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("shows that the code was removed elsewhere when the conflict carries null", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: "errors.studentCodes.conflict",
+          details: {
+            conflicts: [{ userId: "u1", reason: "stale", current: null }],
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true, code: "12B2-07" });
+    await user.click(screen.getByRole("button", { name: /Edit Ann Lee/i }));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "12B2-08{Enter}");
+    expect(await screen.findByText(/just removed this student's code/i)).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("12B2-08");
+  });
+
+  it("asks for a reload when the stale conflict has no current code", async () => {
+    apiFetchMock.mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: "errors.studentCodes.conflict",
+          details: {
+            conflicts: [{ userId: "u1", reason: "stale" }],
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const user = userEvent.setup();
+    renderCell({ canEdit: true, code: "12B2-07" });
+    await user.click(screen.getByRole("button", { name: /Edit Ann Lee/i }));
+    await user.clear(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), "12B2-08{Enter}");
+    expect(await screen.findByText(/Reload the page to see it/i)).toBeInTheDocument();
+  });
+
   it("refreshes on a stale 409 and retries with the refreshed code", async () => {
     apiFetchMock
       .mockResolvedValueOnce(

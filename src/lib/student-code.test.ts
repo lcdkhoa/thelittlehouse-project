@@ -394,14 +394,33 @@ describe("student-code", () => {
   it("checkBatch stale detection", () => {
     const ctx = makeCtx();
     expect(checkBatch(ctx, [{ userId: "u-ha", code: "12B2-99", expected: null }])).toEqual([
-      { userId: "u-ha", reason: "stale" },
+      { userId: "u-ha", reason: "stale", current: "12B2-05" },
     ]);
     expect(checkBatch(ctx, [{ userId: "u-bao", code: "12B2-99", expected: "12B2-01" }])).toEqual([
-      { userId: "u-bao", reason: "stale" },
+      { userId: "u-bao", reason: "stale", current: "12B2-02" },
     ]);
     expect(checkBatch(ctx, [{ userId: "u-ha", code: "12B2-99", expected: "  12b2-05  " }])).toEqual(
       [],
     );
+  });
+
+  it("checkBatch: xung đột stale mang mã em đang giữ trên server", () => {
+    const assignment = { userId: "u1", code: "12B2-08", expected: "12B2-07" };
+    const ctx: CodeContext = {
+      members: [m("u1", "Nguyễn Thị Lan", "12B2-09")],
+      reservedCodes: [],
+    };
+    expect(checkBatch(ctx, [assignment])).toEqual([
+      { userId: "u1", reason: "stale", current: "12B2-09" },
+    ]);
+
+    const blankCtx: CodeContext = {
+      members: [m("u1", "Bùi Khánh Linh", null)],
+      reservedCodes: [],
+    };
+    expect(checkBatch(blankCtx, [assignment])).toEqual([
+      { userId: "u1", reason: "stale", current: null },
+    ]);
   });
 
   it("checkBatch detects taken when existing code is NFC and new is NFD", () => {
