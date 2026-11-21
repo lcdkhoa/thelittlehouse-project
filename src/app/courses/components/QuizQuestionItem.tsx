@@ -126,6 +126,8 @@ export interface QResult {
   earned?: number;
   points?: number;
   correctOptionIds: string[];
+  /** Ephemeral grading hides the answer key — H5, D-464. */
+  keyHidden?: boolean;
   correctBlanks?: string[][];
   correctPairs?: { left: string; right: string }[];
   correctChart?: {
@@ -399,6 +401,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
     rightsMedia,
     matchStyle,
   } = normalizeData(q.data);
+  const keyR: QResult | undefined = r?.keyHidden ? undefined : r;
   // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
   // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
   const hasInlineBlanks = q.type === "FILL_BLANK" && hasBlankMarkers(q.prompt);
@@ -407,7 +410,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
     mathBlanks,
     blankOptions,
     disabled,
-    correctBlanks: r?.correctBlanks,
+    correctBlanks: keyR?.correctBlanks,
     onSet: (bi: number, v: string) => setIndexed(q, bi, v),
     t,
   };
@@ -502,7 +505,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             ) : null}
             {/* Review: reveal the accepted answers for the blanks the learner missed
                 — the same key a fill-blank shows when nested in a GROUP (D-187 parity). */}
-            {r ? <FillBlankAnswerKey values={selected} correctBlanks={r.correctBlanks} /> : null}
+            {keyR ? (
+              <FillBlankAnswerKey values={selected} correctBlanks={keyR.correctBlanks} />
+            ) : null}
           </>
         ) : q.type === "MATCHING" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
@@ -516,7 +521,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               value={selected}
               disabled={disabled}
               onSet={(li, val) => setIndexed(q, li, val)}
-              correctPairs={r?.correctPairs}
+              correctPairs={keyR?.correctPairs}
             />
           </Stack>
         ) : q.type === "CHART" ? (
@@ -546,9 +551,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                     step={pub.step}
                     minParts={2}
                     maxParts={Math.max(2, Math.min(12, Math.max(pub.partCount, chips.length)))}
-                    review={!!r}
-                    tolerance={r?.correctChart?.tolerance ?? 2}
-                    expected={r?.correctChart?.series ?? null}
+                    review={!!keyR}
+                    tolerance={keyR?.correctChart?.tolerance ?? 2}
+                    expected={keyR?.correctChart?.series ?? null}
                     disabled={disabled}
                     onChange={(next) => setWhole(q, next.map(encodeChartAnswerPart))}
                   />
@@ -557,17 +562,17 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               const parts = chartPartsFrom(pub, selected);
               return (
                 <ChartInteractive
-                  mode={r ? "review" : "answer"}
+                  mode={keyR ? "review" : "answer"}
                   kind={pub.kind}
                   title={pub.title}
                   tasks={pub.tasks}
                   step={pub.step}
-                  tolerance={r?.correctChart?.tolerance ?? 2}
+                  tolerance={keyR?.correctChart?.tolerance ?? 2}
                   xLabels={pub.xLabels}
                   axis={pub.axis}
                   parts={parts}
                   labelChips={pub.labelChips}
-                  expected={r?.correctChart?.series ?? null}
+                  expected={keyR?.correctChart?.series ?? null}
                   disabled={disabled}
                   onChange={(next) => setWhole(q, next.map(encodeChartAnswerPart))}
                 />
@@ -582,7 +587,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               value={selected}
               disabled={disabled}
               onChange={(vals) => setWhole(q, vals)}
-              correctCards={r?.correctClassification?.cards ?? null}
+              correctCards={keyR?.correctClassification?.cards ?? null}
               t={t}
             />
           ) : null
@@ -593,7 +598,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               value={selected}
               disabled={disabled}
               onChange={(vals) => setWhole(q, vals)}
-              correctOrdering={r?.correctOrdering ?? null}
+              correctOrdering={keyR?.correctOrdering ?? null}
               t={t}
             />
           ) : null
@@ -606,14 +611,14 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               answers={answers}
               disabled={disabled}
               setByKey={setByKey}
-              childResults={r?.group?.children ?? null}
+              childResults={keyR?.group?.children ?? null}
               t={t}
             />
           ) : null
         ) : q.type === "TRUE_FALSE" ? (
           <Stack spacing={2} sx={{ mt: 1 }}>
             {q.options.map((o) => {
-              const isAnswerKeyTrue = r?.correctOptionIds.includes(o.id);
+              const isAnswerKeyTrue = keyR?.correctOptionIds.includes(o.id);
               let currentValue = "";
               if (selected.includes(o.id)) {
                 currentValue = "true";
@@ -621,7 +626,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                 currentValue = "false";
               }
 
-              const isSubCorrect = r
+              const isSubCorrect = keyR
                 ? (currentValue === "true" && isAnswerKeyTrue) ||
                   (currentValue === "false" && !isAnswerKeyTrue)
                 : null;
@@ -650,7 +655,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind }}
                       maxHeight={160}
                     />
-                    {r ? (
+                    {keyR ? (
                       <Fade in={!!result} timeout={500}>
                         <Typography
                           variant="caption"
@@ -676,7 +681,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       // "correct" (even if the learner didn't pick it); a picked
                       // wrong value still shows "wrong" (D-213 follow-up).
                       const correctVal = isAnswerKeyTrue ? "true" : "false";
-                      const pickState = r
+                      const pickState = keyR
                         ? val === correctVal
                           ? "correct"
                           : isSelected
@@ -770,8 +775,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             // NOT pick them — so the answer key is visible; a picked wrong option
             // still shows "wrong". This reverses the old "un-picked stays neutral"
             // design (no answer-key reveal), which is the bug this fixes.
-            const isCorrectOption = !!r?.correctOptionIds.includes(o.id);
-            const pickState = r
+            const isCorrectOption = !!keyR?.correctOptionIds.includes(o.id);
+            const pickState = keyR
               ? isCorrectOption
                 ? "correct"
                 : checked
@@ -795,9 +800,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
         )}
       </Stack>
       <Collapse in={!!result} timeout={500}>
-        {r?.explanation ? (
+        {keyR?.explanation ? (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: "italic" }}>
-            <MathText text={r.explanation} />
+            <MathText text={keyR.explanation} />
           </Typography>
         ) : null}
       </Collapse>

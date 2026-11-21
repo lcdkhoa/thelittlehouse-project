@@ -1075,9 +1075,9 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
 });
 
 // D-251: submitting IS the reveal moment for an `after_submit` transcript, so it
-// rides the same channel as `explanation`. Both the learner return and the
-// guest/preview return share one `results` array, so both roles are checked here
-// (D-213) — a guest who can be graded must also get the text.
+// rides the same channel as `explanation` — but only on the PERSISTED path. The
+// ephemeral (guest/preview) path now returns the key-free public shape instead
+// (H5, D-464), so a guest is checked here for the OPPOSITE: the reveal withheld.
 describe("POST /api/lessons/[id]/quiz/submit — audio transcript (D-251)", () => {
   const TEXT = "Woman: Good morning.";
 
@@ -1127,7 +1127,7 @@ describe("POST /api/lessons/[id]/quiz/submit — audio transcript (D-251)", () =
     expect(body.data.results[0].audioTranscript).toBe(TEXT);
   });
 
-  it("reveals it to a guest submitting through a share token", async () => {
+  it("keeps the transcript hidden from a guest along with the rest of the key (H5, D-464)", async () => {
     asUser(null);
     mockedVerifyShareToken.mockResolvedValue(true);
     mockedGetProctorPolicy.mockResolvedValue(null);
@@ -1137,7 +1137,11 @@ describe("POST /api/lessons/[id]/quiz/submit — audio transcript (D-251)", () =
     const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
     const body = await res.json();
 
-    expect(body.data.results[0].audioTranscript).toBe(TEXT);
+    // The ephemeral branch now returns the key-free public shape, so the
+    // after-submit transcript goes with the rest of the reveal.
+    expect(body.data.score).toBe(100);
+    expect(body.data.results[0].audioTranscript).toBeUndefined();
+    expect(body.data.results[0].keyHidden).toBe(true);
   });
 
   it("falls back to the file-level transcript", async () => {
@@ -1207,5 +1211,172 @@ describe("POST /api/lessons/[id]/quiz/submit — simulate (D-349)", () => {
 
     const res = await POST(makeReq({ answers: {} }, "?preview=1"), params);
     expect(res.status).toBe(200);
+  });
+});
+
+// ─── H5 (D-464, interim): ephemeral grading must not hand back the answer key ─
+describe("POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral path", () => {
+  // These field names ARE the answer key. A guest, a share-link viewer or an
+  // anonymous trial submitter must never see one.
+  const ANSWER_KEY_FIELDS = [
+    "correctBlanks",
+    "correctPairs",
+    "correctChart",
+    "correctClassification",
+    "correctOrdering",
+    "explanation",
+    "group",
+    "children",
+  ];
+
+  function collectKeys(value: unknown, out: string[] = []): string[] {
+    if (Array.isArray(value)) {
+      for (const item of value) collectKeys(item, out);
+    } else if (value && typeof value === "object") {
+      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+        out.push(key);
+        collectKeys(nested, out);
+      }
+    }
+    return out;
+  }
+
+  function collectValuesForKey(value: unknown, key: string, out: unknown[] = []): unknown[] {
+    if (Array.isArray(value)) {
+      for (const item of value) collectValuesForKey(item, key, out);
+    } else if (value && typeof value === "object") {
+      for (const [entryKey, nested] of Object.entries(value as Record<string, unknown>)) {
+        if (entryKey === key) out.push(nested);
+        collectValuesForKey(nested, key, out);
+      }
+    }
+    return out;
+  }
+
+  /** Fails if an answer-key field, or a non-empty correctOptionIds, survives. */
+  function expectNoAnswerKey(body: unknown) {
+    const keys = collectKeys(body);
+    for (const field of ANSWER_KEY_FIELDS) expect(keys).not.toContain(field);
+    const optionIdLists = collectValuesForKey(body, "correctOptionIds");
+    expect(optionIdLists.length).toBeGreaterThan(0);
+    for (const ids of optionIdLists) expect(ids).toEqual([]);
+  }
+
+  beforeEach(() => {
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedRequireWithin.mockResolvedValue(undefined);
+    mockedGetLimit.mockResolvedValue(5);
+  });
+
+  it("share-token guest submit returns no answer key", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expect(body.data.passed).toBe(true);
+    expect(body.data.passingScore).toBe(50);
+    expect(body.data.earned).toBe(1);
+    expect(body.data.totalPoints).toBe(1);
+    expectNoAnswerKey(body);
+    // Verdicts survive; the reveal does not.
+    expect(body.data.results[0]).toEqual({
+      questionId: "que1",
+      correct: true,
+      earned: 1,
+      points: 1,
+      correctOptionIds: [],
+      keyHidden: true,
+    });
+    // Nothing persisted — this is the ephemeral branch.
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("anonymous trial submit returns no answer key", async () => {
+    asUser(null);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never); // canView: true (trial lesson)
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expect(body.data.passed).toBe(true);
+    expectNoAnswerKey(body);
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("signed-in non-enrolled viewer with a share token gets no answer key", async () => {
+    asUser({ id: "u-viewer", role: "student" });
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expectNoAnswerKey(body);
+    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("owner preview=1 still returns the full answer key (D-227)", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?preview=1"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    const first = body.data.results[0];
+    expect(first.correctOptionIds).toEqual(["o1"]);
+    expect(first.explanation).toBe("math");
+    expect(first.keyHidden).toBeUndefined();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("admin preview=1 still returns the full answer key (D-227)", async () => {
+    asUser({ id: "u-admin", role: "admin" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }, "?preview=1"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.results[0].correct).toBe(false);
+    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("a learner without preview=1 who has canView takes the persisted path unchanged", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    // Still persists…
+    expect(prismaMock.lessonProgress.upsert).toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
+    // …and the learner still gets the reveal after submitting.
+    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(body.data.results[0].explanation).toBe("math");
   });
 });

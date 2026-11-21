@@ -10,6 +10,7 @@ import { verifyGuest } from "@/lib/guest-sign";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
+import { toPublicResults } from "@/lib/quiz-public-result";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcript";
 import { isAttemptOverdue, isExamQuiz, parseServed } from "@/lib/quiz-exam";
@@ -88,10 +89,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Ephemeral grading (no persistence): owner/admin preview (D-227) OR
     // share token access without direct canView (D-233) OR anonymous guest.
     // All grade the served subset and return before any DB write.
-    const preview0 =
-      (req.nextUrl?.searchParams?.get("preview") === "1" && gate.isOwnerOrAdmin) ||
-      !gate.canView ||
-      !user;
+    // Interim until guest mode is removed (H5, D-464); owner preview keeps the key
+    // (D-227). Computed once so the ephemeral branch and the results shape can't drift.
+    const ownerPreview = req.nextUrl?.searchParams?.get("preview") === "1" && gate.isOwnerOrAdmin;
+    const preview0 = ownerPreview || !gate.canView || !user;
     let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null =
       null;
     let gradableQuestions = quiz.questions;
@@ -223,13 +224,16 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Preview (owner/admin testing via the "Xem trước" button): grade and return
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
     if (preview0) {
+      // H5 (D-464, interim): anyone but the owner/admin preview gets verdicts only —
+      // never the answer key — because nothing is persisted here, so this ephemeral
+      // path can be replayed unlimited times. Owner preview keeps the key (D-227).
       return jsonOk({
         score,
         passed,
         passingScore: quiz.passingScore,
         earned,
         totalPoints,
-        results,
+        results: ownerPreview ? results : toPublicResults(results),
         // Echo the client-measured time-taken (no persisted attempt to compute it
         // from) so the preview completed card matches the learner's (D-227).
         durationSeconds: durationSeconds ?? null,
