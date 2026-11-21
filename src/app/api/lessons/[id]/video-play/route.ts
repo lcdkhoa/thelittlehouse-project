@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { getAuthContext } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -29,25 +28,15 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { user } = await getAuthContext(req);
-    const shareToken = req.nextUrl.searchParams.get("share");
-    const anon = !user;
+    const user = await requireAuth(req);
 
     // Cheap brake: a hostile client could otherwise inflate a teacher's usage
     // (and trigger warning spam) by hammering this route.
-    if (anon) {
-      await enforceRateLimit("guest-video-play:" + clientIp(req), {
-        name: "video-play",
-        limit: 60,
-        windowSec: 60,
-      });
-    } else {
-      await enforceRateLimit(user.id, { name: "video-play", limit: 60, windowSec: 60 });
-    }
+    await enforceRateLimit(user.id, { name: "video-play", limit: 60, windowSec: 60 });
 
     // Same view gate as any other lesson read: no access, no metering, and no
     // signal about whether the lesson exists.
-    const gate = await getLessonGate(id, user, { guestToken: shareToken ?? undefined });
+    const gate = await getLessonGate(id, user);
     if (!gate?.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 

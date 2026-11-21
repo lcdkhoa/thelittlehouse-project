@@ -851,25 +851,25 @@ describe("getLessonGate — D-213 ma trận vai trò sau khi xoá chế độ kh
   const strangerStudent = { id: "s-stranger", email: "s2@x.com", role: "student" as const };
   const coTeacher = { id: "ct-1", email: "ct@x.com", role: "teacher" as const };
 
-  it.each([
-    ["không phiên, không token", null, undefined, false],
-    ["không phiên, có token hợp lệ", null, "valid-tok", false],
-  ])("PRIVATE: %s ⇒ canView: false", async (_label, viewer, token, expected) => {
-    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE") as never);
-    prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
-    const gate = await getLessonGate("l1", viewer, { guestToken: token });
-    expect(gate?.canView).toBe(expected);
-  });
+  it.each([["không phiên", null, false]])(
+    "PRIVATE: %s ⇒ canView: false",
+    async (_label, viewer, expected) => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE") as never);
+      prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
+      const gate = await getLessonGate("l1", viewer);
+      expect(gate?.canView).toBe(expected);
+    },
+  );
 
-  it.each([
-    ["không phiên, không token", null, undefined, false],
-    ["không phiên, có token hợp lệ", null, "valid-tok", false],
-  ])("PUBLIC: %s ⇒ canView: false", async (_label, viewer, token, expected) => {
-    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PUBLIC") as never);
-    prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
-    const gate = await getLessonGate("l1", viewer, { guestToken: token });
-    expect(gate?.canView).toBe(expected);
-  });
+  it.each([["không phiên", null, false]])(
+    "PUBLIC: %s ⇒ canView: false",
+    async (_label, viewer, expected) => {
+      prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PUBLIC") as never);
+      prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
+      const gate = await getLessonGate("l1", viewer);
+      expect(gate?.canView).toBe(expected);
+    },
+  );
 
   it("PRIVATE: học sinh ghi danh ⇒ canView: true", async () => {
     prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", true) as never);
@@ -877,9 +877,9 @@ describe("getLessonGate — D-213 ma trận vai trò sau khi xoá chế độ kh
     expect(gate?.canView).toBe(true);
   });
 
-  it("PRIVATE: học sinh chưa ghi danh có token hợp lệ ⇒ canView: false (A3)", async () => {
+  it("PRIVATE: học sinh chưa ghi danh ⇒ canView: false (A3)", async () => {
     prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", false) as never);
-    const gate = await getLessonGate("l1", strangerStudent, { guestToken: "valid-tok" });
+    const gate = await getLessonGate("l1", strangerStudent);
     expect(gate?.canView).toBe(false);
   });
 

@@ -96,7 +96,6 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // này vô nghĩa — họ vốn đã chịu mọi hạn chế. `preview` bên dưới chốt lại lần nữa.
   const wantsSimulate = sp.preview === "1" && sp.simulate === "1";
   const data = await getCoursePlayerData(slug, user, {
-    guest: null,
     simulate: wantsSimulate,
     shareGranted,
   });

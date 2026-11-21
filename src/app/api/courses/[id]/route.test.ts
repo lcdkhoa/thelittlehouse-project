@@ -33,7 +33,6 @@ vi.mock("@/utils/get-course", () => ({
 }));
 vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
-vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({
   enforceRateLimit: vi.fn(),
   RateLimitError: class RateLimitError extends Error {
@@ -53,7 +52,6 @@ import { effectiveTier } from "@/lib/subscription-core";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getCourseDetailById } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
-import { getTrialLesson } from "@/lib/course-trial";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { verifyShareToken } from "@/lib/share-access";
 
@@ -65,7 +63,6 @@ const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetCourseDetailById = vi.mocked(getCourseDetailById);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
-const mockedGetTrialLesson = vi.mocked(getTrialLesson);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
@@ -115,13 +112,13 @@ describe("GET /api/courses/[id]", () => {
     expect(res.status).toBe(404);
   });
 
-  it("khách không token: bài học thử giữ video/audio, bài thứ hai bị null media", async () => {
+  it("không phiên trên khoá PUBLIC: 200, mọi bài có media rỗng (kể cả bài đầu), không shareToken trong body", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetCourseViewAccess.mockResolvedValue({ canView: true } as never);
-    mockedGetTrialLesson.mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
     mockedGetCourseDetailById.mockResolvedValue({
       id: "c1",
       slug: "intro",
+      shareToken: "secret-share-token",
       modules: [
         {
           id: "m1",
@@ -150,52 +147,17 @@ describe("GET /api/courses/[id]", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("guest-course:198.51.100.55", {
-      name: "course",
-      limit: 60,
-      windowSec: 60,
-    });
-    expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/trial");
-    expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-trial");
-    expect(body.data.modules[0].lessons[0].audioUrl).toBe("https://a/trial");
-    expect(body.data.modules[0].lessons[0].audioTranscript).toBe("Transcript trial");
+    expect(body.data.modules[0].lessons[0].videoUrl).toBeNull();
+    expect(body.data.modules[0].lessons[0].bunnyVideoId).toBeNull();
+    expect(body.data.modules[0].lessons[0].audioUrl).toBeNull();
+    expect(body.data.modules[0].lessons[0].audioTranscript).toBeNull();
 
     expect(body.data.modules[0].lessons[1].videoUrl).toBeNull();
     expect(body.data.modules[0].lessons[1].bunnyVideoId).toBeNull();
     expect(body.data.modules[0].lessons[1].audioUrl).toBeNull();
     expect(body.data.modules[0].lessons[1].audioTranscript).toBeNull();
-  });
 
-  it("khách share hợp lệ: giữ nguyên video/audio bài thứ hai", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedGetCourseViewAccess.mockResolvedValue({ canView: true } as never);
-    mockedGetCourseDetailById.mockResolvedValue({
-      id: "c1",
-      slug: "intro",
-      modules: [
-        {
-          id: "m1",
-          lessons: [
-            {
-              id: "l2",
-              videoUrl: "https://v/second",
-              bunnyVideoId: "bunny-second",
-              audioUrl: "https://a/second",
-              audioTranscript: "Transcript second",
-            },
-          ],
-        },
-      ],
-    } as never);
-
-    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "valid-share");
-    expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/second");
-    expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-second");
+    expect("shareToken" in body.data).toBe(false);
   });
 
   it("học sinh ghi danh / chủ khoá / co-teacher ACCEPTED / admin: giữ nguyên media bài thứ hai, không áp rate limit khách", async () => {
@@ -270,48 +232,13 @@ describe("GET /api/courses/[id]", () => {
     }
   });
 
-  describe("share token trên khoá PRIVATE (D-444 R2-M2)", () => {
-    it("khách không phiên + share hợp lệ trên khoá PRIVATE ⇒ 200 có media", async () => {
+  describe("share token trên khoá PRIVATE", () => {
+    it("khách không phiên + share trên khoá PRIVATE ⇒ 404 (token không còn mở khoá)", async () => {
       mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetCourseViewAccess.mockResolvedValue(null as never);
-      mockedVerifyShareToken.mockResolvedValue(true);
-      mockedGetCourseDetailById.mockResolvedValue({
-        id: "c1",
-        slug: "intro",
-        modules: [
-          {
-            id: "m1",
-            lessons: [
-              {
-                id: "l2",
-                videoUrl: "https://v/private-second",
-                bunnyVideoId: "bunny-private",
-                audioUrl: "https://a/private",
-                audioTranscript: "Transcript private",
-              },
-            ],
-          },
-        ],
-      } as never);
 
       const res = await GET(makeReq(undefined, "?share=valid-share"), params);
-      const body = await res.json();
-
-      expect(res.status).toBe(200);
-      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "valid-share");
-      expect(body.data.modules[0].lessons[0].videoUrl).toBe("https://v/private-second");
-      expect(body.data.modules[0].lessons[0].bunnyVideoId).toBe("bunny-private");
-      expect(body.data.modules[0].lessons[0].audioUrl).toBe("https://a/private");
-    });
-
-    it("khách share sai ⇒ 404", async () => {
-      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-      mockedGetCourseViewAccess.mockResolvedValue(null as never);
-      mockedVerifyShareToken.mockResolvedValue(false);
-
-      const res = await GET(makeReq(undefined, "?share=invalid-share"), params);
       expect(res.status).toBe(404);
-      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "invalid-share");
       expect(mockedGetCourseDetailById).not.toHaveBeenCalled();
     });
 

@@ -2,7 +2,6 @@ import "server-only";
 import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
 import { canViewContent, loadUnlockedIds } from "@/lib/course-access";
-import type { ShareGuest } from "@/lib/share-access";
 import {
   computeAccessLock,
   computeModuleLock,
@@ -157,7 +156,7 @@ function toPlayerAttachment(a: {
 export async function getCoursePlayerData(
   slug: string,
   user: AuthUser | null,
-  opts: { guest?: ShareGuest | null; simulate?: boolean; shareGranted?: boolean } = {},
+  opts: { simulate?: boolean; shareGranted?: boolean } = {},
 ): Promise<CoursePlayerData | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -217,16 +216,11 @@ export async function getCoursePlayerData(
     (user.role === "admin" ||
       (user.role === "teacher" && (user.id === course.ownerId || course.teachers.length > 0)));
 
-  // An anonymous guest is admitted iff their resolved share token belongs to
-  // THIS course (D-233). The token stands in for a visibility grant — like an
-  // invite — but the guest never has DB progress/enrollment.
-  const isGuest = !user && !!opts.guest && opts.guest.courseId === course.id;
   const enrollment = course.enrollments[0] ?? null;
   const enrolled = enrollment != null;
-  const resumeLessonId = isGuest ? null : (enrollment?.lastLessonId ?? null);
+  const resumeLessonId = enrollment?.lastLessonId ?? null;
   // Co-teachers/owner/admin bypass visibility gating (they may preview drafts);
-  // a valid share guest bypasses it too; everyone else is subject to the normal
-  // PUBLIC / invited / enrolled rules.
+  // everyone else is subject to the normal PUBLIC / invited / enrolled rules.
   // Đây là PLAYER, tức nội dung bài học ⇒ `canViewContent` (§1.4): với khóa PRIVATE
   // một lời mời không còn đủ, phải đã ghi danh (trừ vai không ghi danh được — S1).
   //
@@ -241,7 +235,6 @@ export async function getCoursePlayerData(
   const shareGranted = Boolean(opts.shareGranted);
   if (
     !isOwnerOrAdmin &&
-    !isGuest &&
     !shareGranted &&
     !canViewContent(course, user, { invited: course.invites.length > 0, enrolled })
   ) {
@@ -255,7 +248,6 @@ export async function getCoursePlayerData(
     // Cookie mô phỏng chỉ có nghĩa với nhân sự; không ký nên học sinh giả được.
     loadUnlockedIds(user?.id ?? null, course.id, {
       simulate: opts.simulate && isOwnerOrAdmin,
-      guestToken: isGuest ? (opts.guest?.token ?? null) : null,
     }),
     user
       ? prisma.lessonProgress.findMany({
@@ -263,7 +255,7 @@ export async function getCoursePlayerData(
           select: { lessonId: true, status: true },
         })
       : Promise.resolve([]),
-    loadViewerOverrides(isGuest ? null : (user?.id ?? null), course.id, {
+    loadViewerOverrides(user?.id ?? null, course.id, {
       isStaff: isOwnerOrAdmin,
     }),
   ]);
@@ -399,7 +391,7 @@ export async function getCoursePlayerData(
   });
 
   let hasCertificate = false;
-  if (user && !isGuest) {
+  if (user) {
     const [certConfig, cert] = await Promise.all([
       prisma.courseCertConfig.findUnique({
         where: { courseId: course.id },

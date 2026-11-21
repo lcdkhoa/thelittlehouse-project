@@ -286,7 +286,7 @@ export async function getCourseViewAccess(
 export async function loadUnlockedIds(
   userId: string | null,
   courseId: string,
-  opts: { simulate?: boolean; guestToken?: string | null } = {},
+  opts: { simulate?: boolean } = {},
 ): Promise<Set<string>> {
   const ids = new Set<string>();
   if (userId) {
@@ -324,7 +324,7 @@ export async function loadUnlockedIds(
 export async function getLessonGate(
   lessonId: string,
   user: CourseViewer | null,
-  opts: { simulate?: boolean; guestToken?: string | null } = {},
+  opts: { simulate?: boolean } = {},
 ): Promise<{
   courseId: string;
   ownerId: string | null;
