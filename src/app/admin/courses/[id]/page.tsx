@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  await requireAdminPage();
   const { id } = await params;
   const course = await prisma.course.findUnique({
     where: { id },

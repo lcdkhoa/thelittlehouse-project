@@ -101,9 +101,13 @@ function readRoleChosenAt(user: unknown): Date | null {
   return raw ? new Date(raw) : null;
 }
 
-function noteSessionUser(rid: string | null, user: AuthUser): void {
+function noteSessionUser(rid: string | null, user: AuthUser, impBy?: string | null): void {
   try {
-    noteRequestUser(rid, { userId: user.id, role: user.role });
+    noteRequestUser(rid, {
+      userId: user.id,
+      role: user.role,
+      ...(typeof impBy === "string" && impBy.length > 0 ? { impBy } : {}),
+    });
   } catch {
     // Observability must never break auth.
   }
@@ -127,7 +131,8 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
   };
-  noteSessionUser(req.headers.get("x-lh-rid"), user);
+  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
+  noteSessionUser(req.headers.get("x-lh-rid"), user, impBy);
   return { user };
 }
 
@@ -300,6 +305,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
   };
-  noteSessionUser(h.get("x-lh-rid"), user);
+  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
+  noteSessionUser(h.get("x-lh-rid"), user, impBy);
   return user;
 });

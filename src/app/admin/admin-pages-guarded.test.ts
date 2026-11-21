@@ -20,6 +20,18 @@ function collectPageFiles(dir: string): string[] {
   return found;
 }
 
+function extractGenerateMetadata(source: string): string | null {
+  const start = source.indexOf("export async function generateMetadata");
+  if (start === -1) return null;
+  const lines = source.slice(start).split("\n");
+  const block: string[] = [];
+  for (const line of lines) {
+    block.push(line);
+    if (line === "}" && block.length > 1) break;
+  }
+  return block.join("\n");
+}
+
 const pageFiles = collectPageFiles(ADMIN_DIR);
 
 const serverPagePaths = pageFiles
@@ -28,6 +40,11 @@ const serverPagePaths = pageFiles
     return !(source.startsWith('"use client"') || source.startsWith("'use client'"));
   })
   .map((file) => path.relative(process.cwd(), file));
+
+const metadataPagePaths = serverPagePaths.filter((relPath) => {
+  const source = readFileSync(path.join(process.cwd(), relPath), "utf8");
+  return source.includes("export async function generateMetadata");
+});
 
 describe("admin server pages guard themselves", () => {
   it("walks at least 15 server pages so an empty walk fails loudly", () => {
@@ -38,5 +55,18 @@ describe("admin server pages guard themselves", () => {
     const source = readFileSync(path.join(process.cwd(), relPath), "utf8");
     expect(source).toContain('from "@/lib/admin-page-guard"');
     expect(source).toMatch(/await\s+requireAdminPage\(\)/);
+  });
+
+  it("finds at least 2 admin server pages with generateMetadata", () => {
+    expect(metadataPagePaths.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(metadataPagePaths)("%s guards generateMetadata when it queries prisma", (relPath) => {
+    const source = readFileSync(path.join(process.cwd(), relPath), "utf8");
+    const metadataSource = extractGenerateMetadata(source);
+    expect(metadataSource).not.toBeNull();
+    if (metadataSource?.includes("prisma")) {
+      expect(metadataSource).toMatch(/await\s+requireAdminPage\(\)/);
+    }
   });
 });

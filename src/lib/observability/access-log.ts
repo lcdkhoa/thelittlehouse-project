@@ -17,6 +17,7 @@ export type AccessKind = "api" | "action" | "rsc" | "page";
 export interface AccessUser {
   userId: string;
   role: string;
+  impBy?: string;
 }
 
 export interface AccessLineInput {
@@ -25,6 +26,7 @@ export interface AccessLineInput {
   status: number;
   durMs: number;
   bytes?: number;
+  aborted?: boolean;
   headers: HeaderSource;
   user?: AccessUser;
 }
@@ -75,7 +77,11 @@ export function noteRequestUser(rid: string | null | undefined, info: AccessUser
       const oldest = map.keys().next();
       if (!oldest.done) map.delete(oldest.value);
     }
-    map.set(rid, { userId: info.userId, role: info.role });
+    map.set(rid, {
+      userId: info.userId,
+      role: info.role,
+      ...(typeof info.impBy === "string" && info.impBy.length > 0 ? { impBy: info.impBy } : {}),
+    });
   } catch {
     // Bookkeeping must never throw into auth or the request path.
   }
@@ -113,6 +119,7 @@ export function shouldSkipPath(path: string): boolean {
   const clean = pathWithoutQuery(path);
   if (SKIP_PREFIXES.some((prefix) => clean.startsWith(prefix))) return true;
   if (clean === "/api/health" || clean.startsWith("/api/health?")) return true;
+  if (clean.startsWith("/api/")) return false;
   const segment = clean.slice(clean.lastIndexOf("/") + 1).toLowerCase();
   return SKIP_EXTENSIONS.some((extension) => segment.endsWith(extension));
 }
@@ -159,12 +166,15 @@ export function buildAccessLine(input: AccessLineInput): LogLine & Record<string
   };
 
   if (typeof input.bytes === "number" && Number.isFinite(input.bytes)) line.bytes = input.bytes;
+  if (input.aborted === true) line.aborted = true;
   if (meta.rid) line.rid = meta.rid;
   const ray = headerValue(headers, "cf-ray");
   if (ray && ray.length > 0) line.requestId = ray;
   if (input.user && typeof input.user.userId === "string") {
     line.userId = input.user.userId;
     line.role = input.user.role;
+    if (typeof input.user.impBy === "string" && input.user.impBy.length > 0)
+      line.impBy = input.user.impBy;
   }
   if (meta.ip) line.ip = meta.ip;
   if (meta.ipHash) line.ipHash = meta.ipHash;
@@ -237,6 +247,7 @@ function onRequest(req: IncomingMessage, res: ServerResponse): void {
         bytes: Number(res.getHeader("content-length")),
         headers,
         ...(user ? { user } : {}),
+        ...(res.writableFinished ? {} : { aborted: true }),
       });
       writeLine(line);
     } catch {

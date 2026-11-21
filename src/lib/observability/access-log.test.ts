@@ -22,8 +22,22 @@ const ORIGINAL_ACCESS_LOG = process.env.ACCESS_LOG;
 let tmpDir: string;
 
 function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
+  if (req.url?.startsWith("/api/slow")) {
+    setTimeout(() => {
+      res.statusCode = 200;
+      res.end(String(req.headers["x-lh-rid"]));
+    }, 300);
+    return;
+  }
   if (req.url?.startsWith("/api/who")) {
     noteRequestUser(String(req.headers["x-lh-rid"]), { userId: "u1", role: "teacher" });
+  }
+  if (req.url?.startsWith("/api/impersonated")) {
+    noteRequestUser(String(req.headers["x-lh-rid"]), {
+      userId: "u2",
+      role: "student",
+      impBy: "admin-1",
+    });
   }
   res.statusCode = req.url?.startsWith("/api/missing") ? 404 : 200;
   res.end(String(req.headers["x-lh-rid"]));
@@ -60,7 +74,7 @@ function accessLines(): Line[] {
 }
 
 async function waitForLines(count: number): Promise<Line[]> {
-  const deadline = Date.now() + 1000;
+  const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
     const lines = accessLines();
     if (lines.length >= count) return lines;
@@ -163,13 +177,60 @@ describe("access log (real http server)", () => {
     }
   });
 
-  it("skips static assets and the health probe", async () => {
+  it("writes impBy when the noted user is an impersonation target", async () => {
     const { base, close } = await startServer();
     try {
+      await (await fetch(`${base}/api/impersonated`)).text();
+      const lines = await waitForLines(1);
+      expect(lines).toHaveLength(1);
+      expect(lines[0].impBy).toBe("admin-1");
+    } finally {
+      await close();
+    }
+  });
+
+  it("marks an aborted request aborted exactly once", async () => {
+    const { base, close } = await startServer();
+    try {
+      const controller = new AbortController();
+      const request = fetch(`${base}/api/slow`, { signal: controller.signal }).catch(
+        () => undefined,
+      );
+      setTimeout(() => controller.abort(), 50);
+      await request;
+      const lines = await waitForLines(1);
+      expect(lines).toHaveLength(1);
+      expect(lines[0].aborted).toBe(true);
+      await settle();
+      expect(accessLines()).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it("logs an api path with a static-looking extension", async () => {
+    const { base, close } = await startServer();
+    try {
+      await (await fetch(`${base}/api/x/report.xml`)).text();
+      const lines = await waitForLines(1);
+      expect(lines).toHaveLength(1);
+      expect(lines[0].kind).toBe("api");
+      expect(lines[0].url).toBe("/api/x/report.xml");
+    } finally {
+      await close();
+    }
+  });
+
+  it("skips static assets and the health probe but still logs real requests", async () => {
+    const { base, close } = await startServer();
+    try {
+      await (await fetch(`${base}/api/who`)).text();
+      const lines = await waitForLines(1);
+      expect(lines).toHaveLength(1);
       await (await fetch(`${base}/_next/static/chunk.js`)).text();
       await (await fetch(`${base}/api/health`)).text();
       await settle();
-      expect(accessLines()).toHaveLength(0);
+      expect(accessLines()).toHaveLength(1);
     } finally {
       await close();
     }
@@ -196,13 +257,17 @@ describe("access log (real http server)", () => {
     }
   });
 
-  it("writes nothing when ACCESS_LOG is off", async () => {
+  it("skips logging when ACCESS_LOG is off, then logs once restored", async () => {
     process.env.ACCESS_LOG = "off";
     const { base, close } = await startServer();
     try {
       await (await fetch(`${base}/api/who`)).text();
+      delete process.env.ACCESS_LOG;
+      await (await fetch(`${base}/api/who`)).text();
+      const lines = await waitForLines(1);
+      expect(lines).toHaveLength(1);
       await settle();
-      expect(accessLines()).toHaveLength(0);
+      expect(accessLines()).toHaveLength(1);
     } finally {
       await close();
     }
@@ -260,7 +325,7 @@ describe("shouldSkipPath", () => {
     expect(shouldSkipPath(candidate)).toBe(true);
   });
 
-  it.each(["/", "/api/who", "/courses/abc", "/api/healthz", "/docs/intro"])(
+  it.each(["/", "/api/who", "/courses/abc", "/api/healthz", "/docs/intro", "/api/x/report.xml"])(
     "keeps %s",
     (candidate) => {
       expect(shouldSkipPath(candidate)).toBe(false);

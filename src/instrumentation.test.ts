@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { uninstallAccessLog } from "@/lib/observability/access-log";
 
 /**
  * The startup env report (D-401). `register()` must NEVER throw: a missing
@@ -28,6 +29,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   if (ORIGINAL_RUNTIME === undefined) delete process.env.NEXT_RUNTIME;
   else process.env.NEXT_RUNTIME = ORIGINAL_RUNTIME;
+  uninstallAccessLog();
 });
 
 describe("register", () => {

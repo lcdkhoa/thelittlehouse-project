@@ -95,6 +95,31 @@ function hasReadableBody(lesson: CourseBackupLesson): boolean {
   return lessonTypeHasBody(lesson.type);
 }
 
+const ATTACHMENT_SIZE_CONCURRENCY = 8;
+
+/**
+ * Kích cỡ THẬT trên R2 cho từng tệp đính kèm (D-329) — chỉ để điền `sizeBytes`,
+ * KHÔNG phải điều kiện để restore thành công. `attachmentObjectSize` chỉ trả
+ * null khi 404; 403/5xx/throttle thì NÉM, nên một cú hiccup của R2 không được
+ * phép làm hỏng cả lượt restore (trước đây restore không cần R2 cho tệp). Rơi
+ * về null ⇒ dùng `sizeBytes` trong file, đúng như trước.
+ *
+ * Chạy theo lô 8: backup lớn không bắn hàng trăm HEAD song song vào R2.
+ */
+async function fetchAttachmentSizes(
+  entries: readonly { r2Key: string }[],
+): Promise<(number | null)[]> {
+  const sizes: (number | null)[] = [];
+  for (let i = 0; i < entries.length; i += ATTACHMENT_SIZE_CONCURRENCY) {
+    const chunk = entries.slice(i, i + ATTACHMENT_SIZE_CONCURRENCY);
+    const chunkSizes = await Promise.all(
+      chunk.map((a) => attachmentObjectSize(a.r2Key).catch(() => null)),
+    );
+    for (const size of chunkSizes) sizes.push(size);
+  }
+  return sizes;
+}
+
 /** Compute the diff without writing anything — used by the preview endpoint. */
 export async function previewCourseBackupRestore(
   courseId: string,
@@ -135,9 +160,7 @@ export async function restoreCourseBackup(
       m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
     ),
   ];
-  const attachmentSizes = await Promise.all(
-    attachmentEntries.map((a) => attachmentObjectSize(a.r2Key)),
-  );
+  const attachmentSizes = await fetchAttachmentSizes(attachmentEntries);
 
   await prisma.$transaction(
     async (tx) => {

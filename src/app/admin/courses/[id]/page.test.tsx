@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { renderWithProviders, screen } from "../../../../../test/render";
-import AdminCourseProgressPage from "./page";
+import AdminCourseProgressPage, { generateMetadata } from "./page";
 
 const { notFoundMock, courseFindUnique, lessonProgressFindMany } = vi.hoisted(() => ({
   notFoundMock: vi.fn((): never => {
@@ -76,6 +76,15 @@ beforeEach(() => {
 });
 
 describe("AdminCourseProgressPage", () => {
+  it("generateMetadata is admin-guarded before querying prisma", async () => {
+    requireAdminPageMock.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+
+    await expect(generateMetadata({ params: Promise.resolve({ id: "c1" }) })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(courseFindUnique).not.toHaveBeenCalled();
+  });
+
   it("identity strip shows owner and visibility", async () => {
     courseFindUnique.mockResolvedValue(baseCourse);
     renderWithProviders(await AdminCourseProgressPage({ params: Promise.resolve({ id: "c1" }) }));

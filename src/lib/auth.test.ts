@@ -13,7 +13,10 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
+const { mockGetSession, mockHeaders } = vi.hoisted(() => ({
+  mockGetSession: vi.fn(),
+  mockHeaders: vi.fn(),
+}));
 vi.mock("./auth-server", () => ({
   auth: { api: { getSession: mockGetSession } },
 }));
@@ -21,9 +24,7 @@ vi.mock("./auth-server", () => ({
 const { mockNoteRequestUser } = vi.hoisted(() => ({ mockNoteRequestUser: vi.fn() }));
 vi.mock("@/lib/observability/access-log", () => ({ noteRequestUser: mockNoteRequestUser }));
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-}));
+vi.mock("next/headers", () => ({ headers: mockHeaders }));
 
 import {
   assertLearner,
@@ -59,6 +60,8 @@ beforeEach(() => {
   resetPrismaMock();
   mockGetSession.mockReset();
   mockNoteRequestUser.mockReset();
+  mockHeaders.mockReset();
+  mockHeaders.mockResolvedValue(new Headers());
 });
 
 describe("can (capability matrix)", () => {
@@ -478,6 +481,27 @@ describe("getCurrentUser (Server Component / server action, no NextRequest)", ()
       themePreset: "sunrise",
     });
     expect(user?.tierExpiresAt).toEqual(new Date("2026-08-01T00:00:00.000Z"));
+  });
+
+  it("notes the user against the rid from headers() for the access log", async () => {
+    mockHeaders.mockResolvedValue(new Headers({ "x-lh-rid": "r2" }));
+    mockGetSession.mockResolvedValue({ user: sessionUser({ id: "u1", role: "teacher" }) });
+    await getCurrentUser();
+    expect(mockNoteRequestUser).toHaveBeenCalledWith("r2", { userId: "u1", role: "teacher" });
+  });
+
+  it("passes impersonatedBy through as impBy for the access log", async () => {
+    mockHeaders.mockResolvedValue(new Headers({ "x-lh-rid": "r3" }));
+    mockGetSession.mockResolvedValue({
+      user: sessionUser({ id: "u1", role: "teacher" }),
+      session: { impersonatedBy: "admin-1" },
+    });
+    await getCurrentUser();
+    expect(mockNoteRequestUser).toHaveBeenCalledWith("r3", {
+      userId: "u1",
+      role: "teacher",
+      impBy: "admin-1",
+    });
   });
 
   it("defaults tier to free, tierExpiresAt to null, and themePreset to null when absent", async () => {

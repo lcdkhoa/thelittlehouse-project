@@ -572,6 +572,84 @@ describe("restoreCourseBackup — diff-sync invariants", () => {
     });
   });
 
+  it("R2 lỗi (403/5xx/throttle) cho MỘT tệp không làm hỏng cả lượt restore — rơi về sizeBytes trong file", async () => {
+    mockCurrentState([]);
+    mockedAttachmentObjectSize.mockImplementation(async (r2Key: string) => {
+      if (r2Key === "courses/c1/attachments/boom.pdf") throw new Error("403 Forbidden");
+      return 1234;
+    });
+
+    const backupWithAttachments = backup([
+      mod({
+        lessons: [
+          lesson({
+            attachments: [
+              {
+                id: "a1",
+                name: "Boom",
+                fileName: "boom.pdf",
+                r2Key: "courses/c1/attachments/boom.pdf",
+                mime: "application/pdf",
+                sizeBytes: 4096,
+                sortOrder: 0,
+              },
+              {
+                id: "a2",
+                name: "Ok",
+                fileName: "ok.pdf",
+                r2Key: "courses/c1/attachments/ok.pdf",
+                mime: "application/pdf",
+                sizeBytes: 0,
+                sortOrder: 1,
+              },
+            ],
+          }),
+        ],
+      }),
+    ]);
+
+    await expect(restoreCourseBackup("c1", backupWithAttachments)).resolves.toBeDefined();
+
+    expect(prismaMock.lessonAttachment.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ id: "a1", sizeBytes: 4096 }),
+        expect.objectContaining({ id: "a2", sizeBytes: 1234 }),
+      ],
+    });
+  });
+
+  it("chặn số HEAD song song: 20 tệp nhưng tối đa 8 lần gọi R2 cùng lúc", async () => {
+    mockCurrentState([]);
+    let inFlight = 0;
+    let peak = 0;
+    mockedAttachmentObjectSize.mockImplementation(async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      // Trì hoãn ngắn để các lô chồng lên nhau thật nếu code không giới hạn.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      return 1024;
+    });
+
+    const attachments: NonNullable<
+      CourseBackup["modules"][number]["lessons"][number]["attachments"]
+    > = Array.from({ length: 20 }, (_, i) => ({
+      id: `a${i}`,
+      name: `Tệp ${i}`,
+      fileName: `f${i}.pdf`,
+      r2Key: `courses/c1/attachments/f${i}.pdf`,
+      mime: "application/pdf",
+      sizeBytes: 100,
+      sortOrder: i,
+    }));
+
+    await restoreCourseBackup("c1", backup([mod({ lessons: [lesson({ attachments })] })]));
+
+    expect(mockedAttachmentObjectSize).toHaveBeenCalledTimes(20);
+    expect(peak).toBeLessThanOrEqual(8);
+    expect(peak).toBeGreaterThan(1);
+  });
+
   it("xoá tệp cũ của khoá trước khi tạo lại — tránh vi phạm unique r2Key", async () => {
     mockCurrentState([]);
 

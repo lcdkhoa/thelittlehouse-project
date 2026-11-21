@@ -14,4 +14,6 @@ SHELL=/bin/bash
 */10 * * * * /home/ubuntu/littlehouse/deploy/run-cron.sh asr-sweep >> /home/ubuntu/cron.log 2>&1
 # Sức khoẻ hệ thống + bản tin lỗi (D-448, Phase 5c-2). 15 phút một lượt.
 */15 * * * * /home/ubuntu/littlehouse/deploy/run-cron.sh health-check >> /home/ubuntu/cron.log 2>&1
+# Dọn log truy cập đã xoay vòng, giữ 30 ngày — tối thiểu hoá dữ liệu (D-462).
+30 1 * * * find /var/log/littlehouse -name "access.log.*" -mtime +30 -delete >> /home/ubuntu/cron.log 2>&1
 
