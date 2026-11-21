@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
+import { admin, magicLink } from "better-auth/plugins";
+import { deviceLinkClaim } from "@/lib/auth-plugins/device-link-claim";
 import { nextCookies } from "better-auth/next-js";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
@@ -635,8 +636,8 @@ export const auth = betterAuth({
     // student/teacher choice at signup is applied via POST /api/account/role.
     // "admin" is privileged and never self-assignable.
     admin({ defaultRole: "student", adminRoles: ["admin"] }),
-    // One-time token: powers QR scan-to-approve cross-device login (Phase 6).
-    oneTimeToken(),
+    // QR scan-to-approve cross-device login mints a NEW session (H1 / D-464).
+    deviceLinkClaim(),
     // nextCookies must be the LAST plugin so it can set cookies on responses.
     nextCookies(),
   ],

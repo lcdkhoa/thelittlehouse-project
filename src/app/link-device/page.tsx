@@ -9,7 +9,6 @@ import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { authClient } from "@/lib/auth-client";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type Phase = "loading" | "ready" | "approving" | "done" | "error";
@@ -31,11 +30,21 @@ function LinkDeviceInner() {
         const res = await fetch(`/api/device-link/${req}`);
         const json = await res.json();
         if (!active) return;
-        if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.link.requestNotFound"));
-        setUserAgent(json.data.userAgent ?? null);
-        setIpAddress(json.data.ipAddress ?? null);
-        if (json.data.status === "PENDING") setPhase("ready");
-        else {
+        if (!res.ok || !json.success) {
+          setError(json.error ?? t("auth.link.requestNotFound"));
+          setPhase("error");
+          return;
+        }
+        const data = json.data as {
+          status: string;
+          userAgent: string | null;
+          ipAddress: string | null;
+        };
+        if (data.status === "PENDING") {
+          setUserAgent(data.userAgent);
+          setIpAddress(data.ipAddress);
+          setPhase("ready");
+        } else {
           setError(t("auth.link.alreadyHandled"));
           setPhase("error");
         }
@@ -56,13 +65,10 @@ function LinkDeviceInner() {
     setPhase("approving");
     setError(null);
     try {
-      const { data, error } = await authClient.oneTimeToken.generate();
-      const token = (data as { token?: string } | null)?.token;
-      if (error || !token) throw new Error(error?.message ?? t("auth.link.tokenFailed"));
       const res = await fetch(`/api/device-link/${req}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
+        body: "{}",
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.link.approveFailed"));

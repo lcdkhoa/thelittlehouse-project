@@ -1544,12 +1544,6 @@ export const notificationQuerySchema = z.object({
   unreadOnly: z.coerce.boolean().optional(),
 });
 
-// ─── Device link (QR login) ───────────────────────────────────────────────────
-// The approving (phone) device sends the Better Auth one-time token it generated.
-export const deviceApproveSchema = z.object({
-  token: z.string().min(1, "token is required"),
-});
-
 // ─── Payments ─────────────────────────────────────────────────────────────────
 /**
  * Purchasable billing intervals. Must stay in sync with TERM_DAYS in

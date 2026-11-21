@@ -54,6 +54,11 @@ describe("POST /api/device-link", () => {
     expect(body.data.requestId.length).toBeGreaterThan(10);
     expect(prismaMock.deviceLoginRequest.create).toHaveBeenCalledOnce();
     expect(cookieStore.set).toHaveBeenCalledOnce();
+    expect(cookieStore.set).toHaveBeenCalledWith(
+      expect.stringMatching(/^dl_poll_/),
+      expect.any(String),
+      expect.objectContaining({ path: "/api/auth/device-link" }),
+    );
   });
 
   it("enforces rate limit and purges expired requests", async () => {

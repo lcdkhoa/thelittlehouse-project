@@ -1,6 +1,6 @@
 "use client";
 import { createAuthClient } from "better-auth/react";
-import { adminClient, magicLinkClient, oneTimeTokenClient } from "better-auth/client/plugins";
+import { adminClient, magicLinkClient } from "better-auth/client/plugins";
 
 /**
  * Better Auth browser client. Mirrors the server plugins (admin, magic link).
@@ -13,7 +13,7 @@ export const authClient = createAuthClient({
   // The app serves every brand domain (D-154), so pinning NEXT_PUBLIC_APP_URL
   // here would make brand domains fetch cross-origin (CORS) and set the
   // session cookie on the wrong domain.
-  plugins: [adminClient(), magicLinkClient(), oneTimeTokenClient()],
+  plugins: [adminClient(), magicLinkClient()],
 });
 
 export const { signIn, signUp, signOut, useSession } = authClient;

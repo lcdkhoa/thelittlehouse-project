@@ -27,7 +27,6 @@ import {
   courseInviteSchema,
   courseSettingSchema,
   courseUpdateSchema,
-  deviceApproveSchema,
   discountConsistencySchema,
   discountCreateSchema,
   discountUpdateSchema,
@@ -861,11 +860,7 @@ describe("courseAnnouncementSchema / co-teacher / live session", () => {
 });
 
 // ─── Payments & discounts ───────────────────────────────────────────────────
-describe("deviceApproveSchema / checkoutSchema / downgradeSchema", () => {
-  it("device approve requires a token", () => {
-    expect(ok(deviceApproveSchema, { token: "t" })).toBe(true);
-    expect(ok(deviceApproveSchema, { token: "" })).toBe(false);
-  });
+describe("checkoutSchema / downgradeSchema", () => {
   it("checkout validates interval + provider enums", () => {
     expect(ok(checkoutSchema, { planKey: "premium", interval: "MONTH", provider: "VIETQR" })).toBe(
       true,

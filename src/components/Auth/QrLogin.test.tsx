@@ -1,7 +1,11 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
 import QrLogin from "./QrLogin";
+const mockAuthClient = {};
+vi.mock("@/lib/auth-client", () => ({
+  authClient: mockAuthClient,
+}));
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -9,22 +13,9 @@ vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh, back: vi.fn() }),
 }));
 
-const verify = vi.fn();
-vi.mock("@/lib/auth-client", () => ({
-  authClient: {
-    oneTimeToken: {
-      verify: (...args: unknown[]) => verify(...args),
-    },
-  },
-}));
-
 function jsonResponse(body: unknown, ok = true) {
   return { ok, json: async () => body } as Response;
 }
-
-beforeEach(() => {
-  verify.mockResolvedValue({ error: null });
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -76,12 +67,18 @@ describe("QrLogin", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
-  it("polls and signs in when approved with a token", async () => {
+  it("APPROVED ⇒ calls /api/auth/device-link/claim with the requestId and navigates home", async () => {
     const fetchMock = vi.fn().mockImplementation(async (url: string) => {
       if (url === "/api/device-link") {
         return jsonResponse({ success: true, data: { requestId: "req-1" } });
       }
-      return jsonResponse({ success: true, data: { status: "APPROVED", token: "tok-1" } });
+      if (url === "/api/device-link/req-1") {
+        return jsonResponse({ success: true, data: { status: "APPROVED" } });
+      }
+      if (url === "/api/auth/device-link/claim") {
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ success: false }, false);
     });
     vi.stubGlobal("fetch", fetchMock);
     renderWithProviders(<QrLogin />);
@@ -91,9 +88,16 @@ describe("QrLogin", () => {
     );
 
     // The component polls every 2s (real setInterval) — allow enough real time.
-    await waitFor(() => expect(verify).toHaveBeenCalledWith({ token: "tok-1" }), {
-      timeout: 4000,
-    });
+    await waitFor(
+      () =>
+        expect(fetchMock).toHaveBeenCalledWith("/api/auth/device-link/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId: "req-1" }),
+          credentials: "same-origin",
+        }),
+      { timeout: 4000 },
+    );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
   }, 10000);
@@ -103,7 +107,7 @@ describe("QrLogin", () => {
       if (url === "/api/device-link") {
         return jsonResponse({ success: true, data: { requestId: "req-1" } });
       }
-      return jsonResponse({ success: true, data: { status: "EXPIRED", token: null } });
+      return jsonResponse({ success: true, data: { status: "EXPIRED" } });
     });
     vi.stubGlobal("fetch", fetchMock);
     renderWithProviders(<QrLogin />);
@@ -117,4 +121,8 @@ describe("QrLogin", () => {
       { timeout: 4000 },
     );
   }, 10000);
+
+  it("never calls authClient.oneTimeToken", () => {
+    expect("oneTimeToken" in mockAuthClient).toBe(false);
+  });
 });

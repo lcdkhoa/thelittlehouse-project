@@ -1227,7 +1227,8 @@ describe("hardening wave 4 (W1/W2)", () => {
     const plugins = options.plugins as Array<{ id?: string }>;
     expect(Array.isArray(plugins)).toBe(true);
     expect(plugins.some((p) => p.id === "expo")).toBe(false);
-    expect(plugins.some((p) => p.id === "one-time-token")).toBe(true);
+    expect(plugins.some((p) => p.id === "one-time-token")).toBe(false);
+    expect(plugins.some((p) => p.id === "device-link-claim")).toBe(true);
   });
 
   it("revokes other sessions on password reset", async () => {

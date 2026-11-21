@@ -283,9 +283,7 @@ export default function AssignmentSubmit({
 
   const handleFiles = async (list: FileList | null) => {
     if (!list?.length) return;
-    // `submissions/upload` chỉ có `requireAuth` (KHÔNG có assertLearner), nên nếu
-    // để nguyên thì một lượt mô phỏng sẽ ghi file THẬT lên R2 — phá đúng lời hứa
-    // "không lưu gì" (D-349). Khách (D-443) cũng không tải tệp lên server.
+    // Mô phỏng (D-349) và khách (D-443) không bao giờ tải tệp lên server: lời hứa "không lưu gì".
     if (simulate || isGuest) {
       const room = Math.max(assignment.maxFiles - files.length, 0);
       setFiles((f) => [
