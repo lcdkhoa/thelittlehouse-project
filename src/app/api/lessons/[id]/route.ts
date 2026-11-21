@@ -4,6 +4,7 @@ import { resolveLockWrite } from "@/lib/access-lock-write";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { clientIp } from "@/lib/client-ip";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { assertSectionInModule } from "@/lib/section-belongs";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { lessonUpdateSchema } from "@/lib/validation";
@@ -76,6 +77,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const { password, availableFrom, availableUntil, ...data } = lessonUpdateSchema.parse(
       await req.json(),
     );
+    if (data.sectionId !== undefined) {
+      await assertSectionInModule(data.sectionId, ctx.moduleId);
+    }
+
     // Khoá truy cập (D-410): luật gác bật/gỡ xem access-lock-write.ts.
     const lockData = await resolveLockWrite(
       { password, availableFrom, availableUntil },

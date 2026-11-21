@@ -150,6 +150,7 @@ export const en: Messages = {
       profileGenderInvalid: "Pick one of the listed options.",
       profileDateInvalid: "Pick a valid date.",
       profileImageInvalid: "That image address is not valid.",
+      sectionNotInModule: "The chosen group is not part of this module.",
       attachmentTooLarge: "This file is larger than your plan allows.",
       attachmentTypeNotAllowed: "This file type is not allowed.",
       attachmentUploadIncomplete: "The upload did not finish. Please try again.",

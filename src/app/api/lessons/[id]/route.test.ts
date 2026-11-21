@@ -537,3 +537,41 @@ describe("khoá truy cập của bài (D-410)", () => {
     expect(prismaMock.lesson.update).not.toHaveBeenCalled();
   });
 });
+
+describe("PATCH /api/lessons/[id] — section phải thuộc chính module đó (H6.1)", () => {
+  it("PATCH rejects a sectionId of a foreign course with 400 and does not update", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", moduleId: "m1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.section.findUnique.mockResolvedValue({ moduleId: "m2" });
+
+    const res = await PATCH(makeReq({ sectionId: "s-foreign" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("sectionId");
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("PATCH with sectionId null is allowed (ungroup)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", moduleId: "m1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", sectionId: null });
+
+    const res = await PATCH(makeReq({ sectionId: null }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.section.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
+  });
+
+  it("PATCH without sectionId does not look up sections", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", moduleId: "m1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", title: "New" });
+
+    await PATCH(makeReq({ title: "New" }), params);
+
+    expect(prismaMock.section.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
+  });
+});

@@ -150,6 +150,7 @@ export const vi = {
       profileGenderInvalid: "Chọn một giới tính trong danh sách.",
       profileDateInvalid: "Chọn một ngày hợp lệ.",
       profileImageInvalid: "Đường dẫn ảnh không hợp lệ.",
+      sectionNotInModule: "Nhóm bài đã chọn không thuộc chương này.",
       attachmentTooLarge: "Tệp này vượt quá dung lượng cho phép của gói bạn đang dùng.",
       attachmentTypeNotAllowed: "Định dạng tệp này không được phép tải lên.",
       attachmentUploadIncomplete: "Tệp chưa tải lên xong. Hãy thử lại.",
