@@ -88,13 +88,11 @@ describe("getCourseOverviewData", () => {
     expect(await getCourseOverviewData("course-1", student)).toBeNull();
   });
 
-  it("allows PRIVATE course when isShared is true even for anonymous viewer (D-443)", async () => {
+  it("returns null when a PRIVATE course is viewed by an anonymous visitor", async () => {
     prismaMock.course.findUnique.mockResolvedValue(
       baseCourse({ visibility: "PRIVATE", invites: [], enrollments: [] }),
     );
-    const result = await getCourseOverviewData("course-1", null, { isShared: true });
-    expect(result).not.toBeNull();
-    expect(result!.course.visibility).toBe("PRIVATE");
+    expect(await getCourseOverviewData("course-1", null)).toBeNull();
   });
 
   it("returns null for DRAFT viewed by a non-staff viewer", async () => {

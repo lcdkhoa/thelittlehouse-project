@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getRequestBrand } from "@/brands/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getTrialLesson } from "@/lib/course-trial";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { resolveSkinId } from "@/themes/registry";
@@ -17,7 +16,7 @@ export const dynamic = "force-dynamic";
 /**
  * Course overview (landing) page — D-147, D-443. Public for PUBLIC courses
  * (the middleware allowlists this path); PRIVATE/DRAFT return 404 to unauthorized
- * viewers via the loader, unless accessed via a valid guest share token.
+ * viewers via the loader. Valid share token redirects to /learn?share=<token>.
  * The player lives at /courses/[slug]/learn.
  */
 
@@ -31,14 +30,10 @@ type PageProps = {
   }>;
 };
 
-export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const sp = await searchParams;
-  const shareToken =
-    typeof sp.share === "string" ? sp.share : Array.isArray(sp.share) ? sp.share[0] : undefined;
   const user = await getCurrentUser();
-  const shared = !user && shareToken ? await resolveSharedCourse(slug, shareToken) : null;
-  const data = await getCourseOverviewData(slug, user, Boolean(shared));
+  const data = await getCourseOverviewData(slug, user);
   if (!data) return {};
   const { course } = data;
   const base = await pageTitleFromLabel(course.title);
@@ -74,10 +69,17 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     redirect(`/courses/${slug}/learn${qs ? `?${qs}` : ""}`);
   }
 
+  // Valid share token redirects to the player to preserve the entry point
+  // without dead-ending or leaking course data (spec §5.2.7).
+  if (shareToken) {
+    const shared = await resolveSharedCourse(slug, shareToken);
+    if (shared) {
+      redirect(`/courses/${slug}/learn?share=${shareToken}`);
+    }
+  }
+
   const user = await getCurrentUser();
-  // Guest #9: chỉ khi CHƯA đăng nhập mới dùng token chia sẻ
-  const shared = !user && shareToken ? await resolveSharedCourse(slug, shareToken) : null;
-  const data = await getCourseOverviewData(slug, user, Boolean(shared));
+  const data = await getCourseOverviewData(slug, user);
   if (!data) {
     // An anonymous visitor hitting an existing-but-not-viewable course (PRIVATE
     // invite link, DRAFT) is sent to sign in and back — otherwise a shared
@@ -99,22 +101,14 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     hostBrandId: brand.id,
   });
 
-  let trialHref: string | null = null;
-  if (!user && !shared && publicData.course.visibility === "PUBLIC") {
-    const trial = await getTrialLesson({ id: publicData.course.id });
-    if (trial) {
-      trialHref = `/courses/${slug}/learn?lesson=${trial.lessonId}&trial=1`;
-    }
-  }
-
   return (
     <SkinThemeProvider skinId={skinId}>
       <CourseOverview
         data={JSON.parse(JSON.stringify(publicData))}
         isAuthenticated={Boolean(user)}
         viewerRole={user?.role ?? null}
-        shareToken={shared ? shareToken : null}
-        trialHref={trialHref}
+        shareToken={null}
+        trialHref={null}
       />
     </SkinThemeProvider>
   );

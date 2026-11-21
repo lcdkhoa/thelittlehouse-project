@@ -109,7 +109,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
   });
 
   describe("Guest on PUBLIC course", () => {
-    it("renders course overview without shareToken", async () => {
+    it("renders course overview without shareToken and without trialHref", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
 
       const jsx = await CourseOverviewPage({
@@ -117,41 +117,60 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
         searchParams: Promise.resolve({}),
       });
 
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, false);
+      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null);
 
-      // Inside SkinThemeProvider, CourseOverview receives isAuthenticated: false and shareToken: null
+      // Inside SkinThemeProvider, CourseOverview receives isAuthenticated: false, shareToken: null, trialHref: null
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
       expect(courseOverviewChild.props.isAuthenticated).toBe(false);
       expect(courseOverviewChild.props.shareToken).toBeNull();
+      expect(courseOverviewChild.props.trialHref).toBeNull();
       expect(courseOverviewChild.props.viewerRole).toBeNull();
     });
   });
 
-  describe("Guest on PRIVATE course with valid share token (D-443 Guest #9)", () => {
-    it("resolves shared course and renders overview with isShared: true and shareToken", async () => {
+  describe("Share token redirects to player (spec §5.2.7)", () => {
+    it("không phiên, khoá PRIVATE, ?share= HỢP LỆ ⇒ redirect /courses/<slug>/learn?share=<token>", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
-      mockResolveSharedCourse.mockResolvedValue({ course: { id: "c1" } } as never);
-      mockGetCourseOverviewData.mockResolvedValue({
-        ...sampleOverviewData,
-        course: { ...sampleOverviewData.course, visibility: "PRIVATE" },
+      mockResolveSharedCourse.mockResolvedValue({
+        courseId: "c1",
+        slug: "math-9",
+        visibility: "PRIVATE",
       } as never);
 
-      const jsx = await CourseOverviewPage({
-        params: Promise.resolve({ slug: "math-9" }),
-        searchParams: Promise.resolve({ share: "valid-share-token" }),
-      });
+      await expect(
+        CourseOverviewPage({
+          params: Promise.resolve({ slug: "math-9" }),
+          searchParams: Promise.resolve({ share: "valid-share-token" }),
+        }),
+      ).rejects.toThrow("NEXT_REDIRECT");
 
       expect(mockResolveSharedCourse).toHaveBeenCalledWith("math-9", "valid-share-token");
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, true);
+      expect(mockRedirect).toHaveBeenCalledWith("/courses/math-9/learn?share=valid-share-token");
+    });
 
-      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
-      expect(courseOverviewChild.props.isAuthenticated).toBe(false);
-      expect(courseOverviewChild.props.shareToken).toBe("valid-share-token");
+    it("có phiên, ?share= hợp lệ ⇒ redirect /learn?share=", async () => {
+      const user = { id: "u1", role: "student" as const, name: "Learner" };
+      mockGetCurrentUser.mockResolvedValue(user as never);
+      mockResolveSharedCourse.mockResolvedValue({
+        courseId: "c1",
+        slug: "math-9",
+        visibility: "PRIVATE",
+      } as never);
+
+      await expect(
+        CourseOverviewPage({
+          params: Promise.resolve({ slug: "math-9" }),
+          searchParams: Promise.resolve({ share: "valid-share-token" }),
+        }),
+      ).rejects.toThrow("NEXT_REDIRECT");
+
+      expect(mockResolveSharedCourse).toHaveBeenCalledWith("math-9", "valid-share-token");
+      expect(mockRedirect).toHaveBeenCalledWith("/courses/math-9/learn?share=valid-share-token");
     });
   });
 
-  describe("Guest on PRIVATE course without valid share token", () => {
-    it("redirects to login when course exists in DB", async () => {
+  describe("PRIVATE course with broken or missing share token", () => {
+    it("?share= HỎNG không phiên ⇒ như không token (redirect login nếu khoá tồn tại)", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
       mockResolveSharedCourse.mockResolvedValue(null as never);
       mockGetCourseOverviewData.mockResolvedValue(null as never);
@@ -164,7 +183,25 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
         }),
       ).rejects.toThrow("NEXT_REDIRECT");
 
+      expect(mockResolveSharedCourse).toHaveBeenCalledWith("math-9", "invalid-token");
       expect(mockRedirect).toHaveBeenCalledWith("/login?next=%2Fcourses%2Fmath-9");
+    });
+
+    it("?share= HỎNG có phiên ⇒ như không token (notFound)", async () => {
+      const user = { id: "u1", role: "student" as const, name: "Learner" };
+      mockGetCurrentUser.mockResolvedValue(user as never);
+      mockResolveSharedCourse.mockResolvedValue(null as never);
+      mockGetCourseOverviewData.mockResolvedValue(null as never);
+
+      await expect(
+        CourseOverviewPage({
+          params: Promise.resolve({ slug: "math-9" }),
+          searchParams: Promise.resolve({ share: "invalid-token" }),
+        }),
+      ).rejects.toThrow("NEXT_NOT_FOUND");
+
+      expect(mockResolveSharedCourse).toHaveBeenCalledWith("math-9", "invalid-token");
+      expect(mockNotFound).toHaveBeenCalled();
     });
 
     it("triggers notFound when course does not exist", async () => {
@@ -184,31 +221,9 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
     });
   });
 
-  describe("Authenticated user with share token", () => {
-    it("does not treat authenticated user as guest share viewer", async () => {
-      const user = { id: "u1", role: "student" as const, name: "Learner" };
-      mockGetCurrentUser.mockResolvedValue(user as never);
-
-      const jsx = await CourseOverviewPage({
-        params: Promise.resolve({ slug: "math-9" }),
-        searchParams: Promise.resolve({ share: "some-share-token" }),
-      });
-
-      // Does NOT resolve share token for authenticated users
-      expect(mockResolveSharedCourse).not.toHaveBeenCalled();
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", user, false);
-
-      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
-      expect(courseOverviewChild.props.isAuthenticated).toBe(true);
-      expect(courseOverviewChild.props.shareToken).toBeNull();
-      expect(courseOverviewChild.props.viewerRole).toBe("student");
-    });
-  });
-
   describe("generateMetadata", () => {
-    it("resolves shared course for guest with share token", async () => {
+    it("loads overview without share token", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
-      mockResolveSharedCourse.mockResolvedValue({ course: { id: "c1" } } as never);
       mockGetCourseOverviewData.mockResolvedValue(sampleOverviewData as never);
 
       const meta = await generateMetadata({
@@ -216,45 +231,14 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
         searchParams: Promise.resolve({ share: "token-123" }),
       });
 
-      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null, true);
+      expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null);
       expect(meta.description).toBe("Algebra basics");
     });
   });
 
-  describe("Trial lesson CTA on course overview (D-444)", () => {
-    it("khách thấy nút khi có bài học thử của khoá PUBLIC", async () => {
+  describe("Trial lesson CTA removed (Task 6)", () => {
+    it("khoá PUBLIC không phiên ⇒ không có nút học thử (không gọi getTrialLesson)", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
-      mockGetTrialLesson.mockResolvedValue({ courseId: "c1", slug: "math-9", lessonId: "l1" });
-
-      const jsx = await CourseOverviewPage({
-        params: Promise.resolve({ slug: "math-9" }),
-        searchParams: Promise.resolve({}),
-      });
-
-      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
-      expect(courseOverviewChild.props.trialHref).toBe("/courses/math-9/learn?lesson=l1&trial=1");
-      expect(mockGetTrialLesson).toHaveBeenCalledWith({ id: "c1" });
-    });
-
-    it("khách không thấy nút khi không có bài học thử (getTrialLesson trả null)", async () => {
-      mockGetCurrentUser.mockResolvedValue(null as never);
-      mockGetTrialLesson.mockResolvedValue(null);
-
-      const jsx = await CourseOverviewPage({
-        params: Promise.resolve({ slug: "math-9" }),
-        searchParams: Promise.resolve({}),
-      });
-
-      const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
-      expect(courseOverviewChild.props.trialHref).toBeNull();
-    });
-
-    it.each([
-      ["học sinh", { id: "u1", role: "student" as const }],
-      ["giáo viên", { id: "u2", role: "teacher" as const }],
-      ["admin", { id: "u3", role: "admin" as const }],
-    ])("%s đã đăng nhập không thấy nút học thử", async (_label, user) => {
-      mockGetCurrentUser.mockResolvedValue(user as never);
 
       const jsx = await CourseOverviewPage({
         params: Promise.resolve({ slug: "math-9" }),
