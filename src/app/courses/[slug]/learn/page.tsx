@@ -7,7 +7,6 @@ import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { normalizeCourseBackground } from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
 import { canEnrollByRole, getCourseViewAccess } from "@/lib/course-access";
-import { getTrialLesson } from "@/lib/course-trial";
 import { resolveSharedCourse } from "@/lib/share-access";
 import { findTrashedImageUrls } from "@/lib/trashed-media";
 import { TrashedMediaProvider } from "@/components/content/TrashedMediaContext";
@@ -18,7 +17,6 @@ import {
   type PlayerModule,
 } from "@/utils/get-course-player";
 import { readLessonContent } from "@/utils/lesson-content";
-import { redactForTrial, trialEnrollHref } from "@/utils/trial-redact";
 import GuestAwareProgressBar from "../../components/GuestAwareProgressBar";
 import GuestAwareRail from "../../components/GuestAwareRail";
 import LessonPane from "../../components/LessonPane";
@@ -58,58 +56,17 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const sp = await searchParams;
   const requestedLessonId = typeof sp.lesson === "string" ? sp.lesson : undefined;
   const shareToken = typeof sp.share === "string" ? sp.share : undefined;
-  const isTrial =
-    typeof sp.trial === "string"
-      ? sp.trial === "1"
-      : Array.isArray(sp.trial)
-        ? sp.trial.at(-1) === "1"
-        : false;
-
   const user = await getCurrentUser();
-
-  // ── Link chia sẻ (D-233, sửa lớn 2026-08-16) ───────────────────────────────
-  // Dòng này TỪNG là `!user && shareToken ? … : null`, tức có phiên là VỨT token.
-  // Với khoá PRIVATE thì `canViewContent` đòi đã ghi danh, nên người vừa đăng
-  // nhập theo link rơi thẳng vào 404 — đúng lỗi khách hàng báo.
-  const shared = shareToken ? await resolveSharedCourse(slug, shareToken) : null;
-
-  // ── Cửa vào học thử hoặc bảo vệ cổng khách (D-444) ─────────────────────────
-  // Có phiên: bỏ qua trial. Có cả share lẫn trial: share thắng.
-  let isTrialGuest = false;
-  let trialInfo: { lessonId: string; enrollHref: string } | null = null;
-  if (!user && !shared) {
-    if (shareToken) {
-      // Token chia sẻ có mặt nhưng hỏng ⇒ để rơi xuống ShareLinkNotice ở dưới
-    } else if (!isTrial) {
-      // Không có token chia sẻ và không có trial=1 ⇒ redirect về /login?next=... (phòng thủ khi proxy bị vượt)
-      const headerPath = (await headers()).get("x-pathname");
-      const currentUrl =
-        headerPath ||
-        `/courses/${slug}/learn${requestedLessonId ? `?lesson=${requestedLessonId}` : ""}`;
-      redirect(`/login?next=${encodeURIComponent(currentUrl)}`);
-    } else {
-      // trial=1: kiểm tra bài học thử
-      const trial = await getTrialLesson({ slug });
-      if (!trial) {
-        redirect(`/courses/${slug}`);
-      }
-      if (requestedLessonId !== trial.lessonId) {
-        redirect(`/courses/${slug}/learn?lesson=${trial.lessonId}&trial=1`);
-      }
-      isTrialGuest = true;
-      trialInfo = { lessonId: trial.lessonId, enrollHref: trialEnrollHref(slug) };
-    }
+  if (!user) {
+    const headerPath = (await headers()).get("x-pathname");
+    const currentUrl =
+      headerPath ||
+      `/courses/${slug}/learn${requestedLessonId ? `?lesson=${requestedLessonId}` : ""}`;
+    redirect(`/login?next=${encodeURIComponent(currentUrl)}`);
   }
 
-  // CỐ Ý không bỏ cuộc ngay khi token hỏng: một token đã xoay vòng nằm trong
-  // bookmark cũ không được cướp quyền mà người dùng vốn có bằng đường khác (đã
-  // ghi danh, chủ khoá, trợ giảng). Cứ đi tiếp với `shared = null` như thể không
-  // có token; phần giải thích nằm ở dưới, SAU khi loader đã nói là không có
-  // quyền nào cả.
-  const guest =
-    !user && shared
-      ? { kind: "guest" as const, courseId: shared.courseId, slug, token: shareToken }
-      : null;
+  // ── Link chia sẻ (D-233, sửa lớn 2026-08-16) ───────────────────────────────
+  const shared = shareToken ? await resolveSharedCourse(slug, shareToken) : null;
 
   // Người ĐÃ ĐĂNG NHẬP cầm token hợp lệ nhưng chưa có quyền xem nội dung.
   let shareGranted = false;
@@ -139,7 +96,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // này vô nghĩa — họ vốn đã chịu mọi hạn chế. `preview` bên dưới chốt lại lần nữa.
   const wantsSimulate = sp.preview === "1" && sp.simulate === "1";
   const data = await getCoursePlayerData(slug, user, {
-    guest,
+    guest: null,
     simulate: wantsSimulate,
     shareGranted,
   });
@@ -150,13 +107,6 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     if (shareToken) return <ShareLinkNotice kind="invalid" />;
     notFound();
   }
-
-  if (isTrialGuest && trialInfo) {
-    data.modules = redactForTrial(data.modules, trialInfo.lessonId);
-    data.courseAttachments = [];
-  }
-
-  const isGuest = (!user && !!guest) || isTrialGuest;
 
   // Preview mode: a teacher/admin viewing their own course via the "Xem trước"
   // button. Learning activity is not persisted. Honored only for owner/admin so
@@ -185,16 +135,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // Keep preview mode sticky across in-player navigation — otherwise clicking a
   // lesson drops ?preview=1 and the visit gets tracked as real progress.
   const previewSuffix = preview ? `&preview=1${simulate ? "&simulate=1" : ""}` : "";
-  // A guest keeps the share token in every in-player link so navigation stays
-  // authorized (D-233), mirroring how preview keeps ?preview=1 sticky.
-  const guestSuffix = isGuest && shareToken ? `&share=${shareToken}` : "";
-  const navSuffix = `${previewSuffix}${guestSuffix}`;
+  const navSuffix = previewSuffix;
   const prevHref =
-    isTrialGuest || index <= 0
-      ? null
-      : `/courses/${slug}/learn?lesson=${flat[index - 1].lesson.id}${navSuffix}`;
+    index <= 0 ? null : `/courses/${slug}/learn?lesson=${flat[index - 1].lesson.id}${navSuffix}`;
   const nextHref =
-    isTrialGuest || index < 0 || index >= flat.length - 1
+    index < 0 || index >= flat.length - 1
       ? null
       : `/courses/${slug}/learn?lesson=${flat[index + 1].lesson.id}${navSuffix}`;
 
@@ -223,8 +168,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     user,
   );
 
-  const courseBackHref =
-    isGuest && shareToken ? `/courses/${slug}?share=${shareToken}` : `/courses/${slug}`;
+  const courseBackHref = `/courses/${slug}`;
 
   return (
     <SkinThemeProvider skinId={skinId}>
@@ -233,15 +177,15 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         courseSlug={slug}
         courseTitle={data.course.title}
         backHref={courseBackHref}
-        shareToken={isTrialGuest ? undefined : isGuest ? shareToken : undefined}
+        shareToken={undefined}
         accentKey={data.course.accentKey}
         shareTitle={data.course.title}
         sharePrivate={data.course.visibility !== "PUBLIC"}
         initialSettings={initialSettings}
         resetDefaults={resetDefaults}
         courseBg={normalizeCourseBackground(data.course)}
-        isGuest={isGuest}
-        isTrial={isTrialGuest}
+        isGuest={false}
+        isTrial={false}
         simulate={simulate}
         progress={
           <GuestAwareProgressBar
@@ -262,9 +206,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             courseTitle={data.course.title}
             preview={preview}
             simulate={simulate}
-            guestShareToken={isTrialGuest ? undefined : isGuest ? shareToken : undefined}
+            guestShareToken={undefined}
             backHref={courseBackHref}
-            trial={trialInfo}
+            trial={null}
           />
         }
         pane={
@@ -286,8 +230,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 preview={preview}
                 simulate={simulate}
                 courseSlug={slug}
-                isGuest={isGuest}
-                shareToken={isTrialGuest ? null : isGuest ? (shareToken ?? null) : null}
+                isGuest={false}
+                shareToken={null}
                 prevHref={prevHref}
                 nextHref={nextHref}
                 progressCompleted={data.progress.completed}
@@ -297,7 +241,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 requiredLessonIds={requiredLessonIds}
                 courseAttachments={data.courseAttachments}
                 hasCertificate={data.hasCertificate}
-                trialEnrollHref={trialInfo?.enrollHref}
+                trialEnrollHref={undefined}
               />
             </TrashedMediaProvider>
           )
