@@ -141,7 +141,7 @@ export default function LoginForm() {
 
   return (
     <>
-      {flags.socialLogin ? <SocialButtons disabled={pending} consentNotice /> : null}
+      {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
       {magicNoAccount ? (
         <ModernAlert severity="info" sx={{ mb: 2 }}>
           <b>{t("auth.login.magicNoAccountTitle")}</b>

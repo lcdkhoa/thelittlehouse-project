@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
@@ -291,6 +291,22 @@ export const auth = betterAuth({
     },
   },
 
+  // R-04 / D-464: consent must be an explicit tick, and it must be enforced
+  // HERE (before the sign-up endpoint) so a duplicate email and a missing tick
+  // get the SAME 400. Checking inside create.before would leak which emails
+  // exist, because duplicates never reach that hook (D-239).
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+      if ((ctx.body as { acceptTerms?: unknown } | undefined)?.acceptTerms !== true) {
+        throw new APIError("BAD_REQUEST", {
+          code: "TERMS_NOT_ACCEPTED",
+          message: "TERMS_NOT_ACCEPTED",
+        });
+      }
+    }),
+  },
+
   // Email verification is required, so signup does not create a session — set the
   // role at creation time rather than via a later authenticated call.
   //
@@ -320,21 +336,26 @@ export const auth = betterAuth({
           const headers = ctx?.headers ?? ctx?.request?.headers;
           const host = headers?.get?.("x-forwarded-host") ?? headers?.get?.("host");
           const brandId = resolveBrandIdFromHost(host);
+          // Chấp nhận điều khoản (R-04 / D-464). KHÔNG còn đóng dấu vô điều
+          // kiện: bằng chứng đồng ý chỉ có giá trị khi có một cú tick thật.
+          // Tín hiệu là `acceptTerms === true` trên body của CHÍNH đường
+          // /sign-up/email; hook `hooks.before` ở trên đã chặn mọi request
+          // thiếu tick trên đường đó (kể cả email trùng — nên không lộ email
+          // nào đã tồn tại, D-239). Đọc trên server vì cờ do client gửi lên
+          // không thể tin nếu không có cổng server kiểm. OAuth (callback không
+          // có body) và admin createUser (tài khoản demo) không có tín hiệu
+          // này nên để null — người dùng OAuth đồng ý sau ở cổng chọn vai trò.
+          const termsAccepted =
+            ctx?.path === "/sign-up/email" &&
+            (ctx?.body as { acceptTerms?: unknown } | undefined)?.acceptTerms === true;
           return {
             data: {
               ...user,
               role,
               roleChosenAt,
               brandId: brandId === DEFAULT_BRAND_ID ? null : brandId,
-              // Chấp nhận điều khoản (D-389). Đóng dấu VÔ ĐIỀU KIỆN, và điều đó
-              // chỉ đúng vì MỌI đường tạo được tài khoản đều đã đi qua một cổng
-              // hiện điều khoản: form email và nút Google ở /signup đều bị ô
-              // tick chặn, còn /login thì có dòng nhắc cạnh nút Google. Thêm
-              // một đường tạo tài khoản mới mà quên cổng ⇒ dòng này biến thành
-              // bằng chứng bịa. Không đọc gì từ client: cờ client gửi lên thì
-              // client sửa được, mà đây là thứ phải dùng khi tranh chấp.
-              termsAcceptedAt: new Date(),
-              termsVersion: LEGAL_EFFECTIVE_DATE,
+              termsAcceptedAt: termsAccepted ? new Date() : null,
+              termsVersion: termsAccepted ? LEGAL_EFFECTIVE_DATE : null,
             },
           };
         },

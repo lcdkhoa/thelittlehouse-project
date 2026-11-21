@@ -99,8 +99,8 @@ describe("SocialButtons — cổng trước khi chuyển hướng (D-389)", () =
   });
 
   it("không đi đâu cả khi cổng trả false", async () => {
-    // Trang /signup dùng cổng này để bắt tick điều khoản. Không có nó thì nút
-    // Google là đường vòng qua ô tick — tạo được tài khoản mà chưa đồng ý gì.
+    // Cổng generic của bên gọi: trả false thì không rời trang. Trang /signup
+    // không còn dùng nó sau R-04 (tick điều khoản chuyển sang /onboarding/role).
     const gate = vi.fn(() => false);
     renderWithProviders(<SocialButtons beforeStart={gate} />, { locale: "en" });
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
@@ -186,20 +186,13 @@ describe("SocialButtons — giữ ?next= của link chia sẻ (bug 2026-08-16)",
   });
 });
 
-describe("SocialButtons — dòng nhắc điều khoản (D-389)", () => {
+describe("SocialButtons — không còn dòng nhắc điều khoản (R-04)", () => {
   beforeEach(() => {
     process.env[G] = "true";
   });
 
-  it("hiện khi được bật — đăng nhập Google cũng TẠO tài khoản mới", () => {
-    renderWithProviders(<SocialButtons consentNotice />, { locale: "en" });
-    expect(
-      screen.getByText(/By continuing you agree to the Terms of service/i),
-    ).toBeInTheDocument();
-  });
-
-  it("mặc định tắt — trang /signup đã có ô tick, hai câu cùng nghĩa làm loãng", () => {
+  it("never renders a consent caption", () => {
     renderWithProviders(<SocialButtons />, { locale: "en" });
-    expect(screen.queryByText(/By continuing you agree/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/By continuing you agree to the Terms of service/i)).toBeNull();
   });
 });

@@ -19,7 +19,7 @@ vi.mock("@/components/Auth/QrLogin", () => ({
 
 vi.mock("@/components/Auth/SocialButtons", () => ({
   default: ({ disabled }: { disabled?: boolean }) => (
-    <div data-testid="social-buttons">social-disabled:{String(disabled)}</div>
+    <div data-testid="social-buttons">{`social-disabled:${String(disabled)}`}</div>
   ),
 }));
 

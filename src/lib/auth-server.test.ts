@@ -66,6 +66,27 @@ vi.mock("better-auth", () => ({
   },
 }));
 
+vi.mock("better-auth/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("better-auth/api")>();
+  class APIError extends Error {
+    status: string;
+    body: unknown;
+    constructor(status: string, body?: { message?: string; code?: string }) {
+      super(body?.message ?? body?.code ?? status);
+      this.name = "APIError";
+      this.status = status;
+      this.body = body;
+    }
+  }
+  return {
+    ...actual,
+    APIError,
+    // The real middleware wrapper is not what we test; return the handler so
+    // the test can invoke it directly.
+    createAuthMiddleware: (fn: unknown) => fn,
+  };
+});
+
 // The real `magicLink` plugin buries `sendMagicLink` inside an endpoint-handler
 // closure (not on the returned plugin object), so it can't be reached the way
 // databaseHooks/emailAndPassword/emailVerification can. Stub just this one
@@ -88,6 +109,7 @@ vi.mock("better-auth/plugins", async (importOriginal) => {
 });
 
 import { BRANDS, DEFAULT_BRAND_ID } from "@/brands/registry";
+import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -263,6 +285,115 @@ describe("databaseHooks.user.create.before — role clamping + brand capture", (
       }
     ).additionalFields;
     expect(fields.roleChosenAt).toMatchObject({ type: "date", input: false });
+  });
+});
+
+describe("sign-up terms consent (R-04 / D-464)", () => {
+  type HookCtx = { path?: string; body?: unknown; headers?: unknown };
+
+  async function loadSignUpHook() {
+    const options = await loadAuthOptions();
+    return (options.hooks as { before: (ctx: HookCtx) => Promise<unknown> }).before;
+  }
+
+  async function callCreateBefore(ctx: HookCtx) {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: {
+          create: {
+            before: (u: unknown, ctx: unknown) => Promise<{ data: Record<string, unknown> }>;
+          };
+        };
+      }
+    ).user.create.before;
+    return before({ email: "a@test.dev" }, ctx);
+  }
+
+  it("sign-up hook rejects /sign-up/email without acceptTerms", async () => {
+    const before = await loadSignUpHook();
+    await expect(before({ path: "/sign-up/email", body: {} })).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      body: { code: "TERMS_NOT_ACCEPTED" },
+    });
+  });
+
+  it('sign-up hook rejects acceptTerms: "true" (string)', async () => {
+    const before = await loadSignUpHook();
+    await expect(
+      before({ path: "/sign-up/email", body: { acceptTerms: "true" } }),
+    ).rejects.toMatchObject({ body: { code: "TERMS_NOT_ACCEPTED" } });
+  });
+
+  it("sign-up hook passes with acceptTerms: true", async () => {
+    const before = await loadSignUpHook();
+    await expect(
+      before({ path: "/sign-up/email", body: { acceptTerms: true } }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("ignores other paths", async () => {
+    const before = await loadSignUpHook();
+    await expect(before({ path: "/sign-in/email" })).resolves.toBeUndefined();
+  });
+
+  it("create.before stamps consent on /sign-up/email with acceptTerms true", async () => {
+    const result = await callCreateBefore({
+      path: "/sign-up/email",
+      body: { acceptTerms: true },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(result.data.termsVersion).toBe(LEGAL_EFFECTIVE_DATE);
+  });
+
+  it("create.before leaves consent null on /sign-up/email when acceptTerms is missing", async () => {
+    const result = await callCreateBefore({
+      path: "/sign-up/email",
+      body: { email: "a@b.c", name: "A" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it('create.before leaves consent null on /sign-up/email when acceptTerms is the string "true"', async () => {
+    const result = await callCreateBefore({
+      path: "/sign-up/email",
+      body: { email: "a@b.c", name: "A", acceptTerms: "true" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it("create.before leaves consent null for OAuth (no body)", async () => {
+    const result = await callCreateBefore({
+      path: "/callback/google",
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it("create.before leaves consent null for admin createUser (demo accounts)", async () => {
+    const result = await callCreateBefore({
+      path: "/admin/create-user",
+      body: { email: "demo@test.dev", password: "secret", name: "Demo" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it("create.before leaves consent null when acceptTerms arrives on a non-signup path", async () => {
+    const result = await callCreateBefore({
+      path: "/sign-in/social",
+      body: { acceptTerms: true, provider: "google" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
   });
 });
 

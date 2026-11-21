@@ -334,7 +334,6 @@ export const vi = {
     social: {
       redirecting: "Đang chuyển hướng…",
       continueGoogle: "Tiếp tục với Google",
-      continueConsent: "Tiếp tục nghĩa là bạn đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.",
       // Cố ý KHÔNG nói rõ email nào: trang lỗi không biết email (nó nằm trong
       // vòng OAuth), và nói ra sẽ biến trang đăng nhập thành công cụ dò xem
       // email nào đã đăng ký.
