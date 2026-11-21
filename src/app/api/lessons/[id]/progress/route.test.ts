@@ -42,6 +42,32 @@ function makeReq(body?: unknown): NextRequest {
 const params = { params: Promise.resolve({ id: "l1" }) };
 const student = { id: "u-student", email: "s@x.com", role: "student" };
 
+// This route now reads the lesson's completion requirement directly. The shared
+// prisma mock does not model every delegate, so ensure these exist (findUnique
+// only) before each test.
+type Delegate = { findUnique: ReturnType<typeof vi.fn> };
+function delegate(name: "lesson" | "submission" | "lessonProgress"): Delegate {
+  const holder = prismaMock as unknown as Record<string, Partial<Delegate>>;
+  const model = (holder[name] ??= {});
+  model.findUnique ??= vi.fn();
+  return model as Delegate;
+}
+
+/** Default lesson row: enforcement on, no quiz, no assignment. */
+function lessonRow(over: Record<string, unknown> = {}) {
+  return { completionEnforced: true, quiz: null, assignment: null, ...over };
+}
+
+function enrolledWithProgress() {
+  prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+  prismaMock.lessonProgress.upsert.mockResolvedValue({
+    lessonId: "l1",
+    status: "COMPLETED",
+    score: null,
+    completedAt: new Date(),
+  });
+}
+
 function openGate(over: Record<string, unknown> = {}) {
   return {
     courseId: "c1",
@@ -58,6 +84,9 @@ function openGate(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  delegate("lesson").findUnique.mockResolvedValue(lessonRow());
+  delegate("submission").findUnique.mockResolvedValue(null);
+  delegate("lessonProgress").findUnique.mockResolvedValue(null);
 });
 
 describe("POST /api/lessons/[id]/progress", () => {
@@ -101,6 +130,179 @@ describe("POST /api/lessons/[id]/progress", () => {
     expect(res.status).toBe(400);
     expect(body.success).toBe(false);
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects COMPLETED on an ASSIGNMENT lesson with no submission (400 SUBMIT_REQUIRED)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "ASSIGNMENT" }));
+    delegate("lesson").findUnique.mockResolvedValue(lessonRow({ assignment: { id: "a1" } }));
+    delegate("submission").findUnique.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(body.error).toBe("SUBMIT_REQUIRED");
+    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("allows COMPLETED on an ASSIGNMENT lesson once a submission exists", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "ASSIGNMENT" }));
+    delegate("lesson").findUnique.mockResolvedValue(lessonRow({ assignment: { id: "a1" } }));
+    delegate("submission").findUnique.mockResolvedValue({ id: "s1" });
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedCheckAndIssueCert).toHaveBeenCalledWith("u-student", "c1");
+  });
+
+  it("allows COMPLETED when the teacher disabled completionEnforced", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "ASSIGNMENT" }));
+    delegate("lesson").findUnique.mockResolvedValue(
+      lessonRow({ completionEnforced: false, assignment: { id: "a1" } }),
+    );
+    delegate("submission").findUnique.mockResolvedValue(null);
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(delegate("submission").findUnique).not.toHaveBeenCalled();
+  });
+
+  it("rejects COMPLETED on a VIDEO lesson with a required quiz below passing (400 QUIZ_PASS_REQUIRED)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "VIDEO" }));
+    delegate("lesson").findUnique.mockResolvedValue(
+      lessonRow({ quiz: { required: true, passingScore: 80 } }),
+    );
+    delegate("lessonProgress").findUnique.mockResolvedValue({ score: 50 });
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(body.error).toBe("QUIZ_PASS_REQUIRED");
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("rejects COMPLETED on a VIDEO lesson with a required quiz and no progress row (400 QUIZ_PASS_REQUIRED)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "VIDEO" }));
+    delegate("lesson").findUnique.mockResolvedValue(
+      lessonRow({ quiz: { required: true, passingScore: 80 } }),
+    );
+    delegate("lessonProgress").findUnique.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("QUIZ_PASS_REQUIRED");
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("allows COMPLETED on a VIDEO lesson once the required quiz is passed", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "VIDEO" }));
+    delegate("lesson").findUnique.mockResolvedValue(
+      lessonRow({ quiz: { required: true, passingScore: 80 } }),
+    );
+    delegate("lessonProgress").findUnique.mockResolvedValue({ score: 80 });
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedCheckAndIssueCert).toHaveBeenCalledWith("u-student", "c1");
+  });
+
+  it("allows COMPLETED on a VIDEO lesson without a quiz", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "VIDEO" }));
+    delegate("lesson").findUnique.mockResolvedValue(lessonRow({ quiz: null }));
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(delegate("lessonProgress").findUnique).not.toHaveBeenCalled();
+  });
+
+  it("allows COMPLETED on a VIDEO lesson whose quiz is not required", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "VIDEO" }));
+    delegate("lesson").findUnique.mockResolvedValue(
+      lessonRow({ quiz: { required: false, passingScore: 80 } }),
+    );
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(delegate("lessonProgress").findUnique).not.toHaveBeenCalled();
+  });
+
+  it("rejects COMPLETED on an AUDIO lesson with a required quiz below passing (400 QUIZ_PASS_REQUIRED)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "AUDIO" }));
+    delegate("lesson").findUnique.mockResolvedValue(
+      lessonRow({ quiz: { required: true, passingScore: 80 } }),
+    );
+    delegate("lessonProgress").findUnique.mockResolvedValue({ score: 20 });
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("QUIZ_PASS_REQUIRED");
+  });
+
+  it("allows COMPLETED on a READING lesson with a MANUAL rule", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lessonProgress.upsert).toHaveBeenCalled();
+  });
+
+  it("ignores a client-supplied score and leaves LessonProgress.score untouched", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "COMPLETED", score: 100 }), params);
+
+    expect(res.status).toBe(200);
+
+    const call = prismaMock.lessonProgress.upsert.mock.calls[0]?.[0] as
+      { update: { score?: number }; create: { score?: number } } | undefined;
+    expect(call?.update.score).toBeUndefined();
+    expect(call?.create.score).toBeUndefined();
+  });
+
+  it("allows IN_PROGRESS on an ASSIGNMENT lesson without a submission (rule only applies to COMPLETED)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "ASSIGNMENT" }));
+    enrolledWithProgress();
+
+    const res = await POST(makeReq({ status: "IN_PROGRESS" }), params);
+
+    expect(res.status).toBe(200);
+    expect(delegate("lesson").findUnique).not.toHaveBeenCalled();
+    expect(delegate("submission").findUnique).not.toHaveBeenCalled();
   });
 
   it("returns 403 when the learner is not enrolled (updateMany count 0)", async () => {
