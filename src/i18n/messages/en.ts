@@ -1545,6 +1545,7 @@ export const en: Messages = {
         subscriptions: "Downgrade expired subscriptions",
         "notifications-cleanup": "Clean up old notifications",
         "demo-accounts": "Lock demo accounts after 14 days",
+        "unverified-accounts": "Delete accounts not verified within 72 hours",
         "media-purge": "Purge deleted media from R2",
         "asr-sweep": "Automatic speech recognition sweep",
         "health-check": "Check DB, log storage, overdue crons; send alert emails",

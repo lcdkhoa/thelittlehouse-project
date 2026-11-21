@@ -1547,6 +1547,7 @@ export const vi = {
         subscriptions: "Hạ gói hết hạn",
         "notifications-cleanup": "Dọn thông báo cũ",
         "demo-accounts": "Khoá demo hết 14 ngày",
+        "unverified-accounts": "Xoá tài khoản chưa xác minh sau 72 giờ",
         "media-purge": "Dọn thùng rác media",
         "asr-sweep": "Phụ đề tự động",
         "health-check": "Kiểm DB, ổ log, cron quá giờ; gửi email sự cố",
