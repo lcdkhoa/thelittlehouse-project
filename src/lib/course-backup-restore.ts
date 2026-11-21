@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { syncBodyMediaRefs } from "@/lib/media-body-refs";
 import { collectBodyMediaUrls, collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
+import { attachmentObjectSize } from "@/utils/attachment-content";
 import { deleteLessonContent, writeLessonContent } from "@/utils/lesson-content";
 import { lessonTypeHasBody } from "@/lib/validation";
 import type { CourseBackup, CourseBackupLesson } from "@/lib/course-backup-schema";
@@ -127,6 +128,16 @@ export async function restoreCourseBackup(
       }
     }
   }
+
+  const attachmentEntries = [
+    ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null as string | null })),
+    ...backup.modules.flatMap((m) =>
+      m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
+    ),
+  ];
+  const attachmentSizes = await Promise.all(
+    attachmentEntries.map((a) => attachmentObjectSize(a.r2Key)),
+  );
 
   await prisma.$transaction(
     async (tx) => {
@@ -295,23 +306,21 @@ export async function restoreCourseBackup(
       }
 
       // Tạo lại SAU khi module/lesson đã tồn tại (FK courseId/lessonId).
-      const attachmentRows = [
-        ...(backup.courseAttachments ?? []).map((a) => ({ ...a, lessonId: null as string | null })),
-        ...backup.modules.flatMap((m) =>
-          m.lessons.flatMap((l) => (l.attachments ?? []).map((a) => ({ ...a, lessonId: l.id }))),
-        ),
-      ].map((a) => ({
-        id: a.id,
-        courseId,
-        lessonId: a.lessonId,
-        name: a.name,
-        fileName: a.fileName,
-        r2Key: a.r2Key,
-        mime: a.mime,
-        sizeBytes: a.sizeBytes,
-        sortOrder: a.sortOrder,
-        ownerId,
-      }));
+      const attachmentRows = attachmentEntries.map((a, index) => {
+        const realSize = attachmentSizes[index];
+        return {
+          id: a.id,
+          courseId,
+          lessonId: a.lessonId,
+          name: a.name,
+          fileName: a.fileName,
+          r2Key: a.r2Key,
+          mime: a.mime,
+          sizeBytes: typeof realSize === "number" ? realSize : a.sizeBytes,
+          sortOrder: a.sortOrder,
+          ownerId,
+        };
+      });
       if (attachmentRows.length > 0) {
         await tx.lessonAttachment.createMany({ data: attachmentRows });
       }

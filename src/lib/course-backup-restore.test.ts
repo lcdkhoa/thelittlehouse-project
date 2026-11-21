@@ -16,12 +16,17 @@ vi.mock("@/utils/lesson-content", () => ({
   writeLessonContent: vi.fn().mockResolvedValue(undefined),
   deleteLessonContent: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("@/utils/attachment-content", () => ({
+  attachmentObjectSize: vi.fn(),
+}));
 
 import { previewCourseBackupRestore, restoreCourseBackup } from "./course-backup-restore";
+import { attachmentObjectSize } from "@/utils/attachment-content";
 import { writeLessonContent, deleteLessonContent } from "@/utils/lesson-content";
 
 const mockedWrite = vi.mocked(writeLessonContent);
 const mockedDelete = vi.mocked(deleteLessonContent);
+const mockedAttachmentObjectSize = vi.mocked(attachmentObjectSize);
 
 function lesson(overrides: Partial<CourseBackup["modules"][number]["lessons"][number]> = {}) {
   return {
@@ -72,6 +77,7 @@ function mockCurrentState(modules: unknown[] = []) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  mockedAttachmentObjectSize.mockResolvedValue(null);
   prismaMock.course.findUniqueOrThrow.mockResolvedValue({ ownerId: "owner-1" });
   // Index tham chiếu media (pha C) — `prismaMock` là proxy lười, model chưa mock
   // trả `undefined` chứ không phải `[]`, nên đây là default bắt buộc.
@@ -500,6 +506,69 @@ describe("restoreCourseBackup — diff-sync invariants", () => {
         expect.objectContaining({ id: "a1", lessonId: "l1", courseId: "c1", ownerId: "owner-1" }),
         expect.objectContaining({ id: "a2", lessonId: null, courseId: "c1", ownerId: "owner-1" }),
       ]),
+    });
+  });
+
+  it("dùng kích cỡ THẬT trên R2 khi có, thay cho sizeBytes trong file", async () => {
+    mockCurrentState([]);
+    mockedAttachmentObjectSize.mockResolvedValue(1234);
+
+    const backupWithAttachment = backup([
+      mod({
+        lessons: [
+          lesson({
+            attachments: [
+              {
+                id: "a1",
+                name: "Syllabus",
+                fileName: "syllabus.pdf",
+                r2Key: "courses/c1/attachments/abc.pdf",
+                mime: "application/pdf",
+                sizeBytes: 0,
+                sortOrder: 0,
+              },
+            ],
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithAttachment);
+
+    expect(mockedAttachmentObjectSize).toHaveBeenCalledWith("courses/c1/attachments/abc.pdf");
+    expect(prismaMock.lessonAttachment.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ id: "a1", sizeBytes: 1234 })],
+    });
+  });
+
+  it("giữ sizeBytes trong file khi R2 không trả về kích cỡ", async () => {
+    mockCurrentState([]);
+    mockedAttachmentObjectSize.mockResolvedValue(null);
+
+    const backupWithAttachment = backup([
+      mod({
+        lessons: [
+          lesson({
+            attachments: [
+              {
+                id: "a1",
+                name: "Syllabus",
+                fileName: "syllabus.pdf",
+                r2Key: "courses/c1/attachments/abc.pdf",
+                mime: "application/pdf",
+                sizeBytes: 2048,
+                sortOrder: 0,
+              },
+            ],
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithAttachment);
+
+    expect(prismaMock.lessonAttachment.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ id: "a1", sizeBytes: 2048 })],
     });
   });
 
