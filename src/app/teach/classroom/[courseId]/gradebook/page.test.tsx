@@ -235,6 +235,16 @@ describe("ClassroomGradebookPage — missing student codes (Task 8)", () => {
     expect(screen.getByText("missing-code-count:2")).toBeInTheDocument();
   });
 
+  it("reads the roster once and hands the same ids to getCodeMap", async () => {
+    access("MANAGED");
+    owner("ultra");
+    await renderPage();
+
+    expect(getClassMemberIds).toHaveBeenCalledTimes(1);
+    expect(getCodeMap).toHaveBeenCalledTimes(1);
+    expect(getCodeMap).toHaveBeenCalledWith("cls-MANAGED", ["u1", "u2", "u3"]);
+  });
+
   it("owner gets the create-codes link", async () => {
     access("MANAGED", { ownerId: "u1" });
     owner("ultra");

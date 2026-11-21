@@ -46,7 +46,9 @@ export default async function ClassroomGradebookPage({
   }
 
   const page = Math.max(1, Number(pageParam) || 1);
-  const memberIds = activeClass ? await getClassMemberIds(activeClass.id) : [];
+  const memberIdsPromise = activeClass
+    ? getClassMemberIds(activeClass.id)
+    : Promise.resolve([] as string[]);
   const [gb, owner, { catalog }, courseProgress, pending, codeMap] = await Promise.all([
     buildGradebook(courseId, {
       skip: (page - 1) * PAGE_SIZE,
@@ -59,9 +61,10 @@ export default async function ClassroomGradebookPage({
     activeClass ? getCourseProgress(courseId, { classId: activeClass.id }) : Promise.resolve(null),
     activeClass ? getClassPendingGrading(courseId, activeClass.id) : Promise.resolve(null),
     activeClass
-      ? getCodeMap(activeClass.id, memberIds)
+      ? memberIdsPromise.then((ids) => getCodeMap(activeClass.id, ids))
       : Promise.resolve(new Map<string, string>()),
   ]);
+  const memberIds = await memberIdsPromise;
 
   const progress: Record<string, number> = {};
   if (courseProgress) {

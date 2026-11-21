@@ -332,19 +332,58 @@ describe("saveCodes", () => {
     expect(prismaMock.classStudentCode.findMany).not.toHaveBeenCalled();
   });
 
-  it("transaction ném P2034 ⇒ StudentCodeConflictError stale cho mọi dòng", async () => {
+  it("P2034 lần đầu, lần hai thành công ⇒ trả { saved }, chỉ thử lại một lần", async () => {
     prismaMock.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("serialization failure", {
         code: "P2034",
         clientVersion: "test",
       }),
     );
+    prismaMock.class.findUnique.mockResolvedValue({ kind: "MANAGED", status: "ACTIVE" });
+    prismaMock.classMembership.findMany.mockResolvedValue([{ userId: "u1" }]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "Nguyễn Minh Anh", email: "anh@example.com" },
+    ]);
+    prismaMock.classStudentCode.findMany.mockResolvedValue([]);
+
+    const result = await saveCodes(
+      "cls1",
+      [{ userId: "u1", code: "12B2-01", expected: null }],
+      "actor",
+    );
+
+    expect(result).toEqual({ saved: 1 });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("P2034 cả hai lần, đọc lại không thấy xung đột ⇒ stale cho mọi dòng, không thử lần ba", async () => {
+    prismaMock.$transaction
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("serialization failure", {
+          code: "P2034",
+          clientVersion: "test",
+        }),
+      )
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("serialization failure", {
+          code: "P2034",
+          clientVersion: "test",
+        }),
+      );
+    // Đọc lại NGOÀI transaction: hai em vẫn là thành viên và chưa có mã ⇒ không xung đột thật.
+    prismaMock.class.findUnique.mockResolvedValue({ status: "ACTIVE" });
+    prismaMock.classMembership.findMany.mockResolvedValue([{ userId: "u1" }, { userId: "u2" }]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "Nguyễn Minh Anh", email: "anh@example.com" },
+      { id: "u2", name: "Trần Gia Bảo", email: "bao@example.com" },
+    ]);
+    prismaMock.classStudentCode.findMany.mockResolvedValue([]);
 
     const attempt = saveCodes(
       "cls1",
       [
         { userId: "u1", code: "12B2-01", expected: null },
-        { userId: "u2", code: null, expected: "12B2-02" },
+        { userId: "u2", code: null, expected: null },
       ],
       "actor",
     );
@@ -355,32 +394,42 @@ describe("saveCodes", () => {
       { userId: "u1", reason: "stale" },
       { userId: "u2", reason: "stale" },
     ]);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(2);
   });
 
-  it("transaction ném P2002 ⇒ StudentCodeConflictError stale cho mọi dòng", async () => {
+  it("P2002 ⇒ đọc lại thấy mã đã thuộc em khác ⇒ báo taken, không thử lại", async () => {
     prismaMock.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("unique constraint", {
         code: "P2002",
         clientVersion: "test",
       }),
     );
+    prismaMock.class.findUnique.mockResolvedValue({ status: "ACTIVE" });
+    prismaMock.classMembership.findMany.mockResolvedValue([{ userId: "u1" }, { userId: "u2" }]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "Nguyễn Minh Anh", email: "anh@example.com" },
+      { id: "u2", name: "Trần Gia Bảo", email: "bao@example.com" },
+    ]);
+    prismaMock.classStudentCode.findMany.mockResolvedValue([{ userId: "u2", code: "12B2-02" }]);
 
-    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-01", expected: null }], "actor");
+    const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-02", expected: null }], "actor");
     const error = await attempt.catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(StudentCodeConflictError);
     expect((error as StudentCodeConflictError).conflicts).toEqual([
-      { userId: "u1", reason: "stale" },
+      { userId: "u1", code: "12B2-02", reason: "taken", takenBy: "Trần Gia Bảo" },
     ]);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
   });
 
-  it("lỗi khác ⇒ ném lại nguyên vẹn", async () => {
+  it("lỗi khác ⇒ ném lại nguyên vẹn, không thử lại", async () => {
     const boom = new Error("boom");
     prismaMock.$transaction.mockRejectedValueOnce(boom);
 
     const attempt = saveCodes("cls1", [{ userId: "u1", code: "12B2-01", expected: null }], "actor");
 
     await expect(attempt).rejects.toBe(boom);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it("lưu mã ở dạng NFC", async () => {

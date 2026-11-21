@@ -124,8 +124,8 @@ export async function saveCodes(
   assignments: Assignment[],
   actorId: string,
 ): Promise<{ saved: number }> {
-  return prisma
-    .$transaction(
+  const runSave = () =>
+    prisma.$transaction(
       async (tx) => {
         const klass = await tx.class.findUnique({
           where: { id: classId },
@@ -172,22 +172,36 @@ export async function saveCodes(
         return { saved: assignments.length };
       },
       { isolationLevel: "Serializable" },
-    )
-    .catch((error: unknown) => {
-      // Serializable: hai lần lưu song song ⇒ Prisma ném P2034 (hoặc P2002 khi
-      // unique index vừa bị chen ngang). Đây là xung đột phiên bản, không phải 500:
-      // client tải lại ngữ cảnh rồi lưu lại, đúng như khi `checkBatch` báo lỗi.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        (error.code === "P2034" || error.code === "P2002")
-      ) {
-        throw new StudentCodeConflictError(
-          assignments.map((assignment) => ({
-            userId: assignment.userId,
-            reason: "stale" as const,
-          })),
-        );
+    );
+
+  const isWriteConflict = (error: unknown): error is Prisma.PrismaClientKnownRequestError =>
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2034" || error.code === "P2002");
+
+  // Mọi dòng "stale" — dùng khi đọc lại ngữ cảnh vẫn không thấy xung đột thật.
+  const staleConflicts = (): BatchConflict[] =>
+    assignments.map((assignment) => ({
+      userId: assignment.userId,
+      reason: "stale" as const,
+    }));
+
+  try {
+    return await runSave();
+  } catch (error) {
+    if (!isWriteConflict(error)) throw error;
+
+    // P2034 (Serializable) có thể ném dù không có xung đột thật ⇒ thử lại MỘT lần.
+    if (error.code === "P2034") {
+      try {
+        return await runSave();
+      } catch (retryError) {
+        if (!isWriteConflict(retryError)) throw retryError;
       }
-      throw error;
-    });
+    }
+
+    // Đọc lại NGOÀI transaction để biết lý do thật (taken / notMember / ...).
+    const ctx = await getCodeContext(classId);
+    const conflicts = checkBatch(ctx, assignments);
+    throw new StudentCodeConflictError(conflicts.length > 0 ? conflicts : staleConflicts());
+  }
 }
