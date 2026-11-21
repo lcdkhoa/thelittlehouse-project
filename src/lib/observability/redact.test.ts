@@ -14,6 +14,26 @@ describe("redactUrl", () => {
     expect(redactUrl("/api/x/y?")).toBe("/api/x/y");
   });
 
+  it("che token trong path reset-password", () => {
+    expect(redactUrl("/api/auth/reset-password/abc123?callbackURL=/x")).toBe(
+      "/api/auth/reset-password/***?callbackURL=/x",
+    );
+    expect(redactUrl("/api/auth/reset-password/abc123")).toBe("/api/auth/reset-password/***");
+    expect(redactUrl("/api/auth/reset-password/abc123/extra?callbackURL=/x")).toBe(
+      "/api/auth/reset-password/***/extra?callbackURL=/x",
+    );
+  });
+
+  it("che state ở OAuth callback", () => {
+    expect(redactUrl("/api/auth/callback/google?code=c&state=s")).toBe(
+      "/api/auth/callback/google?code=***&state=***",
+    );
+  });
+
+  it("không đổi path không liên quan", () => {
+    expect(redactUrl("/api/x/y")).toBe("/api/x/y");
+  });
+
   it("vẫn che theo quy tắc chứa chuỗi trong query", () => {
     expect(redactUrl("/x?orderCode=LH1&page=1")).toBe("/x?orderCode=***&page=1");
   });

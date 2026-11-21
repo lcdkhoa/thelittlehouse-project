@@ -48,6 +48,7 @@ export const onRequestError: InstrumentationOnRequestError = async (err, request
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { reportError } = await import("@/lib/observability");
   const { redactUrl } = await import("@/lib/observability/redact");
+  const { requestMeta } = await import("@/lib/observability/request-meta");
 
   const ray = request.headers["cf-ray"];
   const requestId = typeof ray === "string" ? ray : Array.isArray(ray) ? ray[0] : undefined;
@@ -59,6 +60,7 @@ export const onRequestError: InstrumentationOnRequestError = async (err, request
     fields: {
       path: redactUrl(request.path),
       routeType: context.routeType,
+      ...requestMeta(request.headers),
     },
     ...(requestId ? { requestId } : {}),
   });

@@ -2,7 +2,9 @@ export const LOG_LIMITS = { msg: 1024, stack: 8192, line: 16384 } as const;
 
 // Khoá nhạy cảm trong query string: che khi tên khoá chứa từ khoá (giữ hành vi cũ)
 const SENSITIVE_QUERY_KEY_RE =
-  /(token|share|secret|key|code|signature|password|cookie|authorization)/i;
+  /(token|share|secret|key|code|state|signature|password|cookie|authorization)/i;
+
+const TOKEN_PATH_PREFIXES = ["/api/auth/reset-password/"];
 
 // Khoá nhạy cảm của field log: che theo phân tích từng từ
 const STRONG_SENSITIVE_WORDS = new Set([
@@ -93,13 +95,30 @@ function isSensitiveFieldKey(key: string): boolean {
   return false;
 }
 
+function redactTokenPath(path: string): string {
+  let result = path;
+  for (const prefix of TOKEN_PATH_PREFIXES) {
+    const startIndex = result.indexOf(prefix);
+    if (startIndex === -1) continue;
+    const tokenStart = startIndex + prefix.length;
+    let tokenEnd = tokenStart;
+    while (tokenEnd < result.length && result[tokenEnd] !== "/" && result[tokenEnd] !== "?") {
+      tokenEnd++;
+    }
+    if (tokenEnd === tokenStart) continue;
+    result = `${result.slice(0, tokenStart)}***${result.slice(tokenEnd)}`;
+  }
+  return result;
+}
+
 export function redactUrl(url: string): string {
   if (typeof url !== "string" || url.length === 0) return "";
   const queryIndex = url.indexOf("?");
-  if (queryIndex === -1) return url;
-  const pathPart = url.slice(0, queryIndex);
+  const pathPart = queryIndex === -1 ? url : url.slice(0, queryIndex);
+  const redactedPath = redactTokenPath(pathPart);
+  if (queryIndex === -1) return redactedPath;
   const searchPart = url.slice(queryIndex + 1);
-  if (searchPart.length === 0) return pathPart;
+  if (searchPart.length === 0) return redactedPath;
   const pairs = searchPart.split("&").map((pair) => {
     const eq = pair.indexOf("=");
     if (eq === -1) return pair;
@@ -107,7 +126,7 @@ export function redactUrl(url: string): string {
     if (!isSensitiveQueryKey(key)) return pair;
     return `${key}=***`;
   });
-  return `${pathPart}?${pairs.join("&")}`;
+  return `${redactedPath}?${pairs.join("&")}`;
 }
 
 function redactValue(value: unknown, depth: number): unknown {

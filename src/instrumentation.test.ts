@@ -181,4 +181,47 @@ describe("onRequestError", () => {
     const logFile = path.join(tmpDir, "error.log");
     expect(fs.existsSync(logFile)).toBe(false);
   });
+
+  it("adds redacted request metadata to reportError fields", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    const reportError = vi.fn();
+    vi.doMock("@/lib/observability", () => ({ reportError }));
+
+    vi.resetModules();
+    const { onRequestError } = await import("./instrumentation");
+
+    await onRequestError!(
+      new Error("boom"),
+      {
+        path: "/",
+        method: "POST",
+        headers: {
+          "user-agent": "curl/8",
+          "cf-connecting-ip": "198.51.100.23",
+          "content-type": "application/x-www-form-urlencoded",
+          "next-action": "x",
+          "cf-ipcountry": "US",
+        },
+      },
+      {
+        routerKind: "App Router",
+        routePath: "/",
+        routeType: "action",
+        revalidateReason: undefined,
+      },
+    );
+
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const args = reportError.mock.calls[0]?.[1] as { fields?: Record<string, unknown> };
+    expect(args.fields).toMatchObject({
+      ua: "curl/8",
+      ip: "198.51.100.0",
+      contentType: "application/x-www-form-urlencoded",
+      nextAction: true,
+      country: "US",
+    });
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain("198.51.100.23");
+
+    vi.doUnmock("@/lib/observability");
+  });
 });
