@@ -50,23 +50,23 @@ thương mại — **không gate theo tier**.
 
 ## 3. Quyết định đã chốt (owner, 2026-11-20)
 
-| # | Quyết định |
-|---|---|
-| Q1 | Ba cách đặt mã: sửa tay, tạo tự động, dán danh sách. Làm cả ba trong đợt này. |
-| Q2 | Tạo tự động theo **mẫu (pattern) do giáo viên nhập**, có tooltip giải thích rõ. |
-| Q3 | Dán danh sách **chỉ gán cho em đã ở trong lớp**. Dòng không khớp được báo lại, không lưu gì cho dòng đó. |
-| Q4 | Chỉ **chủ khoá** đặt/sửa mã. Co-teacher không có quyền. Admin toàn quyền. |
-| Q5 | Học sinh được biết mã của mình — phần hiển thị để sau (xem §2). |
-| Q6 | Lưu mã ở **bảng riêng** (cách A, §4). |
+| #   | Quyết định                                                                                               |
+| --- | -------------------------------------------------------------------------------------------------------- |
+| Q1  | Ba cách đặt mã: sửa tay, tạo tự động, dán danh sách. Làm cả ba trong đợt này.                            |
+| Q2  | Tạo tự động theo **mẫu (pattern) do giáo viên nhập**, có tooltip giải thích rõ.                          |
+| Q3  | Dán danh sách **chỉ gán cho em đã ở trong lớp**. Dòng không khớp được báo lại, không lưu gì cho dòng đó. |
+| Q4  | Chỉ **chủ khoá** đặt/sửa mã. Co-teacher không có quyền. Admin toàn quyền.                                |
+| Q5  | Học sinh được biết mã của mình — phần hiển thị để sau (xem §2).                                          |
+| Q6  | Lưu mã ở **bảng riêng** (cách A, §4).                                                                    |
 
 ## 4. Các cách đã cân nhắc (lưu mã)
 
-| Cách | Đánh giá |
-|---|---|
+| Cách                                               | Đánh giá                                                                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **A. Bảng riêng `ClassStudentCode`** — **ĐÃ CHỌN** | Một dòng cho mỗi cặp (lớp, học sinh). Em rời lớp vẫn giữ dòng ⇒ ràng buộc duy nhất của DB tự chặn việc cấp lại số. Em vào lại lớp giữ mã cũ. Không đụng bảng lịch sử tính ghế. |
-| B. Cột trên `ClassMembership` | Bảng append-only (tính ghế) ⇒ sửa mã phá nguyên tắc đó. Vào lại lớp sinh dòng mới ⇒ mất mã. Unique phải lọc `leftAt` ⇒ số của em đã rời lại cấp được. |
-| C. Cột trên `Enrollment` | Gắn với khoá, không với lớp. Lớp kết thúc ⇒ ghi danh chuyển sang lớp OPEN, mã đi theo sai lớp. |
-| D. JSON trên `Class` | Không có unique ở DB ⇒ hai lần lưu đồng thời tạo mã trùng. Loại. |
+| B. Cột trên `ClassMembership`                      | Bảng append-only (tính ghế) ⇒ sửa mã phá nguyên tắc đó. Vào lại lớp sinh dòng mới ⇒ mất mã. Unique phải lọc `leftAt` ⇒ số của em đã rời lại cấp được.                          |
+| C. Cột trên `Enrollment`                           | Gắn với khoá, không với lớp. Lớp kết thúc ⇒ ghi danh chuyển sang lớp OPEN, mã đi theo sai lớp.                                                                                 |
+| D. JSON trên `Class`                               | Không có unique ở DB ⇒ hai lần lưu đồng thời tạo mã trùng. Loại.                                                                                                               |
 
 ## 5. Mô hình dữ liệu
 
@@ -126,18 +126,18 @@ xuất lần cuối). Lớp OPEN: mọi API trả 400, UI không hiện cột.
   0). Phần ngoài cụm `#` theo luật ký tự của §6.1.
   - `12B2-##` → `12B2-01…12B2-99` · `HS###` → `HS001…` · `A1.#` → `A1.1…A1.9`.
 - **Bắt đầu từ số**: số nguyên ≥ 0, mặc định 1.
-- **Thứ tự**: mặc định *theo tên như sổ lớp* (so sánh từ cuối của họ tên, rồi cả họ tên, bằng
-  `Intl.Collator("vi")`); lựa chọn thứ hai *theo ngày vào lớp* = `joinedAt` **sớm nhất** trong mọi
+- **Thứ tự**: mặc định _theo tên như sổ lớp_ (so sánh từ cuối của họ tên, rồi cả họ tên, bằng
+  `Intl.Collator("vi")`); lựa chọn thứ hai _theo ngày vào lớp_ = `joinedAt` **sớm nhất** trong mọi
   `ClassMembership` của em đó ở lớp này (em vào lại lớp vẫn xếp theo lần đầu), hoà thì theo tên.
   Tập em vẫn lấy từ `getClassMemberIds`; chỉ ngày dùng để xếp mới đọc thêm membership.
 - **Áp dụng cho**:
-  - *Chỉ em chưa có mã* (mặc định): mã đã có giữ nguyên và được coi là đã dùng.
-  - *Đánh số lại cả lớp*: mọi em trong lớp nhận mã mới; mã cũ của các em này **không** bị coi là
+  - _Chỉ em chưa có mã_ (mặc định): mã đã có giữ nguyên và được coi là đã dùng.
+  - _Đánh số lại cả lớp_: mọi em trong lớp nhận mã mới; mã cũ của các em này **không** bị coi là
     đã dùng. Hiện cảnh báo "Mã của N em sẽ đổi. Các file Sổ điểm đã xuất trước đây sẽ không còn
     khớp mã."
 - Duyệt số từ "bắt đầu", **bỏ qua số tạo ra mã đã dùng** (mã giữ chỗ luôn tính là đã dùng). Vượt
   `10^#-1` ⇒ lỗi "`##` chỉ đủ cho số đến 99. Thêm một dấu # vào mẫu."
-- Xem trước cập nhật theo từng phím gõ: bảng *Học sinh · Mã hiện tại · Mã mới*, cùng dòng "Mã đầu
+- Xem trước cập nhật theo từng phím gõ: bảng _Học sinh · Mã hiện tại · Mã mới_, cùng dòng "Mã đầu
   tiên: … · bỏ qua 12B2-09 (em đã rời lớp)".
 
 ### 6.4 Dán danh sách
@@ -146,30 +146,30 @@ xuất lần cuối). Lớp OPEN: mọi API trả 400, UI không hiện cột.
   trống bỏ qua. Email so sánh không phân biệt hoa thường. Tối đa 500 dòng.
 - Mỗi dòng nhận đúng một kết quả:
 
-| Kết quả | Điều kiện | Lưu? |
-|---|---|---|
-| Gán mới | Em trong lớp, chưa có mã, mã hợp lệ, không xung đột | Có |
-| Đổi mã | Em trong lớp, đã có mã khác | Có |
-| Giữ nguyên | Mã dán trùng mã hiện có của chính em đó | Không cần |
-| Chưa ở trong lớp | Email không thuộc tập §6.2 | Không |
-| Sai định dạng | Không đúng 2 phần, hoặc phần 1 không phải email | Không |
-| Mã không hợp lệ | Vi phạm §6.1 | Không |
-| Em lặp lại | Cùng email đã xuất hiện ở dòng trước | Không |
-| Trùng mã trong danh sách | Cùng `codeNorm` đã xuất hiện ở dòng trước | Không |
-| Mã thuộc em đã rời lớp | Trùng mã giữ chỗ | Không |
-| Mã đang thuộc em khác | Trùng mã của em trong lớp mà em đó **không** được dán mã mới trong cùng danh sách | Không |
+| Kết quả                  | Điều kiện                                                                         | Lưu?      |
+| ------------------------ | --------------------------------------------------------------------------------- | --------- |
+| Gán mới                  | Em trong lớp, chưa có mã, mã hợp lệ, không xung đột                               | Có        |
+| Đổi mã                   | Em trong lớp, đã có mã khác                                                       | Có        |
+| Giữ nguyên               | Mã dán trùng mã hiện có của chính em đó                                           | Không cần |
+| Chưa ở trong lớp         | Email không thuộc tập §6.2                                                        | Không     |
+| Sai định dạng            | Không đúng 2 phần, hoặc phần 1 không phải email                                   | Không     |
+| Mã không hợp lệ          | Vi phạm §6.1                                                                      | Không     |
+| Em lặp lại               | Cùng email đã xuất hiện ở dòng trước                                              | Không     |
+| Trùng mã trong danh sách | Cùng `codeNorm` đã xuất hiện ở dòng trước                                         | Không     |
+| Mã thuộc em đã rời lớp   | Trùng mã giữ chỗ                                                                  | Không     |
+| Mã đang thuộc em khác    | Trùng mã của em trong lớp mà em đó **không** được dán mã mới trong cùng danh sách | Không     |
 
 - Hoán đổi trong cùng một lần dán (A nhận mã của B, B nhận mã khác) là hợp lệ.
 - **Cách xét "Mã đang thuộc em khác" — _controller chốt_, một hàm thuần duy nhất cho cả client và
   server:**
   1. Xét từng dòng riêng lẻ theo các luật không phụ thuộc dòng khác (định dạng, §6.1, chưa ở trong
-     lớp, em lặp lại, trùng trong danh sách, mã giữ chỗ). Dòng qua được bước này là *ứng viên*.
+     lớp, em lặp lại, trùng trong danh sách, mã giữ chỗ). Dòng qua được bước này là _ứng viên_.
   2. Dựng trạng thái cuối = mã hiện tại của cả lớp, đè bằng mã của mọi ứng viên.
   3. Nếu một `codeNorm` xuất hiện ở hơn một em trong trạng thái cuối: mọi **ứng viên** góp vào chỗ
      trùng đó bị loại với kết quả "Mã đang thuộc em khác" (em không được dán giữ mã cũ).
   4. Lặp lại bước 2–3 đến khi không còn trùng. Mỗi vòng chỉ loại bớt ứng viên nên vòng lặp luôn
      dừng. Thứ tự dòng không ảnh hưởng kết quả.
-- Nút áp dụng lưu các dòng *Gán mới* + *Đổi mã*; nhãn ghi rõ "Gán 5 mã · bỏ qua 3 dòng".
+- Nút áp dụng lưu các dòng _Gán mới_ + _Đổi mã_; nhãn ghi rõ "Gán 5 mã · bỏ qua 3 dòng".
 
 ### 6.5 Sửa tay
 
@@ -203,12 +203,12 @@ Hộp thoại tải lại ngữ cảnh và hiện banner.
 
 ## 7. Phân quyền (D-213: kiểm đủ 4 vai)
 
-| Vai | Thấy cột Mã HS | Đặt/sửa/bỏ mã | Mã HS trong file xuất |
-|---|---|---|---|
-| Chủ khoá | Có | Có | Có |
+| Vai                 | Thấy cột Mã HS                                       | Đặt/sửa/bỏ mã       | Mã HS trong file xuất                    |
+| ------------------- | ---------------------------------------------------- | ------------------- | ---------------------------------------- |
+| Chủ khoá            | Có                                                   | Có                  | Có                                       |
 | Co-teacher ACCEPTED | Có, chỉ đọc (không nút sửa, không nút "Mã học sinh") | **Không** — API 403 | Có (nếu đã xuất được theo gate hiện tại) |
-| Admin | Có | Có | Có |
-| Học sinh | Không (để sau) | Không | — |
+| Admin               | Có                                                   | Có                  | Có                                       |
+| Học sinh            | Không (để sau)                                       | Không               | —                                        |
 
 - Ghi: `requirePermission(req, "update", "class", { courseId, requireOwner: true })` (admin tự
   bypass). Lấy `courseId` qua `resolveClassCourse(classId)` như các route lớp khác.
@@ -233,9 +233,9 @@ Bám bản mẫu. Mọi thành phần dùng component dùng chung (`component-re
 2. **Nút "Mã học sinh"** (chỉ chủ khoá/admin, lớp MANAGED ACTIVE hoặc ENDED). Lớp ACTIVE: đặt cạnh
    "Thêm học sinh". Lớp ENDED: nút "Thêm học sinh" không hiện, nút "Mã học sinh" vẫn hiện ở cùng vị
    trí. Mở hộp thoại 2 tab:
-   - *Tạo tự động*: Mẫu mã (+ tooltip, nội dung như bản mẫu), Bắt đầu từ số, Thứ tự đánh số, Áp
+   - _Tạo tự động_: Mẫu mã (+ tooltip, nội dung như bản mẫu), Bắt đầu từ số, Thứ tự đánh số, Áp
      dụng cho, Xem trước. Nút "Tạo N mã".
-   - *Dán từ sổ lớp*: ô nhập nhiều dòng, ghi chú "chỉ gán cho em đã ở trong lớp", bảng kết quả theo
+   - _Dán từ sổ lớp_: ô nhập nhiều dòng, ghi chú "chỉ gán cho em đã ở trong lớp", bảng kết quả theo
      từng dòng với chip trạng thái, tóm tắt đếm. Nút "Gán N mã · bỏ qua M dòng".
    - Xem trước tính ở client bằng **cùng hàm thuần** server dùng để kiểm tra (§9), từ dữ liệu của
      GET (em trong lớp + mã giữ chỗ). Lưu xong: đóng hộp thoại, toast "Đã tạo N mã học sinh".
