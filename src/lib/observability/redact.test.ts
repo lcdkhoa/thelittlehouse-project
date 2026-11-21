@@ -44,6 +44,17 @@ describe("maskEmails", () => {
     expect(maskEmails("sent to khoa@gmail.com")).toBe("sent to k***@gmail.com");
     expect(maskEmails("a@b.vn")).toBe("a***@b.vn");
   });
+
+  it("che email mã hoá URL với separator %40", () => {
+    expect(maskEmails("x alice%40example.com y")).toBe("x a***%40example.com y");
+  });
+
+  it("redactUrl + maskEmails không để lộ email mã hoá hay token", () => {
+    const redacted = maskEmails(redactUrl("/api/courses?email=alice%40example.com&token=abc"));
+    expect(redacted).not.toContain("alice%40");
+    expect(redacted).not.toContain("abc");
+    expect(redacted).toContain("a***%40example.com");
+  });
 });
 
 describe("redactFields", () => {

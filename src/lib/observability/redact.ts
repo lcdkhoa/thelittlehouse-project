@@ -41,7 +41,7 @@ const STRONG_SENSITIVE_WORDS = new Set([
 
 const SENSITIVE_KEY_PREFIXES = new Set(["api", "secret", "private", "access", "signing"]);
 
-const EMAIL_RE = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
+const EMAIL_RE = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*(@|%40)([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
 
 export function truncate(text: string, max: number): string {
   if (typeof text !== "string") return "";
@@ -52,9 +52,12 @@ export function truncate(text: string, max: number): string {
 
 export function maskEmails(text: string): string {
   if (typeof text !== "string") return "";
-  return text.replace(EMAIL_RE, (_match: string, first: string, domain: string) => {
-    return `${first}***${domain}`;
-  });
+  return text.replace(
+    EMAIL_RE,
+    (_match: string, first: string, separator: string, domain: string) => {
+      return `${first}***${separator}${domain}`;
+    },
+  );
 }
 
 function isSensitiveQueryKey(key: string): boolean {

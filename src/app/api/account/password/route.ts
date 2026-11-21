@@ -52,9 +52,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { currentPassword, newPassword } = changePasswordSchema.parse(body);
 
-    // Better Auth's changePassword reads the session from the request headers.
-    // revokeOtherSessions: true signs out every OTHER session; the caller's own
-    // session stays alive (Better Auth behaviour), so this is not a self-logout.
+    // Better Auth 1.7 deletes EVERY session of this user (including the caller's),
+    // then creates a fresh session for the caller and sets its cookie through the
+    // nextCookies() plugin — so this is not a self-logout.
     try {
       await auth.api.changePassword({
         headers: req.headers,
