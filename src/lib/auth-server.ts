@@ -411,7 +411,12 @@ export const auth = betterAuth({
               };
             }
           )?.context?.internalAdapter;
-          if (!ia) return;
+          if (!ia) {
+            console.error(
+              "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+            );
+            return;
+          }
 
           const user = await prisma.user.findUnique({
             where: { id: session.userId },

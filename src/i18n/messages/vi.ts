@@ -253,7 +253,8 @@ export const vi = {
       useQr: "Đăng nhập bằng mã QR",
       magicLinkFailed: "Không thể gửi liên kết đăng nhập.",
       magicNoAccountTitle: "Email này chưa có tài khoản.",
-      magicNoAccountBody: "Hãy tạo tài khoản trước. Từ lần sau bạn đăng nhập bằng liên kết qua email được.",
+      magicNoAccountBody:
+        "Hãy tạo tài khoản trước. Từ lần sau bạn đăng nhập bằng liên kết qua email được.",
       magicNoAccountCta: "Tạo tài khoản",
       signInFailed: "Đăng nhập thất bại.",
     },
@@ -324,6 +325,8 @@ export const vi = {
       approveWarning:
         "Chỉ phê duyệt nếu đây là thiết bị của bạn. Hành động này sẽ cấp quyền đăng nhập cho thiết bị đó.",
       approved: "Đã phê duyệt. Thiết bị kia sẽ được đăng nhập.",
+      approvedMaySignOut:
+        "Nếu gói của bạn chỉ cho phép một thiết bị, thiết bị này sẽ tự đăng xuất.",
       approving: "Đang phê duyệt…",
       approve: "Phê duyệt",
       requestNotFound: "Không tìm thấy yêu cầu.",
@@ -3770,7 +3773,8 @@ export const vi = {
       admitByEmailTitle: "Mời / nhận bằng email",
       admitByEmailPlaceholder: "email@example.com",
       admitByEmailSubmit: "Gửi",
-      admitByEmailHelp: "Học sinh đã ghi danh khoá sẽ được nhận vào lớp ngay; các email khác nhận lời mời và cần bấm chấp nhận.",
+      admitByEmailHelp:
+        "Học sinh đã ghi danh khoá sẽ được nhận vào lớp ngay; các email khác nhận lời mời và cần bấm chấp nhận.",
       resultAdmitted: "Đã nhận {count} người",
       resultSkipped: "Bỏ qua {count} (đã ở trong lớp)",
       resultInvited: "Đã gửi lời mời tới {count} email",

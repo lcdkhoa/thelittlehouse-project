@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { admitToClass } from "@/lib/class-lifecycle";
@@ -66,16 +66,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     // D-288: chỉ học sinh ĐÃ GHI DANH khoá mới được nhận ngay; mọi email khác
     // (chưa có tài khoản / có tài khoản chưa ghi danh / tài khoản giáo viên) đi
     // qua ClassInvite. Phản hồi giống nhau nên không dò được tài khoản.
-    const enrolledByEmail = known.length
-      ? new Set(
-          (
-            await prisma.enrollment.findMany({
-              where: { courseId, userId: { in: known.map((u) => u.id) } },
-              select: { userId: true },
-            })
-          ).map((e) => e.userId),
-        )
-      : new Set<string>();
+    // H3: timing oracle defense — chạy truy vấn enrollment trên mọi request có email,
+    // kể cả khi không email nào khớp user (in: []), để known/unknown emails tốn cùng số round-trip.
+    const enrolledRows = emails.length
+      ? ((await prisma.enrollment.findMany({
+          where: { courseId, userId: { in: known.map((u) => u.id) } },
+          select: { userId: true },
+        })) ?? [])
+      : [];
+    const enrolledByEmail = new Set(enrolledRows.map((e) => e.userId));
 
     const fromEmails = known
       .filter((u) => u.role !== "teacher" && enrolledByEmail.has(u.id))
@@ -184,29 +183,39 @@ export async function POST(req: NextRequest, { params }: Params) {
       // Same delivery path as POST …/invites. Only invitees that already have a
       // non-teacher account get a notification — teacher accounts must accept
       // nothing (acceptClassInvite refuses them).
-      const invitees = await prisma.user.findMany({
-        where: { email: { in: inviteEmails } },
-        select: { id: true, role: true },
-      });
-      const courseForInvite = await prisma.course.findUnique({
-        where: { id: courseId },
-        select: { title: true },
-      });
-      for (const u of invitees.filter((i) => i.role !== "teacher")) {
+      // H3: chuyển loop gửi thông báo ra khỏi response path dùng after() từ next/server
+      // để response không phải chờ thông báo và tránh rò rỉ timing.
+      const inviteEmailsForNotify = [...inviteEmails];
+      const inviterId = ctx.user?.id ?? null;
+      after(async () => {
         try {
-          await createTransactionalNotification({
-            userId: u.id,
-            title: "Bạn được mời vào một lớp",
-            body: `Bạn được mời vào một lớp của khoá "${courseForInvite?.title ?? ""}".`,
-            ctaUrl: "/my-learning",
-            icon: "GroupsOutlined",
-            data: { courseId, classId },
-            createdBy: ctx.user?.id ?? null,
+          const invitees = await prisma.user.findMany({
+            where: { email: { in: inviteEmailsForNotify } },
+            select: { id: true, role: true },
           });
+          const courseForInvite = await prisma.course.findUnique({
+            where: { id: courseId },
+            select: { title: true },
+          });
+          for (const u of invitees.filter((i) => i.role !== "teacher")) {
+            try {
+              await createTransactionalNotification({
+                userId: u.id,
+                title: "Bạn được mời vào một lớp",
+                body: `Bạn được mời vào một lớp của khoá "${courseForInvite?.title ?? ""}".`,
+                ctaUrl: "/my-learning",
+                icon: "GroupsOutlined",
+                data: { courseId, classId },
+                createdBy: inviterId,
+              });
+            } catch (err) {
+              console.error("[class:invites] invite notification failed:", err);
+            }
+          }
         } catch (err) {
-          console.error("[class:invites] invite notification failed:", err);
+          console.error("[class:invites] invite notification task failed:", err);
         }
-      }
+      });
     }
 
     // One createMany for all admits. Best-effort: notification failure must not

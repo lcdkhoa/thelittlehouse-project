@@ -9,6 +9,17 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const { mockGetSession } = vi.hoisted(() => ({
+  mockGetSession: vi.fn(),
+}));
+vi.mock("@/lib/auth-server", () => ({
+  auth: {
+    api: {
+      getSession: mockGetSession,
+    },
+  },
+}));
+
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -36,9 +47,27 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedRequireAuth.mockResolvedValue({ id: "u-phone" } as never);
+  mockGetSession.mockResolvedValue({
+    session: { impersonatedBy: null },
+    user: { id: "u-phone" },
+  });
 });
 
 describe("POST /api/device-link/[requestId]/approve", () => {
+  it("rejects approval from an impersonated session with 403 and never updates request", async () => {
+    mockGetSession.mockResolvedValue({
+      session: { impersonatedBy: "admin-1" },
+      user: { id: "u-phone" },
+    });
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("Không thể phê duyệt liên kết thiết bị từ phiên mạo danh.");
+    expect(prismaMock.deviceLoginRequest.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.deviceLoginRequest.updateMany).not.toHaveBeenCalled();
+  });
   it("a token in the body is ignored and never stored", async () => {
     prismaMock.deviceLoginRequest.findUnique.mockResolvedValue({
       status: "PENDING",

@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { auth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import type { DeviceLoginStatus } from "@/lib/status-values";
 
@@ -17,6 +18,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { requestId } = await params;
     const user = await requireAuth(req);
+
+    const session = await auth.api.getSession({ headers: req.headers });
+    if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) {
+      return jsonError(403, "Không thể phê duyệt liên kết thiết bị từ phiên mạo danh.");
+    }
 
     const r = await prisma.deviceLoginRequest.findUnique({ where: { requestId } });
     if (!r) return jsonError(404, "Request not found");

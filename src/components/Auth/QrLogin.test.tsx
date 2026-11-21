@@ -122,7 +122,36 @@ describe("QrLogin", () => {
     );
   }, 10000);
 
-  it("never calls authClient.oneTimeToken", () => {
-    expect("oneTimeToken" in mockAuthClient).toBe(false);
-  });
+  it("after an APPROVED poll, the only POST made to complete sign-in is to /api/auth/device-link/claim", async () => {
+    const postCalls: Array<{ url: string; body?: string }> = [];
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        postCalls.push({ url, body: init.body as string | undefined });
+      }
+      if (url === "/api/device-link") {
+        return jsonResponse({ success: true, data: { requestId: "req-1" } });
+      }
+      if (url === "/api/device-link/req-1") {
+        return jsonResponse({ success: true, data: { status: "APPROVED" } });
+      }
+      if (url === "/api/auth/device-link/claim") {
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ success: false }, false);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithProviders(<QrLogin />);
+
+    await waitFor(
+      () => {
+        expect(postCalls.map((c) => c.url)).toEqual([
+          "/api/device-link",
+          "/api/auth/device-link/claim",
+        ]);
+      },
+      { timeout: 4000 },
+    );
+
+    expect(postCalls[1].body).toBe(JSON.stringify({ requestId: "req-1" }));
+  }, 10000);
 });

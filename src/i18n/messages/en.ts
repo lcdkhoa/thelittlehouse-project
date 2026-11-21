@@ -321,6 +321,7 @@ export const en: Messages = {
       approveWarning:
         "Only approve if this is your own device. Approving signs that device into your account.",
       approved: "Approved. The other device will be signed in.",
+      approvedMaySignOut: "If your plan allows only one device, this device will be signed out.",
       approving: "Approving…",
       approve: "Approve",
       requestNotFound: "Request not found.",
@@ -3695,9 +3696,12 @@ export const en: Messages = {
           duplicateStudent: "This student appears twice in the same save.",
           badCode: "This code is not valid.",
           saveFailed: "Could not save the code. Try again later.",
-          stale: "Someone else just changed this student's code to {code}. Saving again replaces it.",
-          staleRemoved: "Someone else just removed this student's code. Saving again sets a new one.",
-          staleUnknown: "This student's code was just changed elsewhere. Reload the page to see it.",
+          stale:
+            "Someone else just changed this student's code to {code}. Saving again replaces it.",
+          staleRemoved:
+            "Someone else just removed this student's code. Saving again sets a new one.",
+          staleUnknown:
+            "This student's code was just changed elsewhere. Reload the page to see it.",
           loadFailed: "Could not load the class list. Try again later.",
           patternEmpty: "The code pattern cannot be empty.",
           patternTooLong: "The code pattern is longer than 20 characters.",

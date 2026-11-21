@@ -65,5 +65,6 @@ describe("LinkDevicePage", () => {
     });
 
     expect(await screen.findByText(/approved/i)).toBeInTheDocument();
+    expect(await screen.findByText(/If your plan allows only one device/i)).toBeInTheDocument();
   });
 });

@@ -109,7 +109,7 @@ describe("isClaimableLesson", () => {
     [
       "QUIZ completionEnforced=false",
       { ...base, type: "QUIZ", completionRule: "PASS_QUIZ", completionEnforced: false },
-      true,
+      false,
     ],
     ["DISCUSSION/MANUAL", { ...base, type: "DISCUSSION", completionRule: "MANUAL" }, true],
     ["unknown rule FOO", { ...base, type: "READING", completionRule: "FOO" }, false],

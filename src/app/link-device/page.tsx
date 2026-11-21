@@ -131,7 +131,12 @@ function LinkDeviceInner() {
         ) : null}
         <ModernAlert severity="warning">{t("auth.link.approveWarning")}</ModernAlert>
         {phase === "done" ? (
-          <ModernAlert severity="success">{t("auth.link.approved")}</ModernAlert>
+          <Stack spacing={1}>
+            <ModernAlert severity="success">{t("auth.link.approved")}</ModernAlert>
+            <Typography variant="body2" color="text.secondary">
+              {t("auth.link.approvedMaySignOut")}
+            </Typography>
+          </Stack>
         ) : (
           <Stack direction="row" spacing={1.5}>
             <Button

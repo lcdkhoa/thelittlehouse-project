@@ -141,6 +141,41 @@ describe("restoreCourseBackup — index tham chiếu media", () => {
 });
 
 describe("restoreCourseBackup — diff-sync invariants", () => {
+  it("clamps module sortOrder -5 to 0 and lesson sortOrder 123456 to 9999", async () => {
+    mockCurrentState([]);
+    const testBackup = backup([
+      mod({
+        id: "m-clamp",
+        sortOrder: -5,
+        lessons: [
+          lesson({
+            id: "l-clamp",
+            sortOrder: 123456,
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", testBackup);
+
+    expect(prismaMock.module.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          id: "m-clamp",
+          sortOrder: 0,
+        }),
+      }),
+    );
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          id: "l-clamp",
+          sortOrder: 9999,
+        }),
+      }),
+    );
+  });
+
   it("UPDATEs an existing module/lesson in place (never delete+recreate)", async () => {
     mockCurrentState([
       {

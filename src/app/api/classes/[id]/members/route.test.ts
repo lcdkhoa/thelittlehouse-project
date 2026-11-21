@@ -1,7 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
+let pendingAfter: Promise<unknown>[] = [];
+
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return {
+    ...actual,
+    after: vi.fn((fn: () => unknown | Promise<unknown>) => {
+      pendingAfter.push(Promise.resolve().then(() => fn()));
+    }),
+  };
+});
 vi.mock("@/lib/auth", async () => {
   const actual = await vi.importActual<typeof import("@/lib/auth")>("@/lib/auth");
   return { ...actual, requirePermission: vi.fn() };
@@ -21,7 +32,14 @@ import { DomainError } from "@/lib/domain-error";
 import { FeatureError } from "@/lib/entitlements-core";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { POST } from "./route";
+import { POST as rawPOST } from "./route";
+
+const POST: typeof rawPOST = async (...args) => {
+  const res = await rawPOST(...args);
+  await Promise.all(pendingAfter);
+  pendingAfter = [];
+  return res;
+};
 
 const params = { params: Promise.resolve({ id: "cls1" }) };
 const req = (body: unknown) =>
@@ -33,6 +51,8 @@ const req = (body: unknown) =>
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  pendingAfter = [];
+  prismaMock.enrollment.findMany.mockResolvedValue([]);
   vi.mocked(resolveClassCourse).mockResolvedValue({ courseId: "c1" });
   vi.mocked(requirePermission).mockResolvedValue({
     user: { id: "t1", role: "teacher", email: "t@x.com" },
@@ -124,6 +144,21 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
     expect(body.data.admitted).toEqual([]);
     expect(body.data.invited).toEqual(["t@x.com"]);
     expect(prismaMock.classInvite.createMany).toHaveBeenCalled();
+  });
+
+  it("the enrollment query runs for a request whose only email is unknown (timing oracle defense)", async () => {
+    prismaMock.user.findMany.mockResolvedValue([]);
+    prismaMock.enrollment.findMany.mockResolvedValue([]);
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(req({ emails: ["unknown@example.com"] }), params);
+    expect(res.status).toBe(200);
+
+    expect(prismaMock.enrollment.findMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: { in: [] } },
+      select: { userId: true },
+    });
   });
 
   it("email casing does not matter: An@X.com matches an enrolled an@x.com", async () => {

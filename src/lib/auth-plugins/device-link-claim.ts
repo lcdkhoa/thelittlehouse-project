@@ -7,6 +7,8 @@ import { matchesPollSecret, pollCookieName } from "@/lib/device-link";
 import { prisma } from "@/lib/prisma";
 
 type AuthUser = Parameters<typeof setSessionCookie>[1]["user"];
+type AuthSession = Parameters<typeof setSessionCookie>[1]["session"];
+type CookieContext = Parameters<typeof setSessionCookie>[0];
 
 export type ClaimDeps = {
   findRequest: (requestId: string) => Promise<{
@@ -49,6 +51,66 @@ export async function claimDeviceLink(
   return "ok";
 }
 
+export type DeviceLinkClaimContext = CookieContext & {
+  body: {
+    requestId: string;
+  };
+  getCookie: (name: string) => string | undefined | null;
+  setCookie: (name: string, value: string, options: { path: string; maxAge: number }) => void;
+  json: (data: { ok: true }) => unknown;
+  context: {
+    internalAdapter: {
+      findUserById: (userId: string) => Promise<AuthUser | null>;
+      createSession: (userId: string) => Promise<AuthSession | null>;
+    };
+  };
+};
+
+export async function handleDeviceLinkClaim(ctx: DeviceLinkClaimContext) {
+  const { requestId } = ctx.body;
+  const cookieName = pollCookieName(requestId);
+  const cookieValue = ctx.getCookie(cookieName) ?? undefined;
+  const now = new Date();
+
+  const deps: ClaimDeps = {
+    findRequest: (id) =>
+      prisma.deviceLoginRequest.findUnique({
+        where: { requestId: id },
+        select: {
+          status: true,
+          pollSecret: true,
+          approvedById: true,
+          expiresAt: true,
+        },
+      }),
+    consume: async (id, n) => {
+      const res = await prisma.deviceLoginRequest.updateMany({
+        where: { requestId: id, status: "APPROVED", expiresAt: { gt: n } },
+        data: { status: "CONSUMED", token: null },
+      });
+      return res.count;
+    },
+    findUser: (userId) => ctx.context.internalAdapter.findUserById(userId),
+    createSessionFor: async (user) => {
+      const session = await ctx.context.internalAdapter.createSession(user.id);
+      if (!session) {
+        throw new APIError("INTERNAL_SERVER_ERROR", {
+          message: "Failed to create session",
+        });
+      }
+      await setSessionCookie(ctx, { session, user });
+    },
+  };
+
+  const result = await claimDeviceLink(requestId, cookieValue, now, deps);
+  if (result === "ok") {
+    ctx.setCookie(cookieName, "", { path: "/api/auth/device-link", maxAge: 0 });
+    return ctx.json({ ok: true });
+  }
+
+  throw new APIError("BAD_REQUEST", { message: "device_link_invalid" });
+}
+
 export const deviceLinkClaim = () =>
   ({
     id: "device-link-claim",
@@ -61,50 +123,7 @@ export const deviceLinkClaim = () =>
             requestId: z.string().min(1).max(200),
           }),
         },
-        async (ctx) => {
-          const { requestId } = ctx.body;
-          const cookieName = pollCookieName(requestId);
-          const cookieValue = ctx.getCookie(cookieName) ?? undefined;
-          const now = new Date();
-
-          const deps: ClaimDeps = {
-            findRequest: (id) =>
-              prisma.deviceLoginRequest.findUnique({
-                where: { requestId: id },
-                select: {
-                  status: true,
-                  pollSecret: true,
-                  approvedById: true,
-                  expiresAt: true,
-                },
-              }),
-            consume: async (id, n) => {
-              const res = await prisma.deviceLoginRequest.updateMany({
-                where: { requestId: id, status: "APPROVED", expiresAt: { gt: n } },
-                data: { status: "CONSUMED", token: null },
-              });
-              return res.count;
-            },
-            findUser: (userId) => ctx.context.internalAdapter.findUserById(userId),
-            createSessionFor: async (user) => {
-              const session = await ctx.context.internalAdapter.createSession(user.id);
-              if (!session) {
-                throw new APIError("INTERNAL_SERVER_ERROR", {
-                  message: "Failed to create session",
-                });
-              }
-              await setSessionCookie(ctx, { session, user });
-            },
-          };
-
-          const result = await claimDeviceLink(requestId, cookieValue, now, deps);
-          if (result === "ok") {
-            ctx.setCookie(cookieName, "", { path: "/api/auth/device-link", maxAge: 0 });
-            return ctx.json({ ok: true });
-          }
-
-          throw new APIError("BAD_REQUEST", { message: "device_link_invalid" });
-        },
+        async (ctx) => handleDeviceLinkClaim(ctx),
       ),
     },
   }) satisfies BetterAuthPlugin;

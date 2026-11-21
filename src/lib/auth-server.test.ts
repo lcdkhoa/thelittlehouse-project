@@ -540,6 +540,24 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, {});
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+    );
+  });
+
+  it("calling the hook with ctx = null logs and does not throw", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    await expect(after({ userId: "u1" }, null)).resolves.toBeUndefined();
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+    );
   });
 
   it("does not evict anything when session count is within the limit", async () => {

@@ -28,14 +28,15 @@ export type ClaimableLesson = {
 /**
  * Bài có được phép chuyển tiến độ không. Tiến độ khách chỉ là lời khai, nên chỉ
  * nhận những bài mà việc "hoàn thành" không đòi hỏi bằng chứng chấm điểm:
- *   - giáo viên đã tắt ràng buộc (`completionEnforced === false`) ⇒ luôn nhận;
- *   - QUIZ / ASSIGNMENT ⇒ không bao giờ nhận (phải có bài làm thật);
+ *   - QUIZ ⇒ không bao giờ nhận (kể cả khi completionEnforced === false; /progress luôn từ chối);
+ *   - giáo viên đã tắt ràng buộc (`completionEnforced === false`) ⇒ nhận cho các loại bài khác;
+ *   - ASSIGNMENT ⇒ không bao giờ nhận (phải có bài làm thật);
  *   - VIDEO / AUDIO có quiz bắt buộc ⇒ không nhận (checkpoint quiz là bằng chứng);
  *   - còn lại chỉ nhận với luật hoàn thành không cần chấm điểm.
  */
 export function isClaimableLesson(l: ClaimableLesson): boolean {
-  if (l.completionEnforced === false) return true;
   if (l.type === "QUIZ") return false;
+  if (l.completionEnforced === false) return true;
   if (l.type === "ASSIGNMENT") return false;
   if ((l.type === "VIDEO" || l.type === "AUDIO") && l.quizRequired) return false;
   return (

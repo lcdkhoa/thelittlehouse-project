@@ -1,9 +1,32 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { claimDeviceLink, deviceLinkClaim, type ClaimDeps } from "./device-link-claim";
+const { mockSetSessionCookie } = vi.hoisted(() => ({
+  mockSetSessionCookie: vi.fn(),
+}));
+vi.mock("better-auth/cookies", () => ({
+  setSessionCookie: mockSetSessionCookie,
+}));
+
+const { mockPrisma } = vi.hoisted(() => ({
+  mockPrisma: {
+    deviceLoginRequest: {
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
+    },
+  },
+}));
+vi.mock("@/lib/prisma", () => ({ prisma: mockPrisma }));
+
+import {
+  claimDeviceLink,
+  deviceLinkClaim,
+  handleDeviceLinkClaim,
+  type ClaimDeps,
+  type DeviceLinkClaimContext,
+} from "./device-link-claim";
+import { pollCookieName } from "@/lib/device-link";
 
 describe("claimDeviceLink core logic", () => {
   const now = new Date("2026-11-22T00:00:00.000Z");
@@ -194,5 +217,128 @@ describe("deviceLinkClaim plugin registration", () => {
     expect(plugin.id).toBe("device-link-claim");
     expect(plugin.endpoints.deviceLinkClaim.path).toBe("/device-link/claim");
     expect(plugin.endpoints.deviceLinkClaim.options.method).toBe("POST");
+  });
+});
+
+describe("handleDeviceLinkClaim endpoint handler", () => {
+  const future = new Date("2999-01-01T00:00:00.000Z");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function makeFakeCtx(options: { requestId?: string; cookieValue?: string }): {
+    ctx: DeviceLinkClaimContext;
+    findUserById: ReturnType<typeof vi.fn>;
+    createSession: ReturnType<typeof vi.fn>;
+    setCookie: ReturnType<typeof vi.fn>;
+  } {
+    const requestId = options.requestId ?? "req-1";
+    const cookieName = pollCookieName(requestId);
+    const findUserById = vi.fn().mockResolvedValue({
+      id: "u-approver",
+      email: "approver@test.dev",
+      name: "Approver",
+    });
+    const createSession = vi.fn().mockResolvedValue({
+      id: "s-123",
+      userId: "u-approver",
+      token: "tok-123",
+    });
+    const setCookie = vi.fn();
+    const getCookie = vi.fn().mockImplementation((name: string) => {
+      if (name === cookieName) return options.cookieValue ?? "correct-secret";
+      return null;
+    });
+
+    const ctx = {
+      body: { requestId },
+      getCookie,
+      setCookie,
+      json: vi.fn(<T>(data: T) => data),
+      context: {
+        internalAdapter: {
+          findUserById,
+          createSession,
+        },
+      },
+    } as unknown as DeviceLinkClaimContext;
+
+    return { ctx, findUserById, createSession, setCookie };
+  }
+
+  it("with the right poll cookie ⇒ internalAdapter.createSession called once, setSessionCookie called, poll cookie cleared, returns { ok: true }", async () => {
+    const { ctx, createSession, setCookie } = makeFakeCtx({
+      requestId: "req-1",
+      cookieValue: "correct-secret",
+    });
+
+    mockPrisma.deviceLoginRequest.findUnique.mockResolvedValue({
+      status: "APPROVED",
+      pollSecret: "correct-secret",
+      approvedById: "u-approver",
+      expiresAt: future,
+    });
+    mockPrisma.deviceLoginRequest.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await handleDeviceLinkClaim(ctx);
+
+    expect(result).toEqual({ ok: true });
+    expect(createSession).toHaveBeenCalledWith("u-approver");
+    expect(createSession).toHaveBeenCalledOnce();
+    expect(mockSetSessionCookie).toHaveBeenCalledWith(
+      ctx,
+      expect.objectContaining({
+        session: expect.objectContaining({ id: "s-123", userId: "u-approver" }),
+        user: expect.objectContaining({ id: "u-approver" }),
+      }),
+    );
+    expect(setCookie).toHaveBeenCalledWith(pollCookieName("req-1"), "", {
+      path: "/api/auth/device-link",
+      maxAge: 0,
+    });
+  });
+
+  it("invalid ⇒ throws BAD_REQUEST device_link_invalid and creates no session", async () => {
+    const { ctx, createSession } = makeFakeCtx({
+      requestId: "req-1",
+      cookieValue: "wrong-secret",
+    });
+
+    mockPrisma.deviceLoginRequest.findUnique.mockResolvedValue({
+      status: "APPROVED",
+      pollSecret: "correct-secret",
+      approvedById: "u-approver",
+      expiresAt: future,
+    });
+
+    await expect(handleDeviceLinkClaim(ctx)).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      message: "device_link_invalid",
+    });
+
+    expect(createSession).not.toHaveBeenCalled();
+    expect(mockSetSessionCookie).not.toHaveBeenCalled();
+  });
+
+  it("createSession returning null ⇒ error, no cookie", async () => {
+    const { ctx, createSession, setCookie } = makeFakeCtx({
+      requestId: "req-1",
+      cookieValue: "correct-secret",
+    });
+
+    mockPrisma.deviceLoginRequest.findUnique.mockResolvedValue({
+      status: "APPROVED",
+      pollSecret: "correct-secret",
+      approvedById: "u-approver",
+      expiresAt: future,
+    });
+    mockPrisma.deviceLoginRequest.updateMany.mockResolvedValue({ count: 1 });
+    createSession.mockResolvedValue(null);
+
+    await expect(handleDeviceLinkClaim(ctx)).rejects.toThrow("Failed to create session");
+
+    expect(mockSetSessionCookie).not.toHaveBeenCalled();
+    expect(setCookie).not.toHaveBeenCalled();
   });
 });
