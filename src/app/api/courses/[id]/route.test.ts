@@ -614,6 +614,53 @@ describe("PATCH /api/courses/[id]", () => {
     expect(res.status).toBe(403);
     expect(body).toEqual({ success: false, error: "Forbidden" });
   });
+
+  it("co-teacher PATCH sortOrder is ignored", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+    });
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-coteacher", role: "teacher" },
+    } as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+    const res = await PATCH(makeReq({ visibility: "PUBLIC", sortOrder: 5 }), params);
+
+    expect(res.status).toBe(200);
+    const updateData = prismaMock.course.update.mock.calls[0][0].data;
+    expect(updateData).not.toHaveProperty("sortOrder");
+  });
+
+  it("teacher owner PATCH sortOrder is ignored", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+    });
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+    const res = await PATCH(makeReq({ visibility: "PUBLIC", sortOrder: 5 }), params);
+
+    expect(res.status).toBe(200);
+    const updateData = prismaMock.course.update.mock.calls[0][0].data;
+    expect(updateData).not.toHaveProperty("sortOrder");
+  });
+
+  it("admin PATCH sortOrder: 5 is written", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+    });
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-admin", role: "admin" } } as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+    const res = await PATCH(makeReq({ visibility: "PUBLIC", sortOrder: 5 }), params);
+
+    expect(res.status).toBe(200);
+    const updateData = prismaMock.course.update.mock.calls[0][0].data;
+    expect(updateData).toHaveProperty("sortOrder", 5);
+  });
 });
 
 describe("DELETE /api/courses/[id]", () => {

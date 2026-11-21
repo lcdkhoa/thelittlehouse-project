@@ -423,7 +423,7 @@ const accessLockShape = {
 const moduleCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   summary: z.string().trim().min(1).optional(),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
   ...accessLockShape,
 };
 // Reject an inverted schedule window (from > until): an owner bypasses module
@@ -448,7 +448,7 @@ export const moduleUpdateSchema = z
 // Section (sub-module). `moduleId` comes from the route. Khoá truy cập: D-410.
 const sectionCreateShape = {
   title: z.string().trim().min(1, "title is required"),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
   ...accessLockShape,
 };
 export const sectionCreateSchema = z
@@ -463,7 +463,7 @@ export const sectionUpdateSchema = z
 const lessonCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   type: z.enum(LESSON_TYPES).default("READING"),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().nullable().optional(),
   videoUrl: httpUrl().nullable().optional(),

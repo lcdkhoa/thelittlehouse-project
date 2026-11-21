@@ -103,6 +103,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ctx = await requirePermission(req, "update", "course", { courseId: id });
     const data = courseUpdateSchema.parse(await req.json());
 
+    // Global catalog order is admin-curated (H6 / D-464); drop non-admin sortOrder.
+    if (ctx.user?.role !== "admin") {
+      delete data.sortOrder;
+    }
+
     // Owner-only settings: re-scoping (visibility), re-branding (accent) or
     // re-shelving (series, D-147) a course is reserved for the owner — a
     // co-teacher authors content but does not change these (13b allowlist).
