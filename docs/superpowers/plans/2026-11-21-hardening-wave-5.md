@@ -265,6 +265,8 @@ plan dẫn theo mục `§3.x` của spec.
 - [ ] **Step 3:** Chạy — PASS.
 - [ ] **Step 4:** Commit `fix(security): đặt lại mật khẩu xác minh email; hướng dẫn đúng khi tài khoản bị chiếm trước — H4`.
 
+> **Task 13 đã hoàn tác (D-464, owner 2026-11-22)** — xem ghi chú ở spec §3.4.3.
+
 ### Task 13: H4 — Cookie đăng ký + xác minh từ trình duyệt lạ (§3.4.3)
 
 **Files:**

@@ -220,6 +220,13 @@ Cùng lúc, đợt này đóng hai khoảng trống pháp lý cùng khu vực co
 2. Chữ lỗi `account_not_linked` (`LoginForm`, `vi.ts`/`en.ts` khoảng dòng 329) và email "tài khoản đã
    tồn tại" (`auth-server.ts:465-474`) hướng người dùng sang **quên mật khẩu hoặc magic link**,
    không còn "đăng nhập bằng mật khẩu".
+
+> **ĐÃ GỠ (owner 2026-11-22, D-464):** mục 3 dưới đây đã được làm rồi hoàn tác (`c213473f` → revert
+> `cb11ed98`) sau review Opus vòng 1: máy quét link email, trình duyệt nhúng của app mail/Zalo trên iOS và lần
+> đăng ký lại làm xoá nhầm mật khẩu người thật. Lỗ "dùng chung mật khẩu sau khi chủ thật bấm xác minh" **còn
+> mở**, để đợt sau với thiết kế khác. Tiêu chí chấp nhận "xác minh từ trình duyệt không có cookie ⇒ mật khẩu
+> cũ không còn dùng được" không còn hiệu lực.
+
 3. **Chặn dùng chung mật khẩu khi xác minh từ trình duyệt lạ** (lựa chọn của controller, owner có thể
    bác khi duyệt spec):
    - Đăng ký email thành công ⇒ trình duyệt nhận một cookie httpOnly ngắn hạn, gắn với `userId`.
