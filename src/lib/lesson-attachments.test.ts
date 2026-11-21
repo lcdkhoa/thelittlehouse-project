@@ -9,14 +9,9 @@ vi.mock("./share-access", () => ({
   verifyShareToken: vi.fn(),
 }));
 
-vi.mock("./course-trial", () => ({
-  getTrialLesson: vi.fn(),
-}));
-
 import { canDownloadAttachment } from "./lesson-attachments";
 import { getLessonGate, getCourseViewAccess } from "./course-access";
 import { verifyShareToken } from "./share-access";
-import { getTrialLesson } from "./course-trial";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const STUDENT = { id: "s1", role: "student", email: "s@x" } as never;
@@ -92,75 +87,17 @@ describe("canDownloadAttachment — khách chưa đăng nhập", () => {
     expect(getLessonGate).not.toHaveBeenCalled();
   });
 
-  it("từ chối khi share token không hợp lệ — tệp cấp khoá học (D-443 B1)", async () => {
-    asMock(verifyShareToken).mockResolvedValue(false);
-    await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "invalid" })).resolves.toBe(
-      false,
-    );
-    expect(verifyShareToken).toHaveBeenCalledWith("c1", "invalid");
-  });
-
-  it("cho phép tải tệp cấp khoá học khi share token hợp lệ", async () => {
+  it("từ chối khi có share token hợp lệ — tệp cấp khoá học ⇒ false", async () => {
     asMock(verifyShareToken).mockResolvedValue(true);
     await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "valid" })).resolves.toBe(
-      true,
-    );
-  });
-
-  it("cho phép tải tệp gắn bài học khi share token hợp lệ và bài học không bị khoá", async () => {
-    asMock(verifyShareToken).mockResolvedValue(true);
-    asMock(getLessonGate).mockResolvedValue({
-      canView: true,
-      isOwnerOrAdmin: false,
-      lock: { locked: false },
-    });
-    await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
-      true,
-    );
-    expect(getLessonGate).toHaveBeenCalledWith("l1", null, { guestToken: "valid" });
-  });
-
-  it("từ chối tải tệp gắn bài học khi bài học bị khoá", async () => {
-    asMock(verifyShareToken).mockResolvedValue(true);
-    asMock(getLessonGate).mockResolvedValue({
-      canView: true,
-      isOwnerOrAdmin: false,
-      lock: { locked: true },
-    });
-    await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
       false,
     );
   });
 
-  // ── Đợt 4 (D-444): Chế độ học thử (không token) ──
-  it("khách không token + tệp bài học thử: cho phép tải (true)", async () => {
-    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
-    asMock(getLessonGate).mockResolvedValue({
-      canView: true,
-      isOwnerOrAdmin: false,
-      lock: { locked: false },
-    });
-    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(true);
-    expect(getLessonGate).toHaveBeenCalledWith("l1", null);
-  });
-
-  it("khách không token + tệp bài khác (không phải học thử): từ chối (false)", async () => {
-    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l-first" });
-    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(false);
-  });
-
-  it("khách không token + tệp cấp khoá (lessonId: null): từ chối (false)", async () => {
-    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
-    await expect(canDownloadAttachment(COURSE_ATT, null)).resolves.toBe(false);
-  });
-
-  it("khách không token + tệp bài học thử nhưng bài bị khoá: từ chối (false)", async () => {
-    asMock(getTrialLesson).mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
-    asMock(getLessonGate).mockResolvedValue({
-      canView: true,
-      isOwnerOrAdmin: false,
-      lock: { locked: true },
-    });
-    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(false);
+  it("từ chối khi có share token hợp lệ — tệp gắn bài học ⇒ false", async () => {
+    asMock(verifyShareToken).mockResolvedValue(true);
+    await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
+      false,
+    );
   });
 });

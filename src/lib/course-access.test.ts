@@ -6,19 +6,15 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 // @/lib/prisma covers it because both resolve to the same module id.
 vi.mock("./prisma", () => ({ prisma: prismaMock }));
 
-// Cookie mở-khoá-mô-phỏng (D-349) và mở-khoá-khách (Guest #8). Mặc định RỖNG để mọi test cũ không đổi nghĩa.
+// Cookie mở-khoá-mô-phỏng (D-349). Mặc định RỖNG để mọi test cũ không đổi nghĩa.
 const cookieValue = {
   current: undefined as string | undefined,
-  guest: undefined as string | undefined,
 };
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => {
       if (name === "lh-sim-unlock-c1" && cookieValue.current != null) {
         return { value: cookieValue.current };
-      }
-      if (name.startsWith("lh-guest-unlock-") && cookieValue.guest != null) {
-        return { value: cookieValue.guest };
       }
       return undefined;
     },
@@ -37,7 +33,6 @@ import {
   getModuleContext,
   getSectionContext,
 } from "./course-access";
-import { signGuest } from "./guest-sign";
 
 const owner = { id: "owner1", email: "o@x.com", role: "teacher" };
 const admin = { id: "admin1", email: "a@x.com", role: "admin" };
@@ -51,7 +46,6 @@ const enrolledOnly = { invited: false, enrolled: true };
 beforeEach(() => {
   process.env.BETTER_AUTH_SECRET = "super-secret-better-auth-key-for-tests-12345";
   cookieValue.current = undefined;
-  cookieValue.guest = undefined;
   resetPrismaMock();
   vi.clearAllMocks();
 });
@@ -825,84 +819,16 @@ describe("loadUnlockedIds (D-410)", () => {
   });
 });
 
-describe("getLessonGate & loadUnlockedIds — nhánh khách (Guest #8, D-443)", () => {
-  it("loadUnlockedIds đọc cookie khách khi !userId và guestToken hợp lệ", async () => {
-    cookieValue.guest = signGuest(
-      { courseId: "c1", token: "valid-share-token", ids: ["m1", "s2"] },
-      "unlock",
-    );
-    const ids = await loadUnlockedIds(null, "c1", { guestToken: "valid-share-token" });
-    expect([...ids].sort()).toEqual(["m1", "s2"]);
-  });
-
-  it("loadUnlockedIds KHÔNG đọc cookie khách khi có userId", async () => {
-    cookieValue.guest = signGuest(
-      { courseId: "c1", token: "valid-share-token", ids: ["m1"] },
-      "unlock",
-    );
-    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
-    prismaMock.sectionUnlock.findMany.mockResolvedValue([]);
-    prismaMock.lessonUnlock.findMany.mockResolvedValue([]);
-    const ids = await loadUnlockedIds("u1", "c1", { guestToken: "valid-share-token" });
-    expect(ids.has("m1")).toBe(false);
-  });
-
-  it("getLessonGate cho khách có shareToken hợp lệ: canView true và mở khoá theo cookie", async () => {
-    // Lesson trong module có passwordHash
-    prismaMock.lesson.findUnique.mockResolvedValue({
-      type: "READING",
-      completionRule: "VIEW",
-      passwordHash: null,
-      availableFrom: null,
-      availableUntil: null,
-      unlocks: [],
-      classOverrides: [],
-      section: null,
-      module: {
-        id: "m1",
-        passwordHash: "some-hash",
-        availableFrom: null,
-        availableUntil: null,
-        courseId: "c1",
-        course: {
-          visibility: "PRIVATE",
-          ownerId: "owner1",
-          invites: [],
-          enrollments: [],
-          teachers: [],
-        },
-        unlocks: [],
-        classOverrides: [],
-      },
-    } as never);
-    prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
-
-    // Chưa mở khoá ⇒ module locked
-    const lockedGate = await getLessonGate("l1", null, { guestToken: "valid-tok" });
-    expect(lockedGate?.canView).toBe(true);
-    expect(lockedGate?.lock.locked).toBe(true);
-
-    // Đặt cookie mở khoá cho m1
-    cookieValue.guest = signGuest({ courseId: "c1", token: "valid-tok", ids: ["m1"] }, "unlock");
-    const unlockedGate = await getLessonGate("l1", null, { guestToken: "valid-tok" });
-    expect(unlockedGate?.canView).toBe(true);
-    expect(unlockedGate?.lock.locked).toBe(false);
-  });
-});
-
-describe("getLessonGate — học thử bài đầu (đợt 4, D-444)", () => {
-  const lessonRow = (
-    over: Record<string, unknown> = {},
-    lessonOver: Record<string, unknown> = {},
-  ) => ({
-    type: "READING",
-    completionRule: "MANUAL",
+describe("getLessonGate — D-213 ma trận vai trò sau khi xoá chế độ khách", () => {
+  const lessonFixture = (vis: "PUBLIC" | "PRIVATE", enrolled = false, isCoTeacher = false) => ({
+    type: "READING" as const,
+    completionRule: "VIEW",
     passwordHash: null,
     availableFrom: null,
     availableUntil: null,
     unlocks: [],
+    classOverrides: [],
     section: null,
-    ...lessonOver,
     module: {
       id: "m1",
       passwordHash: null,
@@ -910,115 +836,68 @@ describe("getLessonGate — học thử bài đầu (đợt 4, D-444)", () => {
       availableUntil: null,
       courseId: "c1",
       course: {
-        visibility: "PUBLIC",
+        visibility: vis,
         ownerId: "owner1",
         invites: [],
-        enrollments: [],
-        teachers: [],
+        enrollments: enrolled ? [{ id: "e1" }] : [],
+        teachers: isCoTeacher ? [{ id: "ct1" }] : [],
       },
       unlocks: [],
-      ...over,
+      classOverrides: [],
     },
   });
 
-  const trialCourse = (firstLessonId: string) => ({
-    id: "c1",
-    slug: "s1",
-    visibility: "PUBLIC",
-    modules: [
-      {
-        id: "m1",
-        sortOrder: 0,
-        passwordHash: null,
-        availableFrom: null,
-        availableUntil: null,
-        sections: [],
-        lessons: [
-          {
-            id: firstLessonId,
-            sortOrder: 0,
-            sectionId: null,
-            passwordHash: null,
-            availableFrom: null,
-            availableUntil: null,
-          },
-          {
-            id: "l2",
-            sortOrder: 1,
-            sectionId: null,
-            passwordHash: null,
-            availableFrom: null,
-            availableUntil: null,
-          },
-        ],
-      },
-    ],
-  });
+  const enrolledStudent = { id: "s-enrolled", email: "s1@x.com", role: "student" as const };
+  const strangerStudent = { id: "s-stranger", email: "s2@x.com", role: "student" as const };
+  const coTeacher = { id: "ct-1", email: "ct@x.com", role: "teacher" as const };
 
-  const student = { id: "s2", email: "s2@x.com", role: "student" };
-
-  it("anonymous + PUBLIC + trial lesson ⇒ canView true", async () => {
-    prismaMock.lesson.findUnique.mockResolvedValue(lessonRow());
-    prismaMock.course.findUnique.mockResolvedValue(trialCourse("l1") as never);
-    const gate = await getLessonGate("l1", null);
-    expect(gate?.canView).toBe(true);
-  });
-
-  it("anonymous + PUBLIC + second lesson ⇒ canView false", async () => {
-    prismaMock.lesson.findUnique.mockResolvedValue(lessonRow());
-    prismaMock.course.findUnique.mockResolvedValue(trialCourse("l1") as never);
-    const gate = await getLessonGate("l2", null);
-    expect(gate?.canView).toBe(false);
-  });
-
-  it("anonymous + valid share on PUBLIC second lesson ⇒ canView true", async () => {
-    prismaMock.lesson.findUnique.mockResolvedValue(lessonRow());
+  it.each([
+    ["không phiên, không token", null, undefined, false],
+    ["không phiên, có token hợp lệ", null, "valid-tok", false],
+  ])("PRIVATE: %s ⇒ canView: false", async (_label, viewer, token, expected) => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE") as never);
     prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
-    const gate = await getLessonGate("l2", null, { guestToken: "valid-tok" });
-    expect(gate?.canView).toBe(true);
-    expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
+    const gate = await getLessonGate("l1", viewer, { guestToken: token });
+    expect(gate?.canView).toBe(expected);
   });
 
-  it("anonymous + PRIVATE first lesson ⇒ canView false", async () => {
-    prismaMock.lesson.findUnique.mockResolvedValue(
-      lessonRow({
-        course: {
-          visibility: "PRIVATE",
-          ownerId: "owner1",
-          invites: [],
-          enrollments: [],
-          teachers: [],
-        },
-      }),
-    );
-    prismaMock.course.findUnique.mockResolvedValue({
-      ...trialCourse("l1"),
-      visibility: "PRIVATE",
-    } as never);
-    const gate = await getLessonGate("l1", null);
+  it.each([
+    ["không phiên, không token", null, undefined, false],
+    ["không phiên, có token hợp lệ", null, "valid-tok", false],
+  ])("PUBLIC: %s ⇒ canView: false", async (_label, viewer, token, expected) => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PUBLIC") as never);
+    prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
+    const gate = await getLessonGate("l1", viewer, { guestToken: token });
+    expect(gate?.canView).toBe(expected);
+  });
+
+  it("PRIVATE: học sinh ghi danh ⇒ canView: true", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", true) as never);
+    const gate = await getLessonGate("l1", enrolledStudent);
+    expect(gate?.canView).toBe(true);
+  });
+
+  it("PRIVATE: học sinh chưa ghi danh có token hợp lệ ⇒ canView: false (A3)", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", false) as never);
+    const gate = await getLessonGate("l1", strangerStudent, { guestToken: "valid-tok" });
     expect(gate?.canView).toBe(false);
   });
 
-  it("enrolled student on second lesson ⇒ canView true (unchanged)", async () => {
-    prismaMock.lesson.findUnique.mockResolvedValue(
-      lessonRow({
-        course: {
-          visibility: "PUBLIC",
-          ownerId: "owner1",
-          invites: [],
-          enrollments: [{ id: "e1" }],
-          teachers: [],
-        },
-      }),
-    );
-    const gate = await getLessonGate("l2", student);
+  it("PRIVATE: chủ khoá ⇒ canView: true", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", false) as never);
+    const gate = await getLessonGate("l1", owner);
     expect(gate?.canView).toBe(true);
   });
 
-  it("signed-in not enrolled on PUBLIC second lesson ⇒ canView true (unchanged)", async () => {
-    prismaMock.lesson.findUnique.mockResolvedValue(lessonRow());
-    const gate = await getLessonGate("l2", student);
+  it("PRIVATE: co-teacher ACCEPTED ⇒ canView: true", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", false, true) as never);
+    const gate = await getLessonGate("l1", coTeacher);
     expect(gate?.canView).toBe(true);
-    expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("PRIVATE: admin ⇒ canView: true", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonFixture("PRIVATE", false) as never);
+    const gate = await getLessonGate("l1", admin);
+    expect(gate?.canView).toBe(true);
   });
 });
