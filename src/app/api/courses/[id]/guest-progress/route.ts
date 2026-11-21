@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
 import { loadUnlockedIds } from "@/lib/course-access";
-import { normalizeGuestProgress } from "@/lib/guest-progress-claim";
+import { isClaimableLesson, normalizeGuestProgress } from "@/lib/guest-progress-claim";
 import { loadViewerOverrides } from "@/lib/class-schedule";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
@@ -17,20 +17,23 @@ type Params = { params: Promise<{ id: string }> };
 // Chuyển tiến độ đã học ở chế độ KHÁCH (localStorage) vào tài khoản vừa ghi danh
 // (2026-08-16). D-233 ghi việc này là "follow-up idea, out of scope"; nay làm.
 //
-// Payload là LỜI KHAI của client, không phải sự thật. Bốn chốt, thiếu một là lỗ:
+// Payload là LỜI KHAI của client, không phải sự thật. Năm chốt, thiếu một là lỗ:
 //   1. requireAuth + assertLearner — vai `teacher` không có tiến độ để chuyển.
 //   2. verifyShareToken — không có token hợp lệ thì không được ghi gì.
 //   3. phải ĐÃ GHI DANH khoá này.
 //   4. chỉ nhận bài THUỘC KHOÁ và KHÔNG bị khoá ở bất kỳ tầng nào (chương / nhóm /
 //      bài — D-410) — nếu không, payload nắn tay đánh dấu hoàn thành cả bài chưa
 //      tới hạn mở.
+//   5. chỉ nhận bài "claimable" — QUIZ/ASSIGNMENT và VIDEO/AUDIO có checkpoint quiz
+//      bắt buộc không bao giờ được chuyển, trừ khi giáo viên đã tắt ràng buộc.
 //
 // `update: {}` RỖNG có chủ ý: tiến độ đã có trên server KHÔNG BAO GIỜ bị lời khai
 // từ localStorage ghi đè. Chuyển tiến độ là bù vào chỗ trống, không phải đồng bộ.
 //
 // CỐ Ý không tạo `QuizAttempt`: tiến độ khách không lưu bản đồ đáp án theo
 // `questionKey`, nên dựng ra một attempt sẽ là dữ liệu bịa và làm hỏng màn xem
-// lại bài quiz (D-220). Điểm phần trăm vẫn vào `LessonProgress.score`.
+// lại bài quiz (D-220). Điểm số cũng bị bỏ qua có chủ ý (H2/D-464, bản tạm thời):
+// chỉ trình chấm bài mới được ghi `LessonProgress.score`.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
@@ -59,7 +62,17 @@ export async function POST(req: NextRequest, { params }: Params) {
               id: true,
               ...lockCols,
               sections: { select: { id: true, ...lockCols } },
-              lessons: { select: { id: true, sectionId: true, ...lockCols } },
+              lessons: {
+                select: {
+                  id: true,
+                  sectionId: true,
+                  type: true,
+                  completionRule: true,
+                  completionEnforced: true,
+                  quiz: { select: { required: true } },
+                  ...lockCols,
+                },
+              },
             },
           },
         },
@@ -71,6 +84,11 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const now = new Date();
     const allowed = new Set<string>();
+    // Hai luật, thiếu một là lỗ:
+    //   1. bài phải đang MỞ (mọi tầng chương / nhóm / bài — D-410);
+    //   2. bài phải "claimable": không phải QUIZ/ASSIGNMENT, không phải VIDEO/AUDIO
+    //      có checkpoint quiz bắt buộc — trừ khi giáo viên đã tắt ràng buộc.
+    // Tiến độ khách chỉ là lời khai; bài cần bằng chứng chấm điểm thì không nhận.
     for (const m of course.modules) {
       const sectionById = new Map(m.sections.map((sec) => [sec.id, sec]));
       for (const l of m.lessons) {
@@ -89,7 +107,17 @@ export async function POST(req: NextRequest, { params }: Params) {
           isOwnerOrAdmin: false,
           now,
         });
-        if (!lock.locked) allowed.add(l.id);
+        if (
+          !lock.locked &&
+          isClaimableLesson({
+            type: l.type,
+            completionRule: l.completionRule,
+            completionEnforced: l.completionEnforced,
+            quizRequired: l.quiz?.required === true,
+          })
+        ) {
+          allowed.add(l.id);
+        }
       }
     }
 
@@ -103,12 +131,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     // `@@unique([userId, lessonId])` chặn mọi dòng đã tồn tại, nên bản ghi server
     // luôn thắng lời khai từ localStorage. Và `count` trả về là số dòng THẬT SỰ
     // ghi mới — trung thực hơn `entries.length`.
+    //
+    // Không ghi `score`: cột mặc định null, và điểm từ client không phải bằng chứng.
     const { count } = await prisma.lessonProgress.createMany({
       data: entries.map((e) => ({
         userId: user.id,
         lessonId: e.lessonId,
         status: "COMPLETED" as const,
-        score: e.percent,
         completedAt: now,
       })),
       skipDuplicates: true,

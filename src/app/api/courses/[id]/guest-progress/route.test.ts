@@ -38,6 +38,12 @@ function makeReq(body: unknown): NextRequest {
 }
 
 const NOW = new Date("2026-08-16T00:00:00Z");
+const baseLesson = {
+  type: "READING",
+  completionRule: "MANUAL",
+  completionEnforced: true,
+  quiz: null,
+};
 
 /** m1 mở, m2 khoá theo lịch (chưa tới hạn) — bài trong m2 không được nhận. */
 function courseWithLessons() {
@@ -50,8 +56,8 @@ function courseWithLessons() {
         availableUntil: null,
         sections: [],
         lessons: [
-          { id: "l1", sectionId: null },
-          { id: "l2", sectionId: null },
+          { ...baseLesson, id: "l1", sectionId: null },
+          { ...baseLesson, id: "l2", sectionId: null },
         ],
       },
       {
@@ -60,7 +66,7 @@ function courseWithLessons() {
         availableFrom: new Date("2099-01-01T00:00:00Z"),
         availableUntil: null,
         sections: [],
-        lessons: [{ id: "l9", sectionId: null }],
+        lessons: [{ ...baseLesson, id: "l9", sectionId: null }],
       },
     ],
   };
@@ -113,7 +119,6 @@ describe("POST /api/courses/[id]/guest-progress", () => {
           userId: "u-s",
           lessonId: "l1",
           status: "COMPLETED",
-          score: 75,
           completedAt: NOW,
         },
       ],
@@ -165,7 +170,7 @@ describe("POST /api/courses/[id]/guest-progress", () => {
           availableFrom: null,
           availableUntil: null,
           sections: [],
-          lessons: [{ id: "l1", sectionId: null }],
+          lessons: [{ ...baseLesson, id: "l1", sectionId: null }],
         },
       ],
     });
@@ -174,6 +179,69 @@ describe("POST /api/courses/[id]/guest-progress", () => {
     await POST(makeReq({ token: "tok", completedLessonIds: ["l1"], quizScores: {} }), params);
 
     expect(createdLessonIds()).toEqual(["l1"]);
+  });
+
+  it("migrates only claimable lessons and never a score", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      modules: [
+        {
+          id: "m1",
+          passwordHash: null,
+          availableFrom: null,
+          availableUntil: null,
+          sections: [],
+          lessons: [
+            { ...baseLesson, id: "reading", sectionId: null },
+            {
+              ...baseLesson,
+              id: "quiz",
+              sectionId: null,
+              type: "QUIZ",
+              completionRule: "PASS_QUIZ",
+            },
+            {
+              ...baseLesson,
+              id: "assignment",
+              sectionId: null,
+              type: "ASSIGNMENT",
+              completionRule: "SUBMIT_ASSIGNMENT",
+            },
+            {
+              ...baseLesson,
+              id: "video",
+              sectionId: null,
+              type: "VIDEO",
+              completionRule: "WATCH_END",
+              quiz: { required: true },
+            },
+          ],
+        },
+      ],
+    });
+
+    await POST(
+      makeReq({
+        token: "tok",
+        completedLessonIds: ["reading", "quiz", "assignment", "video"],
+        quizScores: { reading: { score: 3, total: 4 } },
+      }),
+      params,
+    );
+
+    expect(prismaMock.lessonProgress.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: "u-s",
+          lessonId: "reading",
+          status: "COMPLETED",
+          completedAt: NOW,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const call = prismaMock.lessonProgress.createMany.mock.calls[0];
+    const row = (call![0] as { data: Record<string, unknown>[] }).data[0];
+    expect(row).not.toHaveProperty("score");
   });
 
   describe("khoá nhóm / bài (D-410)", () => {
@@ -186,9 +254,9 @@ describe("POST /api/courses/[id]/guest-progress", () => {
             ...open,
             sections: [{ id: "s1", ...open, ...over.section }],
             lessons: [
-              { id: "l1", sectionId: "s1", ...open },
-              { id: "l2", sectionId: null, ...open, ...over.lesson },
-              { id: "l3", sectionId: null, ...open },
+              { ...baseLesson, id: "l1", sectionId: "s1", ...open },
+              { ...baseLesson, id: "l2", sectionId: null, ...open, ...over.lesson },
+              { ...baseLesson, id: "l3", sectionId: null, ...open },
             ],
           },
         ],

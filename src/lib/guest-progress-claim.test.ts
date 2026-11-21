@@ -1,81 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { MAX_GUEST_PROGRESS_ITEMS, normalizeGuestProgress } from "./guest-progress-claim";
+import {
+  MAX_GUEST_PROGRESS_ITEMS,
+  isClaimableLesson,
+  normalizeGuestProgress,
+  type ClaimableLesson,
+} from "./guest-progress-claim";
 
 const allowed = new Set(["l1", "l2", "l3"]);
 
 describe("normalizeGuestProgress", () => {
-  it("giữ bài đã hoàn thành, percent null khi không có điểm quiz", () => {
+  it("giữ bài đã hoàn thành, không kèm điểm", () => {
     expect(normalizeGuestProgress({ completedLessonIds: ["l1"], quizScores: {} }, allowed)).toEqual(
-      [{ lessonId: "l1", percent: null }],
+      [{ lessonId: "l1" }],
     );
   });
 
-  // guest lưu SỐ CÂU ĐÚNG / TỔNG; LessonProgress.score là PHẦN TRĂM 0-100.
-  it("đổi điểm quiz từ số câu sang phần trăm", () => {
-    expect(
-      normalizeGuestProgress(
-        { completedLessonIds: ["l1"], quizScores: { l1: { score: 3, total: 4 } } },
-        allowed,
-      ),
-    ).toEqual([{ lessonId: "l1", percent: 75 }]);
-  });
-
-  it("làm tròn phần trăm", () => {
-    expect(
-      normalizeGuestProgress(
-        { completedLessonIds: ["l1"], quizScores: { l1: { score: 2, total: 3 } } },
-        allowed,
-      ),
-    ).toEqual([{ lessonId: "l1", percent: 67 }]);
-  });
-
-  it("total = 0 ⇒ percent null, không chia cho 0", () => {
-    expect(
-      normalizeGuestProgress(
-        { completedLessonIds: ["l1"], quizScores: { l1: { score: 0, total: 0 } } },
-        allowed,
-      ),
-    ).toEqual([{ lessonId: "l1", percent: null }]);
-  });
-
-  it("total âm ⇒ percent null", () => {
-    expect(
-      normalizeGuestProgress(
-        { completedLessonIds: ["l1"], quizScores: { l1: { score: 1, total: -4 } } },
-        allowed,
-      ),
-    ).toEqual([{ lessonId: "l1", percent: null }]);
-  });
-
-  // Payload nắn tay có thể khai điểm ngoài thang; LessonProgress.score là 0-100.
-  it("kẹp phần trăm vào 0..100", () => {
-    expect(
-      normalizeGuestProgress(
-        {
-          completedLessonIds: ["l1", "l2"],
-          quizScores: { l1: { score: 9, total: 4 }, l2: { score: -3, total: 4 } },
+  it("ignores quizScores entirely", () => {
+    const entries = normalizeGuestProgress(
+      {
+        completedLessonIds: ["l1", "l2"],
+        quizScores: {
+          l1: { score: 3, total: 4 },
+          l2: { score: 9, total: 4 },
         },
-        allowed,
-      ),
-    ).toEqual([
-      { lessonId: "l1", percent: 100 },
-      { lessonId: "l2", percent: 0 },
-    ]);
-  });
+      },
+      allowed,
+    );
 
-  it("bỏ điểm không phải số hữu hạn", () => {
-    expect(
-      normalizeGuestProgress(
-        { completedLessonIds: ["l1"], quizScores: { l1: { score: Number.NaN, total: 4 } } },
-        allowed,
-      ),
-    ).toEqual([{ lessonId: "l1", percent: null }]);
+    expect(entries).toEqual([{ lessonId: "l1" }, { lessonId: "l2" }]);
+    for (const entry of entries) {
+      expect(entry).not.toHaveProperty("percent");
+    }
   });
 
   it("loại bài không thuộc tập được phép", () => {
     expect(
       normalizeGuestProgress({ completedLessonIds: ["l1", "ke-la"], quizScores: {} }, allowed),
-    ).toEqual([{ lessonId: "l1", percent: null }]);
+    ).toEqual([{ lessonId: "l1" }]);
   });
 
   it("khử trùng lặp", () => {
@@ -102,15 +63,59 @@ describe("normalizeGuestProgress", () => {
     expect(normalizeGuestProgress(raw, allowed)).toEqual([]);
   });
 
-  it("bỏ qua quizScores có hình dạng sai thay vì nổ", () => {
-    expect(
-      normalizeGuestProgress({ completedLessonIds: ["l1"], quizScores: { l1: "sai" } }, allowed),
-    ).toEqual([{ lessonId: "l1", percent: null }]);
-  });
-
   it("tập được phép rỗng ⇒ không nhận gì", () => {
     expect(
       normalizeGuestProgress({ completedLessonIds: ["l1"], quizScores: {} }, new Set<string>()),
     ).toEqual([]);
+  });
+});
+
+describe("isClaimableLesson", () => {
+  const base = { completionEnforced: true, quizRequired: false };
+  const cases: [string, ClaimableLesson, boolean][] = [
+    ["READING/MANUAL", { ...base, type: "READING", completionRule: "MANUAL" }, true],
+    ["READING/SCROLL_END", { ...base, type: "READING", completionRule: "SCROLL_END" }, true],
+    ["READING/MIN_TIME", { ...base, type: "READING", completionRule: "MIN_TIME" }, true],
+    ["VIDEO/WATCH_END no quiz", { ...base, type: "VIDEO", completionRule: "WATCH_END" }, true],
+    [
+      "VIDEO/WATCH_END quizRequired",
+      { ...base, type: "VIDEO", completionRule: "WATCH_END", quizRequired: true },
+      false,
+    ],
+    [
+      "AUDIO/MANUAL quizRequired",
+      { ...base, type: "AUDIO", completionRule: "MANUAL", quizRequired: true },
+      false,
+    ],
+    ["QUIZ/PASS_QUIZ", { ...base, type: "QUIZ", completionRule: "PASS_QUIZ" }, false],
+    ["QUIZ/MANUAL", { ...base, type: "QUIZ", completionRule: "MANUAL" }, false],
+    ["ASSIGNMENT/MANUAL", { ...base, type: "ASSIGNMENT", completionRule: "MANUAL" }, false],
+    ["QUIZ/WATCH_END", { ...base, type: "QUIZ", completionRule: "WATCH_END" }, false],
+    [
+      "ASSIGNMENT/SUBMIT_ASSIGNMENT",
+      { ...base, type: "ASSIGNMENT", completionRule: "SUBMIT_ASSIGNMENT" },
+      false,
+    ],
+    [
+      "ASSIGNMENT completionEnforced=false",
+      {
+        ...base,
+        type: "ASSIGNMENT",
+        completionRule: "SUBMIT_ASSIGNMENT",
+        completionEnforced: false,
+      },
+      true,
+    ],
+    [
+      "QUIZ completionEnforced=false",
+      { ...base, type: "QUIZ", completionRule: "PASS_QUIZ", completionEnforced: false },
+      true,
+    ],
+    ["DISCUSSION/MANUAL", { ...base, type: "DISCUSSION", completionRule: "MANUAL" }, true],
+    ["unknown rule FOO", { ...base, type: "READING", completionRule: "FOO" }, false],
+  ];
+
+  it.each(cases)("%s ⇒ %s", (_label, lesson, expected) => {
+    expect(isClaimableLesson(lesson)).toBe(expected);
   });
 });
