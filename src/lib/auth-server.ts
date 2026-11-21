@@ -19,6 +19,13 @@ import {
   recordLoginEvent,
 } from "./login-events";
 import {
+  SIGNUP_ORIGIN_COOKIE,
+  SIGNUP_ORIGIN_MAX_AGE,
+  makeSignupOriginValue,
+  readCookie,
+  signupOriginMatches,
+} from "./signup-origin";
+import {
   accountExistsEmail,
   magicLinkEmail,
   resetPasswordEmail,
@@ -305,6 +312,33 @@ export const auth = betterAuth({
         });
       }
     }),
+    // H4 / D-464: record which account this browser created. The email-
+    // verification hook below compares this cookie's user id against the id in
+    // the link to tell the person who chose the password (same browser) from
+    // the mailbox owner clicking a squatter's sign-up (another browser). The
+    // cookie is written on BOTH the real sign-up and Better Auth's masked
+    // duplicate success (D-239), same name/attributes/shape, so it reveals
+    // nothing about whether the address already existed.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+      // After-hooks see the endpoint's result on `ctx.context.returned`; a
+      // failure (an APIError) means no user was created, so there is nothing
+      // to remember. Sign-up returns the JSON body `{ token, user }`.
+      const returned = (ctx as unknown as { context?: { returned?: unknown } }).context?.returned;
+      if (!returned || returned instanceof APIError) return;
+      const userId = (returned as { user?: { id?: unknown } }).user?.id;
+      ctx.setCookie(
+        SIGNUP_ORIGIN_COOKIE,
+        makeSignupOriginValue(typeof userId === "string" ? userId : null),
+        {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: SIGNUP_ORIGIN_MAX_AGE,
+        },
+      );
+    }),
   },
 
   // Email verification is required, so signup does not create a session — set the
@@ -509,6 +543,41 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
+    // H4 / D-464: clicking the link proves the mailbox is yours, but NOT that
+    // you chose the password on the account — a squatter can sign up with your
+    // address first and keep their password when you verify. Only the browser
+    // that ran the sign-up carries the `lh_signup` cookie set by the after-
+    // hook above, bound to the id it created; any other browser means someone
+    // else picked the password, so the credential account is dropped and the
+    // owner sets their own via "Quên mật khẩu" (which also marks the address
+    // verified — see onPasswordReset). Accepted trade-off: sign up on one
+    // device and verify on another ⇒ one extra password reset.
+    beforeEmailVerification: async (user, request) => {
+      // Internal/server-side calls arrive without a request — nothing to compare.
+      if (!request) return;
+      const headers = (request as { headers?: { get?: (name: string) => string | null } }).headers;
+      const cookieValue = readCookie(headers?.get?.("cookie") ?? null, SIGNUP_ORIGIN_COOKIE);
+      if (cookieValue && signupOriginMatches(cookieValue, user.id)) return;
+
+      await prisma.account.deleteMany({
+        where: { userId: user.id, providerId: "credential" },
+      });
+
+      // Best-effort: the password is gone either way; the inbox message is a nicety.
+      try {
+        await createTransactionalNotification({
+          userId: user.id,
+          title: "Mật khẩu cũ đã được xoá",
+          body: "Bạn vừa xác minh email từ một trình duyệt khác với lúc đăng ký, nên mật khẩu đặt lúc đăng ký đã bị xoá để bảo vệ tài khoản. Hãy đặt mật khẩu mới qua “Quên mật khẩu”.",
+          ctaUrl: "/forgot-password",
+          icon: "LockOutlined",
+          data: {},
+          createdBy: null,
+        });
+      } catch (err) {
+        console.error("[auth-server] squatter-password removal notification failed", err);
+      }
+    },
     sendVerificationEmail: async ({ user, url }) => {
       const locale = await getLocale();
       const { brand, origin } = await emailBrandContext();
