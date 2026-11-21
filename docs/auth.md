@@ -182,14 +182,22 @@ ADMIN_EMAIL=                 # seeded admin account
 This is now built (the section previously said "not built now" — stale):
 
 - **Scan-to-approve:** `DeviceLoginRequest` model + `POST /api/device-link` (desktop creates a short-lived
-  request, renders the QR), `GET /api/device-link/[requestId]` (poll for the minted one-time token), and
-  `POST /api/device-link/approve` (authenticated phone approves). Pages under `/link-device`. Built on
-  Better Auth's `oneTimeToken` plugin.
-- **Device limits:** the per-tier `device_limit` numeric feature (free 2 / premium 5 / ultra 10) is enforced
-  in the `session.create.after` hook (`src/lib/auth-server.ts`) via `getLimitForTier(tier, device_limit)`.
+  request, renders the QR), `GET /api/device-link/[requestId]` (poll — status only, never a token),
+  `POST /api/device-link/[requestId]/approve` (authenticated phone approves; no token in the body; refused for an
+  impersonated session) and `POST /api/auth/device-link/claim` (Better Auth plugin
+  `src/lib/auth-plugins/device-link-claim.ts`). Pages under `/link-device`.
+- **New session per device (D-464, H1):** the claim endpoint checks the `pollSecret` cookie, flips
+  `APPROVED → CONSUMED` atomically, then creates a **new** session for the approver with
+  `internalAdapter.createSession` inside the Better Auth endpoint context. Before D-464 the flow used Better
+  Auth's `oneTimeToken` plugin, which handed the approving phone's **own** session to the new device (shared
+  session, invisible in the device list, survived a password change) — that plugin is removed.
+- **Device limits:** the per-tier `device_limit` value (measured in the DB 2026-11-22: free 1 / premium 3 /
+  ultra 3) is enforced in the `session.create.after` hook (`src/lib/auth-server.ts`) via
+  `getLimitForTier(tier, device_limit)`. A QR claim counts like any sign-in: on free tier it signs the
+  approving phone out.
 - `Session.userAgent`/`ipAddress` are populated for device listing.
 
-**Token binding (SEC-H3, done 2026-07-02):** the poll endpoint returns the one-time login token **only**
+**Token binding (SEC-H3, done 2026-07-02 — superseded by D-464, kept as history):** the poll endpoint returned the one-time login token **only**
 to the device that created the request, matched via a `pollSecret` httpOnly cookie (column
 `DeviceLoginRequest.pollSecret`) — knowing the QR `requestId` alone yields device info but never the
 token. The token is **single-use**: on delivery the request is atomically flipped to `CONSUMED` and the
