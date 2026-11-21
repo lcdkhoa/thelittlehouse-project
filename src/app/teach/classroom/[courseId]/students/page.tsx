@@ -1,12 +1,18 @@
 import { rosterFilterFromQuery } from "@/lib/classroom-filters";
-import { Box } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
 import { getSeatStatus } from "@/lib/class-seats";
+import { getCodeMap } from "@/lib/student-code-service";
 import { prisma } from "@/lib/prisma";
+import { getT } from "@/i18n/server";
+import ModernAlert from "@/components/ModernAlert";
+import { SparkleIcon, TagIcon } from "@/components/icons";
 import { requireClassroomAccess } from "../access";
+import HubLinkButton from "../../components/HubLinkButton";
 import AddStudentsDialog from "./AddStudentsDialog";
+import StudentCodesDialog from "./StudentCodesDialog";
 import RosterTable, { type RosterRow } from "./RosterTable";
 
 export const runtime = "nodejs";
@@ -22,7 +28,13 @@ export default async function ClassroomStudentsPage({
 }) {
   const { courseId } = await params;
   const { class: requestedClassId, filter } = await searchParams;
-  const { course, classes, activeClass } = await requireClassroomAccess(courseId, requestedClassId);
+  const { user, course, classes, activeClass } = await requireClassroomAccess(
+    courseId,
+    requestedClassId,
+  );
+  const canEditCodes =
+    activeClass?.kind === "MANAGED" && (user.role === "admin" || course.ownerId === user.id);
+  const t = await getT();
 
   const classKind = activeClass?.kind ?? "OPEN";
   const classStatus = activeClass?.status ?? "ACTIVE";
@@ -79,7 +91,7 @@ export default async function ClassroomStudentsPage({
     }));
   }
 
-  const [progress, gb, enrollments, lessons, seats, openLearners] = await Promise.all([
+  const [progress, gb, enrollments, lessons, seats, openLearners, codeMap] = await Promise.all([
     getCourseProgress(courseId, classOpts),
     buildGradebook(courseId, { ...classOpts, now }),
     memberIds.length > 0
@@ -94,6 +106,9 @@ export default async function ClassroomStudentsPage({
     }),
     seatsPromise,
     openLearnersPromise,
+    activeClass?.kind === "MANAGED"
+      ? getCodeMap(activeClass.id, memberIds)
+      : Promise.resolve(new Map<string, string>()),
   ]);
 
   const titleById = new Map(lessons.map((l) => [l.id, l.title]));
@@ -121,6 +136,7 @@ export default async function ClassroomStudentsPage({
         name: u.name?.trim() || u.email,
         email: u.email,
         image: u.image,
+        code: codeMap.get(u.id) ?? null,
         currentLesson: lastLessonId ? (titleById.get(lastLessonId) ?? null) : null,
         completed,
         total: progress.totalLessons,
@@ -135,21 +151,57 @@ export default async function ClassroomStudentsPage({
   const accountRem = Math.max(0, seats.accountLimit - seats.accountUsed);
   const classRem = managedActive ? Math.max(0, seats.perClassLimit - managedActive.seatCount) : 0;
   const seatsRemaining = managedActive ? Math.min(accountRem, classRem) : 0;
+  const missingCodes = rows.filter((r) => !r.code).length;
+  const codesNotice =
+    canEditCodes && activeClass && missingCodes > 0 ? (
+      <ModernAlert severity="warning">
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+        >
+          <Box component="span">{t("teach.class.codes.missing", { n: missingCodes })}</Box>
+          <HubLinkButton
+            href={`?class=${activeClass.id}&codes=auto`}
+            startIcon={<SparkleIcon size={16} />}
+            size="small"
+            buttonVariant="primary"
+          >
+            {t("teach.class.codes.create")}
+          </HubLinkButton>
+        </Stack>
+      </ModernAlert>
+    ) : null;
+
+  const showCodesLink = canEditCodes && activeClass?.kind === "MANAGED";
+  const showAddStudents = Boolean(managedActive);
+  const showActionRow = showCodesLink || showAddStudents;
 
   return (
     <>
-      {managedActive ? (
-        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
-          <AddStudentsDialog
-            classId={managedActive.id}
-            learners={openLearners.map((l) => ({
-              id: l.id,
-              name: l.name,
-              email: l.email,
-              image: l.image,
-            }))}
-            seatsRemaining={seatsRemaining}
-          />
+      {showActionRow ? (
+        <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, mb: 2 }}>
+          {showCodesLink && activeClass ? (
+            <HubLinkButton
+              href={`?class=${activeClass.id}&codes=auto`}
+              startIcon={<TagIcon size={18} />}
+              buttonVariant="secondary"
+            >
+              {t("teach.class.codes.openDialog")}
+            </HubLinkButton>
+          ) : null}
+          {showAddStudents && managedActive ? (
+            <AddStudentsDialog
+              classId={managedActive.id}
+              learners={openLearners.map((l) => ({
+                id: l.id,
+                name: l.name,
+                email: l.email,
+                image: l.image,
+              }))}
+              seatsRemaining={seatsRemaining}
+            />
+          ) : null}
         </Box>
       ) : null}
       <RosterTable
@@ -165,7 +217,16 @@ export default async function ClassroomStudentsPage({
         initialProgressFilter={rosterFilterFromQuery(filter)}
         transferTargets={transferTargets}
         classTitle={activeClass?.title ?? null}
+        canEditCodes={canEditCodes}
+        codesNotice={codesNotice}
       />
+      {canEditCodes && activeClass ? (
+        <StudentCodesDialog
+          key={activeClass.id}
+          classId={activeClass.id}
+          classTitle={activeClass.title ?? ""}
+        />
+      ) : null}
     </>
   );
 }

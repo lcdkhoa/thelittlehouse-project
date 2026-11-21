@@ -33,6 +33,7 @@ const row = (over: Partial<RosterRow> = {}): RosterRow => ({
   percent: 20,
   avgPercent: 75,
   missing: 1,
+  code: null,
   ...over,
 });
 
@@ -48,6 +49,7 @@ const ROWS: RosterRow[] = [
     percent: 0,
     avgPercent: null,
     missing: 0,
+    code: null,
   },
   {
     userId: "2",
@@ -60,6 +62,7 @@ const ROWS: RosterRow[] = [
     percent: 50,
     avgPercent: 60,
     missing: 2,
+    code: null,
   },
   {
     userId: "3",
@@ -72,6 +75,7 @@ const ROWS: RosterRow[] = [
     percent: 100,
     avgPercent: 90,
     missing: 0,
+    code: null,
   },
 ];
 
@@ -425,5 +429,53 @@ describe("RosterTable — chuyển lớp (P3-8)", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: /Learner actions/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("RosterTable — student codes", () => {
+  const props = {
+    courseId: "c1",
+    courseTitle: "Course",
+    classId: "cls-m",
+    classKind: "MANAGED" as const,
+    classStatus: "ACTIVE" as const,
+  };
+
+  it("shows the Mã HS column for a MANAGED class", () => {
+    renderRoster(<RosterTable {...props} rows={[row({ code: "12B2-07" })]} />);
+    expect(screen.getByText(/Mã HS|Student code/i)).toBeInTheDocument();
+    expect(screen.getByText("12B2-07")).toBeInTheDocument();
+  });
+
+  it("has no Mã HS column for an OPEN class", () => {
+    renderRoster(
+      <RosterTable
+        {...props}
+        classId="cls-open"
+        classKind="OPEN"
+        rows={[row({ code: "12B2-07" })]}
+      />,
+    );
+    expect(screen.queryByText(/Mã HS|Student code/i)).not.toBeInTheDocument();
+  });
+
+  it("matches a student code in the search box", () => {
+    renderRoster(
+      <RosterTable
+        {...props}
+        rows={[
+          row({ code: "12B2-07" }),
+          row({ userId: "u2", name: "Bob", email: "bob@x.com", code: "12B2-08" }),
+        ]}
+      />,
+    );
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "12b2-07" } });
+    expect(screen.getByText("Ann Lee")).toBeInTheDocument();
+    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
+  });
+
+  it("renders the codes notice above the table", () => {
+    renderRoster(<RosterTable {...props} rows={[row()]} codesNotice={<div>notice here</div>} />);
+    expect(screen.getByText("notice here")).toBeInTheDocument();
   });
 });

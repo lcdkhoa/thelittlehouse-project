@@ -136,6 +136,7 @@ model User {
   // Monthly estimated video bandwidth attributed to me as a course owner (D-272).
   usageCounters          OwnerUsage[]
   loginEvents            LoginEvent[]
+  studentCodes           ClassStudentCode[]
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
 
@@ -1333,6 +1334,7 @@ model Class {
   notifications Notification[]
   liveSessions  LiveSession[]
   scheduleOverrides ClassScheduleOverride[]
+  studentCodes  ClassStudentCode[]
   // Mặt còn lại của Course.openClassId — cột @unique bên Course là thứ đảm bảo
   // "đúng một lớp OPEN mỗi khóa" ở mức DB.
   openForCourse Course?        @relation("CourseOpenClass")
@@ -1423,6 +1425,32 @@ model ClassScheduleOverride {
   @@index([sectionId])
   @@index([lessonId])
   @@map("class_schedule_overrides")
+  @@schema("littlehouse")
+}
+
+/// Mã học sinh do chủ khoá đặt, theo LỚP (Moodle idnumber). Một dòng cho mỗi cặp
+/// (lớp, học sinh). KHÔNG xoá dòng khi em rời lớp: dòng còn lại là thứ giữ số của em
+/// đó không bị cấp lại (unique classId+codeNorm). "Bỏ mã" = xoá dòng (giáo viên chủ động).
+/// Spec: docs/superpowers/specs/2026-11-20-class-student-code-design.md
+model ClassStudentCode {
+  id          String   @id @default(cuid())
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Như giáo viên gõ, đã trim.
+  code        String
+  // Khoá so sánh: code.trim().toUpperCase() — unique theo lớp.
+  codeNorm    String
+  // Người đặt/sửa gần nhất (chủ khoá hoặc admin). Không FK: chỉ để truy vết.
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([classId, userId])
+  @@unique([classId, codeNorm])
+  @@index([userId]) // FK (D-455 F9)
+  @@map("class_student_codes")
   @@schema("littlehouse")
 }
 

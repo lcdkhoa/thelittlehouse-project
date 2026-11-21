@@ -1,6 +1,8 @@
 import { Box } from "@mui/material";
 import { buildGradebook, getClassPendingGrading } from "@/lib/gradebook";
 import { getCourseProgress } from "@/lib/course-progress";
+import { getClassMemberIds } from "@/lib/class-roster";
+import { getCodeMap } from "@/lib/student-code-service";
 import { getCourseOwner } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
 import { buildSnapshot } from "@/lib/entitlements-core";
@@ -29,7 +31,7 @@ export default async function ClassroomGradebookPage({
 }) {
   const { courseId } = await params;
   const { page: pageParam, class: classId } = await searchParams;
-  const { activeClass } = await requireClassroomAccess(courseId, classId);
+  const { user, course, activeClass } = await requireClassroomAccess(courseId, classId);
   const t = await getT();
 
   if (activeClass?.kind === "OPEN") {
@@ -44,7 +46,10 @@ export default async function ClassroomGradebookPage({
   }
 
   const page = Math.max(1, Number(pageParam) || 1);
-  const [gb, owner, { catalog }, courseProgress, pending] = await Promise.all([
+  const memberIdsPromise = activeClass
+    ? getClassMemberIds(activeClass.id)
+    : Promise.resolve([] as string[]);
+  const [gb, owner, { catalog }, courseProgress, pending, codeMap] = await Promise.all([
     buildGradebook(courseId, {
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -55,7 +60,11 @@ export default async function ClassroomGradebookPage({
     getCatalog(),
     activeClass ? getCourseProgress(courseId, { classId: activeClass.id }) : Promise.resolve(null),
     activeClass ? getClassPendingGrading(courseId, activeClass.id) : Promise.resolve(null),
+    activeClass
+      ? memberIdsPromise.then((ids) => getCodeMap(activeClass.id, ids))
+      : Promise.resolve(new Map<string, string>()),
   ]);
+  const memberIds = await memberIdsPromise;
 
   const progress: Record<string, number> = {};
   if (courseProgress) {
@@ -71,6 +80,13 @@ export default async function ClassroomGradebookPage({
   const gradeTarget =
     pending && pending.count > 0 && pending.firstLessonId
       ? { count: pending.count, href: `/teach/grading/${pending.firstLessonId}` }
+      : null;
+
+  const missingCodeCount = activeClass ? memberIds.filter((id) => !codeMap.has(id)).length : 0;
+
+  const createCodesHref =
+    activeClass && (user.role === "admin" || course.ownerId === user.id)
+      ? `/teach/classroom/${courseId}/students?class=${activeClass.id}&codes=auto`
       : null;
 
   const ownerSnapshot = buildSnapshot(catalog, {
@@ -95,6 +111,8 @@ export default async function ClassroomGradebookPage({
         studentLinkBase={`/teach/classroom/${courseId}/students`}
         progress={progress}
         gradeTarget={gradeTarget}
+        missingCodeCount={missingCodeCount}
+        createCodesHref={createCodesHref}
       />
     </OwnerEntitlementProvider>
   );
