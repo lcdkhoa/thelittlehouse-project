@@ -45,14 +45,16 @@ owner kiểm Cloudflare.
 - Gọi `await requireAdminPage()` ở **dòng đầu** của default export trong **mọi** `page.tsx` dưới
   `src/app/admin/**` (kể cả `@crumbs`), TRƯỚC mọi query dữ liệu. Trang nào đã gọi
   `getCurrentUser()` thì thay bằng giá trị trả về của `requireAdminPage()`.
+- Miễn: trang `"use client"` (`audits`, `orders`) — không chạy trên server, không mang dữ liệu
+  trong payload; dữ liệu của chúng đến từ `/api/admin/*`, nơi mọi route đã gọi `requireAdmin`.
 - Lý do: Next.js không render lại layout khi điều hướng phía client (partial rendering); request
   RSC tự dựng có thể chỉ render segment trang. Guard ở layout (`AuthGuard`) giữ nguyên.
 - Test:
   - `admin-page-guard.test.ts`: null user ⇒ `notFound`; student, teacher ⇒ `notFound`; admin ⇒
     trả user.
   - Test cấu trúc `src/app/admin/admin-pages-guarded.test.ts`: duyệt mọi `page.tsx` dưới
-    `src/app/admin`, assert mỗi file import và gọi `requireAdminPage`. Thêm trang mới mà quên
-    guard ⇒ test đỏ.
+    `src/app/admin`, assert mỗi file hoặc bắt đầu bằng `"use client"`, hoặc import và gọi
+    `requireAdminPage`. Thêm trang server mới mà quên guard ⇒ test đỏ.
 
 ## W4 — restore chỉ nhận key của chính khoá
 

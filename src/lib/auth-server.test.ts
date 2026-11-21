@@ -1078,3 +1078,21 @@ describe("env-driven optional providers (Upstash + social)", () => {
     expect(await ss.get("missing")).toBeNull();
   });
 });
+
+describe("hardening wave 4 (W1/W2)", () => {
+  it("does not register the expo plugin", async () => {
+    const options = await loadAuthOptions();
+    const plugins = options.plugins as Array<{ id?: string }>;
+    expect(Array.isArray(plugins)).toBe(true);
+    expect(plugins.some((p) => p.id === "expo")).toBe(false);
+    expect(plugins.some((p) => p.id === "one-time-token")).toBe(true);
+  });
+
+  it("revokes other sessions on password reset", async () => {
+    const options = await loadAuthOptions();
+    const emailAndPassword = options.emailAndPassword as {
+      revokeSessionsOnPasswordReset?: boolean;
+    };
+    expect(emailAndPassword.revokeSessionsOnPasswordReset).toBe(true);
+  });
+});
