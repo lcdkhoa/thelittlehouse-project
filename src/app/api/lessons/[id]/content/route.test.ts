@@ -20,7 +20,13 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, getAuthContext: vi.fn(), requirePermission: vi.fn() };
+  const getAuthContext = vi.fn();
+  const requireAuth = vi.fn(async (req) => {
+    const ctx = await getAuthContext(req);
+    if (!ctx?.user) throw new AuthError(401, "Authentication required");
+    return ctx.user;
+  });
+  return { AuthError, getAuthContext, requireAuth, requirePermission: vi.fn() };
 });
 
 vi.mock("@/lib/course-access", () => ({
@@ -41,16 +47,11 @@ vi.mock("@/utils/lesson-content", () => ({
 }));
 
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
-vi.mock("@/lib/rate-limit", () => {
-  class RateLimitError extends Error {}
-  return { RateLimitError, enforceRateLimit: vi.fn() };
-});
 
 import { GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { verifyShareToken } from "@/lib/share-access";
-import { enforceRateLimit } from "@/lib/rate-limit";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
@@ -88,6 +89,7 @@ function openGate(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  mockedGetAuthContext.mockResolvedValue({ user: { id: "u-student", role: "student" } } as never);
   // `prismaMock` là proxy lười: model chưa mock trả `undefined`, KHÔNG trả `[]`.
   // PUT giờ đi qua `syncBodyMediaRefs`, nên thiếu default này thì MỌI test PUT
   // sẵn có sẽ nổ ở `.map` chứ không phải vì hồi quy thật.
@@ -96,8 +98,30 @@ beforeEach(() => {
 });
 
 describe("GET /api/lessons/[id]/content", () => {
-  it("returns the R2 block JSON when viewable + unlocked", async () => {
+  it("không phiên + ?share=<token hợp lệ> ⇒ 401, body không có dữ liệu bài", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body.data).toBeUndefined();
+  });
+
+  it("có phiên, chưa ghi danh PRIVATE, ?share= hợp lệ ⇒ 404", async () => {
+    mockedGetAuthContext.mockResolvedValue({
+      user: { id: "u-stu", role: "student" },
+    } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
+    expect(res.status).toBe(404);
+  });
+  it("returns the R2 block JSON when viewable + unlocked", async () => {
     mockedGetLessonGate.mockResolvedValue(openGate());
     mockedRead.mockResolvedValue({ type: "doc", content: [] });
 
@@ -145,7 +169,6 @@ describe("GET /api/lessons/[id]/content", () => {
   });
 
   it("returns 403 when the module is locked", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ lock: { locked: true } }));
 
     const res = await GET(makeReq(), params);
@@ -157,148 +180,17 @@ describe("GET /api/lessons/[id]/content", () => {
   });
 
   it("returns 404 when the viewer cannot see the lesson", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
     mockedVerifyShareToken.mockResolvedValue(false);
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
-  });
-
-  // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
-  it("khách không token + bài học thử: 200, rate limit theo IP, không ghi DB", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const req = makeReq();
-    req.headers.set("x-forwarded-for", "203.0.113.19");
-    const res = await GET(req, params);
-
-    expect(res.status).toBe(200);
-    expect(enforceRateLimit).toHaveBeenCalledWith("guest-content:203.0.113.19", {
-      name: "content",
-      limit: 120,
-      windowSec: 60,
-    });
-    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
-      simulate: false,
-      guestToken: undefined,
-    });
-    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
-    expect(prismaMock.lesson.create).not.toHaveBeenCalled();
-    expect(prismaMock.lesson.delete).not.toHaveBeenCalled();
-  });
-
-  it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-
-    const res = await GET(makeReq(), params);
-    expect(res.status).toBe(404);
-  });
-
-  it("khách share hợp lệ + bài thứ hai PUBLIC: 200", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
-    expect(res.status).toBe(200);
-    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, {
-      simulate: false,
-      guestToken: "valid-share",
-    });
-  });
-
-  it("học sinh ghi danh: 200 như cũ, không gọi rate limit khách", async () => {
-    mockedGetAuthContext.mockResolvedValue({
-      user: { id: "u-student", role: "student", email: "student@example.com" },
-    } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: true }));
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const res = await GET(makeReq(), params);
-    expect(res.status).toBe(200);
-    expect(enforceRateLimit).not.toHaveBeenCalled();
-  });
-
-  it("serves the body to a guest with a valid token on a non-viewable course (D-233)", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const res = await GET(makeReq(undefined, "?share=tok"), params);
-    expect(res.status).toBe(200);
-    expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
-  });
-
-  it("khách token đúng: áp dụng rate limit guest-content theo IP (D-443)", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const req = makeReq(undefined, "?share=valid-tok");
-    req.headers.set("x-forwarded-for", "198.51.100.5");
-    const res = await GET(req, params);
-    expect(res.status).toBe(200);
-    expect(enforceRateLimit).toHaveBeenCalledWith("guest-content:198.51.100.5", {
-      name: "content",
-      limit: 120,
-      windowSec: 60,
-    });
-  });
-
-  it("serves the body to a logged-in user with a valid share token when course is not directly viewable", async () => {
-    mockedGetAuthContext.mockResolvedValue({
-      user: { id: "u-student", role: "student", email: "student@example.com" },
-    } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const res = await GET(makeReq(undefined, "?share=tok"), params);
-    expect(res.status).toBe(200);
-    expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
-  });
-
-  it("404s a guest whose token does not match", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-    mockedVerifyShareToken.mockResolvedValue(false);
-
-    const res = await GET(makeReq(undefined, "?share=bad"), params);
-    expect(res.status).toBe(404);
-  });
-
-  it("keeps a locked module 403 even for a valid guest token", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false, lock: { locked: true } }));
-    mockedVerifyShareToken.mockResolvedValue(true);
-
-    const res = await GET(makeReq(undefined, "?share=tok"), params);
-    expect(res.status).toBe(403);
-    expect(mockedRead).not.toHaveBeenCalled();
-  });
-
-  it("an authenticated viewer never triggers the token check (guest path skipped)", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1" } } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate());
-    mockedRead.mockResolvedValue({ type: "doc", content: [] });
-
-    const res = await GET(makeReq(undefined, "?share=tok"), params);
-    expect(res.status).toBe(200);
-    // A logged-in user is admitted by canView — verifyShareToken is short-circuited.
-    expect(mockedVerifyShareToken).not.toHaveBeenCalled();
   });
 
   // ── Sidecar thùng rác (spec 2026-08-08 §5.4) ───────────────────────────────
   describe("sidecar trashedMedia", () => {
     it("trả danh sách URL đang ở thùng rác và KHÔNG đổi doc một byte", async () => {
       const doc = { type: "doc", content: [{ type: "contentImage", attrs: { src: "a.png" } }] };
-      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(openGate());
       mockedRead.mockResolvedValue(doc);
       prismaMock.mediaAsset.findMany.mockResolvedValue([{ url: "a.png" }] as never);
@@ -317,7 +209,6 @@ describe("GET /api/lessons/[id]/content", () => {
     });
 
     it("ảnh còn sống ⇒ sidecar rỗng", async () => {
-      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(openGate());
       mockedRead.mockResolvedValue({
         type: "doc",
@@ -330,7 +221,6 @@ describe("GET /api/lessons/[id]/content", () => {
     });
 
     it("doc không có ảnh ⇒ không truy vấn MediaAsset", async () => {
-      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(openGate());
       mockedRead.mockResolvedValue({ type: "doc", content: [] });
 
@@ -352,7 +242,6 @@ describe("GET /api/lessons/[id]/content", () => {
         type: "doc",
         content: [{ type: "contentImage", attrs: { src: "https://cdn/a.png" } }],
       };
-      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
       mockedGetLessonGate.mockResolvedValue(openGate());
       mockedRead.mockResolvedValue(original);
       prismaMock.mediaAsset.findMany.mockResolvedValue([{ url: "https://cdn/a.png" }] as never);

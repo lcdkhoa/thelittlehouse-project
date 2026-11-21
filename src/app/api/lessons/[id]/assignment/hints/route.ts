@@ -1,12 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { hintsUnlocked, parseQuestions } from "@/lib/assignment-questions";
-import { AuthError, getAuthContext } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { requireAuth } from "@/lib/auth";
 import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
-import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,22 +20,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { user } = await getAuthContext(req);
-    const shareToken = req.nextUrl?.searchParams.get("share");
-    const anon = !user;
+    const user = await requireAuth(req);
 
-    if (anon) {
-      await enforceRateLimit("guest-hints:" + clientIp(req), {
-        name: "hints",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
-
-    const gate = await getLessonGate(id, user, { guestToken: shareToken ?? undefined });
-    if (!gate) return jsonError(404, "Lesson not found");
-    if (!user && !gate.canView) throw new AuthError(401, "Authentication required");
-    if (!gate.canView) return jsonError(404, "Lesson not found");
+    const gate = await getLessonGate(id, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
@@ -49,28 +35,21 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonOk({ available: false, locked: true, hints: [] });
     }
 
-    let unlocked = false;
-    if (anon) {
-      // Guest #3 hints nhánh khách: chỉ mở khi dueAt && !allowLate && now > dueAt (hạn khoá), còn lại locked: true
-      const dueAt = resolveDueAt(assignment.dueAt, gate.lessonOverride);
-      unlocked = Boolean(dueAt && !assignment.allowLate && new Date() > dueAt);
-    } else {
-      // A teacher never submits, so skip the lookup rather than let it decide.
-      const submission = gate.isOwnerOrAdmin
-        ? null
-        : await prisma.submission.findUnique({
-            where: { assignmentId_userId: { assignmentId: assignment.id, userId: user!.id } },
-            select: { id: true },
-          });
+    // A teacher never submits, so skip the lookup rather than let it decide.
+    const submission = gate.isOwnerOrAdmin
+      ? null
+      : await prisma.submission.findUnique({
+          where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+          select: { id: true },
+        });
 
-      unlocked = hintsUnlocked({
-        isTeacher: gate.isOwnerOrAdmin,
-        hasSubmission: !!submission,
-        dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
-        allowLate: assignment.allowLate,
-        now: new Date(),
-      });
-    }
+    const unlocked = hintsUnlocked({
+      isTeacher: gate.isOwnerOrAdmin,
+      hasSubmission: !!submission,
+      dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
+      allowLate: assignment.allowLate,
+      now: new Date(),
+    });
 
     if (!unlocked) return jsonOk({ available: true, locked: true, hints: [] });
 
