@@ -1,6 +1,7 @@
 export type LogLevel = "info" | "warn" | "error";
 
-export type LogSource = "api" | "render" | "cron" | "email" | "auth" | "payment" | "admin";
+export type LogSource =
+  "api" | "render" | "cron" | "email" | "auth" | "payment" | "admin" | "access";
 
 export interface LogLine {
   ts: string;

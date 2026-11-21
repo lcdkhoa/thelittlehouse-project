@@ -18,6 +18,9 @@ vi.mock("./auth-server", () => ({
   auth: { api: { getSession: mockGetSession } },
 }));
 
+const { mockNoteRequestUser } = vi.hoisted(() => ({ mockNoteRequestUser: vi.fn() }));
+vi.mock("@/lib/observability/access-log", () => ({ noteRequestUser: mockNoteRequestUser }));
+
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
@@ -55,6 +58,7 @@ function sessionUser(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   mockGetSession.mockReset();
+  mockNoteRequestUser.mockReset();
 });
 
 describe("can (capability matrix)", () => {
@@ -85,6 +89,19 @@ describe("getAuthContext", () => {
   it("returns a null user when the user is banned", async () => {
     mockGetSession.mockResolvedValue({ user: sessionUser({ banned: true }) });
     expect(await getAuthContext(makeReq())).toEqual({ user: null });
+  });
+
+  it("notes the resolved user against the request rid for the access log", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ id: "u1", role: "teacher" }) });
+    const req = { headers: new Headers({ "x-lh-rid": "r1" }) } as unknown as NextRequest;
+    await getAuthContext(req);
+    expect(mockNoteRequestUser).toHaveBeenCalledWith("r1", { userId: "u1", role: "teacher" });
+  });
+
+  it("does not note a user when there is no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+    await getAuthContext(makeReq());
+    expect(mockNoteRequestUser).not.toHaveBeenCalled();
   });
 
   it("maps a session, defaulting tier to free and parsing tierExpiresAt", async () => {

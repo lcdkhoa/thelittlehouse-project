@@ -20,6 +20,9 @@ export async function register(): Promise<void> {
   // holds the real one.
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  const { installAccessLog } = await import("@/lib/observability/access-log");
+  installAccessLog();
+
   const result = checkEnv();
 
   if (result.ok) {

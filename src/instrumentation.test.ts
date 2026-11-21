@@ -225,3 +225,36 @@ describe("onRequestError", () => {
     vi.doUnmock("@/lib/observability");
   });
 });
+
+describe("register — access log", () => {
+  it("installs the http access log on the node runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    const installAccessLog = vi.fn();
+    vi.doMock("@/lib/observability/access-log", () => ({ installAccessLog }));
+    vi.doMock("@/lib/env-requirements", () => ({
+      checkEnv: () => ({ ok: true, missing: [], missingCritical: [], clientGaps: [] }),
+      formatEnvReport: () => "",
+    }));
+
+    vi.resetModules();
+    const { register } = await import("./instrumentation");
+    await register();
+
+    expect(installAccessLog).toHaveBeenCalledTimes(1);
+    vi.doUnmock("@/lib/observability/access-log");
+    vi.doUnmock("@/lib/env-requirements");
+  });
+
+  it("never loads the access log on the edge runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    const installAccessLog = vi.fn();
+    vi.doMock("@/lib/observability/access-log", () => ({ installAccessLog }));
+
+    vi.resetModules();
+    const { register } = await import("./instrumentation");
+    await register();
+
+    expect(installAccessLog).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/observability/access-log");
+  });
+});
