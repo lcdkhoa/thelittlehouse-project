@@ -70,6 +70,15 @@ describe("student-code", () => {
     expect(parsePattern(`${"A".repeat(20)}#`)).toEqual({ ok: false, error: "patternTooLong" });
   });
 
+  it("parsePattern: NFD input is normalized to NFC", () => {
+    const typed = "Bảo-##".normalize("NFD");
+    const result = parsePattern(typed);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.pattern.prefix).toBe("Bảo-".normalize("NFC"));
+    expect(result.pattern.prefix).not.toBe("Bảo-".normalize("NFD"));
+  });
+
   it("sortMembers by Vietnamese given name", () => {
     const fixture = [
       m("u-dat", "Võ Thành Đạt", null),
@@ -202,6 +211,25 @@ describe("student-code", () => {
         },
       ],
     });
+  });
+
+  it("planPaste: NFD email and code are normalized to NFC before matching", () => {
+    const nfcEmail = "bảo@example.com".normalize("NFC");
+    const ctx: CodeContext = {
+      members: [m("u-bao-nfc", "Trần Gia Bảo", null, "2026-09-01T00:00:00.000Z", nfcEmail)],
+      reservedCodes: [],
+    };
+    const typedEmail = nfcEmail.normalize("NFD");
+    const typedCode = "BẢO-01".normalize("NFD");
+    const plan = planPaste(ctx, `${typedEmail}, ${typedCode}`);
+    if (!plan.ok) throw new Error(plan.error);
+
+    expect(plan.rows).toHaveLength(1);
+    const row = plan.rows[0];
+    expect(row?.email).toBe(nfcEmail);
+    expect(row?.code).toBe("BẢO-01".normalize("NFC"));
+    expect(row?.status).toBe("new");
+    expect(row?.userId).toBe("u-bao-nfc");
   });
 
   it("planPaste: every status", () => {
