@@ -35,7 +35,8 @@ This file provides guidance to Codex and other coding agents when working with c
 >   **append** by editing the `];` tail. Never read it whole.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.agents/skills/learning-platform/`).
-> - the topic skills `database`, `rbac`, `auth`, `component-reuse` (see **Topic skills**).
+> - the topic skills `database`, `rbac`, `auth`, `component-reuse`, `legal-compliance` (see
+>   **Topic skills**). Legal register: `docs/legal-compliance.md`.
 > - `docs/agent-handbook/` — `ANTIGRAVITY.md` + `PROJECT_MEMORY.md` for the non-Claude implementer
 >   (read before Task 0 of every plan, D-420); `CONTROLLER.md` for the session that delegates to it.
 
@@ -202,12 +203,13 @@ runtime by the adapter).
 Rules for the four layers every change touches live in skills, not in this file. **Load the skill
 before the first edit in its area** — and when you delegate, name the skills in the brief.
 
-| Skill             | Load before touching                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| `database`        | `prisma/schema.prisma`, a migration, any Prisma query, transaction or script                                   |
-| `rbac`            | an API route, a guard, a role or ownership check, a webhook, cron, rate limit, or rendering of user-typed text |
-| `auth`            | sign-in/up/out, sessions, `User` fields, `src/proxy.ts`, `AuthGuard`, auth email                               |
-| `component-reuse` | any UI, anything under `src/components/`, any `@mui/material` import or style value                            |
+| Skill              | Load before touching                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `database`         | `prisma/schema.prisma`, a migration, any Prisma query, transaction or script                                       |
+| `rbac`             | an API route, a guard, a role or ownership check, a webhook, cron, rate limit, or rendering of user-typed text     |
+| `auth`             | sign-in/up/out, sessions, `User` fields, `src/proxy.ts`, `AuthGuard`, auth email                                   |
+| `component-reuse`  | any UI, anything under `src/components/`, any `@mui/material` import or style value                                |
+| `legal-compliance` | personal data (collect, show, export, log, delete), a third-party service, consent, minors, payments, user content |
 
 Also: `learning-platform` (product model), `entitlements` (tiers, billing), `icon-design`,
 `verify`. Each skill ends with an "existing debt is not precedent" list — code that already breaks
