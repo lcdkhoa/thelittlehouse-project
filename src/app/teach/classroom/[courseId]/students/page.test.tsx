@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isValidElement, type ReactElement } from "react";
+import Link from "next/link";
 import { renderWithProviders, screen } from "../../../../../../test/render";
 
 vi.mock("../access", () => ({ requireClassroomAccess: vi.fn() }));
@@ -59,6 +61,62 @@ import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
 import { getSeatStatus } from "@/lib/class-seats";
 import { getCodeMap } from "@/lib/student-code-service";
 import { prisma } from "@/lib/prisma";
+
+const access = (over: Record<string, unknown> = {}) => ({
+  user: { id: "t1", role: "teacher" },
+  course: { id: "c1", title: "Course", ownerId: "owner" },
+  classes: [],
+  activeClass: { id: "k1", kind: "MANAGED", status: "ACTIVE", seatCount: 0, title: "Class 1" },
+  ...over,
+});
+
+type ElementTypeLike = { displayName?: string; name?: string };
+
+function elementTypeName(type: unknown): string {
+  if (typeof type === "string") return type;
+  if (typeof type === "function" || (typeof type === "object" && type !== null)) {
+    const named = type as ElementTypeLike;
+    return named.displayName ?? named.name ?? "Anonymous";
+  }
+  return "Anonymous";
+}
+
+const isComponentType = (value: unknown) =>
+  typeof value === "function" ||
+  (typeof value === "object" && value !== null && "$$typeof" in value && !isValidElement(value));
+
+/**
+ * Đi qua cây element server trả về (TRƯỚC khi render) và gom mọi prop không vượt được
+ * ranh giới server → client.
+ *
+ * Mỗi element mà Server Component trả về chỉ có thể là host element hoặc client component.
+ * Một hàm hay một component type (object forwardRef/memo/lazy) nằm trong props của nó thì
+ * không thể đi qua ranh giới server → client. Ngược lại, React element
+ * (ví dụ `startIcon={<TagIcon />}`) là hợp lệ và không bị gắn cờ.
+ */
+function collectNonSerializableProps(node: unknown, acc: string[] = []): string[] {
+  if (Array.isArray(node)) {
+    for (const child of node) collectNonSerializableProps(child, acc);
+    return acc;
+  }
+  if (!isValidElement(node)) return acc;
+
+  const el = node as ReactElement<Record<string, unknown>>;
+  const name = elementTypeName(el.type);
+  const props = el.props;
+
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "children") continue;
+    if (isComponentType(value)) acc.push(`${name}.${key}`);
+  }
+  collectNonSerializableProps(props.children, acc);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "children") continue;
+    if (isValidElement(value) || Array.isArray(value)) collectNonSerializableProps(value, acc);
+  }
+
+  return acc;
+}
 
 async function renderPage() {
   const ui = await ClassroomStudentsPage({
@@ -145,14 +203,6 @@ describe("ClassroomStudentsPage — gradebook missing", () => {
 });
 
 describe("ClassroomStudentsPage — student codes", () => {
-  const access = (over: Record<string, unknown> = {}) => ({
-    user: { id: "t1", role: "teacher" },
-    course: { id: "c1", title: "Course", ownerId: "owner" },
-    classes: [],
-    activeClass: { id: "k1", kind: "MANAGED", status: "ACTIVE", seatCount: 0, title: "Class 1" },
-    ...over,
-  });
-
   const readProps = (container: HTMLElement) => ({
     rows: JSON.parse(container.querySelector("[data-rows]")?.getAttribute("data-rows") ?? "[]"),
     canEditCodes: container.querySelector("[data-can-edit]")?.getAttribute("data-can-edit"),
@@ -295,5 +345,54 @@ describe("ClassroomStudentsPage — student codes", () => {
     );
     expect(container.querySelector("[data-student-codes-dialog]")).toBeInTheDocument();
     expect(screen.queryByText("add")).not.toBeInTheDocument();
+  });
+});
+
+describe("ClassroomStudentsPage — server/client boundary", () => {
+  const renderUi = () =>
+    ClassroomStudentsPage({
+      params: Promise.resolve({ courseId: "c1" }),
+      searchParams: Promise.resolve({}),
+    });
+
+  const expectNoNonSerializableProps = async () => {
+    const ui = await renderUi();
+    expect(collectNonSerializableProps(ui)).toEqual([]);
+  };
+
+  it("does not cross the server → client boundary with a function prop for the owner", async () => {
+    vi.mocked(requireClassroomAccess).mockResolvedValue(
+      access({ course: { id: "c1", title: "Course", ownerId: "t1" } }) as never,
+    );
+    vi.mocked(getCodeMap).mockResolvedValue(new Map() as never);
+
+    await expectNoNonSerializableProps();
+  });
+
+  it("does not cross the server → client boundary with a function prop for an admin", async () => {
+    vi.mocked(requireClassroomAccess).mockResolvedValue(
+      access({ user: { id: "a1", role: "admin" } }) as never,
+    );
+    vi.mocked(getCodeMap).mockResolvedValue(new Map() as never);
+
+    await expectNoNonSerializableProps();
+  });
+
+  it("flags a component type in props so the helper itself can go red", () => {
+    function Comp(_: { render?: unknown }) {
+      return null;
+    }
+    function Wrapper(_: { slot?: unknown }) {
+      return null;
+    }
+
+    expect(
+      collectNonSerializableProps(
+        <div>
+          <span data-x="1" />
+          <Wrapper slot={<Comp render={Link} />} />
+        </div>,
+      ),
+    ).toEqual(["Comp.render"]);
   });
 });

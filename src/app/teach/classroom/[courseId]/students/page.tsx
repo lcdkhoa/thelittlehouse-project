@@ -1,6 +1,5 @@
 import { rosterFilterFromQuery } from "@/lib/classroom-filters";
 import { Box, Stack } from "@mui/material";
-import Link from "next/link";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getClassMemberIds, getOpenLearners } from "@/lib/class-roster";
@@ -9,9 +8,9 @@ import { getCodeMap } from "@/lib/student-code-service";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
 import ModernAlert from "@/components/ModernAlert";
-import ModernButton from "@/components/ModernButton";
 import { SparkleIcon, TagIcon } from "@/components/icons";
 import { requireClassroomAccess } from "../access";
+import HubLinkButton from "../../components/HubLinkButton";
 import AddStudentsDialog from "./AddStudentsDialog";
 import StudentCodesDialog from "./StudentCodesDialog";
 import RosterTable, { type RosterRow } from "./RosterTable";
@@ -162,14 +161,14 @@ export default async function ClassroomStudentsPage({
           sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
         >
           <Box component="span">{t("teach.class.codes.missing", { n: missingCodes })}</Box>
-          <ModernButton
-            component={Link}
+          <HubLinkButton
             href={`?class=${activeClass.id}&codes=auto`}
             startIcon={<SparkleIcon size={16} />}
             size="small"
+            buttonVariant="primary"
           >
             {t("teach.class.codes.create")}
-          </ModernButton>
+          </HubLinkButton>
         </Stack>
       </ModernAlert>
     ) : null;
@@ -183,14 +182,13 @@ export default async function ClassroomStudentsPage({
       {showActionRow ? (
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, mb: 2 }}>
           {showCodesLink && activeClass ? (
-            <ModernButton
-              component={Link}
+            <HubLinkButton
               href={`?class=${activeClass.id}&codes=auto`}
               startIcon={<TagIcon size={18} />}
               buttonVariant="secondary"
             >
               {t("teach.class.codes.openDialog")}
-            </ModernButton>
+            </HubLinkButton>
           ) : null}
           {showAddStudents && managedActive ? (
             <AddStudentsDialog
