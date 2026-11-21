@@ -1,6 +1,6 @@
 # Mã học sinh theo lớp — thiết kế
 
-> Ngày: 2026-11-20 · Trạng thái: chờ owner duyệt · Bản mẫu UI: https://claude.ai/artifact/DkyRqDnzM3dJw4NH1JDnW1
+> Ngày: 2026-11-20 · Trạng thái: owner đã duyệt, đã triển khai trên `feat/class-student-code` (D-461) · Bản mẫu UI: https://claude.ai/artifact/DkyRqDnzM3dJw4NH1JDnW1
 > (riêng tư; bản tĩnh ở scratchpad phiên, không nằm trong repo).
 
 ## 1. Vì sao
@@ -105,7 +105,9 @@ model ClassStudentCode {
 ### 6.1 Một mã hợp lệ
 
 - Sau khi trim: 1–20 ký tự; chỉ chữ (mọi chữ Unicode), số, và `- _ . /`. Không khoảng trắng bên trong.
-- `codeNorm = code.trim().toUpperCase()` (không bỏ dấu tiếng Việt).
+- `codeNorm = code.normalize("NFC").trim().toUpperCase()` (không bỏ dấu tiếng Việt). Mã lưu cũng ở
+  dạng NFC: bàn phím macOS gõ tiếng Việt ra NFD, nếu không chuẩn hoá thì `Bảo-01` gõ trên Mac bị báo
+  sai ký tự và không trùng được với cùng mã gõ trên Windows (review vòng 1, D-461).
 - Không trùng `codeNorm` trong cùng lớp, kể cả với mã của em đã rời lớp.
 
 ### 6.2 Ai là "em trong lớp"
@@ -182,6 +184,22 @@ Mọi lần lưu (1 em hay cả lớp) đi qua cùng một hàm ghi, trong **m�
 lại toàn bộ quy tắc §6.1–§6.4 trên dữ liệu mới nhất; bất kỳ vi phạm nào ⇒ không lưu gì, trả 409
 kèm danh sách xung đột theo từng em. Hoán đổi mã trong một lô không được vấp unique index giữa
 chừng (ví dụ: xoá các dòng bị đổi rồi tạo lại, hoặc cách tương đương — để builder chọn).
+
+**Chống ghi đè ngầm (bổ sung khi review, D-461).** Mỗi dòng gửi kèm `expected` = mã client đang
+thấy (`null` nếu em chưa có mã; bắt buộc, thiếu ⇒ 400). Server so `normalizeCode(mã hiện tại)` với
+`normalizeCode(expected)`; khác ⇒ xung đột `stale` cho em đó, không lưu gì. So sánh bỏ qua hoa/thường
+(`hs-01` → `HS-01` ở tab khác không bị coi là stale — cùng một mã theo unique index).
+
+**Xung đột ghi đồng thời.** Transaction chạy `Serializable`. Prisma `P2034` ⇒ thử lại **một** lần.
+`P2002`, hoặc lần thử lại vẫn `P2034`/`P2002` ⇒ đọc lại ngữ cảnh ngoài transaction, chạy lại
+`checkBatch` để trả **lý do thật** (vd. `taken` khi tab khác vừa cấp cùng mã cho em khác); không thấy
+xung đột nào ⇒ `stale` cho mọi dòng. Không bao giờ trả 500 cho xung đột ghi.
+
+**Client khi gặp `stale`.** Xung đột `stale` mang `current` = mã em đang giữ trên server (`null` =
+chưa có; vắng = không rõ, ở nhánh dự phòng). Ô sửa tại chỗ giữ nguyên chữ đã gõ, báo lỗi tầng 1
+**nêu mã hiện tại** ("…vừa được đổi thành {code}. Lưu lần nữa sẽ thay mã đó.") và `router.refresh()`
+để lần Enter sau gửi `expected` mới — giáo viên thấy mã của người kia trước khi quyết định ghi đè.
+Hộp thoại tải lại ngữ cảnh và hiện banner.
 
 ## 7. Phân quyền (D-213: kiểm đủ 4 vai)
 
