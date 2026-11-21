@@ -338,7 +338,7 @@ export const vi = {
       // vòng OAuth), và nói ra sẽ biến trang đăng nhập thành công cụ dò xem
       // email nào đã đăng ký.
       accountNotLinked:
-        "Email này đã được đăng ký bằng mật khẩu nhưng chưa xác minh. Hãy đăng nhập bằng mật khẩu để nhận lại liên kết xác minh, rồi thử lại với Google.",
+        "Email này đã được đăng ký nhưng chưa xác minh. Hãy dùng “Quên mật khẩu” hoặc “Đăng nhập bằng liên kết qua email” để xác minh, rồi thử lại với Google.",
       or: "hoặc",
     },
     roleSteps: {

@@ -332,7 +332,7 @@ export const en: Messages = {
       redirecting: "Redirecting…",
       continueGoogle: "Continue with Google",
       accountNotLinked:
-        "This email was registered with a password but never verified. Sign in with your password to get a fresh verification link, then try Google again.",
+        "This email was registered but never verified. Use “Forgot password” or “Sign in with an email link” to verify it, then try Google again.",
       or: "or",
     },
     roleSteps: {

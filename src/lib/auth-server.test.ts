@@ -1231,3 +1231,33 @@ describe("hardening wave 4 (W1/W2)", () => {
     expect(emailAndPassword.revokeSessionsOnPasswordReset).toBe(true);
   });
 });
+
+describe("emailAndPassword.onPasswordReset — reset proves mailbox ownership (H4 / D-464)", () => {
+  async function loadHook() {
+    const options = await loadAuthOptions();
+    return (
+      options.emailAndPassword as {
+        onPasswordReset: (data: { user: { id: string; emailVerified: boolean } }) => Promise<void>;
+      }
+    ).onPasswordReset;
+  }
+
+  it("onPasswordReset verifies an unverified email", async () => {
+    const onPasswordReset = await loadHook();
+
+    await onPasswordReset({ user: { id: "u1", emailVerified: false } });
+
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { emailVerified: true },
+    });
+  });
+
+  it("onPasswordReset does nothing for an already verified user", async () => {
+    const onPasswordReset = await loadHook();
+
+    await onPasswordReset({ user: { id: "u1", emailVerified: true } });
+
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+});

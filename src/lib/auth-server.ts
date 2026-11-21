@@ -473,6 +473,17 @@ export const auth = betterAuth({
       const { brand, origin } = await emailBrandContext();
       await sendEmail(resetPasswordEmail(user.email, withOrigin(url, origin), locale, brand));
     },
+    // H4 / D-464: the reset link was delivered to the mailbox, so a completed
+    // reset proves ownership of that address. Better Auth's resetPassword
+    // (node_modules/better-auth/dist/api/routes/password.mjs:164) replaces the
+    // password but never sets emailVerified, leaving the real owner blocked at
+    // sign-in ("verify your email") and unable to link Google (account_not_linked).
+    // Sessions were already revoked by revokeSessionsOnPasswordReset, so no
+    // session cache refresh is needed.
+    onPasswordReset: async ({ user }) => {
+      if (user.emailVerified) return;
+      await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+    },
     // Anti-enumeration recovery. With requireEmailVerification on, Better Auth
     // masks duplicate signups: it returns a generic "success" (no error) and
     // sends NO email, so the real account owner is shown "check your email" but
