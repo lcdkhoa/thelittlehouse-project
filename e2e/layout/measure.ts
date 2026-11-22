@@ -9,6 +9,9 @@ import { expect, type Page } from "@playwright/test";
  * này sinh ra để chặn.
  */
 
+/** Đường dẫn mặc định của trình học bài dùng cho đo layout và visual test. */
+export const DEFAULT_PLAYER_PATH = "/courses/qa-layout/learn";
+
 /** Rãnh cuộn của vỏ app (`ClientWrapper`). */
 export const APP_SCROLL = "[data-testid='app-scroll']";
 

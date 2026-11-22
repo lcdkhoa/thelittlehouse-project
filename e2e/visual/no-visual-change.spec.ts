@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { DEFAULT_PLAYER_PATH } from "../layout/measure";
 
 const FIXED_TIME = new Date("2026-11-03T09:00:00+07:00");
 
@@ -237,10 +238,7 @@ test.describe("học sinh", () => {
 
 test.describe("trình học", () => {
   test("trình học khoá qa-layout", async ({ page }) => {
-    const playerUrl = process.env.LAYOUT_PLAYER_URL;
-    if (!playerUrl) {
-      throw new Error("Thiếu biến môi trường LAYOUT_PLAYER_URL");
-    }
+    const playerUrl = process.env.LAYOUT_PLAYER_URL ?? DEFAULT_PLAYER_PATH;
 
     const email = process.env.STUDENT_EMAIL;
     const password = process.env.STUDENT_PASSWORD;

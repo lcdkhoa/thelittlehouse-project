@@ -1,5 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { APP_SCROLL, loginStudent, measure, scrollables, viewportHeight } from "./measure";
+import {
+  APP_SCROLL,
+  DEFAULT_PLAYER_PATH,
+  loginStudent,
+  measure,
+  scrollables,
+  viewportHeight,
+} from "./measure";
 
 /**
  * Bất biến của TRANG HỌC BÀI — D-393, sinh ra từ D-392.
@@ -15,7 +22,7 @@ import { APP_SCROLL, loginStudent, measure, scrollables, viewportHeight } from "
  *
  * Cần `LAYOUT_PLAYER_URL` — đường dẫn trình phát (mặc định /courses/qa-layout/learn).
  */
-const PLAYER_URL = process.env.LAYOUT_PLAYER_URL ?? "/courses/qa-layout/learn";
+const PLAYER_URL = process.env.LAYOUT_PLAYER_URL ?? DEFAULT_PLAYER_PATH;
 
 test.describe("trang học bài", () => {
   let context: BrowserContext;
