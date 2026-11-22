@@ -157,11 +157,7 @@ export default function LessonPane({
     remove: removeNote,
     error: notesError,
     clearError: clearNotesError,
-  } = useLessonNotes(lesson?.id ?? "", notesEnabled, {
-    isGuest: false,
-    isTrial: false,
-    courseId,
-  });
+  } = useLessonNotes(lesson?.id ?? "", notesEnabled);
   // The rendered reading body (highlight anchoring target).
   const bodyRef = useRef<HTMLDivElement | null>(null);
   // Playback controls handed up by VideoLessonPlayer for timestamped notes.
@@ -1126,8 +1122,6 @@ function LessonBody({
           canModerate={canModerate}
           isAuthenticated={isAuthenticated}
           preview={preview}
-          isGuest={false}
-          shareToken={undefined}
         />
       </>
     );

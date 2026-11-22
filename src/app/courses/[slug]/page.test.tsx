@@ -119,11 +119,11 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
 
       expect(mockGetCourseOverviewData).toHaveBeenCalledWith("math-9", null);
 
-      // Inside SkinThemeProvider, CourseOverview receives isAuthenticated: false, shareToken: null, trialHref: null
+      // Inside SkinThemeProvider, CourseOverview receives isAuthenticated: false, without shareToken and trialHref
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
       expect(courseOverviewChild.props.isAuthenticated).toBe(false);
-      expect(courseOverviewChild.props.shareToken).toBeNull();
-      expect(courseOverviewChild.props.trialHref).toBeNull();
+      expect(courseOverviewChild.props.shareToken).toBeUndefined();
+      expect(courseOverviewChild.props.trialHref).toBeUndefined();
       expect(courseOverviewChild.props.viewerRole).toBeNull();
     });
   });
@@ -246,7 +246,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
       });
 
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
-      expect(courseOverviewChild.props.trialHref).toBeNull();
+      expect(courseOverviewChild.props.trialHref).toBeUndefined();
       expect(mockGetTrialLesson).not.toHaveBeenCalled();
     });
   });

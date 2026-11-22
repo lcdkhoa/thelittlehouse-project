@@ -12,10 +12,9 @@ vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ push: vi.fn(), refr
 // dialogs — covered in its own test suite. Stub it here so this suite stays
 // focused on CourseOverview's single-page vertical composition (D-443).
 vi.mock("./EnrollCta", () => ({
-  default: ({ enrolled, shareToken }: { enrolled: boolean; shareToken?: string | null }) => (
+  default: ({ enrolled }: { enrolled: boolean }) => (
     <div>
       <span>enroll-cta:{String(enrolled)}</span>
-      {shareToken ? <span>share:{shareToken}</span> : null}
     </div>
   ),
 }));
@@ -115,16 +114,9 @@ describe("CourseOverview — hero", () => {
     expect(screen.getByRole("button", { name: /favorite/i })).toBeInTheDocument();
   });
 
-  it("passes enrolled state and shareToken through to the enroll CTA", () => {
-    renderWithProviders(
-      <CourseOverview
-        {...baseProps}
-        shareToken="guest-tok-123"
-        data={overview({ enrolled: true })}
-      />,
-    );
+  it("passes enrolled state through to the enroll CTA", () => {
+    renderWithProviders(<CourseOverview {...baseProps} data={overview({ enrolled: true })} />);
     expect(screen.getByText("enroll-cta:true")).toBeInTheDocument();
-    expect(screen.getByText("share:guest-tok-123")).toBeInTheDocument();
   });
 });
 

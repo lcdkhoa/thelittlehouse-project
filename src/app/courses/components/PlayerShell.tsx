@@ -92,8 +92,6 @@ export default function PlayerShell({
         courseId={courseId}
         initial={initialSettings}
         resetDefaults={resetDefaults}
-        isGuest={false}
-        isTrial={false}
       >
         <QuizTimerProvider>
           <PlayerSideRailProvider defaultTab="notes">

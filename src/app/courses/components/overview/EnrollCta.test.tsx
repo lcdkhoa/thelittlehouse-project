@@ -90,33 +90,12 @@ describe("EnrollCta states", () => {
     );
   });
 
-  it("an anonymous visitor with valid shareToken sees continue learning carrying share", () => {
-    render({ isAuthenticated: false, shareToken: "token-123" });
-    expect(screen.getByRole("link", { name: /continue learning/i })).toHaveAttribute(
+  it("EnrollCta không phiên ⇒ không có nút học thử, CTA đăng nhập giữ next", () => {
+    render({ isAuthenticated: false });
+    expect(screen.getByRole("link", { name: /enroll for free/i })).toHaveAttribute(
       "href",
-      "/courses/algebra/learn?share=token-123",
+      "/login?next=%2Fcourses%2Falgebra",
     );
-  });
-
-  it("an anonymous visitor sees trial CTA when trialHref is provided (D-444)", () => {
-    render({ isAuthenticated: false, trialHref: "/courses/algebra/learn?lesson=l1&trial=1" });
-    expect(screen.getByRole("link", { name: /try the first lesson/i })).toHaveAttribute(
-      "href",
-      "/courses/algebra/learn?lesson=l1&trial=1",
-    );
-  });
-
-  it("an anonymous visitor does NOT see trial CTA when trialHref is not provided", () => {
-    render({ isAuthenticated: false, trialHref: null });
-    expect(screen.queryByRole("link", { name: /try the first lesson/i })).toBeNull();
-  });
-
-  it("authenticated user does NOT see trial CTA even if trialHref is passed", () => {
-    render({
-      isAuthenticated: true,
-      enrolled: false,
-      trialHref: "/courses/algebra/learn?lesson=l1&trial=1",
-    });
     expect(screen.queryByRole("link", { name: /try the first lesson/i })).toBeNull();
   });
 });

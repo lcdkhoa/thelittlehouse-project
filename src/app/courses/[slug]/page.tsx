@@ -107,8 +107,6 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
         data={JSON.parse(JSON.stringify(publicData))}
         isAuthenticated={Boolean(user)}
         viewerRole={user?.role ?? null}
-        shareToken={null}
-        trialHref={null}
       />
     </SkinThemeProvider>
   );

@@ -345,12 +345,7 @@ export default function LessonSideRail({
                   <XIcon size={16} />
                 </IconButton>
               </Stack>
-              <AttachmentList
-                lessonFiles={lessonFiles}
-                courseFiles={courseFiles}
-                isGuest={false}
-                shareToken={undefined}
-              />
+              <AttachmentList lessonFiles={lessonFiles} courseFiles={courseFiles} />
             </>
           ) : (
             <Box sx={{ textAlign: "center", color: "text.secondary", py: 5, px: 1 }}>
