@@ -211,10 +211,8 @@ export default function QuizRunner({
     setLoading(true);
     try {
       // Đường ĐỌC ĐỀ phải mang đúng bộ tham số như `start`/`submit` (D-398):
-      // `share` để server nhận khách vô danh (thiếu ⇒ 404 và `if (!quiz)` dịch
-      // thành "chưa có câu hỏi"), `simulate` để server TẮT `staffBypass` khi chủ
-      // khoá mô phỏng học sinh (thiếu ⇒ họ nhận payload nhân sự, ORDERING hiện
-      // sẵn đúng thứ tự đáp án — D-349).
+      // `simulate` để server TẮT `staffBypass` khi chủ khoá mô phỏng học sinh
+      // (thiếu ⇒ họ nhận payload nhân sự, ORDERING hiện sẵn đúng thứ tự đáp án — D-349).
       const res = await fetch(withQuery(`/api/lessons/${lessonId}/quiz`));
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.loadError"));
@@ -385,7 +383,7 @@ export default function QuizRunner({
             ? Math.round((Date.now() - startTimeRef.current) / 1000)
             : null;
 
-        // Preview/guest: grade on the server but don't persist (no progress
+        // Preview/simulate: grade on the server but don't persist (no progress
         // recorded). apiFetch so a 403 FEATURE_LOCKED (retry limit) opens the modal.
         const res = await apiFetch(withQuery(`/api/lessons/${lessonId}/quiz/submit`), {
           method: "POST",
@@ -393,7 +391,7 @@ export default function QuizRunner({
           body: JSON.stringify({
             answers: cleanedAnswers,
             ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
-            // Preview/guest exam has no persisted attempt: echo the served ids so
+            // Preview/simulate exam has no persisted attempt: echo the served ids so
             // the server grades only what was shown (D-227/233).
             ...(examMode && ephemeral && examServed
               ? { servedQuestionIds: examServed.map((q) => q.id) }

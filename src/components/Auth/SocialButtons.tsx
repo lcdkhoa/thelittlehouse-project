@@ -56,7 +56,7 @@ export default function SocialButtons({
   const handle = async () => {
     if (beforeStart && !beforeStart()) return;
     setPending(true);
-    // `?next=` do cổng auth đặt (GuestGate → /login?next=…, AuthGuard, proxy.ts).
+    // `?next=` do cổng auth đặt (AuthGuard, proxy.ts).
     // Đọc tại thời điểm BẤM chứ không lúc render — URL có thể vừa đổi.
     // `authCallbackNext` LUÔN trả một chuỗi hợp lệ: better-auth ném FORBIDDEN
     // INVALID_CALLBACK_URL nếu chuỗi không lọt regex của nó, và lúc đó nút này

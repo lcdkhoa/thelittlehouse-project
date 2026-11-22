@@ -254,8 +254,9 @@ files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
    `qa-layout` course (`npm run seed:qa-layout`, idempotent) — keep the token out of the repo and
    keep the gate off customer courses. (Admins see this private course in the catalog; that is
    intended.)
-2. A `?share=` link opens the player without an account (D-233), so "needs login" is never a reason
-   to ship unmeasured (that is how D-392 slipped through D-390).
+2. The layout gate signs in as the test student enrolled in `qa-layout` (`npm run seed:qa-layout`
+   enrolls `STUDENT_EMAIL`), so "needs login" is never a reason to ship unmeasured (that is how
+   D-392 slipped through D-390).
 3. A red shell-shape test is an order to **audit**: list every surface relying on the old shape and
    re-measure each before touching the assertion. `[cầu chì]` tests pin CSS declarations at those
    seams — keep them and their thresholds.

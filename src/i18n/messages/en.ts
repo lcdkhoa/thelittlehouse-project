@@ -1712,7 +1712,6 @@ export const en: Messages = {
     overview: {
       enroll: "Enroll",
       enrollFree: "Enroll for free",
-      trialCta: "Try the first lesson",
       enrolling: "Enrolling…",
       enrollFailed: "Could not enroll. Please try again.",
       signInToEnroll: "Sign in to enroll",
@@ -1801,8 +1800,6 @@ export const en: Messages = {
       public: "Public",
     },
     player: {
-      trialEnroll: "Sign in to enroll",
-      trialLocked: "Enroll to take this lesson",
       backToCourses: "All courses",
       backToCourseHome: "Back to course home",
       lessonsMenu: "Course content",
@@ -1859,7 +1856,6 @@ export const en: Messages = {
       congratsBody:
         "You have completed all the lessons. Your certificate of completion is ready to download.",
       congratsBodyNoCert: "You have completed all the lessons.",
-      congratsGuestBody: "You have completed all the lessons. Sign up to receive a certificate.",
       downloadCert: "Download certificate",
       type: {
         video: "Video",
@@ -2131,7 +2127,6 @@ export const en: Messages = {
       submittedAt: "Submitted {date}",
       awaitingGrade: "Submitted — awaiting grading.",
       selfCheckNote: "Submitted. You have finished your assignment",
-      guestSubmittedNote: "Guest submissions are not saved.",
       editResubmit: "Edit & resubmit",
       gradedTitle: "Graded",
       gradeLabel: "{grade}/{max} points",
@@ -2797,14 +2792,16 @@ export const en: Messages = {
     share: {
       button: "Share course…",
       title: 'Share "{title}"',
-      subtitle: "Invite people, or turn on a link anyone can learn from as a guest.",
+      subtitle:
+        "Invite people, or turn on a link so anyone with the link can sign in and enroll themselves.",
       invitePlaceholder: "Add an email to invite (role: Student)",
       invite: "Invite",
       generalAccess: "General access",
       restricted: "Restricted",
       restrictedNote: "Only people invited above can open it.",
       anyone: "Anyone with the link",
-      anyoneNote: "Anyone with the link learns as a guest (progress isn't saved).",
+      anyoneNote:
+        "Anyone with the link signs in, then enrolls themselves (saves progress & scores).",
       copy: "Copy link",
       copied: "Copied",
       rotate: "Reset link",
@@ -2813,7 +2810,7 @@ export const en: Messages = {
       done: "Done",
       statusPublic: "Shared publicly",
       statusRestricted: "Restricted sharing",
-      statusPublicSub: "Guests visiting via the shared link can learn.",
+      statusPublicSub: "People with the shared link can sign in, then enroll themselves.",
       statusRestrictedSub: "Only people on the invite list can access.",
     },
     // Phase 13: class & communication.
@@ -2931,7 +2928,7 @@ export const en: Messages = {
             "Clear the certificate issuer name and signature; the recipient re-enters them.",
           COTEACHER_ROW_REMOVED: "Remove the recipient from the co-teacher list.",
           OLD_OWNER_STAYS: "Keep the old owner on as a co-teacher.",
-          SHARE_DISABLED: "Disable the guest share link.",
+          SHARE_DISABLED: "Disable the self-enrollment share link.",
           STUDENTS_NOTIFIED: "Notify enrolled students.",
         },
         accept: {
@@ -3995,7 +3992,7 @@ export const en: Messages = {
         "An extra answer must not repeat a correct answer or another extra answer.",
       audioMaxPlays: "Plays allowed",
       audioMaxPlaysHint:
-        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Share-link visitors and teacher previews are not limited. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
+        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Teacher simulations and previews are not limited. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
       audioTranscript: "Audio transcript",
       audioTranscriptHint:
         "Leave empty to use the audio file's own transcript (edit it in the Media library). Type here to override it for this question only. Audio pasted from an external link is not in the library, so it must be typed here.",
@@ -4744,38 +4741,6 @@ export const en: Messages = {
       last30: "Last 30 days",
     },
   },
-  guest: {
-    banner: {
-      title: "Guest Mode — your progress and scores won't be saved.",
-      hint: "Sign in anytime to keep your results and earn a certificate.",
-    },
-    entry: {
-      heading: "How would you like to learn?",
-      invited: "You've been invited to this course via a share link.",
-      haveAccount: "I have an account",
-      haveAccountHint: "Sign in to save progress & earn a certificate.",
-      asGuest: "Continue as guest",
-      asGuestHint: "No account needed · progress isn't saved.",
-      or: "or",
-      nameHeading: "What's your name?",
-      nameHint: "Just so we can greet you.",
-      nameLabel: "Your name",
-      namePlaceholder: "e.g. Alex",
-      start: "Start learning",
-      back: "Back",
-    },
-    locked: {
-      heading: "Sign in to continue",
-      assignment:
-        "Assignments are graded and saved by your teacher, so they're for signed-in learners. Create a free account to submit work, join discussions, and start saving your progress.",
-      discussion:
-        "Discussions are tied to your account, so they're for signed-in learners. Create a free account to join in and start saving your progress.",
-      password:
-        "This part is password-locked. Unlocking needs an account so your access can be saved, so it's for signed-in learners. Create a free account or sign in to enter the password.",
-      signup: "Create a free account",
-      login: "I already have an account",
-    },
-  },
   shareLink: {
     claim: {
       heading: "You've been invited to this course",
@@ -4783,12 +4748,6 @@ export const en: Messages = {
       signedInAs: "Signed in as {email}",
       enroll: "Enroll & start learning",
       failed: "Couldn't enroll. Please try again.",
-    },
-    migrate: {
-      heading: "Bring your progress over?",
-      body: "You completed {count} items as a guest in this browser.",
-      confirm: "Move to my account",
-      skip: "Skip",
     },
     invalid: {
       heading: "This share link is no longer valid",

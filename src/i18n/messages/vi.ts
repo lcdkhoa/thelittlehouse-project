@@ -1715,7 +1715,6 @@ export const vi = {
     overview: {
       enroll: "Ghi danh ngay",
       enrollFree: "Ghi danh miễn phí",
-      trialCta: "Học thử bài đầu",
       enrolling: "Đang ghi danh…",
       enrollFailed: "Ghi danh thất bại. Vui lòng thử lại.",
       signInToEnroll: "Đăng nhập để ghi danh",
@@ -1803,8 +1802,6 @@ export const vi = {
     },
     // dịch xong tới đây
     player: {
-      trialEnroll: "Đăng nhập để ghi danh",
-      trialLocked: "Ghi danh để học bài này",
       backToCourses: "Tất cả khoá học",
       backToCourseHome: "Về trang khoá học",
       lessonsMenu: "Nội dung khoá học",
@@ -1861,7 +1858,6 @@ export const vi = {
       congratsBody:
         "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Chứng chỉ của bạn đã sẵn sàng để tải xuống.",
       congratsBodyNoCert: "Bạn đã hoàn thành xuất sắc toàn bộ bài học.",
-      congratsGuestBody: "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Đăng ký để nhận chứng chỉ.",
       downloadCert: "Tải chứng chỉ ngay",
       type: {
         video: "Video",
@@ -2131,7 +2127,6 @@ export const vi = {
       submittedAt: "Nộp lúc {date}",
       awaitingGrade: "Đã nộp — đang chờ chấm điểm.",
       selfCheckNote: "Đã nộp. Bạn đã hoàn thành phần tự đánh giá của mình.",
-      guestSubmittedNote: "Bài nộp của khách không được lưu.",
       editResubmit: "Chỉnh sửa & Nộp lại",
       gradedTitle: "Đã chấm điểm",
       gradeLabel: "{grade}/{max} điểm",
@@ -2800,14 +2795,15 @@ export const vi = {
     share: {
       button: "Chia sẻ khoá học…",
       title: 'Chia sẻ "{title}"',
-      subtitle: "Mời từng người, hoặc bật link cho ai cũng vào học với tư cách khách.",
+      subtitle:
+        "Mời từng người, hoặc bật liên kết để người có link đăng nhập rồi tự ghi danh vào khoá.",
       invitePlaceholder: "Thêm email để mời (vai trò: Học sinh)",
       invite: "Mời",
       generalAccess: "Quyền truy cập chung",
       restricted: "Giới hạn",
       restrictedNote: "Chỉ người được mời ở trên mới mở được.",
       anyone: "Bất kỳ ai có link",
-      anyoneNote: "Ai có link sẽ vào học với tư cách khách (tiến độ không lưu).",
+      anyoneNote: "Người có link đăng nhập rồi tự ghi danh vào khoá (lưu tiến độ & điểm).",
       copy: "Sao chép link",
       copied: "Đã sao chép",
       rotate: "Đổi mới link",
@@ -2816,7 +2812,7 @@ export const vi = {
       done: "Xong",
       statusPublic: "Đã chia sẻ Công khai",
       statusRestricted: "Đã chia sẻ trong giới hạn",
-      statusPublicSub: "Khách truy cập bằng liên kết chia sẻ có thể học thử.",
+      statusPublicSub: "Người có liên kết chia sẻ có thể đăng nhập rồi tự ghi danh vào khoá.",
       statusRestrictedSub: "Chỉ người có trong danh sách lời mời mới được mở.",
     },
     // Ngăn kéo trong trang soạn khóa học (D-139). Tên hiển thị đổi từ "Lớp học"
@@ -2931,7 +2927,7 @@ export const vi = {
           CERT_ISSUER_CLEARED: "Xoá tên và chữ ký người cấp chứng chỉ, người nhận khai lại.",
           COTEACHER_ROW_REMOVED: "Bỏ người nhận khỏi danh sách giáo viên phụ.",
           OLD_OWNER_STAYS: "Giữ giáo viên cũ lại làm giáo viên phụ.",
-          SHARE_DISABLED: "Vô hiệu hoá liên kết chia sẻ cho khách.",
+          SHARE_DISABLED: "Vô hiệu hoá liên kết chia sẻ ghi danh.",
           STUDENTS_NOTIFIED: "Thông báo cho học sinh đã ghi danh.",
         },
         accept: {
@@ -3982,7 +3978,7 @@ export const vi = {
       extraRightDuplicate: "Đáp án dư không được trùng nội dung với đáp án đúng hoặc với nhau.",
       audioMaxPlays: "Số lần được nghe",
       audioMaxPlaysHint:
-        "0 = nghe không giới hạn. Đặt 1–10 để học sinh chỉ được bắt đầu phát đúng số lần đó; hệ thống đếm ở phía server nên tải lại trang hay xoá dữ liệu trình duyệt không làm lại lượt. Tạm dừng rồi phát tiếp trong cùng một lượt không bị tính thêm. Học sinh xem qua link chia sẻ và giáo viên xem trước thì không bị giới hạn. Lưu ý: file audio vẫn tải về được, nên đây là rào cản chứ không phải khoá tuyệt đối.",
+        "0 = nghe không giới hạn. Đặt 1–10 để học sinh chỉ được bắt đầu phát đúng số lần đó; hệ thống đếm ở phía server nên tải lại trang hay xoá dữ liệu trình duyệt không làm lại lượt. Tạm dừng rồi phát tiếp trong cùng một lượt không bị tính thêm. Giáo viên mô phỏng hoặc xem trước thì không bị giới hạn. Lưu ý: file audio vẫn tải về được, nên đây là rào cản chứ không phải khoá tuyệt đối.",
       audioTranscript: "Transcript của audio",
       audioTranscriptHint:
         "Để trống thì dùng transcript của chính file audio (sửa trong Thư viện đa phương tiện). Nhập ở đây để ghi đè riêng cho câu hỏi này. Audio dán từ link ngoài không nằm trong thư viện, nên phải nhập ngay tại đây.",
@@ -4737,38 +4733,6 @@ export const vi = {
       last30: "30 ngày qua",
     },
   },
-  guest: {
-    banner: {
-      title: "Guest Mode — tiến độ & điểm sẽ không được lưu.",
-      hint: "Đăng nhập bất cứ lúc nào để giữ lại kết quả và nhận chứng chỉ.",
-    },
-    entry: {
-      heading: "Bạn muốn học thế nào?",
-      invited: "Bạn được mời vào học khoá này qua link chia sẻ.",
-      haveAccount: "Tôi đã có tài khoản",
-      haveAccountHint: "Đăng nhập để lưu tiến độ & nhận chứng chỉ.",
-      asGuest: "Vào học với tư cách khách",
-      asGuestHint: "Không cần tài khoản · tiến độ không lưu.",
-      or: "hoặc",
-      nameHeading: "Bạn tên là gì?",
-      nameHint: "Để mình xưng hô cho thân thiện thôi nhé.",
-      nameLabel: "Tên của bạn",
-      namePlaceholder: "Ví dụ: Minh Anh",
-      start: "Bắt đầu học",
-      back: "Quay lại",
-    },
-    locked: {
-      heading: "Đăng nhập để tiếp tục",
-      assignment:
-        "Bài tập cần được giáo viên chấm và lưu lại, nên chỉ dành cho học sinh đã đăng nhập. Tạo tài khoản miễn phí để nộp bài, thảo luận và bắt đầu lưu lại tiến độ học của bạn.",
-      discussion:
-        "Thảo luận gắn với tài khoản của bạn, nên chỉ dành cho học sinh đã đăng nhập. Tạo tài khoản miễn phí để tham gia và bắt đầu lưu lại tiến độ học của bạn.",
-      password:
-        "Phần này khoá bằng mật khẩu. Mở khoá cần tài khoản để lưu lại việc đã mở, nên chỉ dành cho học sinh đã đăng nhập. Tạo tài khoản miễn phí hoặc đăng nhập để nhập mật khẩu.",
-      signup: "Tạo tài khoản miễn phí",
-      login: "Tôi đã có tài khoản",
-    },
-  },
   // Cửa vào bằng link chia sẻ cho người ĐÃ ĐĂNG NHẬP (2026-08-16). Cố ý KHÔNG
   // gộp vào `teach.share.*`: nhóm đó là hộp thoại của giáo viên, nhóm này là thứ
   // người học đọc.
@@ -4779,12 +4743,6 @@ export const vi = {
       signedInAs: "Đăng nhập với {email}",
       enroll: "Ghi danh & bắt đầu học",
       failed: "Không ghi danh được. Hãy thử lại.",
-    },
-    migrate: {
-      heading: "Chuyển tiến độ đã học?",
-      body: "Bạn đã học {count} nội dung ở chế độ khách trên trình duyệt này.",
-      confirm: "Chuyển vào tài khoản",
-      skip: "Bỏ qua",
     },
     invalid: {
       heading: "Link chia sẻ này không còn hiệu lực",

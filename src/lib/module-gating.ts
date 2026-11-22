@@ -100,7 +100,7 @@ function toTier(scope: LockScope, row: { id: string } & LockColumns): LockTier {
 /**
  * Các tầng chứa một bài, theo thứ tự NGOÀI → TRONG. Bài không thuộc nhóm có hai tầng.
  * `overrides` is REQUIRED on purpose: every caller must decide which class schedule
- * applies (pass `NO_OVERRIDES` for staff, guests and self-paced learners).
+ * applies (pass `NO_OVERRIDES` for staff and self-paced learners).
  */
 export function lessonLockTiers(
   input: {

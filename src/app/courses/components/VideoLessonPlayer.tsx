@@ -394,10 +394,8 @@ export default function VideoLessonPlayer({
     let active = true;
     (async () => {
       try {
-        // Cùng bộ tham số như đường nộp bài dưới (D-398): `share` để server nhận
-        // khách vô danh, `simulate` để nó TẮT `staffBypass` khi chủ khoá mô phỏng
-        // học sinh (D-349). Thiếu `share`, server trả 404 và catch dưới nuốt lỗi
-        // ⇒ khách xem hết video mà KHÔNG gặp câu chốt nào, không một thông báo.
+        // Cùng bộ tham số như đường nộp bài dưới (D-398): `simulate` để nó TẮT
+        // `staffBypass` khi chủ khoá mô phỏng học sinh (D-349).
         const params = new URLSearchParams();
         if (preview) params.set("preview", "1");
         if (simulate) params.set("simulate", "1");
@@ -1027,7 +1025,7 @@ export default function VideoLessonPlayer({
 
   // "Xem lại video" is safe on ANY timestamped checkpoint — it only rewinds and
   // re-opens the question. Tying it to `gradedCheckpoint` hid it on ungraded
-  // checkpoints (non-required / teacher preview / guest), stranding a learner who
+  // checkpoints (non-required / teacher preview / simulation), stranding a learner who
   // forgot the segment (the fill-blank-in-preview bug). Show it whenever there's
   // a mid-video moment to rewind to; end-of-video questions (atSeconds null) have
   // none, so they keep the plain continue flow.

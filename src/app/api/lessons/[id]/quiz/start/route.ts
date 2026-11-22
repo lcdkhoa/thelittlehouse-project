@@ -74,7 +74,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const served = drawServed(quiz.questions, quiz);
 
-    // Preview/guest draw the same served set but persist nothing — no attempt id,
+    // Preview/simulate draw the same served set but persist nothing — no attempt id,
     // and the client submits ephemerally (grading only the served subset, D-227/233).
     let attemptId: string | null = null;
     let startedAt: Date | null = new Date();
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     // Audio play budget (D-250), scoped to THIS attempt so a permitted retry gets a
-    // fresh set of plays. An ephemeral draw (guest / owner preview) has no attempt
+    // fresh set of plays. An ephemeral draw (simulate / owner preview) has no attempt
     // and persists nothing, so it gets no budget — its player stays unlimited.
     const playRows = ephemeral
       ? []

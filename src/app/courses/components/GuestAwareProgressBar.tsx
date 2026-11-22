@@ -3,7 +3,7 @@
 import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import PlayerProgressBar from "./PlayerProgressBar";
 
-// Same ordering the server uses in get-course-player.ts, so a guest's breakdown
+// Same ordering the server uses in get-course-player.ts, so a simulation's breakdown
 // rows read identically to a real learner's.
 const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"];
 
@@ -17,7 +17,7 @@ export default function GuestAwareProgressBar({
   lessonIndex,
   ...props
 }: React.ComponentProps<typeof PlayerProgressBar> & {
-  /** Every lesson's id + type in the course, for recomputing guest aggregates. */
+  /** Every lesson's id + type in the course, for recomputing simulation aggregates. */
   lessonIndex: { id: string; type: string }[];
 }) {
   const session = useSimulationSessionContext();

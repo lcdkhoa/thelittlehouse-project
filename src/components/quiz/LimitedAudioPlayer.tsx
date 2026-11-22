@@ -76,7 +76,7 @@ export default function LimitedAudioPlayer({
   /** Ask the server for one play. Returns true when playback may begin. */
   const claimPlay = useCallback(async (): Promise<boolean> => {
     if (ephemeral) {
-      // Không fetch một lần nào: chế độ mô phỏng và khách không để lại dấu vết ghi DB.
+      // Không fetch một lần nào: chế độ mô phỏng không để lại dấu vết ghi DB.
       session?.notePlay(questionId);
       setPlaysUsed((n) => n + 1);
       return true;

@@ -80,7 +80,7 @@ export default function PlayerShell({
   resetDefaults: CourseSettings;
   /** The course's content background, set by its owner (plan-gated, D-152). */
   courseBg?: CourseBackground;
-  /** Mô phỏng học sinh chặt (D-349) — cùng khung phiên ephemeral với khách. */
+  /** Mô phỏng học sinh chặt (D-349) — phiên ephemeral trong localStorage sim-*. */
   simulate?: boolean;
   progress: ReactNode;
   rail: ReactNode;

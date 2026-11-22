@@ -152,7 +152,7 @@ export default function LessonSideRail({
     },
   ];
 
-  // D-443 #6/#7/#10: mọi tab đều mở cho khách
+  // D-443 #6/#7/#10: mọi tab đều mở
   const visibleTabs = TABS;
 
   return (

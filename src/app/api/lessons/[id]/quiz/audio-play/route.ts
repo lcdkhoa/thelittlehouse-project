@@ -29,10 +29,10 @@ type Params = { params: Promise<{ id: string }> };
 // file and replay it offline. What this route stops is the realistic workaround,
 // not a determined one.
 //
-// Guests (share link, D-233) and owner/admin previews are never limited — neither
-// persists anything, so there is nothing to count against. The serve routes hand
-// them `audioMaxPlays: 0`, so their player never calls this route at all; the
-// owner/admin short-circuit below is the second line of defence.
+// Owner/admin simulate and previews are never limited — neither persists anything,
+// so there is nothing to count against. The serve routes hand them `audioMaxPlays: 0`,
+// so their player never calls this route at all; the owner/admin short-circuit below
+// is the second line of defence.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;

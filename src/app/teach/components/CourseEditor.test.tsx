@@ -456,7 +456,9 @@ describe("course management menu (D-330)", () => {
     renderEditor(courseFixture({ ownerId: null }), null, "tok");
     openCourseInfo();
     expect(screen.getByText("Shared publicly")).toBeInTheDocument();
-    expect(screen.getByText("Guests visiting via the shared link can learn.")).toBeInTheDocument();
+    expect(
+      screen.getByText("People with the shared link can sign in, then enroll themselves."),
+    ).toBeInTheDocument();
   });
 });
 
