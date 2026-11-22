@@ -22,7 +22,6 @@
  * ⚠ Ghi vào DB THẬT (Supabase production). Owner đã đồng ý 2026-08-16.
  */
 import { prisma } from "@/lib/prisma";
-import { generateShareToken } from "@/lib/share-access";
 import { writeLessonContent } from "@/utils/lesson-content";
 
 export const QA_COURSE_SLUG = "qa-layout";
@@ -86,20 +85,24 @@ export function buildQaLessonDoc(paragraphs = QA_PARAGRAPH_COUNT): Doc {
   return { type: "doc", content };
 }
 
-type SeedResult = {
+export type SeedResult = {
   courseId: string;
   lessonIds: string[];
-  shareToken: string;
   playerPath: string;
   created: boolean;
 };
 
 /** Đường dẫn để đặt vào secret `LAYOUT_PLAYER_URL`. */
-export function playerPathFor(slug: string, lessonId: string, token: string): string {
-  return `/courses/${slug}/learn?lesson=${lessonId}&share=${token}`;
+export function playerPathFor(slug: string, lessonId?: string): string {
+  return lessonId ? `/courses/${slug}/learn?lesson=${lessonId}` : `/courses/${slug}/learn`;
 }
 
-async function seed(dryRun: boolean): Promise<SeedResult> {
+export async function seed(dryRun: boolean): Promise<SeedResult> {
+  const studentEmail = process.env.STUDENT_EMAIL;
+  if (!studentEmail) {
+    throw new Error("Thiếu biến môi trường STUDENT_EMAIL để ghi danh vào khoá qa-layout.");
+  }
+
   const owner = await prisma.user.findFirst({
     where: { role: "admin" },
     orderBy: { createdAt: "asc" },
@@ -107,13 +110,23 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
   });
   if (!owner) throw new Error("Không tìm thấy tài khoản admin nào để làm chủ khoá.");
 
+  const student = await prisma.user.findUnique({
+    where: { email: studentEmail },
+    select: { id: true },
+  });
+  if (!student) {
+    throw new Error(`Không tìm thấy tài khoản học sinh với email cung cấp.`);
+  }
+
   const existing = await prisma.course.findUnique({
     where: { slug: QA_COURSE_SLUG },
-    select: { id: true, shareToken: true, modules: { select: { id: true, lessons: true } } },
+    select: {
+      id: true,
+      openClassId: true,
+      modules: { select: { id: true, lessons: true } },
+    },
   });
 
-  // Giữ token cũ nếu đã có: nó đang nằm trong secret trên GitHub.
-  const shareToken = existing?.shareToken ?? generateShareToken();
   const doc = buildQaLessonDoc();
 
   if (dryRun) {
@@ -122,11 +135,10 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
       JSON.stringify(
         {
           dryRun: true,
-          owner: owner.email,
           course: existing ? "CẬP NHẬT khoá sẵn có" : "TẠO khoá mới",
           slug: QA_COURSE_SLUG,
           paragraphs: QA_PARAGRAPH_COUNT,
-          playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0], shareToken),
+          playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
         },
         null,
         2,
@@ -135,14 +147,14 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
     return {
       courseId: existing?.id ?? "",
       lessonIds,
-      shareToken,
-      playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0], shareToken),
+      playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
       created: !existing,
     };
   }
 
   const { courseId, lessonIds, created } = await prisma.$transaction(async (tx) => {
     let courseId = existing?.id;
+    let openClassId = existing?.openClassId;
     let createdNow = false;
     if (!courseId) {
       const course = await tx.course.create({
@@ -151,22 +163,36 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
           title: "QA — bất biến layout",
           excerpt: "Dữ liệu cố định cho npm run test:layout. Không dùng để dạy.",
           visibility: "PRIVATE",
-          shareToken,
           ownerId: owner.id,
         },
         select: { id: true },
       });
       courseId = course.id;
       createdNow = true;
-      // Khoá và lớp OPEN sinh ra CÙNG LÚC — cùng lý do với POST /api/courses:
-      // thiếu lớp OPEN thì lần ghi danh tự do đầu tiên nổ vì không có classId.
       const openClass = await tx.class.create({
         data: { courseId, kind: "OPEN", status: "ACTIVE" },
         select: { id: true },
       });
       await tx.course.update({ where: { id: courseId }, data: { openClassId: openClass.id } });
-    } else {
-      await tx.course.update({ where: { id: courseId }, data: { shareToken } });
+      openClassId = openClass.id;
+    }
+
+    if (!openClassId) {
+      const openClass = await tx.class.findFirst({
+        where: { courseId, kind: "OPEN" },
+        select: { id: true },
+      });
+      if (openClass) {
+        openClassId = openClass.id;
+        await tx.course.update({ where: { id: courseId }, data: { openClassId } });
+      } else {
+        const createdClass = await tx.class.create({
+          data: { courseId, kind: "OPEN", status: "ACTIVE" },
+          select: { id: true },
+        });
+        openClassId = createdClass.id;
+        await tx.course.update({ where: { id: courseId }, data: { openClassId } });
+      }
     }
 
     const moduleRow =
@@ -197,6 +223,33 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
       lessonIds.push(made.id);
     }
 
+    // Ghi danh học sinh test vào lớp OPEN của khoá qa-layout (idempotent)
+    await tx.enrollment.upsert({
+      where: { userId_courseId: { userId: student.id, courseId } },
+      update: {},
+      create: {
+        userId: student.id,
+        courseId,
+        classId: openClassId,
+        classJoinedAt: new Date(),
+      },
+    });
+
+    const existingMembership = await tx.classMembership.findFirst({
+      where: { classId: openClassId, userId: student.id, leftAt: null },
+      select: { id: true },
+    });
+    if (!existingMembership) {
+      await tx.classMembership.create({
+        data: {
+          classId: openClassId,
+          courseId,
+          ownerId: owner.id,
+          userId: student.id,
+        },
+      });
+    }
+
     return { courseId, lessonIds, created: createdNow };
   });
 
@@ -206,8 +259,7 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
   return {
     courseId,
     lessonIds,
-    shareToken,
-    playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0], shareToken),
+    playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
     created,
   };
 }

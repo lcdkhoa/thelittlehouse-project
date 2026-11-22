@@ -1,12 +1,5 @@
-import { expect, test } from "@playwright/test";
-import {
-  APP_SCROLL,
-  assertShareLinkStillValid,
-  measure,
-  passGuestGateIfPresent,
-  scrollables,
-  viewportHeight,
-} from "./measure";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { APP_SCROLL, loginStudent, measure, scrollables, viewportHeight } from "./measure";
 
 /**
  * Bất biến của TRANG HỌC BÀI — D-393, sinh ra từ D-392.
@@ -16,22 +9,40 @@ import {
  * (D-242), thanh Bài trước/Bài tiếp ghim (D-244), nút về-đầu-trang (D-244), và
  * bài mới mở ở đầu chứ không ở giữa chừng.
  *
- * Cần `LAYOUT_PLAYER_URL` — một link `?share=` để vào trình phát KHÔNG cần tài
- * khoản. Không cắm cứng vào repo: token mở quyền xem một khoá riêng tư.
+ * Đòi hỏi tài khoản học sinh qua biến môi trường:
+ *   STUDENT_EMAIL / STUDENT_PASSWORD
+ * Thiếu biến môi trường => THROW (test đỏ), tuyệt đối KHÔNG skip (D-393).
+ *
+ * Cần `LAYOUT_PLAYER_URL` — đường dẫn trình phát (mặc định /courses/qa-layout/learn).
  */
-const PLAYER_URL = process.env.LAYOUT_PLAYER_URL;
+const PLAYER_URL = process.env.LAYOUT_PLAYER_URL ?? "/courses/qa-layout/learn";
 
 test.describe("trang học bài", () => {
-  test.skip(
-    !PLAYER_URL,
-    "Thiếu LAYOUT_PLAYER_URL — BỎ QUA toàn bộ bất biến trình phát. Đây KHÔNG phải là 'đã kiểm và đạt'. " +
-      "Đặt biến trỏ tới một link chia sẻ, ví dụ: LAYOUT_PLAYER_URL='/courses/<slug>/learn?share=<token>'",
-  );
+  let context: BrowserContext;
+  let page: Page;
 
-  test.beforeEach(async ({ page }) => {
-    await page.goto(PLAYER_URL!, { waitUntil: "domcontentloaded" });
-    await assertShareLinkStillValid(page);
-    await passGuestGateIfPresent(page);
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const email = process.env.STUDENT_EMAIL;
+    const password = process.env.STUDENT_PASSWORD;
+    if (!email || !password) {
+      throw new Error(
+        "Thiếu biến môi trường STUDENT_EMAIL hoặc STUDENT_PASSWORD. BẮT BUỘC để kiểm chứng bất biến layout trình phát (D-393).",
+      );
+    }
+    const viewport = testInfo.project.use.viewport;
+    context = await browser.newContext({ viewport: viewport ?? undefined });
+    const loginPage = await context.newPage();
+    await loginStudent(loginPage, email, password);
+    await loginPage.close();
+  });
+
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test.beforeEach(async () => {
+    page = await context.newPage();
+    await page.goto(PLAYER_URL, { waitUntil: "domcontentloaded" });
     await page.locator("[data-testid='lesson-scroll']").waitFor({ state: "visible" });
     // Bài phải DÀI hơn khung đọc thì phép đo "cái gì cuộn" mới có nghĩa; bài
     // ngắn làm mọi assert dưới đây thành xanh rỗng.
@@ -57,14 +68,18 @@ test.describe("trang học bài", () => {
       });
   });
 
-  test("vỏ app KHÔNG cuộn — trình phát tự quản chiều cao", async ({ page }) => {
+  test.afterEach(async () => {
+    await page?.close();
+  });
+
+  test("vỏ app KHÔNG cuộn — trình phát tự quản chiều cao", async () => {
     // Đây là câu chốt của D-392. Hỏng thì vỏ app cuộn và kéo theo TẤT CẢ:
     // đo được trên production 16/08 là 720/3930.
     const shell = await measure(page, APP_SCROLL);
     expect(shell.scrollHeight).toBeLessThanOrEqual(shell.clientHeight + 2);
   });
 
-  test("ruột bài là thứ cuộn, và nó không cao quá màn hình", async ({ page }) => {
+  test("ruột bài là thứ cuộn, và nó không cao quá màn hình", async () => {
     const body = await measure(page, "[data-testid='lesson-scroll']");
     const vh = await viewportHeight(page);
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
@@ -75,7 +90,7 @@ test.describe("trang học bài", () => {
     expect(ids).not.toContain("app-scroll");
   });
 
-  test("cây chương và hai thanh ghim đứng yên khi cuộn ruột bài", async ({ page }) => {
+  test("cây chương và hai thanh ghim đứng yên khi cuộn ruột bài", async () => {
     const railBefore = await measure(page, "nav");
     const bodyBefore = await measure(page, "[data-testid='lesson-scroll']");
 
@@ -101,7 +116,7 @@ test.describe("trang học bài", () => {
     expect(next.top).toBeGreaterThanOrEqual(0);
   });
 
-  test("bấm Bài tiếp thì bài mới mở ở ĐẦU bài", async ({ page }) => {
+  test("bấm Bài tiếp thì bài mới mở ở ĐẦU bài", async () => {
     await page.mouse.move(900, 500);
     for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 600);
     await page.waitForFunction(

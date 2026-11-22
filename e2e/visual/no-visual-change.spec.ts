@@ -242,33 +242,11 @@ test.describe("trình học", () => {
       throw new Error("Thiếu biến môi trường LAYOUT_PLAYER_URL");
     }
 
+    const email = process.env.STUDENT_EMAIL;
+    const password = process.env.STUDENT_PASSWORD;
+    await login(page, email, password);
+
     await capturePage(page, playerUrl, "player.png", async (p) => {
-      const guestButton = p
-        .getByRole("button", { name: /tư cách khách|as a guest|continue as guest/i })
-        .or(p.getByRole("link", { name: /tư cách khách|as a guest|continue as guest/i }))
-        .first();
-
-      const appeared = await guestButton
-        .waitFor({ state: "visible", timeout: 5000 })
-        .then(() => true)
-        .catch(() => false);
-
-      if (appeared) {
-        await guestButton.click();
-        const nameInput = p.getByRole("textbox").first();
-        if (await nameInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-          await nameInput.fill("Visual Guest");
-          await nameInput.press("Enter");
-          const startBtn = p.getByRole("button", { name: /bắt đầu|start/i }).first();
-          if (await startBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-            await startBtn.click().catch(() => {});
-          }
-        }
-
-        const heading = p.getByText(/bạn muốn học thế nào|how would you like to learn/i).first();
-        await expect(heading).toBeHidden({ timeout: 10_000 });
-      }
-
       await p.waitForLoadState("networkidle");
       await p.evaluate(() => document.fonts.ready);
 
