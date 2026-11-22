@@ -162,7 +162,7 @@ function VerifyEmailConfirmInner() {
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", mt: 2 }}>
             {t("auth.verifyConfirm.notYouPrefix")}{" "}
             <MuiLink component={Link} href="/forgot-password">
-              <KeyIcon fontSize="inherit" sx={{ verticalAlign: "middle", mr: 0.5 }} />
+              <KeyIcon size={16} sx={{ verticalAlign: "middle", mr: 0.5 }} />
               {t("auth.verifyConfirm.notYouLink")}
             </MuiLink>
           </Typography>
