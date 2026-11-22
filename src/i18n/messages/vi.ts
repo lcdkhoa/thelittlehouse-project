@@ -165,6 +165,12 @@ export const vi = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      VERIFY_PASSWORD_WRONG:
+        "Mật khẩu chưa đúng. Nếu bạn không đặt mật khẩu này, hãy chọn “Đặt mật khẩu mới”.",
+      VERIFY_LINK_INVALID:
+        "Liên kết xác minh không hợp lệ hoặc đã hết hạn. Hãy gửi lại email xác minh.",
+      ALREADY_VERIFIED: "Email này đã được xác minh. Hãy đăng nhập.",
+      VERIFY_LINK_MOVED: "Liên kết này đã cũ. Hãy gửi lại email xác minh.",
       DEVICE_LINK_IMPERSONATION_FORBIDDEN:
         "Không thể phê duyệt liên kết thiết bị từ phiên đăng nhập thay.",
       DEVICE_LINK_ALREADY_HANDLED: "Yêu cầu đã được xử lý.",
@@ -311,6 +317,19 @@ export const vi = {
       resend: "Gửi lại email xác minh",
       resent: "Đã gửi lại email xác minh.",
       resendFailed: "Không thể gửi lại email.",
+      passwordHint: "Khi mở liên kết, bạn sẽ cần nhập mật khẩu vừa đặt.",
+    },
+    verifyConfirm: {
+      title: "Xác minh email",
+      subtitle: "Nhập mật khẩu bạn đã đặt lúc đăng ký để hoàn tất xác minh.",
+      passwordLabel: "Mật khẩu",
+      passwordRequired: "Vui lòng nhập mật khẩu.",
+      submit: "Xác minh và đăng nhập",
+      missingToken:
+        "Liên kết xác minh không đầy đủ. Hãy mở lại liên kết trong email hoặc gửi lại email xác minh.",
+      emailLabel: "Email",
+      notYouPrefix: "Không phải bạn đặt mật khẩu này?",
+      notYouLink: "Đặt mật khẩu mới",
     },
     spam: {
       title: "Bạn chưa nhận được email?",

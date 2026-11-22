@@ -32,6 +32,8 @@ const PUBLIC_PATHS = new Set<string>([
   "/forgot-password",
   "/reset-password",
   "/verify-email",
+  // S1, D-466: opened from the verification email by a signed-out user.
+  "/verify-email/confirm",
   "/link-device",
   "/payment/result",
   // Pricing is marketing content — anonymous visitors compare plans before
