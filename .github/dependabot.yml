@@ -1,0 +1,22 @@
+# Repo này merge cục bộ, không dùng Pull Request (xem .github/workflows/ci.yml).
+# Owner xử lý PR Dependabot trực tiếp trên GitHub, hoặc kéo nhánh về merge local
+# (D-466). Nhóm minor-and-patch gộp các bản nâng nhỏ vào một PR để đỡ nhiễu.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
