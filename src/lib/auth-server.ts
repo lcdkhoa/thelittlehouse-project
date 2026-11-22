@@ -27,6 +27,7 @@ import {
   verificationEmail,
 } from "./email/templates";
 import { AUTH } from "@/configs/constants";
+import { EMAIL_VERIFICATION_TTL_SEC, UNVERIFIED_TTL_HOURS } from "@/configs/auth-ttl";
 import { getLocale } from "../i18n/server";
 import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/registry";
 import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
@@ -524,10 +525,17 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
+    expiresIn: EMAIL_VERIFICATION_TTL_SEC,
     sendVerificationEmail: async ({ user, url }) => {
       const locale = await getLocale();
       const { brand, origin } = await emailBrandContext();
-      await sendEmail(verificationEmail(user.email, withOrigin(url, origin), locale, brand));
+      await sendEmail(
+        verificationEmail(user.email, withOrigin(url, origin), locale, brand, {
+          expiresInHours: EMAIL_VERIFICATION_TTL_SEC / 3600,
+          unverifiedTtlHours: UNVERIFIED_TTL_HOURS,
+          origin: origin ?? appUrl,
+        }),
+      );
     },
   },
 
