@@ -1,20 +1,21 @@
 /**
  * Dựng khoá cố định cho cổng bất biến layout (D-393).
  *
- * Vì sao cần một khoá RIÊNG: cổng `npm run test:layout` phải đo trang học bài,
- * mà trang đó chỉ vào được không-cần-tài-khoản qua link `?share=`. Trước script
- * này, cổng trỏ vào một khoá THẬT của khách hàng — giáo viên sửa nội dung hay
- * xoay vòng token là cổng đỏ vì **dữ liệu** chứ không phải vì **code**.
+ * Vì sao cần một khoá RIÊNG: cổng `npm run test:layout` phải đo trang học bài.
+ * Trước script này, cổng trỏ vào một khoá THẬT của khách hàng — giáo viên sửa
+ * nội dung hay xoay vòng token là cổng đỏ vì **dữ liệu** chứ không phải vì **code**.
  *
  * Thân bài CỐ Ý chỉ có CHỮ, không ảnh. Ảnh làm chiều cao phình dần khi tải xong
  * (`ContentImage` dựng `width:100%; height:auto`, không giữ chỗ theo tỉ lệ), nên
  * một khoá đo mà có ảnh sẽ đẻ ra đúng cái flaky D-393 đã phải đi bịt.
  *
- * PRIVATE + `shareToken`: PRIVATE để nó không lọt vào danh mục công khai; token
- * để khách vô danh vào được. Đúng cấu hình đang chạy được của khoá thật.
+ * PRIVATE + LỚP OPEN: khoá được đặt PRIVATE để không lọt vào danh mục công khai;
+ * tài khoản học sinh test (STUDENT_EMAIL) được ghi danh trực tiếp vào lớp OPEN
+ * của khoá học giống hệt đường ghi danh thật POST /api/courses/[id]/enroll.
+ * Không dùng share token hay cơ chế khách vô danh (đã gỡ bỏ).
  *
- * Idempotent — chạy lại thì cập nhật tại chỗ, KHÔNG đẻ khoá thứ hai và KHÔNG
- * xoay vòng token đang dùng (xoay vòng là làm hỏng secret trên GitHub).
+ * Idempotent — chạy lại thì cập nhật tại chỗ, KHÔNG đẻ khoá thứ hai, dọn shareToken
+ * cũ (nếu có) và duy trì ghi danh cho học sinh test.
  *
  *   npm run seed:qa-layout -- --dry-run   # in ra định làm gì, không ghi
  *   npm run seed:qa-layout                # ghi thật
@@ -113,10 +114,18 @@ export async function seed(dryRun: boolean): Promise<SeedResult> {
 
   const student = await prisma.user.findUnique({
     where: { email: studentEmail },
-    select: { id: true },
+    select: { id: true, role: true },
   });
   if (!student) {
     throw new Error(`Không tìm thấy tài khoản học sinh với email cung cấp.`);
+  }
+
+  // Không import assertLearner từ src/lib/auth.ts vì file đó mang 'server-only' (hỏng khi chạy script bằng tsx/node).
+  // Chiếu theo quy tắc assertLearner (D-150): tài khoản giáo viên không được học/ghi danh, chỉ learner mới được ghi danh.
+  if (student.role !== "student") {
+    throw new Error(
+      `Tài khoản ${studentEmail} có vai trò "${student.role}", không phải học sinh (assertLearner, D-150).`,
+    );
   }
 
   const existing = await prisma.course.findUnique({
@@ -168,6 +177,12 @@ export async function seed(dryRun: boolean): Promise<SeedResult> {
     });
     courseId = course.id;
     createdNow = true;
+  } else {
+    // Dọn shareToken cũ (nếu có) khi cập nhật khoá sẵn có — không còn chế độ khách qua token chia sẻ.
+    await prisma.course.update({
+      where: { id: courseId },
+      data: { shareToken: null },
+    });
   }
 
   // Lấy hoặc tạo lớp OPEN thông qua getOrCreateOpenClass (có transaction riêng)

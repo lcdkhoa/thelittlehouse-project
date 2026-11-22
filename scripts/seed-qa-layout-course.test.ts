@@ -8,6 +8,7 @@ const prismaMock = {
   course: {
     findUnique: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
   },
   module: {
     create: vi.fn(),
@@ -80,11 +81,23 @@ describe("seed", () => {
     await expect(seed(false)).rejects.toThrow(/STUDENT_EMAIL/);
   });
 
+  it("STUDENT_EMAIL là tài khoản giáo viên ⇒ ném, không ghi danh", async () => {
+    process.env.STUDENT_EMAIL = "teacher@example.com";
+    const adminUser = { id: "admin-1", email: "admin@example.com" };
+    const teacherUser = { id: "teacher-1", email: "teacher@example.com", role: "teacher" };
+
+    prismaMock.user.findFirst.mockResolvedValue(adminUser);
+    prismaMock.user.findUnique.mockResolvedValue(teacherUser);
+
+    await expect(seed(false)).rejects.toThrow(/không phải học sinh|giáo viên|assertLearner/i);
+    expect(prismaMock.enrollment.upsert).not.toHaveBeenCalled();
+  });
+
   it("ghi danh đúng đường thật: enrollment upsert với open class id, classMembership.create KHÔNG bao giờ được gọi", async () => {
     process.env.STUDENT_EMAIL = "student@example.com";
 
     const adminUser = { id: "admin-1", email: "admin@example.com" };
-    const studentUser = { id: "student-1", email: "student@example.com" };
+    const studentUser = { id: "student-1", email: "student@example.com", role: "student" };
     const existingCourse = {
       id: "course-qa",
       openClassId: "class-open-qa-1",
@@ -94,12 +107,17 @@ describe("seed", () => {
     prismaMock.user.findFirst.mockResolvedValue(adminUser);
     prismaMock.user.findUnique.mockResolvedValue(studentUser);
     prismaMock.course.findUnique.mockResolvedValue(existingCourse);
+    prismaMock.course.update.mockResolvedValue({ id: "course-qa" });
     getOrCreateOpenClass.mockResolvedValue("class-open-qa-1");
     prismaMock.enrollment.upsert.mockResolvedValue({ id: "enroll-1" });
 
     // Lần 1: ghi danh học sinh
     const res1 = await seed(false);
     expect(res1.playerPath).toBe("/courses/qa-layout/learn?lesson=l-1");
+    expect(prismaMock.course.update).toHaveBeenCalledWith({
+      where: { id: "course-qa" },
+      data: { shareToken: null },
+    });
     expect(getOrCreateOpenClass).toHaveBeenCalledWith("course-qa");
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith({
       where: { userId_courseId: { userId: "student-1", courseId: "course-qa" } },
