@@ -27,9 +27,6 @@ export interface CreateNoteInput {
  * CRUD state for the current user's notes on one lesson (D-145). Optimistic
  * update/delete with rollback; create waits for the server (it needs the real
  * id for highlight painting).
- *
- * Khách xem qua link chia sẻ (D-443 #10): lưu cục bộ vào localStorage khoá
- * `guest-notes:{courseId}`, không gọi bất kỳ API mạng nào.
  */
 export function useLessonNotes(lessonId: string, enabled: boolean) {
   const [notes, setNotes] = useState<LessonNoteDto[]>([]);

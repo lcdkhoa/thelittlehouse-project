@@ -2791,19 +2791,19 @@ export const vi = {
       emailLabel: "Email mời",
       empty: "Chưa có lời mời nào.",
     },
-    // Guest-mode share link (D-233).
+    // Link chia sẻ tự ghi danh (D-233).
     share: {
       button: "Chia sẻ khoá học…",
       title: 'Chia sẻ "{title}"',
       subtitle:
-        "Mời từng người, hoặc bật liên kết để người có link đăng nhập rồi tự ghi danh vào khoá.",
+        "Mời từng người, hoặc bật liên kết để người có liên kết đăng nhập rồi tự ghi danh vào khoá.",
       invitePlaceholder: "Thêm email để mời (vai trò: Học sinh)",
       invite: "Mời",
       generalAccess: "Quyền truy cập chung",
       restricted: "Giới hạn",
       restrictedNote: "Chỉ người được mời ở trên mới mở được.",
       anyone: "Bất kỳ ai có link",
-      anyoneNote: "Người có link đăng nhập rồi tự ghi danh vào khoá (lưu tiến độ & điểm).",
+      anyoneNote: "Người có liên kết đăng nhập rồi tự ghi danh vào khoá (lưu tiến độ & điểm).",
       copy: "Sao chép link",
       copied: "Đã sao chép",
       rotate: "Đổi mới link",
@@ -3978,7 +3978,7 @@ export const vi = {
       extraRightDuplicate: "Đáp án dư không được trùng nội dung với đáp án đúng hoặc với nhau.",
       audioMaxPlays: "Số lần được nghe",
       audioMaxPlaysHint:
-        "0 = nghe không giới hạn. Đặt 1–10 để học sinh chỉ được bắt đầu phát đúng số lần đó; hệ thống đếm ở phía server nên tải lại trang hay xoá dữ liệu trình duyệt không làm lại lượt. Tạm dừng rồi phát tiếp trong cùng một lượt không bị tính thêm. Giáo viên mô phỏng hoặc xem trước thì không bị giới hạn. Lưu ý: file audio vẫn tải về được, nên đây là rào cản chứ không phải khoá tuyệt đối.",
+        "0 = nghe không giới hạn. Đặt 1–10 để học sinh chỉ được bắt đầu phát đúng số lần đó; hệ thống đếm ở phía server nên tải lại trang hay xoá dữ liệu trình duyệt không làm lại lượt. Tạm dừng rồi phát tiếp trong cùng một lượt không bị tính thêm. Chế độ xem trước thông thường của giáo viên không bị giới hạn; khi mô phỏng học sinh, lượt nghe vẫn bị giới hạn và đếm trên trình duyệt. Lưu ý: file audio vẫn tải về được, nên đây là rào cản chứ không phải khoá tuyệt đối.",
       audioTranscript: "Transcript của audio",
       audioTranscriptHint:
         "Để trống thì dùng transcript của chính file audio (sửa trong Thư viện đa phương tiện). Nhập ở đây để ghi đè riêng cho câu hỏi này. Audio dán từ link ngoài không nằm trong thư viện, nên phải nhập ngay tại đây.",

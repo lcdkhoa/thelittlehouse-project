@@ -2788,7 +2788,7 @@ export const en: Messages = {
       emailLabel: "Email to invite",
       empty: "No one invited yet.",
     },
-    // Guest-mode share link (D-233).
+    // Share link for self-enrollment (D-233).
     share: {
       button: "Share course…",
       title: 'Share "{title}"',
@@ -3992,7 +3992,7 @@ export const en: Messages = {
         "An extra answer must not repeat a correct answer or another extra answer.",
       audioMaxPlays: "Plays allowed",
       audioMaxPlaysHint:
-        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Teacher simulations and previews are not limited. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
+        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Plain teacher previews are not limited; when simulating a learner, plays are still limited and counted locally in the browser. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
       audioTranscript: "Audio transcript",
       audioTranscriptHint:
         "Leave empty to use the audio file's own transcript (edit it in the Media library). Type here to override it for this question only. Audio pasted from an external link is not in the library, so it must be typed here.",

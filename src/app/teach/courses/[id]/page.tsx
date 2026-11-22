@@ -89,7 +89,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
     isAdmin: false,
   });
 
-  // Guest-mode share token (D-233) is fetched here (owner/co-teacher-gated page)
+  // Self-enrollment share token (D-233) is fetched here (owner/co-teacher-gated page)
   // rather than in the broad course-detail payload, so it never leaks to learners.
   const shareRow = await prisma.course.findUnique({
     where: { id: course.id },

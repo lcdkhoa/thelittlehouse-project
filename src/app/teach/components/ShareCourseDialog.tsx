@@ -10,7 +10,7 @@ import { resolveFieldError, serverErrorMessage } from "@/lib/resolve-field-error
 /**
  * ShareCourseDialog (D-233) — the teacher's Google-Drive-style share panel:
  * invite by email (reusing CourseInvite) + a "General access" toggle between
- * Restricted (invited only) and Anyone-with-link (guest mode). Enabling the link
+ * Restricted (invited only) and Anyone-with-link (self-enrollment). Enabling the link
  * POSTs /share; disabling DELETEs it; the link can be reset (rotated).
  */
 /** An API failure that carries the envelope's per-field keys (never drop the body — CLAUDE.md). */

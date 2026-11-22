@@ -683,7 +683,7 @@ export default function LessonPane({
             {/* In-body action bar — now just "Save note", pinned right (D-244).
               Mark-complete moved down to the pinned footer so it sits where the
               learner's eye lands after finishing. The note button follows
-              notesEnabled (already excludes locked modules / guests / preview). */}
+              notesEnabled (already excludes locked modules / preview). */}
             {!lesson.lock.locked && notesEnabled ? (
               <Stack
                 direction="row"
@@ -884,8 +884,8 @@ export default function LessonPane({
         />
       </Box>
 
-      {/* Right side rail — Notes for every lesson type (D-221), Files also for
-          a share-link guest (M5, audit 2026-08-05). Desktop-only; mobile keeps
+      {/* Right side rail — Notes for every lesson type (D-221), Files for
+          the course and lesson. Desktop-only; mobile keeps
           the rail's full-page "My notes" link. */}
       {railEnabled && lesson ? (
         <LessonSideRail

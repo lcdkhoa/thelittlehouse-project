@@ -247,7 +247,7 @@ async function main() {
   console.log(`\n✓ ${r.created ? "Đã tạo" : "Đã cập nhật"} khoá ${QA_COURSE_SLUG}`);
   console.log(`  courseId : ${r.courseId}`);
   console.log(`  lessonIds: ${r.lessonIds.join(", ")}`);
-  console.log(`\n  Đặt secret LAYOUT_PLAYER_URL trên GitHub =`);
+  console.log(`\n  Đường dẫn player đo layout:`);
   console.log(`  ${r.playerPath}\n`);
 }
 

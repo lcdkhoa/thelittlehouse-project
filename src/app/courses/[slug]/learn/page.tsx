@@ -37,7 +37,6 @@ type PageProps = {
     simulate?: string | string[];
     view?: string | string[];
     share?: string | string[];
-    trial?: string | string[];
   }>;
 };
 
