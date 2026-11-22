@@ -23,7 +23,7 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+vi.mock("@/lib/share-access", () => ({ resolveSharedCourse: vi.fn() }));
 vi.mock("@/lib/cert-service", () => ({ isCourseComplete: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 // Lớp OPEN của khóa (epic Class/Cohort pha 1). Mọi ghi danh tự do phải mang
@@ -36,7 +36,7 @@ import { getCourseViewAccess } from "@/lib/course-access";
 import { isCourseComplete } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { getOrCreateOpenClass } from "@/lib/class-service";
-import { verifyShareToken } from "@/lib/share-access";
+import { resolveSharedCourse } from "@/lib/share-access";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -45,7 +45,7 @@ const mockedGetAccess = vi.mocked(getCourseViewAccess);
 const mockedIsCourseComplete = vi.mocked(isCourseComplete);
 const mockedNotify = vi.mocked(createTransactionalNotification);
 const mockedOpenClass = vi.mocked(getOrCreateOpenClass);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
+const mockedResolveSharedCourse = vi.mocked(resolveSharedCourse);
 
 const student = { id: "u-student", role: "student", email: "s@x.com" };
 const admin = { id: "u-admin", role: "admin", email: "a@x.com" };
@@ -60,7 +60,7 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedOpenClass.mockResolvedValue("cls-open");
-  mockedVerifyShareToken.mockResolvedValue(false);
+  mockedResolveSharedCourse.mockResolvedValue(null);
   prismaMock.enrollment.upsert.mockResolvedValue({ id: "e1", courseId: "c1" });
 });
 
@@ -218,12 +218,16 @@ describe("POST /api/courses/[id]/enroll", () => {
     it("học sinh KHÔNG được mời vẫn ghi danh được khi token hợp lệ", async () => {
       mockedRequireAuth.mockResolvedValue(student as never);
       mockedGetAccess.mockResolvedValue(noAccess);
-      mockedVerifyShareToken.mockResolvedValue(true);
+      mockedResolveSharedCourse.mockResolvedValue({
+        courseId: "c1",
+        slug: "c1",
+        visibility: "PRIVATE",
+      });
 
       const res = await POST(makeReq("http://test/api/courses/c1/enroll?share=tok"), params);
 
       expect(res.status).toBe(201);
-      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "tok");
+      expect(mockedResolveSharedCourse).toHaveBeenCalledWith("c1", "tok");
       expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { userId_courseId: { userId: "u-student", courseId: "c1" } },
@@ -235,7 +239,7 @@ describe("POST /api/courses/[id]/enroll", () => {
     it("token sai / đã xoay vòng ⇒ vẫn 404, không ghi danh", async () => {
       mockedRequireAuth.mockResolvedValue(student as never);
       mockedGetAccess.mockResolvedValue(noAccess);
-      mockedVerifyShareToken.mockResolvedValue(false);
+      mockedResolveSharedCourse.mockResolvedValue(null);
 
       const res = await POST(makeReq("http://test/api/courses/c1/enroll?share=sai"), params);
 
@@ -256,7 +260,11 @@ describe("POST /api/courses/[id]/enroll", () => {
       mockedAssertLearner.mockImplementationOnce(() => {
         throw new AuthError(403, "Teachers cannot participate in courses as learners");
       });
-      mockedVerifyShareToken.mockResolvedValue(true);
+      mockedResolveSharedCourse.mockResolvedValue({
+        courseId: "c1",
+        slug: "c1",
+        visibility: "PRIVATE",
+      });
 
       const res = await POST(makeReq("http://test/api/courses/c1/enroll?share=tok"), params);
 
@@ -271,14 +279,18 @@ describe("POST /api/courses/[id]/enroll", () => {
       const res = await POST(makeReq(), params);
 
       expect(res.status).toBe(404);
-      expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+      expect(mockedResolveSharedCourse).not.toHaveBeenCalled();
     });
 
     // Khoá không tồn tại vẫn 404 kể cả khi có token — không lộ sự tồn tại.
     it("khoá không tồn tại ⇒ 404 dù có token", async () => {
       mockedRequireAuth.mockResolvedValue(student as never);
       mockedGetAccess.mockResolvedValue(null as never);
-      mockedVerifyShareToken.mockResolvedValue(true);
+      mockedResolveSharedCourse.mockResolvedValue({
+        courseId: "c1",
+        slug: "c1",
+        visibility: "PRIVATE",
+      });
 
       const res = await POST(makeReq("http://test/api/courses/c1/enroll?share=tok"), params);
 

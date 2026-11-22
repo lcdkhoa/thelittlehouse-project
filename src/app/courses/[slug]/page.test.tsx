@@ -4,7 +4,6 @@ import { prismaMock, resetPrismaMock } from "../../../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ resolveSharedCourse: vi.fn() }));
-vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
 vi.mock("@/utils/get-course-overview", () => ({ getCourseOverviewData: vi.fn() }));
 vi.mock("@/brands/server", () => ({
   getRequestBrand: vi.fn(async () => ({ id: "nha-nho" })),
@@ -33,13 +32,11 @@ vi.mock("next/navigation", () => ({
 
 import CourseOverviewPage, { generateMetadata } from "./page";
 import { getCurrentUser } from "@/lib/auth";
-import { getTrialLesson } from "@/lib/course-trial";
 import { resolveSharedCourse } from "@/lib/share-access";
 import { getCourseOverviewData } from "@/utils/get-course-overview";
 import { notFound, redirect } from "next/navigation";
 
 const mockGetCurrentUser = vi.mocked(getCurrentUser);
-const mockGetTrialLesson = vi.mocked(getTrialLesson);
 const mockResolveSharedCourse = vi.mocked(resolveSharedCourse);
 const mockGetCourseOverviewData = vi.mocked(getCourseOverviewData);
 const mockRedirect = vi.mocked(redirect);
@@ -237,7 +234,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
   });
 
   describe("Trial lesson CTA removed (Task 6)", () => {
-    it("khoá PUBLIC không phiên ⇒ không có nút học thử (không gọi getTrialLesson)", async () => {
+    it("khoá PUBLIC không phiên ⇒ không có nút học thử", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
 
       const jsx = await CourseOverviewPage({
@@ -247,7 +244,6 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
 
       const courseOverviewChild = (jsx.props as { children: React.ReactElement }).children;
       expect(courseOverviewChild.props.trialHref).toBeUndefined();
-      expect(mockGetTrialLesson).not.toHaveBeenCalled();
     });
   });
 });

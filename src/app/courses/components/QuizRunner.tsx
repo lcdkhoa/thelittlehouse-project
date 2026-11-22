@@ -71,7 +71,6 @@ interface Quiz {
 }
 export default function QuizRunner({
   lessonId,
-  courseId: _courseId,
   userId,
   isAuthenticated,
   preview,
@@ -82,7 +81,6 @@ export default function QuizRunner({
   nextHref,
 }: {
   lessonId: string;
-  courseId?: string;
   userId?: string | null;
   /** Lesson title. Accepted for compatibility but no longer rendered inside the
    *  quiz banner — the pinned lesson header carries it now, like every other type

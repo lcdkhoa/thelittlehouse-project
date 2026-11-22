@@ -35,7 +35,6 @@ vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
 import { GET, POST } from "./route";
 import { requirePermission, getCurrentUser, requireAuth, AuthError } from "@/lib/auth";
@@ -45,7 +44,6 @@ import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
 import { getLimitForTier } from "@/lib/entitlements";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const params = { params: Promise.resolve({ id: "c1" }) };
@@ -126,7 +124,6 @@ describe("GET /api/courses/[id]/attachments", () => {
       canViewContent: false,
       isOwnerOrAdmin: false,
     });
-    asMock(verifyShareToken).mockResolvedValue(true);
 
     const req = new Request("http://x/api/courses/c1/attachments?share=valid-tok");
     const res = await GET(req as never, params);

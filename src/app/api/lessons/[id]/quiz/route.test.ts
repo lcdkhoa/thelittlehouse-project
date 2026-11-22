@@ -35,8 +35,6 @@ vi.mock("@/lib/course-access", () => ({
 
 vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureForTier: vi.fn() }));
 
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
-
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
 // test states plainly what the audio ASSET carries (D-251).
 vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
@@ -46,7 +44,6 @@ import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
-import { verifyShareToken } from "@/lib/share-access";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -55,7 +52,6 @@ const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
 function makeReq(
   body?: unknown,
@@ -151,7 +147,6 @@ describe("GET /api/lessons/[id]/quiz", () => {
   it("không phiên + ?share=<token hợp lệ> ⇒ 401, body không có dữ liệu bài", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(sharedGate as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
     prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
 
     const res = await GET(makeReq(undefined, SHARE_URL), params);
@@ -166,7 +161,6 @@ describe("GET /api/lessons/[id]/quiz", () => {
       user: { id: "u-stu", role: "student" },
     } as never);
     mockedGetLessonGate.mockResolvedValue(sharedGate as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
     prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
 
     const res = await GET(makeReq(undefined, SHARE_URL), params);

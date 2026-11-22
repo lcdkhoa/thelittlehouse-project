@@ -25,7 +25,6 @@ vi.mock("@/lib/auth", () => {
 
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn() }));
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
@@ -39,14 +38,12 @@ import { POST } from "./route";
 import { AuthError, assertLearner, getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { getLimit } from "@/lib/entitlements";
-import { verifyShareToken } from "@/lib/share-access";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLimit = vi.mocked(getLimit);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 
 // A logged-in user by default; guest tests override to { user: null }.
@@ -132,7 +129,6 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   it("có phiên, chưa ghi danh PRIVATE, ?share= hợp lệ ⇒ 404, 0 QuizAttempt", async () => {
     asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
 
     const res = await POST(makeReq({}, "?share=valid-share"), params);

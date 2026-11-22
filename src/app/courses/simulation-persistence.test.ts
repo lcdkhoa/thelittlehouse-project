@@ -58,7 +58,6 @@ vi.mock("@/lib/rate-limit", () => {
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
 
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn(async () => null) }));
 vi.mock("@/lib/audio-transcript-server", () => ({
   loadAssetTranscripts: vi.fn(async () => new Map()),
 }));

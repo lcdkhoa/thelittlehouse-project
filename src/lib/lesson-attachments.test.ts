@@ -5,13 +5,8 @@ vi.mock("./course-access", () => ({
   getCourseViewAccess: vi.fn(),
 }));
 
-vi.mock("./share-access", () => ({
-  verifyShareToken: vi.fn(),
-}));
-
 import { canDownloadAttachment } from "./lesson-attachments";
 import { getLessonGate, getCourseViewAccess } from "./course-access";
-import { verifyShareToken } from "./share-access";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const STUDENT = { id: "s1", role: "student", email: "s@x" } as never;
@@ -81,23 +76,14 @@ describe("canDownloadAttachment — tệp cấp khoá học", () => {
 });
 
 describe("canDownloadAttachment — khách chưa đăng nhập", () => {
-  it("từ chối khi không có share token", async () => {
+  it("từ chối tệp cấp khoá học khi chưa đăng nhập", async () => {
     await expect(canDownloadAttachment(COURSE_ATT, null)).resolves.toBe(false);
     expect(getCourseViewAccess).not.toHaveBeenCalled();
     expect(getLessonGate).not.toHaveBeenCalled();
   });
 
-  it("từ chối khi có share token hợp lệ — tệp cấp khoá học ⇒ false", async () => {
-    asMock(verifyShareToken).mockResolvedValue(true);
-    await expect(canDownloadAttachment(COURSE_ATT, null, { shareToken: "valid" })).resolves.toBe(
-      false,
-    );
-  });
-
-  it("từ chối khi có share token hợp lệ — tệp gắn bài học ⇒ false", async () => {
-    asMock(verifyShareToken).mockResolvedValue(true);
-    await expect(canDownloadAttachment(LESSON_ATT, null, { shareToken: "valid" })).resolves.toBe(
-      false,
-    );
+  it("từ chối tệp gắn bài học khi chưa đăng nhập", async () => {
+    await expect(canDownloadAttachment(LESSON_ATT, null)).resolves.toBe(false);
+    expect(getLessonGate).not.toHaveBeenCalled();
   });
 });

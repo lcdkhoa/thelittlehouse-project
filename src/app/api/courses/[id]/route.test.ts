@@ -42,7 +42,6 @@ vi.mock("@/lib/rate-limit", () => ({
     }
   },
 }));
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 vi.mock("@/lib/client-ip", () => ({ clientIp: vi.fn(() => "198.51.100.55") }));
 
 import { DELETE, GET, PATCH } from "./route";
@@ -53,7 +52,6 @@ import { getCourseViewAccess } from "@/lib/course-access";
 import { getCourseDetailById } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -64,7 +62,6 @@ const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetCourseDetailById = vi.mocked(getCourseDetailById);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
 function makeReq(body?: unknown, query = ""): NextRequest {
   return {
@@ -250,7 +247,6 @@ describe("GET /api/courses/[id]", () => {
 
       const res = await GET(makeReq(undefined, "?share=valid-share"), params);
       expect(res.status).toBe(404);
-      expect(mockedVerifyShareToken).not.toHaveBeenCalled();
       expect(mockedGetCourseDetailById).not.toHaveBeenCalled();
     });
   });

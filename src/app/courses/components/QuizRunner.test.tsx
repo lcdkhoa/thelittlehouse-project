@@ -736,7 +736,6 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
         durationMinutes: 10,
         isAuthenticated: true,
         userId: "user_B",
-        courseId: "course1",
       });
       await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
       // Học sinh B không thấy Option A

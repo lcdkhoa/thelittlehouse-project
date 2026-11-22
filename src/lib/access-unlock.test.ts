@@ -31,10 +31,6 @@ vi.mock("@/lib/auth", () => {
   };
 });
 
-vi.mock("@/lib/share-access", () => ({
-  verifyShareToken: vi.fn(async () => true),
-}));
-
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
 
 vi.mock("@/lib/rate-limit", () => {
@@ -51,14 +47,12 @@ import { loadViewerTargetOverride } from "@/lib/class-schedule";
 import { AuthError, assertLearner, getAuthContext, requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
 import { hashModulePassword } from "@/lib/module-password";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
 function makeReq(body?: unknown, url = "http://localhost/api/x/t1/unlock"): NextRequest {
   return {
@@ -82,7 +76,6 @@ beforeEach(() => {
       return { user: null };
     }
   });
-  mockedVerifyShareToken.mockResolvedValue(true);
 });
 
 const CASES = [
@@ -334,8 +327,6 @@ describe("handleUnlock — người không phiên (kể cả có share token)", 
   });
 
   it("không phiên (kể cả có share token hợp lệ) ⇒ 401, không đặt cookie, không ghi DB", async () => {
-    mockedVerifyShareToken.mockResolvedValue(true);
-
     const res = await handleUnlock(
       makeReq({ password: "correct-horse" }, GUEST_URL),
       "module",

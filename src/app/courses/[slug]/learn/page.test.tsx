@@ -18,7 +18,6 @@ vi.mock("@/utils/get-course-player", () => ({ getCoursePlayerData: vi.fn() }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Map()),
 }));
-vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -87,7 +86,6 @@ vi.mock("@/lib/prisma", () => ({ prisma: { course: { findUnique: vi.fn() } } }))
 
 import { getCurrentUser } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { getTrialLesson } from "@/lib/course-trial";
 import { resolveSharedCourse } from "@/lib/share-access";
 import { getCoursePlayerData } from "@/utils/get-course-player";
 import { readLessonContent } from "@/utils/lesson-content";
@@ -98,7 +96,6 @@ const mockUser = vi.mocked(getCurrentUser);
 const mockShared = vi.mocked(resolveSharedCourse);
 const mockAccess = vi.mocked(getCourseViewAccess);
 const mockLoader = vi.mocked(getCoursePlayerData);
-const mockTrial = vi.mocked(getTrialLesson);
 const mockRedirect = vi.mocked(redirect);
 
 const student = { id: "u-s", role: "student", email: "s@x.com" };
@@ -378,7 +375,6 @@ describe("learn page — chế độ học thử (D-444)", () => {
   it("không phiên + trial=1 ⇒ redirect login", async () => {
     mockUser.mockResolvedValue(null as never);
     mockShared.mockResolvedValue(null);
-    mockTrial.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", lessonId: "l1" });
 
     await expect(renderPage(undefined, { trial: "1" })).rejects.toThrow("NEXT_REDIRECT");
     expect(mockRedirect).toHaveBeenCalledWith(expect.stringContaining("/login?next="));
@@ -401,7 +397,6 @@ describe("learn page — chế độ học thử (D-444)", () => {
 
     await renderPage(undefined, { trial: "1" });
 
-    expect(mockTrial).not.toHaveBeenCalled();
     expect(mockPane).toHaveBeenCalledWith(
       expect.objectContaining({
         courseSlug: "he-tieu-hoa",

@@ -16,7 +16,6 @@ import { getCourseViewAccess, getLessonGate } from "./course-access";
 export async function canDownloadAttachment(
   attachment: { courseId: string; lessonId: string | null },
   user: CourseViewer | null,
-  _opts?: { shareToken?: string | null },
 ): Promise<boolean> {
   if (!user) return false;
 

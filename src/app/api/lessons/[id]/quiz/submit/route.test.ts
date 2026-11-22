@@ -28,7 +28,6 @@ vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn(), requireWithin: vi.fn()
 vi.mock("@/lib/cert-service", () => ({ checkAndIssueCert: vi.fn() }));
 vi.mock("@/lib/proctor-config", () => ({ getProctorPolicy: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
@@ -45,11 +44,9 @@ import { getLimit, requireWithin } from "@/lib/entitlements";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { verifyShareToken } from "@/lib/share-access";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 
 // A logged-in user by default; guest tests override to null.
@@ -139,7 +136,6 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   it("có phiên, chưa ghi danh PRIVATE, ?share= hợp lệ ⇒ 404, 0 QuizAttempt", async () => {
     asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
 
     const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
@@ -395,7 +391,6 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
 
   it("401 when there is no user and no valid share token", async () => {
     asUser(null);
-    mockedVerifyShareToken.mockResolvedValue(false);
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
 
     const res = await POST(makeReq({ answers: {} }), params);

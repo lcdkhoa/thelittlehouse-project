@@ -51,10 +51,6 @@ vi.mock("@/lib/rate-limit", () => {
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
 
-vi.mock("@/lib/share-access", () => ({
-  verifyShareToken: vi.fn(),
-}));
-
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
@@ -62,7 +58,6 @@ import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { hashModulePassword } from "@/lib/module-password";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -71,7 +66,6 @@ const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetModuleContext = vi.mocked(getModuleContext);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/modules/m1${search}`;
@@ -100,7 +94,6 @@ describe("GET /api/modules/[id]", () => {
 
   it("người đăng nhập chưa ghi danh + share khoá PRIVATE ⇒ 404 như cũ", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u-student", role: "student" } } as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
     mockedGetCourseViewAccess.mockResolvedValue({
       visibility: "PRIVATE",
       ownerId: "u-owner",

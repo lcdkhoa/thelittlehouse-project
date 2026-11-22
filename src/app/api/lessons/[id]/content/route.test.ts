@@ -46,19 +46,15 @@ vi.mock("@/utils/lesson-content", () => ({
   writeLessonContent: vi.fn(),
 }));
 
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
-
 import { GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { verifyShareToken } from "@/lib/share-access";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedRead = vi.mocked(readLessonContent);
 const mockedWrite = vi.mocked(writeLessonContent);
 
@@ -115,7 +111,6 @@ describe("GET /api/lessons/[id]/content", () => {
       user: { id: "u-stu", role: "student" },
     } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-    mockedVerifyShareToken.mockResolvedValue(true);
     mockedRead.mockResolvedValue({ type: "doc", content: [] });
 
     const res = await GET(makeReq(undefined, "?share=valid-share"), params);
@@ -181,7 +176,6 @@ describe("GET /api/lessons/[id]/content", () => {
 
   it("returns 404 when the viewer cannot see the lesson", async () => {
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
-    mockedVerifyShareToken.mockResolvedValue(false);
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);

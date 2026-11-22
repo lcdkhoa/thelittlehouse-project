@@ -643,7 +643,6 @@ export default function LessonPane({
                 <LessonBody
                   type={lesson.type}
                   lessonId={lesson.id}
-                  courseId={courseId}
                   videoUrl={lesson.videoUrl}
                   bunnyVideoId={lesson.bunnyVideoId}
                   audioUrl={lesson.audioUrl}
@@ -956,7 +955,6 @@ const MARGIN_COL_OFFSET = "-176px";
 function LessonBody({
   type,
   lessonId,
-  courseId,
   videoUrl,
   bunnyVideoId,
   audioUrl,
@@ -980,7 +978,6 @@ function LessonBody({
 }: {
   type: string;
   lessonId: string;
-  courseId?: string;
   videoUrl: string | null;
   bunnyVideoId: string | null;
   audioUrl: string | null;
@@ -1097,7 +1094,6 @@ function LessonBody({
     return (
       <QuizRunner
         lessonId={lessonId}
-        courseId={courseId}
         userId={currentUserId}
         title={title}
         isAuthenticated={isAuthenticated}
