@@ -3,7 +3,7 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
-import { generateShareToken, resolveSharedCourse } from "./share-access";
+import { generateShareToken, resolveSharedCourse, verifyShareToken } from "./share-access";
 
 beforeEach(() => resetPrismaMock());
 
@@ -30,20 +30,16 @@ describe("resolveSharedCourse", () => {
     });
   });
 
-  it("trả khoá khi tra bằng course id thay vì slug (phục vụ enroll)", async () => {
+  it("resolveSharedCourse KHÔNG khớp theo id", async () => {
     prismaMock.course.findFirst.mockResolvedValue({
       id: "c1",
       slug: "he-tieu-hoa",
       visibility: "PRIVATE",
     } as never);
-    await expect(resolveSharedCourse("c1", "tok")).resolves.toEqual({
-      courseId: "c1",
-      slug: "he-tieu-hoa",
-      visibility: "PRIVATE",
-    });
+    await resolveSharedCourse("he-tieu-hoa", "tok");
     expect(prismaMock.course.findFirst).toHaveBeenCalledWith({
       where: {
-        OR: [{ id: "c1" }, { slug: "c1" }],
+        slug: "he-tieu-hoa",
         shareToken: "tok",
       },
       select: { id: true, slug: true, visibility: true },
@@ -59,5 +55,30 @@ describe("resolveSharedCourse", () => {
   it("trả null khi token đã bị xoay vòng", async () => {
     prismaMock.course.findFirst.mockResolvedValue(null as never);
     await expect(resolveSharedCourse("he-tieu-hoa", "cu")).resolves.toBeNull();
+  });
+});
+
+describe("verifyShareToken", () => {
+  it("verifyShareToken KHÔNG khớp theo slug", async () => {
+    prismaMock.course.findFirst.mockResolvedValue({ id: "c1" } as never);
+    await verifyShareToken("c1", "tok");
+    expect(prismaMock.course.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "c1",
+        shareToken: "tok",
+      },
+      select: { id: true },
+    });
+  });
+
+  it("trả false khi token rỗng và KHÔNG chạm DB", async () => {
+    await expect(verifyShareToken("c1", null)).resolves.toBe(false);
+    await expect(verifyShareToken("c1", "")).resolves.toBe(false);
+    expect(prismaMock.course.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("trả false khi không khớp token", async () => {
+    prismaMock.course.findFirst.mockResolvedValue(null as never);
+    await expect(verifyShareToken("c1", "sai")).resolves.toBe(false);
   });
 });

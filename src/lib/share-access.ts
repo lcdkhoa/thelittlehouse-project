@@ -11,9 +11,9 @@ export function generateShareToken(): string {
 }
 
 /**
- * Giải một link chia sẻ: cặp (slug/id, token) phải khớp một khoá có `shareToken`
+ * Giải một link chia sẻ: cặp (slug, token) phải khớp một khoá có `shareToken`
  * đúng bằng `token`. Trả null trong mọi trường hợp khác — token sai, đã xoay
- * vòng, đã tắt, hoặc khoá không tồn tại. **Không phân biệt** các ca đó, để bên
+ * vòng, đã tắt, hoặc slug không tồn tại. **Không phân biệt** bốn ca đó, để bên
  * gọi không vô tình làm lộ sự tồn tại của một khoá.
  *
  * Trả kèm `visibility` vì bên gọi cần nó để chọn đường: khoá DRAFT nằm ngoài
@@ -21,16 +21,29 @@ export function generateShareToken(): string {
  * danh**), xem luật L3 trong plan 2026-08-16.
  */
 export async function resolveSharedCourse(
-  courseIdOrSlug: string,
+  slug: string,
   token: string | undefined | null,
 ): Promise<SharedCourse | null> {
   if (!token) return null;
   const course = await prisma.course.findFirst({
-    where: {
-      OR: [{ id: courseIdOrSlug }, { slug: courseIdOrSlug }],
-      shareToken: token,
-    },
+    where: { slug, shareToken: token },
     select: { id: true, slug: true, visibility: true },
   });
   return course ? { courseId: course.id, slug: course.slug, visibility: course.visibility } : null;
+}
+
+/**
+ * Kiểm tra xem `token` có phải token chia sẻ đang hoạt động của `courseId`.
+ * Phục vụ route ghi danh (chỉ biết courseId) để nhận học sinh qua link chia sẻ.
+ */
+export async function verifyShareToken(
+  courseId: string,
+  token: string | undefined | null,
+): Promise<boolean> {
+  if (!token) return false;
+  const course = await prisma.course.findFirst({
+    where: { id: courseId, shareToken: token },
+    select: { id: true },
+  });
+  return course != null;
 }

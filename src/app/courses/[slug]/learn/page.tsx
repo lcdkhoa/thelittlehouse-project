@@ -107,6 +107,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     notFound();
   }
 
+  // Phòng thủ theo chiều sâu: quyền cấp qua token chia sẻ PHẢI khớp đúng courseId đã nạp.
+  if (shareGranted && (!shared || shared.courseId !== data.course.id)) {
+    notFound();
+  }
+
   // Preview mode: a teacher/admin viewing their own course via the "Xem trước"
   // button. Learning activity is not persisted. Honored only for owner/admin so
   // students can't append ?preview=1 to dodge their own progress tracking.

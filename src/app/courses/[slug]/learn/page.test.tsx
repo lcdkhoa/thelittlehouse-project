@@ -213,6 +213,19 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     );
   });
 
+  it("phòng thủ: shareGranted nhưng courseId của shared lệch khoá đã nạp ⇒ notFound", async () => {
+    mockUser.mockResolvedValue(teacher as never);
+    mockShared.mockResolvedValue({
+      courseId: "c-other",
+      slug: "he-tieu-hoa",
+      visibility: "PRIVATE",
+    });
+    mockAccess.mockResolvedValue(access());
+    mockLoader.mockResolvedValue(playerData() as never); // playerData có course.id: "c1"
+
+    await expect(renderPage("tok")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
   it("chủ khoá bỏ qua token hoàn toàn — không có shareGranted", async () => {
     mockUser.mockResolvedValue(owner as never);
     mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });

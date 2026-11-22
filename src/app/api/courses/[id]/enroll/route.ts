@@ -6,7 +6,7 @@ import { getOrCreateOpenClass } from "@/lib/class-service";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { resolveSharedCourse } from "@/lib/share-access";
+import { verifyShareToken } from "@/lib/share-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,8 +47,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     //
     // `assertLearner` ở trên vẫn là chốt chặn vai `teacher`: token KHÔNG lách nó.
     const shareToken = new URL(req.url).searchParams.get("share");
-    const shared = shareToken ? await resolveSharedCourse(courseId, shareToken) : null;
-    const sharedGrant = shared != null;
+    const sharedGrant = shareToken ? await verifyShareToken(courseId, shareToken) : false;
 
     if (!access.canView && !sharedGrant) return jsonError(404, "Course not found");
 
