@@ -163,6 +163,21 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
     expect(prismaMock.lessonProgress.upsert).toHaveBeenCalledOnce();
   });
 
+  it("học sinh ghi danh gắn ?preview=1 ⇒ vẫn ghi QuizAttempt và LessonProgress", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a-real" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?preview=1"), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
+    expect(prismaMock.lessonProgress.upsert).toHaveBeenCalledOnce();
+  });
+
   it("chủ khoá ?simulate=1 ⇒ chấm điểm, 0 QuizAttempt, 0 LessonProgress", async () => {
     asUser({ id: "u-teacher", role: "teacher" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
