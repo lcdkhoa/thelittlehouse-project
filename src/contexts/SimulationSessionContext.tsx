@@ -11,8 +11,6 @@ import { type SimulationMode, useSimulationSession } from "@/hooks/useSimulation
 export type SimulationSessionValue = ReturnType<typeof useSimulationSession> & {
   /** `"simulate"` = giáo viên mô phỏng; null = người dùng thật. */
   mode: SimulationMode | null;
-  /** Tiện ích giữ tương thích cho các consumer còn lại (luôn false). */
-  isGuest?: boolean;
 };
 
 const SimulationSessionContext = createContext<SimulationSessionValue | null>(null);
@@ -28,7 +26,7 @@ export function SimulationSessionProvider({
 }) {
   const session = useSimulationSession(courseId, mode ?? "simulate");
   return (
-    <SimulationSessionContext.Provider value={{ ...session, mode, isGuest: false }}>
+    <SimulationSessionContext.Provider value={{ ...session, mode }}>
       {children}
     </SimulationSessionContext.Provider>
   );

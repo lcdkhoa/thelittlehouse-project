@@ -19,19 +19,17 @@ describe("SimulationSessionProvider (D-237, mở rộng D-349)", () => {
     expect(result.current).toBeNull();
   });
 
-  it("carries isGuest=false through for a real user", () => {
+  it("carries mode=null through for a real user", () => {
     const { result } = renderHook(() => useSimulationSessionContext(), { wrapper: wrapper(null) });
-    expect(result.current?.isGuest).toBe(false);
     expect(result.current?.mode).toBeNull();
   });
 
   // ── D-349 ──────────────────────────────────────────────────────────────────
-  it('chế độ "simulate" KHÔNG phải khách, và ghi vào namespace sim-*', async () => {
+  it('chế độ "simulate" ghi vào namespace sim-*', async () => {
     const { result } = renderHook(() => useSimulationSessionContext(), {
       wrapper: wrapper("simulate"),
     });
     expect(result.current?.mode).toBe("simulate");
-    expect(result.current?.isGuest).toBe(false);
     await waitFor(() => expect(result.current?.hydrated).toBe(true));
 
     act(() => result.current?.markCompleted("lesson-9"));
