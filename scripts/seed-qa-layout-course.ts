@@ -22,6 +22,7 @@
  * ⚠ Ghi vào DB THẬT (Supabase production). Owner đã đồng ý 2026-08-16.
  */
 import { prisma } from "@/lib/prisma";
+import { getOrCreateOpenClass } from "@/lib/class-service";
 import { writeLessonContent } from "@/utils/lesson-content";
 
 export const QA_COURSE_SLUG = "qa-layout";
@@ -152,106 +153,66 @@ export async function seed(dryRun: boolean): Promise<SeedResult> {
     };
   }
 
-  const { courseId, lessonIds, created } = await prisma.$transaction(async (tx) => {
-    let courseId = existing?.id;
-    let openClassId = existing?.openClassId;
-    let createdNow = false;
-    if (!courseId) {
-      const course = await tx.course.create({
-        data: {
-          slug: QA_COURSE_SLUG,
-          title: "QA — bất biến layout",
-          excerpt: "Dữ liệu cố định cho npm run test:layout. Không dùng để dạy.",
-          visibility: "PRIVATE",
-          ownerId: owner.id,
-        },
-        select: { id: true },
-      });
-      courseId = course.id;
-      createdNow = true;
-      const openClass = await tx.class.create({
-        data: { courseId, kind: "OPEN", status: "ACTIVE" },
-        select: { id: true },
-      });
-      await tx.course.update({ where: { id: courseId }, data: { openClassId: openClass.id } });
-      openClassId = openClass.id;
-    }
-
-    if (!openClassId) {
-      const openClass = await tx.class.findFirst({
-        where: { courseId, kind: "OPEN" },
-        select: { id: true },
-      });
-      if (openClass) {
-        openClassId = openClass.id;
-        await tx.course.update({ where: { id: courseId }, data: { openClassId } });
-      } else {
-        const createdClass = await tx.class.create({
-          data: { courseId, kind: "OPEN", status: "ACTIVE" },
-          select: { id: true },
-        });
-        openClassId = createdClass.id;
-        await tx.course.update({ where: { id: courseId }, data: { openClassId } });
-      }
-    }
-
-    const moduleRow =
-      existing?.modules[0] ??
-      (await tx.module.create({
-        data: { courseId, title: "Chương đo", sortOrder: 0 },
-        select: { id: true, lessons: true },
-      }));
-
-    // Khớp theo VỊ TRÍ, không xoá gì: chạy lại chỉ bù bài còn thiếu.
-    const lessonIds: string[] = [];
-    for (const [index, title] of QA_LESSON_TITLES.entries()) {
-      const found = moduleRow.lessons?.[index];
-      if (found) {
-        lessonIds.push(found.id);
-        continue;
-      }
-      const made = await tx.lesson.create({
-        data: {
-          moduleId: moduleRow.id,
-          title,
-          type: "READING",
-          sortOrder: index,
-          estimatedMinutes: 3,
-        },
-        select: { id: true },
-      });
-      lessonIds.push(made.id);
-    }
-
-    // Ghi danh học sinh test vào lớp OPEN của khoá qa-layout (idempotent)
-    await tx.enrollment.upsert({
-      where: { userId_courseId: { userId: student.id, courseId } },
-      update: {},
-      create: {
-        userId: student.id,
-        courseId,
-        classId: openClassId,
-        classJoinedAt: new Date(),
+  let createdNow = false;
+  let courseId = existing?.id;
+  if (!courseId) {
+    const course = await prisma.course.create({
+      data: {
+        slug: QA_COURSE_SLUG,
+        title: "QA — bất biến layout",
+        excerpt: "Dữ liệu cố định cho npm run test:layout. Không dùng để dạy.",
+        visibility: "PRIVATE",
+        ownerId: owner.id,
       },
-    });
-
-    const existingMembership = await tx.classMembership.findFirst({
-      where: { classId: openClassId, userId: student.id, leftAt: null },
       select: { id: true },
     });
-    if (!existingMembership) {
-      await tx.classMembership.create({
-        data: {
-          classId: openClassId,
-          courseId,
-          ownerId: owner.id,
-          userId: student.id,
-        },
-      });
-    }
+    courseId = course.id;
+    createdNow = true;
+  }
 
-    return { courseId, lessonIds, created: createdNow };
+  // Lấy hoặc tạo lớp OPEN thông qua getOrCreateOpenClass (có transaction riêng)
+  const openClassId = await getOrCreateOpenClass(courseId);
+
+  // Ghi danh học sinh test vào lớp OPEN của khoá qa-layout (idempotent)
+  // Giống hệt đường ghi danh thật POST /api/courses/[id]/enroll
+  await prisma.enrollment.upsert({
+    where: { userId_courseId: { userId: student.id, courseId } },
+    update: {},
+    create: {
+      userId: student.id,
+      courseId,
+      classId: openClassId,
+      classJoinedAt: new Date(),
+    },
   });
+
+  const moduleRow =
+    existing?.modules[0] ??
+    (await prisma.module.create({
+      data: { courseId, title: "Chương đo", sortOrder: 0 },
+      select: { id: true, lessons: true },
+    }));
+
+  // Khớp theo VỊ TRÍ, không xoá gì: chạy lại chỉ bù bài còn thiếu.
+  const lessonIds: string[] = [];
+  for (const [index, title] of QA_LESSON_TITLES.entries()) {
+    const found = moduleRow.lessons?.[index];
+    if (found) {
+      lessonIds.push(found.id);
+      continue;
+    }
+    const made = await prisma.lesson.create({
+      data: {
+        moduleId: moduleRow.id,
+        title,
+        type: "READING",
+        sortOrder: index,
+        estimatedMinutes: 3,
+      },
+      select: { id: true },
+    });
+    lessonIds.push(made.id);
+  }
 
   // R2 nằm NGOÀI transaction: nó không có rollback, nên ghi sau khi DB đã chốt.
   for (const id of lessonIds) await writeLessonContent(courseId, id, doc);
@@ -260,7 +221,7 @@ export async function seed(dryRun: boolean): Promise<SeedResult> {
     courseId,
     lessonIds,
     playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
-    created,
+    created: createdNow,
   };
 }
 

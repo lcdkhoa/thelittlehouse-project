@@ -7,12 +7,29 @@ const prismaMock = {
   },
   course: {
     findUnique: vi.fn(),
+    create: vi.fn(),
   },
-  $transaction: vi.fn(),
+  module: {
+    create: vi.fn(),
+  },
+  lesson: {
+    create: vi.fn(),
+  },
+  enrollment: {
+    upsert: vi.fn(),
+  },
+  classMembership: {
+    create: vi.fn(),
+  },
   $disconnect: vi.fn(),
 };
 
+const getOrCreateOpenClass = vi.fn();
+
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/class-service", () => ({
+  getOrCreateOpenClass: (...args: unknown[]) => getOrCreateOpenClass(...args),
+}));
 vi.mock("@/utils/lesson-content", () => ({ writeLessonContent: vi.fn() }));
 
 const { buildQaLessonDoc, playerPathFor, QA_COURSE_SLUG, QA_PARAGRAPH_COUNT, seed } =
@@ -63,80 +80,43 @@ describe("seed", () => {
     await expect(seed(false)).rejects.toThrow(/STUDENT_EMAIL/);
   });
 
-  it("ghi danh hai lần ⇒ một membership", async () => {
+  it("ghi danh đúng đường thật: enrollment upsert với open class id, classMembership.create KHÔNG bao giờ được gọi", async () => {
     process.env.STUDENT_EMAIL = "student@example.com";
 
     const adminUser = { id: "admin-1", email: "admin@example.com" };
     const studentUser = { id: "student-1", email: "student@example.com" };
     const existingCourse = {
       id: "course-qa",
-      openClassId: "class-open-1",
+      openClassId: "class-open-qa-1",
       modules: [{ id: "m-1", lessons: [{ id: "l-1" }, { id: "l-2" }] }],
     };
 
     prismaMock.user.findFirst.mockResolvedValue(adminUser);
     prismaMock.user.findUnique.mockResolvedValue(studentUser);
     prismaMock.course.findUnique.mockResolvedValue(existingCourse);
+    getOrCreateOpenClass.mockResolvedValue("class-open-qa-1");
+    prismaMock.enrollment.upsert.mockResolvedValue({ id: "enroll-1" });
 
-    const memberships: Array<{
-      classId: string;
-      userId: string;
-      courseId: string;
-      ownerId: string;
-    }> = [];
-
-    const txMock = {
-      enrollment: {
-        upsert: vi.fn().mockResolvedValue({ id: "enroll-1" }),
-      },
-      classMembership: {
-        findFirst: vi
-          .fn()
-          .mockImplementation(
-            async ({ where }: { where: { classId: string; userId: string; leftAt: null } }) => {
-              return (
-                memberships.find((m) => m.classId === where.classId && m.userId === where.userId) ??
-                null
-              );
-            },
-          ),
-        create: vi
-          .fn()
-          .mockImplementation(
-            async ({
-              data,
-            }: {
-              data: { classId: string; userId: string; courseId: string; ownerId: string };
-            }) => {
-              memberships.push(data);
-              return { id: "mem-1", ...data };
-            },
-          ),
-      },
-      module: {
-        create: vi.fn(),
-      },
-      lesson: {
-        create: vi.fn(),
-      },
-    };
-
-    prismaMock.$transaction.mockImplementation(
-      async (callback: (tx: typeof txMock) => Promise<unknown>) => {
-        return callback(txMock);
-      },
-    );
-
-    // Lần 1: chưa có membership -> tạo mới 1 membership
+    // Lần 1: ghi danh học sinh
     const res1 = await seed(false);
-    expect(res1.playerPath).not.toContain("share=");
-    expect(txMock.classMembership.create).toHaveBeenCalledTimes(1);
-    expect(memberships).toHaveLength(1);
+    expect(res1.playerPath).toBe("/courses/qa-layout/learn?lesson=l-1");
+    expect(getOrCreateOpenClass).toHaveBeenCalledWith("course-qa");
+    expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith({
+      where: { userId_courseId: { userId: "student-1", courseId: "course-qa" } },
+      update: {},
+      create: expect.objectContaining({
+        userId: "student-1",
+        courseId: "course-qa",
+        classId: "class-open-qa-1",
+      }),
+    });
+    // Khẳng định không bao giờ tạo ClassMembership khi ghi danh lớp OPEN
+    expect(prismaMock.classMembership.create).not.toHaveBeenCalled();
 
-    // Lần 2: chạy lại trên cùng dữ liệu -> không tạo thêm membership
+    // Lần 2 (idempotent): chạy lại trên cùng dữ liệu
     const res2 = await seed(false);
-    expect(res2.playerPath).not.toContain("share=");
-    expect(txMock.classMembership.create).toHaveBeenCalledTimes(1); // Vẫn chỉ là 1 lần
-    expect(memberships).toHaveLength(1);
+    expect(res2.playerPath).toBe("/courses/qa-layout/learn?lesson=l-1");
+    expect(prismaMock.enrollment.upsert).toHaveBeenCalledTimes(2);
+    expect(prismaMock.classMembership.create).not.toHaveBeenCalled();
   });
 });
