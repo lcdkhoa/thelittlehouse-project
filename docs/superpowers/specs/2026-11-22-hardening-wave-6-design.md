@@ -279,6 +279,25 @@ admin của phiên gốc, resource: "user", targetId, targetLabel: email })`.
   (controller kiểm).
 - Cổng cuối của mỗi lượt implementer: **full vitest** + lint + `tsc` + `test:i18n` (bài học D-465).
 
+## 5b. Cảnh báo pháp lý và sửa sau review vòng 1 (2026-11-22)
+
+> ⚖️ **Cảnh báo pháp lý — xác minh email đợt 6**
+>
+> - Email gửi thời gian + nhãn thiết bị của người đăng ký tới chủ hộp thư → Luật 91/2025 Đ.9, Đ.11
+>   [TT] — chỉ lần đăng ký, không IP, không vị trí; đã ghi sổ §2.2, §2.3.
+> - Chủ thật giành lại tài khoản vẫn mang dấu đồng ý và vai trò của người đăng ký trước → Luật 91/2025
+>   Đ.9 [TT] — lỗ có sẵn, ngoài phạm vi đợt này (R-24).
+> - Cần owner / luật sư quyết: có làm R-24 không, và khi nào.
+
+Controller chốt theo review, thay các câu tương ứng ở §3:
+
+- Rate limit: IP 30 / 15 phút (lớp học chung NAT), email vẫn 5 / 15 phút.
+- Link cũ có token: chuyển hướng sang trang xác nhận (vẫn đòi mật khẩu), không báo lỗi JSON.
+- Lời gọi verify trong tiến trình mang UA, IP và `lh_did`; không mang cookie phiên.
+- Dòng audit dừng mạo danh: đích suy từ dòng start gần nhất, gắn `targetInferred: true`.
+- Submit quiz trả `lessonCompleted` để màn kết quả giữ "Bài tiếp" và review.
+- `npm audit` chạy cuối job CI.
+
 ## 6. Để lại cho builder
 
 - Cách giải mã token và cách đặt verified + tạo phiên trong tiến trình (§3.1.2 mục 2, 3) — miễn đạt tiêu
