@@ -1,15 +1,12 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { getAuthContext, requirePermission } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { requireAuth, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { getProctorPolicy } from "@/lib/proctor-config";
-import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
 import { gradeQuestion, type QuestionGrade } from "@/lib/quiz-grade";
 import { isExamQuiz } from "@/lib/quiz-exam";
 import { stripChart, type ChartData } from "@/lib/chart-question";
@@ -50,33 +47,16 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const ctx = await getAuthContext(req);
+    const user = await requireAuth(req);
     // Mô phỏng học sinh chặt (D-349): nhân sự tự nguyện bỏ mọi đường vòng của
     // mình. `getLessonGate` áp cờ này vào cổng gating; `staffBypass` dưới đây là
     // vế thứ hai — nếu quên, khoá module chỉ còn là trang trí.
     const simulate = req.nextUrl.searchParams.get("simulate") === "1";
-    const shareToken = req.nextUrl.searchParams.get("share");
-    const anon = !ctx.user;
 
-    if (anon) {
-      await enforceRateLimit("guest-quiz:" + clientIp(req), {
-        name: "quiz",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
-
-    const gate = await getLessonGate(id, ctx.user, {
+    const gate = await getLessonGate(id, user, {
       simulate,
-      guestToken: shareToken ?? undefined,
     });
-    if (!gate) return jsonError(404, "Lesson not found");
-    // Khách vào bằng link chia sẻ (D-233, D-443). Token thay cho `canView`,
-    // KHÔNG thay cho quyền nhân sự: `staffBypass` dưới đây vẫn tắt với khách,
-    // nên họ đi tiếp xuống đường học sinh và nhận payload ĐÃ lược đáp án.
-    const hasShareAccess =
-      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
-    if (!hasShareAccess) return jsonError(404, "Lesson not found");
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     const staffBypass = gate.isOwnerOrAdmin && !simulate;
     if (gate.lock.locked && !staffBypass) return jsonError(403, "This module is locked");
 
@@ -91,13 +71,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     if (!quiz) return jsonOk(null);
 
-    let userProgress = null;
-    if (ctx.user) {
-      userProgress = await prisma.lessonProgress.findUnique({
-        where: { userId_lessonId: { userId: ctx.user.id, lessonId: id } },
-        select: { status: true, score: true, completedAt: true },
-      });
-    }
+    const userProgress = await prisma.lessonProgress.findUnique({
+      where: { userId_lessonId: { userId: user.id, lessonId: id } },
+      select: { status: true, score: true, completedAt: true },
+    });
 
     // Attempt history for the completed-quiz review card (D-220). `attemptsCount`
     // and `bestScore` are safe to expose always; the reviewable answer key
@@ -111,42 +88,35 @@ export async function GET(req: NextRequest, { params }: Params) {
       answers: unknown;
       results: QuestionGrade[];
     } | null = null;
-    let attemptsCount = 0;
-    let bestScore: number | null = null;
-    // Time-taken for the most recent attempt, shown on the reopened completed card
-    // (D-225). null when never attempted or the attempt predates duration tracking.
-    let lastDurationSeconds: number | null = null;
-    if (ctx.user) {
-      const attempts =
-        (await prisma.quizAttempt.findMany({
-          where: { userId: ctx.user.id, lessonId: id, score: { not: null } },
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            score: true,
-            passed: true,
-            createdAt: true,
-            answers: true,
-            durationSeconds: true,
-          },
-        })) ?? [];
-      attemptsCount = attempts.length;
-      bestScore = attempts.length ? Math.max(...attempts.map((a) => a.score ?? 0)) : null;
-      const last = attempts[0];
-      lastDurationSeconds = last?.durationSeconds ?? null;
-      // Review only a completed, non-exam quiz: a pooled/shuffled attempt reviews
-      // against its per-attempt served snapshot, deferred for now.
-      if (userProgress?.status === "COMPLETED" && last?.answers && !isExamQuiz(quiz)) {
-        const submitted = last.answers as Record<string, string[]>;
-        lastAttempt = {
-          id: last.id,
-          score: last.score,
-          passed: last.passed,
-          createdAt: last.createdAt,
-          answers: submitted,
-          results: quiz.questions.map((q) => gradeQuestion(q, submitted)),
-        };
-      }
+    const attempts =
+      (await prisma.quizAttempt.findMany({
+        where: { userId: user.id, lessonId: id, score: { not: null } },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          score: true,
+          passed: true,
+          createdAt: true,
+          answers: true,
+          durationSeconds: true,
+        },
+      })) ?? [];
+    const attemptsCount = attempts.length;
+    const bestScore = attempts.length ? Math.max(...attempts.map((a) => a.score ?? 0)) : null;
+    const last = attempts[0];
+    const lastDurationSeconds = last?.durationSeconds ?? null;
+    // Review only a completed, non-exam quiz: a pooled/shuffled attempt reviews
+    // against its per-attempt served snapshot, deferred for now.
+    if (userProgress?.status === "COMPLETED" && last?.answers && !isExamQuiz(quiz)) {
+      const submitted = last.answers as Record<string, string[]>;
+      lastAttempt = {
+        id: last.id,
+        score: last.score,
+        passed: last.passed,
+        createdAt: last.createdAt,
+        answers: submitted,
+        results: quiz.questions.map((q) => gradeQuestion(q, submitted)),
+      };
     }
 
     const responseData = {
@@ -166,22 +136,17 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (staffBypass) return jsonOk(responseData);
 
     // Audio play budget (D-250): how many plays this learner has already spent on
-    // each question, in ONE query for the whole lesson. Only a signed-in learner
-    // gets a budget at all — a guest (share link) has no row to count against, so
-    // serving them a budget would just make their player 401 on every play.
+    // each question, in ONE query for the whole lesson.
     // `attemptKey: ""` because a non-exam quiz creates no attempt; the exam path
     // lives in start/route.ts and passes its own attempt id.
-    const playRows = ctx.user
-      ? await prisma.quizAudioPlay.findMany({
-          where: { userId: ctx.user.id, lessonId: id, attemptKey: attemptKeyOf(null) },
-          select: { questionId: true, plays: true },
-        })
-      : [];
+    const playRows = await prisma.quizAudioPlay.findMany({
+      where: { userId: user.id, lessonId: id, attemptKey: attemptKeyOf(null) },
+      select: { questionId: true, plays: true },
+    });
     const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
 
     // File-level transcripts for every audio prompt in this quiz, in one query
-    // (D-251). Fetched for guests too: an `always` transcript is public to anyone
-    // who can see the question at all.
+    // (D-251).
     const assetTranscripts = await loadAssetTranscripts(
       quiz.questions.filter((q) => q.mediaKind === "AUDIO").map((q) => q.mediaUrl),
     );
@@ -198,12 +163,11 @@ export async function GET(req: NextRequest, { params }: Params) {
           ...q,
           explanation: null,
           options: q.options.map(({ isCorrect: _omit, ...o }) => o),
-          // Audio play budget (D-250, D-443 #18) — only for a question whose prompt carries
-          // audio. Sent to signed-in learners and guests (guest playsUsed is 0).
+          // Audio play budget (D-250) — only for a question whose prompt carries audio.
           ...(q.mediaKind === "AUDIO"
             ? {
                 audioMaxPlays: resolveAudioMaxPlays(q.data),
-                audioPlaysUsed: ctx.user ? (playsByQuestion.get(q.id) ?? 0) : 0,
+                audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
               }
             : {}),
           // Transcript (D-251). Hoisted to the top level on purpose: the per-type

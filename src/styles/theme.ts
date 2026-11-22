@@ -322,7 +322,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             // ── Hoa văn nền (D-354 pha 4) ────────────────────────────────────
             // TẦNG RIÊNG chồng lên nền phẳng, KHÔNG phải `background.default`
             // (token đó đang được dùng làm màu ở khay thả ClassificationField,
-            // GroupField, GuestGate, DiscussionThread — spec §7.1).
+            // GroupField, DiscussionThread — spec §7.1).
             //   `fixed`          — khung cuộn thật là ClientWrapper chứ không
             //                      phải body, nên hoa văn phải neo vào viewport
             //                      mới đứng yên khi cuộn.
@@ -331,7 +331,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             //                      canvas vì <html> không có background).
             //   `pointerEvents`  — không bao giờ nuốt chuột.
             // Độ đậm là biến của NGƯỜI DÙNG, in ra <html> ở root layout; giá
-            // trị dự phòng 0.55 để khách chưa đăng nhập vẫn thấy đúng "Nhạt".
+            // trị dự phòng 0.55 để người dùng chưa đăng nhập vẫn thấy đúng "Nhạt".
             // Mask chừa cột nội dung (đợt 1 "Lề vở" — spec mục 9, D-433): hiện ở hai lề
             // (đen) và trong suốt ở dải giữa nội dung.
             "&::before": {

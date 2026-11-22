@@ -1,8 +1,11 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
+import { hasManagedMembership } from "@/lib/class-roster";
 import { getLessonGate } from "@/lib/course-access";
+import { DomainError } from "@/lib/domain-error";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { submissionFileKey, uploadSubmissionFile } from "@/utils/submission-content";
 
 export const runtime = "nodejs";
@@ -29,14 +32,21 @@ const ALLOWED_MIME = new Set([
 ]);
 
 // ─── POST /api/lessons/[id]/submissions/upload ────────────────────────────────
-// Authenticated direct upload of one assignment attachment to R2. The student
-// must have view access + an unlocked module and the assignment must accept
-// files. Enforces the per-assignment size limit + a mime allowlist server-side.
-// Returns the { key, name, size, mime } descriptor the submit call stores.
+// Authenticated direct upload of one assignment attachment to R2 — SAME guards as
+// submit (D-150/Đ9/§5.9): learner-only role, a per-user rate limit, view access
+// on an unlocked module, an EXISTING enrollment, and MANAGED-class membership
+// (only managed-class members may attach files — they cost the owner's storage).
+// The assignment must accept files. Enforces the per-assignment size limit + a
+// mime allowlist server-side. Returns the { key, name, size, mime } descriptor
+// the submit call stores.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
+    await enforceRateLimit(user.id, { name: "submission-upload", limit: 20, windowSec: 60 });
+    // Teachers author, they don't learn (D-150) — mirrors the submit route.
+    // Admins pass: assertLearner only rejects the teacher role.
+    assertLearner(user);
     const gate = await getLessonGate(id, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
@@ -45,6 +55,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!assignment) return jsonError(404, "Assignment not found");
     if (!assignment.submissionTypes.includes("FILE")) {
       return jsonError(400, "This assignment does not accept file attachments");
+    }
+
+    // Uploading requires an EXISTING enrollment (D-151) — same gate as submit.
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+      select: { id: true },
+    });
+    if (!enrollment) throw new AuthError(403, "Enroll in this course to submit");
+
+    // Đ9/§5.9 — only members of a MANAGED class may attach files: attachments
+    // cost the owner's storage and only make sense when someone will grade them.
+    if (!(await hasManagedMembership(user.id, gate.courseId))) {
+      throw new DomainError("FREE_LEARNER_NO_ATTACHMENTS", 403);
     }
 
     const form = await req.formData();

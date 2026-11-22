@@ -34,15 +34,6 @@ vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
-
-// Nhánh khách (Guest #8): access-unlock gọi ba helper này — mock để test
-// không phụ thuộc HMAC / header thật. Không case nào ở đây dùng `?share=`.
-vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
-vi.mock("@/lib/guest-sign", () => ({
-  guestUnlockCookieName: (courseId: string) => `lh-guest-unlock-${courseId}`,
-  signGuest: vi.fn(() => "signed-guest-token"),
-  verifyGuest: vi.fn(() => null),
-}));
 vi.mock("@/lib/client-ip", () => ({ clientIp: vi.fn(() => "127.0.0.1") }));
 
 // Cookie mở-khoá-mô-phỏng (D-349) — nhánh simulate ghi vào đây thay vì ModuleUnlock.

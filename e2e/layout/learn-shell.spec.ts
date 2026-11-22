@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { gotoAndConfirm } from "./measure";
+import { gotoAndConfirm, loginStudent } from "./measure";
 
 /**
  * Bất biến của KHUNG HỌC SINH (LearnShell) — D-433.
@@ -14,25 +14,6 @@ import { gotoAndConfirm } from "./measure";
  *   STUDENT_EMAIL / STUDENT_PASSWORD
  * Thiếu biến môi trường => THROW (test đỏ), tuyệt đối KHÔNG skip (D-393).
  */
-async function loginStudent(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  const emailInput = page.getByRole("textbox", { name: "Email" });
-  await emailInput.waitFor({ state: "visible" });
-  await expect(emailInput).toBeEditable();
-  await emailInput.fill(email);
-
-  const passwordInput = page.getByRole("textbox", { name: /mật khẩu|password/i });
-  await expect(passwordInput).toBeEditable();
-  await passwordInput.fill(password);
-
-  const submitButton = page.locator('button[type="submit"]');
-  await expect(submitButton).toBeEnabled();
-  await submitButton.click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-  await page.waitForLoadState("networkidle");
-}
-
 test.describe("khung học sinh", () => {
   let context: BrowserContext;
   let page: Page;

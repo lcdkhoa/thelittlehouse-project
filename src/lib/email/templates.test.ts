@@ -154,6 +154,8 @@ describe("accountExistsEmail", () => {
     expect(msg.html).toContain(DEFAULT_BRAND.email.name);
     expect(msg.html).toContain(DEFAULT_BRAND.ramps.primary[600]);
     // Privacy-preserving: never asserts the account is verified or reveals more.
+    expect(msg.html).toContain("đăng nhập bằng liên kết qua email");
+    expect(msg.text).toContain("đăng nhập bằng liên kết qua email");
     expect(msg.text).toContain(signInUrl);
   });
 
@@ -162,7 +164,9 @@ describe("accountExistsEmail", () => {
     expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — You already have an account`);
     expect(msg.html).toContain("You already have an account");
     expect(msg.html).toContain("Sign in"); // CTA label
+    expect(msg.html).toContain("an email sign-in link");
     expect(msg.html).not.toContain("Bạn đã có tài khoản");
+    expect(msg.text).toContain("an email sign-in link");
     expect(msg.text).toContain(signInUrl);
   });
 

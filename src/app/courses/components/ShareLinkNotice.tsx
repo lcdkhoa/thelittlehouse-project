@@ -32,11 +32,8 @@ export default function ShareLinkNotice({ kind }: { kind: "invalid" | "draft" })
   const Icon = kind === "draft" ? HourglassIcon : AlertCircleIcon;
   return (
     <ShareEntryShell>
-      {/* Mốc ổn định cho cổng `npm run test:layout` (D-393): khi secret
-          `LAYOUT_PLAYER_URL` mang một token đã hết hiệu lực, khách rơi vào đúng
-          màn hình này. Không có mốc thì cổng chỉ báo timeout chung chung sau
-          25s và người đọc log phải đi đoán. Bám theo chữ hiển thị thì hỏng ngay
-          lần sửa copy đầu tiên, nên phải là `data-testid`. */}
+      {/* Mốc ổn định thay thế 404 khi một link chia sẻ không dùng được.
+          Bám theo chữ hiển thị thì hỏng ngay lần sửa copy đầu tiên, nên phải là `data-testid`. */}
       <Stack
         data-testid="share-link-notice"
         data-kind={kind}

@@ -95,6 +95,9 @@ describe("loginMethodFromPath", () => {
     expect(loginMethodFromPath(LOGIN_PATHS.EMAIL_VERIFICATION)).toBe("email-verification");
     expect(loginMethodFromPath("/verify-email")).toBe("email-verification");
 
+    expect(loginMethodFromPath(LOGIN_PATHS.DEVICE_LINK_CLAIM)).toBe("one-time-token");
+    expect(loginMethodFromPath("/device-link/claim")).toBe("one-time-token");
+
     expect(loginMethodFromPath(LOGIN_PATHS.ONE_TIME_TOKEN_VERIFY)).toBe("one-time-token");
     expect(loginMethodFromPath("/one-time-token/verify")).toBe("one-time-token");
   });

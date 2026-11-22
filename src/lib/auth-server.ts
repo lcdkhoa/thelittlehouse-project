@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
+import { admin, magicLink } from "better-auth/plugins";
+import { deviceLinkClaim } from "@/lib/auth-plugins/device-link-claim";
 import { nextCookies } from "better-auth/next-js";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
@@ -291,6 +292,22 @@ export const auth = betterAuth({
     },
   },
 
+  // R-04 / D-464: consent must be an explicit tick, and it must be enforced
+  // HERE (before the sign-up endpoint) so a duplicate email and a missing tick
+  // get the SAME 400. Checking inside create.before would leak which emails
+  // exist, because duplicates never reach that hook (D-239).
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+      if ((ctx.body as { acceptTerms?: unknown } | undefined)?.acceptTerms !== true) {
+        throw new APIError("BAD_REQUEST", {
+          code: "TERMS_NOT_ACCEPTED",
+          message: "TERMS_NOT_ACCEPTED",
+        });
+      }
+    }),
+  },
+
   // Email verification is required, so signup does not create a session — set the
   // role at creation time rather than via a later authenticated call.
   //
@@ -320,21 +337,26 @@ export const auth = betterAuth({
           const headers = ctx?.headers ?? ctx?.request?.headers;
           const host = headers?.get?.("x-forwarded-host") ?? headers?.get?.("host");
           const brandId = resolveBrandIdFromHost(host);
+          // Chấp nhận điều khoản (R-04 / D-464). KHÔNG còn đóng dấu vô điều
+          // kiện: bằng chứng đồng ý chỉ có giá trị khi có một cú tick thật.
+          // Tín hiệu là `acceptTerms === true` trên body của CHÍNH đường
+          // /sign-up/email; hook `hooks.before` ở trên đã chặn mọi request
+          // thiếu tick trên đường đó (kể cả email trùng — nên không lộ email
+          // nào đã tồn tại, D-239). Đọc trên server vì cờ do client gửi lên
+          // không thể tin nếu không có cổng server kiểm. OAuth (callback không
+          // có body) và admin createUser (tài khoản demo) không có tín hiệu
+          // này nên để null — người dùng OAuth đồng ý sau ở cổng chọn vai trò.
+          const termsAccepted =
+            ctx?.path === "/sign-up/email" &&
+            (ctx?.body as { acceptTerms?: unknown } | undefined)?.acceptTerms === true;
           return {
             data: {
               ...user,
               role,
               roleChosenAt,
               brandId: brandId === DEFAULT_BRAND_ID ? null : brandId,
-              // Chấp nhận điều khoản (D-389). Đóng dấu VÔ ĐIỀU KIỆN, và điều đó
-              // chỉ đúng vì MỌI đường tạo được tài khoản đều đã đi qua một cổng
-              // hiện điều khoản: form email và nút Google ở /signup đều bị ô
-              // tick chặn, còn /login thì có dòng nhắc cạnh nút Google. Thêm
-              // một đường tạo tài khoản mới mà quên cổng ⇒ dòng này biến thành
-              // bằng chứng bịa. Không đọc gì từ client: cờ client gửi lên thì
-              // client sửa được, mà đây là thứ phải dùng khi tranh chấp.
-              termsAcceptedAt: new Date(),
-              termsVersion: LEGAL_EFFECTIVE_DATE,
+              termsAcceptedAt: termsAccepted ? new Date() : null,
+              termsVersion: termsAccepted ? LEGAL_EFFECTIVE_DATE : null,
             },
           };
         },
@@ -389,7 +411,12 @@ export const auth = betterAuth({
               };
             }
           )?.context?.internalAdapter;
-          if (!ia) return;
+          if (!ia) {
+            console.error(
+              "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+            );
+            return;
+          }
 
           const user = await prisma.user.findUnique({
             where: { id: session.userId },
@@ -451,6 +478,17 @@ export const auth = betterAuth({
       const locale = await getLocale();
       const { brand, origin } = await emailBrandContext();
       await sendEmail(resetPasswordEmail(user.email, withOrigin(url, origin), locale, brand));
+    },
+    // H4 / D-464: the reset link was delivered to the mailbox, so a completed
+    // reset proves ownership of that address. Better Auth's resetPassword
+    // (node_modules/better-auth/dist/api/routes/password.mjs:164) replaces the
+    // password but never sets emailVerified, leaving the real owner blocked at
+    // sign-in ("verify your email") and unable to link Google (account_not_linked).
+    // Sessions were already revoked by revokeSessionsOnPasswordReset, so no
+    // session cache refresh is needed.
+    onPasswordReset: async ({ user }) => {
+      if (user.emailVerified) return;
+      await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
     },
     // Anti-enumeration recovery. With requireEmailVerification on, Better Auth
     // masks duplicate signups: it returns a generic "success" (no error) and
@@ -522,6 +560,8 @@ export const auth = betterAuth({
 
   plugins: [
     magicLink({
+      // R-04, D-464: account creation only through /signup with a real consent tick.
+      disableSignUp: true,
       sendMagicLink: async ({ email, url }) => {
         const locale = await getLocale();
         const { brand, origin } = await emailBrandContext();
@@ -532,8 +572,8 @@ export const auth = betterAuth({
     // student/teacher choice at signup is applied via POST /api/account/role.
     // "admin" is privileged and never self-assignable.
     admin({ defaultRole: "student", adminRoles: ["admin"] }),
-    // One-time token: powers QR scan-to-approve cross-device login (Phase 6).
-    oneTimeToken(),
+    // QR scan-to-approve cross-device login mints a NEW session (H1 / D-464).
+    deviceLinkClaim(),
     // nextCookies must be the LAST plugin so it can set cookies on responses.
     nextCookies(),
   ],

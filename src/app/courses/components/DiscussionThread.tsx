@@ -318,16 +318,12 @@ export default function DiscussionThread({
   canModerate,
   isAuthenticated,
   preview,
-  isGuest = false,
-  shareToken,
 }: {
   lessonId: string;
   currentUserId: string | null;
   canModerate: boolean;
   isAuthenticated: boolean;
   preview: boolean;
-  isGuest?: boolean;
-  shareToken?: string | null;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -341,8 +337,7 @@ export default function DiscussionThread({
 
   const load = useCallback(async () => {
     try {
-      const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-      const res = await fetch(`/api/lessons/${lessonId}/discussion${qs}`);
+      const res = await fetch(`/api/lessons/${lessonId}/discussion`);
       const json = await res.json();
       if (!res.ok || !json.success)
         throw new Error(json.error ?? t("courses.discussion.loadError"));
@@ -352,7 +347,7 @@ export default function DiscussionThread({
     } finally {
       setLoading(false);
     }
-  }, [lessonId, isGuest, shareToken, t]);
+  }, [lessonId, t]);
 
   useEffect(() => {
     load();

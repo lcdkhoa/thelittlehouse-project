@@ -18,7 +18,6 @@ vi.mock("@/utils/get-course-player", () => ({ getCoursePlayerData: vi.fn() }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Map()),
 }));
-vi.mock("@/lib/course-trial", () => ({ getTrialLesson: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
@@ -87,7 +86,6 @@ vi.mock("@/lib/prisma", () => ({ prisma: { course: { findUnique: vi.fn() } } }))
 
 import { getCurrentUser } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { getTrialLesson } from "@/lib/course-trial";
 import { resolveSharedCourse } from "@/lib/share-access";
 import { getCoursePlayerData } from "@/utils/get-course-player";
 import { readLessonContent } from "@/utils/lesson-content";
@@ -98,7 +96,6 @@ const mockUser = vi.mocked(getCurrentUser);
 const mockShared = vi.mocked(resolveSharedCourse);
 const mockAccess = vi.mocked(getCourseViewAccess);
 const mockLoader = vi.mocked(getCoursePlayerData);
-const mockTrial = vi.mocked(getTrialLesson);
 const mockRedirect = vi.mocked(redirect);
 
 const student = { id: "u-s", role: "student", email: "s@x.com" };
@@ -181,15 +178,12 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
   });
 
-  // Slug không tồn tại + token bất kỳ phải cho ra ĐÚNG cùng một màn hình với
-  // token sai — khác nhau là làm lộ sự tồn tại của khoá.
-  it("khách VÔ DANH với token hỏng cũng thấy trang giải thích", async () => {
+  it("khách VÔ DANH với token hỏng ⇒ redirect login", async () => {
     mockUser.mockResolvedValue(null as never);
     mockShared.mockResolvedValue(null);
 
-    await renderPage("bay-gio-moi-bia");
-
-    expect(screen.getByText("NOTICE:invalid")).toBeInTheDocument();
+    await expect(renderPage("bay-gio-moi-bia")).rejects.toThrow("NEXT_REDIRECT");
+    expect(mockRedirect).toHaveBeenCalledWith(expect.stringContaining("/login?next="));
   });
 
   it("khoá DRAFT ⇒ trang giải thích 'chưa xuất bản'", async () => {
@@ -217,6 +211,19 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
       expect.objectContaining({ role: "teacher" }),
       expect.objectContaining({ shareGranted: true }),
     );
+  });
+
+  it("phòng thủ: shareGranted nhưng courseId của shared lệch khoá đã nạp ⇒ notFound", async () => {
+    mockUser.mockResolvedValue(teacher as never);
+    mockShared.mockResolvedValue({
+      courseId: "c-other",
+      slug: "he-tieu-hoa",
+      visibility: "PRIVATE",
+    });
+    mockAccess.mockResolvedValue(access());
+    mockLoader.mockResolvedValue(playerData() as never); // playerData có course.id: "c1"
+
+    await expect(renderPage("tok")).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("chủ khoá bỏ qua token hoàn toàn — không có shareGranted", async () => {
@@ -283,23 +290,12 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     expect(screen.queryByText("CLAIM")).toBeNull();
   });
 
-  it("khách VÔ DANH với token hợp lệ giữ nguyên Guest Mode (D-233)", async () => {
+  it("không phiên + share hợp lệ ⇒ redirect /login?next=<x-pathname>", async () => {
     mockUser.mockResolvedValue(null as never);
     mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
-    mockLoader.mockResolvedValue(playerData() as never);
 
-    await renderPage("tok");
-
-    expect(screen.getByText("PLAYER")).toBeInTheDocument();
-    // Khách KHÔNG đi qua getCourseViewAccess — họ không có phiên để mà xét.
-    expect(mockAccess).not.toHaveBeenCalled();
-    expect(mockLoader).toHaveBeenCalledWith(
-      "he-tieu-hoa",
-      null,
-      expect.objectContaining({
-        guest: expect.objectContaining({ courseId: "c1", token: "tok" }),
-      }),
-    );
+    await expect(renderPage("tok")).rejects.toThrow("NEXT_REDIRECT");
+    expect(mockRedirect).toHaveBeenCalledWith(expect.stringContaining("/login?next="));
   });
 
   // Regression tự bắt được khi rà lại: token trong bookmark cũ đã bị xoay vòng.
@@ -317,7 +313,7 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     expect(mockLoader).toHaveBeenCalledWith(
       "he-tieu-hoa",
       expect.anything(),
-      expect.objectContaining({ guest: null, shareGranted: false }),
+      expect.objectContaining({ shareGranted: false }),
     );
   });
 
@@ -386,33 +382,16 @@ describe("learn page — không đọc thân bài khi bài đang khoá (D-410)",
     expect(vi.mocked(readLessonContent)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(readLessonContent)).toHaveBeenCalledWith("c1", "l1");
   });
-
-  it("khách xem qua link share ⇒ PlayerShell nhận backHref mang share token (guest #9, D-443)", async () => {
-    mockUser.mockResolvedValue(null as never);
-    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
-    mockLoader.mockResolvedValue(withLesson(OPEN) as never);
-
-    await renderPage("guest-token-123");
-
-    expect(mockPlayerShell).toHaveBeenCalledWith(
-      expect.objectContaining({
-        backHref: "/courses/he-tieu-hoa?share=guest-token-123",
-        isGuest: true,
-      }),
-    );
-  });
 });
 
 describe("learn page — chế độ học thử (D-444)", () => {
-  const OPEN = {
-    locked: false,
-    reasons: [],
-    hasPassword: false,
-    availableFrom: null,
-    availableUntil: null,
-    scope: null,
-    targetId: null,
-  };
+  it("không phiên + trial=1 ⇒ redirect login", async () => {
+    mockUser.mockResolvedValue(null as never);
+    mockShared.mockResolvedValue(null);
+
+    await expect(renderPage(undefined, { trial: "1" })).rejects.toThrow("NEXT_REDIRECT");
+    expect(mockRedirect).toHaveBeenCalledWith(expect.stringContaining("/login?next="));
+  });
 
   it("khách không phiên, không share, không trial ⇒ redirect về /login?next=... (phòng thủ)", async () => {
     mockUser.mockResolvedValue(null as never);
@@ -424,131 +403,6 @@ describe("learn page — chế độ học thử (D-444)", () => {
     );
   });
 
-  it("khách trial=1 nhưng khoá không có bài học thử ⇒ redirect(/courses/<slug>)", async () => {
-    mockUser.mockResolvedValue(null as never);
-    mockShared.mockResolvedValue(null);
-    mockTrial.mockResolvedValue(null);
-
-    await expect(renderPage(undefined, { trial: "1" })).rejects.toThrow("NEXT_REDIRECT");
-    expect(mockRedirect).toHaveBeenCalledWith("/courses/he-tieu-hoa");
-  });
-
-  it("khách trial=1 nhưng URL xin bài thứ hai (khác trial) ⇒ redirect về bài học thử", async () => {
-    mockUser.mockResolvedValue(null as never);
-    mockShared.mockResolvedValue(null);
-    mockTrial.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", lessonId: "l1" });
-
-    await expect(renderPage(undefined, { trial: "1", lesson: "l2" })).rejects.toThrow(
-      "NEXT_REDIRECT",
-    );
-    expect(mockRedirect).toHaveBeenCalledWith("/courses/he-tieu-hoa/learn?lesson=l1&trial=1");
-  });
-
-  it("khách trial=1 nhưng URL thiếu lesson param ⇒ redirect về bài học thử", async () => {
-    mockUser.mockResolvedValue(null as never);
-    mockShared.mockResolvedValue(null);
-    mockTrial.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", lessonId: "l1" });
-
-    await expect(renderPage(undefined, { trial: "1" })).rejects.toThrow("NEXT_REDIRECT");
-    expect(mockRedirect).toHaveBeenCalledWith("/courses/he-tieu-hoa/learn?lesson=l1&trial=1");
-  });
-
-  it("trial hợp lệ ⇒ render passes redacted modules (không có videoUrl của bài 2), không đọc nội dung bài khác, prevHref/nextHref null", async () => {
-    mockUser.mockResolvedValue(null as never);
-    mockShared.mockResolvedValue(null);
-    mockTrial.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", lessonId: "l1" });
-
-    const l1 = {
-      id: "l1",
-      type: "READING",
-      lock: OPEN,
-      videoUrl: null,
-      bunnyVideoId: null,
-      audioUrl: null,
-      audioTranscript: null,
-      attachments: [],
-    };
-    const l2 = {
-      id: "l2",
-      type: "VIDEO",
-      lock: OPEN,
-      videoUrl: "https://secret-video.com/l2",
-      bunnyVideoId: "bunny-l2",
-      audioUrl: "https://secret-audio.com/l2",
-      audioTranscript: "Secret transcript",
-      attachments: [
-        {
-          id: "att1",
-          name: "Secret",
-          fileName: "secret.pdf",
-          mime: "application/pdf",
-          sizeBytes: 100,
-        },
-      ],
-    };
-
-    mockLoader.mockResolvedValue({
-      ...playerData(),
-      modules: [
-        {
-          id: "m1",
-          lock: OPEN,
-          groups: [{ id: null, title: null, lock: null, lessons: [l1, l2] }],
-          lessons: [l1, l2],
-        },
-      ],
-    } as never);
-
-    await renderPage(undefined, { trial: "1", lesson: "l1" });
-
-    expect(screen.getByText("PLAYER")).toBeInTheDocument();
-    // Đọc thân bài đúng bài l1
-    expect(vi.mocked(readLessonContent)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(readLessonContent)).toHaveBeenCalledWith("c1", "l1");
-
-    // PlayerShell nhận isGuest=true, shareToken=undefined, backHref=/courses/he-tieu-hoa
-    expect(mockPlayerShell).toHaveBeenCalledWith(
-      expect.objectContaining({
-        isGuest: true,
-        shareToken: undefined,
-        backHref: "/courses/he-tieu-hoa",
-      }),
-    );
-
-    // GuestAwareRail nhận redacted modules + trial info
-    expect(mockRail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        trial: { lessonId: "l1", enrollHref: "/login?next=%2Fcourses%2Fhe-tieu-hoa" },
-        modules: [
-          expect.objectContaining({
-            lessons: [
-              expect.objectContaining({ id: "l1" }),
-              expect.objectContaining({
-                id: "l2",
-                videoUrl: null,
-                bunnyVideoId: null,
-                audioUrl: null,
-                audioTranscript: null,
-                attachments: [],
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
-
-    // LessonPane nhận prevHref=null, nextHref=null, trialEnrollHref
-    expect(mockPane).toHaveBeenCalledWith(
-      expect.objectContaining({
-        prevHref: null,
-        nextHref: null,
-        isGuest: true,
-        shareToken: null,
-        trialEnrollHref: "/login?next=%2Fcourses%2Fhe-tieu-hoa",
-      }),
-    );
-  });
-
   it("người đã đăng nhập có trial=1 ⇒ bỏ qua trial, đi luồng bình thường", async () => {
     mockUser.mockResolvedValue(student as never);
     mockAccess.mockResolvedValue(access({ canView: true, canViewContent: true }));
@@ -556,95 +410,9 @@ describe("learn page — chế độ học thử (D-444)", () => {
 
     await renderPage(undefined, { trial: "1" });
 
-    expect(mockTrial).not.toHaveBeenCalled();
     expect(mockPane).toHaveBeenCalledWith(
       expect.objectContaining({
-        trialEnrollHref: undefined,
-      }),
-    );
-  });
-
-  it("có cả share lẫn trial ⇒ share thắng", async () => {
-    mockUser.mockResolvedValue(null as never);
-    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
-    mockLoader.mockResolvedValue(playerData() as never);
-
-    await renderPage("valid-token", { trial: "1" });
-
-    expect(mockTrial).not.toHaveBeenCalled();
-    expect(mockPlayerShell).toHaveBeenCalledWith(
-      expect.objectContaining({
-        isGuest: true,
-        shareToken: "valid-token",
-      }),
-    );
-  });
-
-  it("khách học thử ⇒ courseAttachments cho LessonPane là [] dù khoá có tệp; khách share ⇒ nhận đủ tệp khoá (D-444 S1)", async () => {
-    const courseAttachment = {
-      id: "ca-1",
-      name: "Tệp cấp khoá",
-      fileName: "syllabus.pdf",
-      mime: "application/pdf",
-      sizeBytes: 1024,
-    };
-    const OPEN = { isLocked: false, reason: null, unlocksAt: null };
-    const l1 = {
-      id: "l1",
-      type: "READING",
-      lock: OPEN,
-      attachments: [],
-    };
-
-    // 1. Khách học thử (trial=1)
-    mockUser.mockResolvedValue(null as never);
-    mockTrial.mockResolvedValue({
-      lessonId: "l1",
-      enrollHref: "/login?next=%2Fcourses%2Fhe-tieu-hoa",
-    });
-    mockLoader.mockResolvedValue({
-      ...playerData(),
-      modules: [
-        {
-          id: "m1",
-          lock: OPEN,
-          groups: [{ id: null, title: null, lock: null, lessons: [l1] }],
-          lessons: [l1],
-        },
-      ],
-      courseAttachments: [courseAttachment],
-    } as never);
-
-    await renderPage(undefined, { trial: "1", lesson: "l1" });
-
-    expect(mockPane).toHaveBeenCalledWith(
-      expect.objectContaining({
-        courseAttachments: [],
-      }),
-    );
-
-    // 2. Khách share (?share=tok)
-    mockPane.mockClear();
-    mockTrial.mockClear();
-    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "PRIVATE" });
-    mockLoader.mockResolvedValue({
-      ...playerData(),
-      modules: [
-        {
-          id: "m1",
-          lock: OPEN,
-          groups: [{ id: null, title: null, lock: null, lessons: [l1] }],
-          lessons: [l1],
-        },
-      ],
-      courseAttachments: [courseAttachment],
-    } as never);
-
-    await renderPage("tok", { lesson: "l1" });
-
-    expect(mockPane).toHaveBeenCalledWith(
-      expect.objectContaining({
-        courseAttachments: [courseAttachment],
+        courseSlug: "he-tieu-hoa",
       }),
     );
   });

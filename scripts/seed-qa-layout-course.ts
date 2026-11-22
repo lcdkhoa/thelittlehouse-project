@@ -1,20 +1,21 @@
 /**
  * Dựng khoá cố định cho cổng bất biến layout (D-393).
  *
- * Vì sao cần một khoá RIÊNG: cổng `npm run test:layout` phải đo trang học bài,
- * mà trang đó chỉ vào được không-cần-tài-khoản qua link `?share=`. Trước script
- * này, cổng trỏ vào một khoá THẬT của khách hàng — giáo viên sửa nội dung hay
- * xoay vòng token là cổng đỏ vì **dữ liệu** chứ không phải vì **code**.
+ * Vì sao cần một khoá RIÊNG: cổng `npm run test:layout` phải đo trang học bài.
+ * Trước script này, cổng trỏ vào một khoá THẬT của khách hàng — giáo viên sửa
+ * nội dung hay xoay vòng token là cổng đỏ vì **dữ liệu** chứ không phải vì **code**.
  *
  * Thân bài CỐ Ý chỉ có CHỮ, không ảnh. Ảnh làm chiều cao phình dần khi tải xong
  * (`ContentImage` dựng `width:100%; height:auto`, không giữ chỗ theo tỉ lệ), nên
  * một khoá đo mà có ảnh sẽ đẻ ra đúng cái flaky D-393 đã phải đi bịt.
  *
- * PRIVATE + `shareToken`: PRIVATE để nó không lọt vào danh mục công khai; token
- * để khách vô danh vào được. Đúng cấu hình đang chạy được của khoá thật.
+ * PRIVATE + LỚP OPEN: khoá được đặt PRIVATE để không lọt vào danh mục công khai;
+ * tài khoản học sinh test (STUDENT_EMAIL) được ghi danh trực tiếp vào lớp OPEN
+ * của khoá học giống hệt đường ghi danh thật POST /api/courses/[id]/enroll.
+ * Không dùng share token hay cơ chế khách vô danh (đã gỡ bỏ).
  *
- * Idempotent — chạy lại thì cập nhật tại chỗ, KHÔNG đẻ khoá thứ hai và KHÔNG
- * xoay vòng token đang dùng (xoay vòng là làm hỏng secret trên GitHub).
+ * Idempotent — chạy lại thì cập nhật tại chỗ, KHÔNG đẻ khoá thứ hai, dọn shareToken
+ * cũ (nếu có) và duy trì ghi danh cho học sinh test.
  *
  *   npm run seed:qa-layout -- --dry-run   # in ra định làm gì, không ghi
  *   npm run seed:qa-layout                # ghi thật
@@ -22,7 +23,7 @@
  * ⚠ Ghi vào DB THẬT (Supabase production). Owner đã đồng ý 2026-08-16.
  */
 import { prisma } from "@/lib/prisma";
-import { generateShareToken } from "@/lib/share-access";
+import { getOrCreateOpenClass } from "@/lib/class-service";
 import { writeLessonContent } from "@/utils/lesson-content";
 
 export const QA_COURSE_SLUG = "qa-layout";
@@ -86,20 +87,24 @@ export function buildQaLessonDoc(paragraphs = QA_PARAGRAPH_COUNT): Doc {
   return { type: "doc", content };
 }
 
-type SeedResult = {
+export type SeedResult = {
   courseId: string;
   lessonIds: string[];
-  shareToken: string;
   playerPath: string;
   created: boolean;
 };
 
 /** Đường dẫn để đặt vào secret `LAYOUT_PLAYER_URL`. */
-export function playerPathFor(slug: string, lessonId: string, token: string): string {
-  return `/courses/${slug}/learn?lesson=${lessonId}&share=${token}`;
+export function playerPathFor(slug: string, lessonId?: string): string {
+  return lessonId ? `/courses/${slug}/learn?lesson=${lessonId}` : `/courses/${slug}/learn`;
 }
 
-async function seed(dryRun: boolean): Promise<SeedResult> {
+export async function seed(dryRun: boolean): Promise<SeedResult> {
+  const studentEmail = process.env.STUDENT_EMAIL;
+  if (!studentEmail) {
+    throw new Error("Thiếu biến môi trường STUDENT_EMAIL để ghi danh vào khoá qa-layout.");
+  }
+
   const owner = await prisma.user.findFirst({
     where: { role: "admin" },
     orderBy: { createdAt: "asc" },
@@ -107,13 +112,31 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
   });
   if (!owner) throw new Error("Không tìm thấy tài khoản admin nào để làm chủ khoá.");
 
+  const student = await prisma.user.findUnique({
+    where: { email: studentEmail },
+    select: { id: true, role: true },
+  });
+  if (!student) {
+    throw new Error(`Không tìm thấy tài khoản học sinh với email cung cấp.`);
+  }
+
+  // Không import assertLearner từ src/lib/auth.ts vì file đó mang 'server-only' (hỏng khi chạy script bằng tsx/node).
+  // Chiếu theo quy tắc assertLearner (D-150): tài khoản giáo viên không được học/ghi danh, chỉ learner mới được ghi danh.
+  if (student.role !== "student") {
+    throw new Error(
+      `Tài khoản ${studentEmail} có vai trò "${student.role}", không phải học sinh (assertLearner, D-150).`,
+    );
+  }
+
   const existing = await prisma.course.findUnique({
     where: { slug: QA_COURSE_SLUG },
-    select: { id: true, shareToken: true, modules: { select: { id: true, lessons: true } } },
+    select: {
+      id: true,
+      openClassId: true,
+      modules: { select: { id: true, lessons: true } },
+    },
   });
 
-  // Giữ token cũ nếu đã có: nó đang nằm trong secret trên GitHub.
-  const shareToken = existing?.shareToken ?? generateShareToken();
   const doc = buildQaLessonDoc();
 
   if (dryRun) {
@@ -122,11 +145,10 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
       JSON.stringify(
         {
           dryRun: true,
-          owner: owner.email,
           course: existing ? "CẬP NHẬT khoá sẵn có" : "TẠO khoá mới",
           slug: QA_COURSE_SLUG,
           paragraphs: QA_PARAGRAPH_COUNT,
-          playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0], shareToken),
+          playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
         },
         null,
         2,
@@ -135,70 +157,77 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
     return {
       courseId: existing?.id ?? "",
       lessonIds,
-      shareToken,
-      playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0], shareToken),
+      playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
       created: !existing,
     };
   }
 
-  const { courseId, lessonIds, created } = await prisma.$transaction(async (tx) => {
-    let courseId = existing?.id;
-    let createdNow = false;
-    if (!courseId) {
-      const course = await tx.course.create({
-        data: {
-          slug: QA_COURSE_SLUG,
-          title: "QA — bất biến layout",
-          excerpt: "Dữ liệu cố định cho npm run test:layout. Không dùng để dạy.",
-          visibility: "PRIVATE",
-          shareToken,
-          ownerId: owner.id,
-        },
-        select: { id: true },
-      });
-      courseId = course.id;
-      createdNow = true;
-      // Khoá và lớp OPEN sinh ra CÙNG LÚC — cùng lý do với POST /api/courses:
-      // thiếu lớp OPEN thì lần ghi danh tự do đầu tiên nổ vì không có classId.
-      const openClass = await tx.class.create({
-        data: { courseId, kind: "OPEN", status: "ACTIVE" },
-        select: { id: true },
-      });
-      await tx.course.update({ where: { id: courseId }, data: { openClassId: openClass.id } });
-    } else {
-      await tx.course.update({ where: { id: courseId }, data: { shareToken } });
-    }
+  let createdNow = false;
+  let courseId = existing?.id;
+  if (!courseId) {
+    const course = await prisma.course.create({
+      data: {
+        slug: QA_COURSE_SLUG,
+        title: "QA — bất biến layout",
+        excerpt: "Dữ liệu cố định cho npm run test:layout. Không dùng để dạy.",
+        visibility: "PRIVATE",
+        ownerId: owner.id,
+      },
+      select: { id: true },
+    });
+    courseId = course.id;
+    createdNow = true;
+  } else {
+    // Dọn shareToken cũ (nếu có) khi cập nhật khoá sẵn có — không còn chế độ khách qua token chia sẻ.
+    await prisma.course.update({
+      where: { id: courseId },
+      data: { shareToken: null },
+    });
+  }
 
-    const moduleRow =
-      existing?.modules[0] ??
-      (await tx.module.create({
-        data: { courseId, title: "Chương đo", sortOrder: 0 },
-        select: { id: true, lessons: true },
-      }));
+  // Lấy hoặc tạo lớp OPEN thông qua getOrCreateOpenClass (có transaction riêng)
+  const openClassId = await getOrCreateOpenClass(courseId);
 
-    // Khớp theo VỊ TRÍ, không xoá gì: chạy lại chỉ bù bài còn thiếu.
-    const lessonIds: string[] = [];
-    for (const [index, title] of QA_LESSON_TITLES.entries()) {
-      const found = moduleRow.lessons?.[index];
-      if (found) {
-        lessonIds.push(found.id);
-        continue;
-      }
-      const made = await tx.lesson.create({
-        data: {
-          moduleId: moduleRow.id,
-          title,
-          type: "READING",
-          sortOrder: index,
-          estimatedMinutes: 3,
-        },
-        select: { id: true },
-      });
-      lessonIds.push(made.id);
-    }
-
-    return { courseId, lessonIds, created: createdNow };
+  // Ghi danh học sinh test vào lớp OPEN của khoá qa-layout (idempotent)
+  // Giống hệt đường ghi danh thật POST /api/courses/[id]/enroll
+  await prisma.enrollment.upsert({
+    where: { userId_courseId: { userId: student.id, courseId } },
+    update: {},
+    create: {
+      userId: student.id,
+      courseId,
+      classId: openClassId,
+      classJoinedAt: new Date(),
+    },
   });
+
+  const moduleRow =
+    existing?.modules[0] ??
+    (await prisma.module.create({
+      data: { courseId, title: "Chương đo", sortOrder: 0 },
+      select: { id: true, lessons: true },
+    }));
+
+  // Khớp theo VỊ TRÍ, không xoá gì: chạy lại chỉ bù bài còn thiếu.
+  const lessonIds: string[] = [];
+  for (const [index, title] of QA_LESSON_TITLES.entries()) {
+    const found = moduleRow.lessons?.[index];
+    if (found) {
+      lessonIds.push(found.id);
+      continue;
+    }
+    const made = await prisma.lesson.create({
+      data: {
+        moduleId: moduleRow.id,
+        title,
+        type: "READING",
+        sortOrder: index,
+        estimatedMinutes: 3,
+      },
+      select: { id: true },
+    });
+    lessonIds.push(made.id);
+  }
 
   // R2 nằm NGOÀI transaction: nó không có rollback, nên ghi sau khi DB đã chốt.
   for (const id of lessonIds) await writeLessonContent(courseId, id, doc);
@@ -206,9 +235,8 @@ async function seed(dryRun: boolean): Promise<SeedResult> {
   return {
     courseId,
     lessonIds,
-    shareToken,
-    playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0], shareToken),
-    created,
+    playerPath: playerPathFor(QA_COURSE_SLUG, lessonIds[0]),
+    created: createdNow,
   };
 }
 
@@ -219,7 +247,7 @@ async function main() {
   console.log(`\n✓ ${r.created ? "Đã tạo" : "Đã cập nhật"} khoá ${QA_COURSE_SLUG}`);
   console.log(`  courseId : ${r.courseId}`);
   console.log(`  lessonIds: ${r.lessonIds.join(", ")}`);
-  console.log(`\n  Đặt secret LAYOUT_PLAYER_URL trên GitHub =`);
+  console.log(`\n  Đường dẫn player đo layout:`);
   console.log(`  ${r.playerPath}\n`);
 }
 

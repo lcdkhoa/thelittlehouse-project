@@ -3,8 +3,6 @@ import { randomBytes } from "node:crypto";
 import type { Visibility } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export type ShareGuest = { kind: "guest"; courseId: string; slug: string; token?: string };
-
 export type SharedCourse = { courseId: string; slug: string; visibility: Visibility };
 
 /** Opaque, unguessable share-link token (9 bytes → 18 hex chars). */
@@ -35,28 +33,8 @@ export async function resolveSharedCourse(
 }
 
 /**
- * Resolve an anonymous guest from a share link. Giữ nguyên chữ ký cũ (D-233) vì
- * `learn/layout.tsx` đang dùng; nay dựng trên `resolveSharedCourse` để chỉ có
- * MỘT truy vấn định nghĩa "token này thuộc khoá nào".
- */
-export async function resolveShareGuest(
-  slug: string,
-  token: string | undefined | null,
-): Promise<ShareGuest | null> {
-  const shared = await resolveSharedCourse(slug, token);
-  return shared
-    ? {
-        kind: "guest",
-        courseId: shared.courseId,
-        slug: shared.slug,
-        token: token ?? undefined,
-      }
-    : null;
-}
-
-/**
- * Whether `token` is the active share token for `courseId`. Used by API routes
- * that only know the lesson's courseId (via getLessonGate) to admit a guest.
+ * Kiểm tra xem `token` có phải token chia sẻ đang hoạt động của `courseId`.
+ * Phục vụ route ghi danh (chỉ biết courseId) để nhận học sinh qua link chia sẻ.
  */
 export async function verifyShareToken(
   courseId: string,

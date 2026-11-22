@@ -257,4 +257,44 @@ describe("POST /api/courses", () => {
     expect(res.status).toBe(403);
     expect(body).toEqual({ success: false, error: "Forbidden" });
   });
+
+  it("teacher POST cannot set sortOrder (dropped before create)", async () => {
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.create.mockResolvedValue({ id: "c-order", slug: "ordered" });
+
+    const res = await POST(
+      makeReq({
+        slug: "ordered",
+        title: "Ordered",
+        excerpt: "e",
+        visibility: "PUBLIC",
+        sortOrder: -2147483648,
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    const createData = prismaMock.course.create.mock.calls[0][0].data;
+    expect(createData).not.toHaveProperty("sortOrder");
+  });
+
+  it("admin POST keeps sortOrder", async () => {
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-admin", role: "admin" },
+    } as never);
+    prismaMock.course.create.mockResolvedValue({ id: "c-admin-order", slug: "admin-order" });
+
+    const res = await POST(
+      makeReq({
+        slug: "admin-order",
+        title: "Admin Ordered",
+        excerpt: "e",
+        visibility: "PUBLIC",
+        sortOrder: 5,
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    const createData = prismaMock.course.create.mock.calls[0][0].data;
+    expect(createData).toHaveProperty("sortOrder", 5);
+  });
 });

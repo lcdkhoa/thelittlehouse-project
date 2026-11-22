@@ -159,4 +159,97 @@ describe("POST /api/account/role", () => {
     expect(body.data).toEqual({ id: "s1", role: "student" });
     expect(refreshUserSessionCache).toHaveBeenCalledWith("s1");
   });
+
+  // R-04 / D-464: `termsAcceptedAt` null + `roleChosenAt` null = tài khoản OAuth
+  // mới. Chỉ nhóm này bị hỏi consent; tài khoản cũ (đã chọn vai trò) đổi vai
+  // bằng RoleSwitchModal vẫn chạy được mà không cần `acceptTerms`.
+  describe("consent tại cổng (R-04 / D-464)", () => {
+    const gateUser = (overrides: Record<string, unknown> = {}) =>
+      ({ id: "u-gate", role: "student", roleChosenAt: null, ...overrides }) as never;
+
+    function updateData() {
+      const call = prismaMock.user.update.mock.calls[0][0] as { data: Record<string, unknown> };
+      return call.data;
+    }
+
+    it("gate user without consent: 400 TERMS_NOT_ACCEPTED field acceptTerms, nothing written", async () => {
+      mockedRequireAuth.mockResolvedValue(gateUser());
+      prismaMock.user.findUnique.mockResolvedValue({ termsAcceptedAt: null } as never);
+
+      const res = await POST(makeReq({ role: "student" }));
+      const body = await res.json();
+
+      expect(res.status).toBe(400);
+      // Mã lỗi + tên trường phải đi tới client: trang cổng dựa vào đó để tô đỏ
+      // đúng ô tick thay vì hiện banner "không lưu được".
+      expect(JSON.stringify(body)).toContain("TERMS_NOT_ACCEPTED");
+      expect(JSON.stringify(body)).toContain("acceptTerms");
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
+        where: { id: "u-gate" },
+        select: { termsAcceptedAt: true },
+      });
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+      expect(refreshUserSessionCache).not.toHaveBeenCalled();
+    });
+
+    it("gate user with acceptTerms true: one update writes role, roleChosenAt, termsAcceptedAt and termsVersion", async () => {
+      mockedRequireAuth.mockResolvedValue(gateUser());
+      prismaMock.user.findUnique.mockResolvedValue({ termsAcceptedAt: null } as never);
+      prismaMock.user.update.mockResolvedValue({ id: "u-gate", role: "teacher" });
+
+      const res = await POST(makeReq({ role: "teacher", acceptTerms: true }));
+
+      expect(res.status).toBe(200);
+      expect(prismaMock.user.update).toHaveBeenCalledTimes(1);
+      expect(updateData()).toMatchObject({
+        role: "teacher",
+        roleChosenAt: expect.any(Date),
+        termsAcceptedAt: expect.any(Date),
+        termsVersion: expect.anything(),
+      });
+    });
+
+    it("legacy user (roleChosenAt set, termsAcceptedAt null) switches role without acceptTerms", async () => {
+      mockedRequireAuth.mockResolvedValue(gateUser({ roleChosenAt: new Date() }));
+      prismaMock.user.findUnique.mockResolvedValue({ termsAcceptedAt: null } as never);
+      prismaMock.user.update.mockResolvedValue({ id: "u-gate", role: "teacher" });
+
+      const res = await POST(makeReq({ role: "teacher" }));
+
+      expect(res.status).toBe(200);
+      expect(updateData()).toEqual({ role: "teacher", roleChosenAt: expect.any(Date) });
+      expect(updateData()).not.toHaveProperty("termsAcceptedAt");
+      expect(refreshUserSessionCache).toHaveBeenCalledWith("u-gate");
+    });
+
+    it("user who already accepted is not asked again and the old stamp is not overwritten", async () => {
+      mockedRequireAuth.mockResolvedValue(gateUser());
+      prismaMock.user.findUnique.mockResolvedValue({
+        termsAcceptedAt: new Date("2025-01-01T00:00:00.000Z"),
+      } as never);
+      prismaMock.user.update.mockResolvedValue({ id: "u-gate", role: "student" });
+
+      const res = await POST(makeReq({ role: "student" }));
+
+      expect(res.status).toBe(200);
+      expect(updateData()).not.toHaveProperty("termsAcceptedAt");
+      expect(updateData()).not.toHaveProperty("termsVersion");
+    });
+
+    it("admin at the gate with acceptTerms true stamps consent but not role", async () => {
+      mockedRequireAuth.mockResolvedValue(gateUser({ role: "admin" }));
+      prismaMock.user.findUnique.mockResolvedValue({ termsAcceptedAt: null } as never);
+      prismaMock.user.update.mockResolvedValue({ id: "u-gate", role: "admin" });
+
+      const res = await POST(makeReq({ role: "student", acceptTerms: true }));
+
+      expect(res.status).toBe(200);
+      expect(updateData()).not.toHaveProperty("role");
+      expect(updateData()).toMatchObject({
+        roleChosenAt: expect.any(Date),
+        termsAcceptedAt: expect.any(Date),
+        termsVersion: expect.anything(),
+      });
+    });
+  });
 });

@@ -170,3 +170,37 @@ describe("POST /api/modules/[id]/lessons — không lộ hash (D-410)", () => {
     expect(prismaMock.lesson.create.mock.calls[0][0].data).not.toHaveProperty("passwordHash");
   });
 });
+
+describe("POST /api/modules/[id]/lessons — section phải thuộc chính module đó (H6.1)", () => {
+  it("rejects a sectionId from another module with 400 field sectionId and creates nothing", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.section.findUnique.mockResolvedValue({ moduleId: "m2" });
+
+    const res = await POST(
+      makeReq({ title: "Intro", type: "READING", sectionId: "s-foreign" }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("sectionId");
+    expect(prismaMock.lesson.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts a sectionId of the same module", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.section.findUnique.mockResolvedValue({ moduleId: "m1" });
+    prismaMock.lesson.create.mockResolvedValue({ id: "l1", title: "Intro" });
+
+    const res = await POST(makeReq({ title: "Intro", type: "READING", sectionId: "s1" }), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.section.findUnique).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      select: { moduleId: true },
+    });
+    expect(prismaMock.lesson.create).toHaveBeenCalled();
+  });
+});

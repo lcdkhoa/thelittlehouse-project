@@ -7,10 +7,19 @@ import "server-only";
 import { redirect } from "next/navigation";
 import SessionSentinel from "@/components/AuthGuard/SessionSentinel";
 import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { OnboardingConsentProvider } from "./OnboardingConsentContext";
 
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // R-04 / D-464: consent chỉ được hỏi khi tài khoản CHƯA từng chấp nhận điều
+  // khoản VÀ chưa chọn vai trò — tài khoản cũ đổi vai không bị hỏi lại.
+  const row = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { termsAcceptedAt: true },
+  });
+  const needsConsent = row?.termsAcceptedAt == null && user.roleChosenAt === null;
   // Vẫn cần vế client như mọi segment có AuthGuard: session mất khi đang đứng ở
   // đây (đăng xuất ở tab khác, hết hạn) thì phải về /login, không ngồi lại nhìn
   // câu hỏi vai trò của một tài khoản đã đăng xuất. Nút "Đăng xuất" của trang tự
@@ -18,7 +27,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
   return (
     <>
       <SessionSentinel />
-      {children}
+      <OnboardingConsentProvider needsConsent={needsConsent}>{children}</OnboardingConsentProvider>
     </>
   );
 }

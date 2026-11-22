@@ -11,6 +11,7 @@ import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import AuthTextField from "@/components/Auth/AuthTextField";
+import { ArrowIcon } from "@/components/icons";
 import { AUTH, HOME } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
@@ -62,9 +63,20 @@ export default function LoginForm() {
   // ranh giới Suspense bao ngoài). Đặt trong useEffect vì đọc `window` lúc render
   // gây lệch hydrate.
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const [magicNoAccount, setMagicNoAccount] = useState(false);
+  const [signUpHref, setSignUpHref] = useState<string>(AUTH.routes.signUp);
+
+  useEffect(() => {
+    const safe = safeNextPath(readNextParam(window.location.search));
+    if (safe) {
+      setSignUpHref(`${AUTH.routes.signUp}?next=${encodeURIComponent(safe)}`);
+    }
+  }, []);
+
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("error");
     if (code === "account_not_linked") setOauthError(t("auth.social.accountNotLinked"));
+    if (code === "new_user_signup_disabled") setMagicNoAccount(true);
   }, [t]);
 
   const submit = async (e: React.FormEvent) => {
@@ -74,7 +86,11 @@ export default function LoginForm() {
     const next = nextTarget();
     try {
       if (mode === "magic") {
-        const { error } = await authClient.signIn.magicLink({ email, callbackURL: next });
+        const { error } = await authClient.signIn.magicLink({
+          email,
+          callbackURL: next,
+          errorCallbackURL: AUTH.routes.signIn,
+        });
         if (error) throw new Error(error.message ?? t("auth.login.magicLinkFailed"));
         setMagicSent(true);
         setPending(false);
@@ -134,7 +150,24 @@ export default function LoginForm() {
 
   return (
     <>
-      {flags.socialLogin ? <SocialButtons disabled={pending} consentNotice /> : null}
+      {flags.socialLogin ? <SocialButtons disabled={pending} /> : null}
+      {magicNoAccount ? (
+        <ModernAlert severity="info" sx={{ mb: 2 }}>
+          <b>{t("auth.login.magicNoAccountTitle")}</b>
+          <br />
+          {t("auth.login.magicNoAccountBody")}{" "}
+          <MuiLink
+            component={Link}
+            href={signUpHref}
+            variant="body2"
+            underline="hover"
+            sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+          >
+            {t("auth.login.magicNoAccountCta")}
+            <ArrowIcon size={14} aria-hidden />
+          </MuiLink>
+        </ModernAlert>
+      ) : null}
       {oauthError ? (
         <ModernAlert severity="warning" sx={{ mb: 2 }}>
           {oauthError}

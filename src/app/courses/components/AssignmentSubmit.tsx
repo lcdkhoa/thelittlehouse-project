@@ -101,19 +101,12 @@ export default function AssignmentSubmit({
   isAuthenticated,
   preview,
   simulate = false,
-  isGuest = false,
-  shareToken,
-  onComplete,
 }: {
   lessonId: string;
   isAuthenticated: boolean;
   preview: boolean;
   /** Mô phỏng học sinh chặt (D-349) — form mở ra, "nộp thử" không gọi mạng. */
   simulate?: boolean;
-  /** Khách xem qua link chia sẻ (D-443 #1/#2) — nộp thử không lưu, đánh dấu xong cục bộ. */
-  isGuest?: boolean;
-  shareToken?: string | null;
-  onComplete?: () => void;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -173,13 +166,11 @@ export default function AssignmentSubmit({
     lessonId,
     answerKeyEnabled,
     submission?.submittedAt ?? null,
-    isGuest ? shareToken : undefined,
   );
 
   const load = useCallback(async () => {
     try {
-      const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-      const res = await fetch(`/api/lessons/${lessonId}/submissions${qs}`);
+      const res = await fetch(`/api/lessons/${lessonId}/submissions`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setRole(json.data.role);
@@ -202,21 +193,21 @@ export default function AssignmentSubmit({
     } finally {
       setLoading(false);
     }
-  }, [lessonId, isGuest, shareToken, t]);
+  }, [lessonId, t]);
 
   // Preview used to skip the fetch entirely and render a one-line stub, so an
   // author could never see the questions/deadline/limits they had just written
   // (D-276). It now loads like any other view and renders the real surface
   // read-only — same fix D-227 made for quizzes.
   useEffect(() => {
-    if (!isAuthenticated && !isGuest) {
+    if (!isAuthenticated) {
       setLoading(false);
       return;
     }
     void load();
-  }, [isAuthenticated, isGuest, load]);
+  }, [isAuthenticated, load]);
 
-  if (!isAuthenticated && !isGuest) {
+  if (!isAuthenticated) {
     return (
       <ModernAlert severity="info" sx={{ mt: 2 }}>
         {t("courses.assignment.signInToSubmit")}
@@ -283,17 +274,15 @@ export default function AssignmentSubmit({
 
   const handleFiles = async (list: FileList | null) => {
     if (!list?.length) return;
-    // `submissions/upload` chỉ có `requireAuth` (KHÔNG có assertLearner), nên nếu
-    // để nguyên thì một lượt mô phỏng sẽ ghi file THẬT lên R2 — phá đúng lời hứa
-    // "không lưu gì" (D-349). Khách (D-443) cũng không tải tệp lên server.
-    if (simulate || isGuest) {
+    // Mô phỏng (D-349) không bao giờ tải tệp lên server: lời hứa "không lưu gì".
+    if (simulate) {
       const room = Math.max(assignment.maxFiles - files.length, 0);
       setFiles((f) => [
         ...f,
         ...Array.from(list)
           .slice(0, room)
           .map((file) => ({
-            key: `${isGuest ? "guest" : "sim"}-${file.name}`,
+            key: `sim-${file.name}`,
             name: file.name,
             size: file.size,
             mime: file.type,
@@ -351,8 +340,8 @@ export default function AssignmentSubmit({
       }
       return;
     }
-    // Nộp thử / Khách (D-443 #2): dựng trạng thái "đã nộp" từ state cục bộ, KHÔNG một request nào.
-    if (simulate || isGuest) {
+    // Nộp thử (D-349): dựng trạng thái "đã nộp" từ state cục bộ, KHÔNG một request nào.
+    if (simulate) {
       setSubmission({
         status: "SUBMITTED",
         grade: null,
@@ -364,7 +353,6 @@ export default function AssignmentSubmit({
         submittedAt: new Date().toISOString(),
       });
       setEditing(false);
-      onComplete?.();
       return;
     }
     setBusy(true);
@@ -422,7 +410,6 @@ export default function AssignmentSubmit({
           assignment={assignment}
           canEdit={canEdit}
           selfCheckOnly={selfCheckOnly}
-          isGuest={isGuest}
           onEdit={() => setEditing(true)}
           answerKeys={answerKeys}
           answerKeyPending={answerKeyPending}
@@ -560,7 +547,6 @@ function StatusCard({
   assignment,
   canEdit,
   selfCheckOnly,
-  isGuest = false,
   onEdit,
   answerKeys,
   answerKeyPending,
@@ -572,7 +558,6 @@ function StatusCard({
   /** The route keeps free-learner work out of the grading queue (Đ9/§5.9), so
    *  "awaiting grading" would be a promise nobody keeps (D-424). */
   selfCheckOnly: boolean;
-  isGuest?: boolean;
   onEdit: () => void;
   answerKeys: AnswerKeyMap;
   answerKeyPending: boolean;
@@ -636,11 +621,9 @@ function StatusCard({
             ? t("courses.assignment.submittedAt", {
                 date: format(new Date(submission.submittedAt), "HH:mm dd/MM/yyyy"),
               })
-            : isGuest
-              ? t("courses.assignment.guestSubmittedNote")
-              : selfCheckOnly
-                ? t("courses.assignment.selfCheckNote")
-                : t("courses.assignment.awaitingGrade")}
+            : selfCheckOnly
+              ? t("courses.assignment.selfCheckNote")
+              : t("courses.assignment.awaitingGrade")}
       </Typography>
 
       {/* Rubric breakdown */}

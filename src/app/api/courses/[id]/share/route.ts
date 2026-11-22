@@ -16,7 +16,7 @@ function shareUrl(slug: string, token: string): string {
   return `${base}/courses/${slug}/learn?share=${token}`;
 }
 
-// POST — enable the guest-mode share link (idempotent) or rotate it.
+// POST — enable the self-enrollment share link (idempotent) or rotate it.
 // Body: { rotate?: boolean }. Owner-only power (co-teachers included via the
 // team-aware requireOwner logic); never tier-gated (free for all teachers).
 export async function POST(req: NextRequest, { params }: Params) {

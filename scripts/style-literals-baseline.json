@@ -74,11 +74,6 @@
     "fontSize": 1,
     "shadow": 0
   },
-  "src/app/courses/components/GuestGate.tsx": {
-    "radius": 1,
-    "fontSize": 0,
-    "shadow": 1
-  },
   "src/app/courses/components/LessonInstructions.tsx": {
     "radius": 1,
     "fontSize": 0,

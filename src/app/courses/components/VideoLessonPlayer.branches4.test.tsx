@@ -1177,6 +1177,82 @@ describe("VideoLessonPlayer — finalize() in preview mode", () => {
     expect(onWatched).toHaveBeenCalled();
     expect(routerHoisted.refresh).not.toHaveBeenCalled();
   });
+
+  it("chủ khoá mô phỏng: nộp câu chốt gửi simulate=1", async () => {
+    let submitUrl = "";
+    stub(async (u) => {
+      if (u.includes("/quiz/check"))
+        return { ok: true, json: async () => ({ success: true, data: { correct: true } }) };
+      if (u.includes("/quiz/submit")) {
+        submitUrl = u;
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { score: 100, passed: true, passingScore: 70 },
+          }),
+        };
+      }
+      if (u.includes("/quiz")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", null)],
+              userProgress: null,
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    });
+
+    const onRequiredQuizChange = vi.fn();
+    const { container } = render({
+      preview: true,
+      simulate: true,
+      onRequiredQuizChange,
+    });
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video);
+    await waitFor(() => expect(video).toBeInTheDocument());
+    await waitFor(() => expect(onRequiredQuizChange).toHaveBeenCalledWith(true));
+
+    clock.end();
+    await screen.findByText("Q q1");
+    fireEvent.click(screen.getByText("A q1"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(submitUrl).toContain("simulate=1");
+  });
+
+  it("mô phỏng: nộp xong không gọi router.refresh (ephemeral)", async () => {
+    mockQuiz({ questions: [choiceQ("q1", null)], submitPassed: true });
+    routerHoisted.refresh.mockClear();
+
+    const onRequiredQuizChange = vi.fn();
+    const { container } = render({
+      preview: false,
+      simulate: true,
+      onRequiredQuizChange,
+    });
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video);
+    await waitFor(() => expect(video).toBeInTheDocument());
+    await waitFor(() => expect(onRequiredQuizChange).toHaveBeenCalledWith(true));
+
+    clock.end();
+    await screen.findByText("Q q1");
+    fireEvent.click(screen.getByText("A q1"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(routerHoisted.refresh).not.toHaveBeenCalled();
+  });
 });
 
 // ── quiz response omitting optional fields ──
@@ -1608,33 +1684,5 @@ describe("VideoLessonPlayer — same-timestamp checkpoint chaining", () => {
     fireEvent.click(screen.getByRole("button", { name: "Answer" }));
 
     expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
-  });
-});
-
-describe("VideoLessonPlayer — bandwidth metering (D-272, D-443 #23)", () => {
-  it("khách xem video HLS: gửi video-play mang kèm share token trên lần play đầu", async () => {
-    const fetchCalls: string[] = [];
-    stub((url) => {
-      fetchCalls.push(url);
-      return { ok: true, json: async () => ({ success: true, data: {} }) };
-    });
-
-    const { container } = render({
-      url: "https://video.bunnycdn.com/play.m3u8",
-      isAuthenticated: false,
-      isGuest: true,
-      shareToken: "guest-tok-999",
-    });
-
-    const video = container.querySelector("video") as HTMLVideoElement;
-    expect(video).toBeInTheDocument();
-
-    fireEvent.play(video);
-
-    await waitFor(() => {
-      expect(
-        fetchCalls.some((u) => u.includes("/api/lessons/l1/video-play?share=guest-tok-999")),
-      ).toBe(true);
-    });
   });
 });

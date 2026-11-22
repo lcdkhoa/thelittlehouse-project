@@ -88,7 +88,7 @@ export function report(touched: string[]): string {
     "",
     "  jsdom trả 0 cho mọi số đo layout ⇒ vitest KHÔNG chứng minh được gì ở đây.",
     "  Trước khi merge (CLAUDE.md → Bất biến layout):",
-    "    1. npm run test:layout        (đặt LAYOUT_PLAYER_URL trỏ tới một link ?share=)",
+    "    1. npm run test:layout        (cần tài khoản STUDENT_* đã ghi danh khoá qa-layout)",
     "    2. Dán SỐ ĐO vào Decision Log, không viết 'đã kiểm, ổn'.",
     "    3. Test hình-dạng-vỏ nào ĐỎ ⇒ đi rà mọi bề mặt phụ thuộc,",
     "       KHÔNG sửa assertion cho khớp rồi đi tiếp (đúng cách D-392 lọt lưới).",

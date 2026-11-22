@@ -7,7 +7,7 @@ import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
-import { fireEvent, render, screen, userEvent, waitFor } from "../../../../test/render";
+import { render, screen, userEvent, waitFor } from "../../../../test/render";
 import { LESSON_TYPE_COLOR_VAR } from "@/styles/lesson-type-colors";
 import LessonPane from "./LessonPane";
 
@@ -839,25 +839,7 @@ describe("LessonPane", () => {
     expect(screen.getByText(/Congratulations on completing the course!/i)).toBeInTheDocument();
   });
 
-  it("(C-1) khách hoàn thành đủ các bài bắt buộc ⇒ CÓ banner chúc mừng", () => {
-    localStorage.setItem(
-      "guest-progress:course-1",
-      JSON.stringify({ completedLessonIds: ["req1", "req2"], quizScores: {} }),
-    );
-    renderPane(
-      <LessonPane
-        {...BASE_PROPS}
-        isGuest
-        requiredLessonIds={["req1", "req2"]}
-        progressTotal={2}
-        lesson={makeLesson()}
-        module={makeModule()}
-      />,
-    );
-    expect(screen.getByText(/Congratulations on completing the course!/i)).toBeInTheDocument();
-  });
-
-  it("disables notes (no annotator) for a guest viewer", () => {
+  it("disables notes (no annotator) for an unauthenticated viewer", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
@@ -916,267 +898,6 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Save note" })).not.toBeInTheDocument();
-  });
-
-  // ── Guest mode (D-233) ──
-  describe("guest mode", () => {
-    beforeEach(() => localStorage.clear());
-
-    it("shows the guest banner and greets a named guest", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson()}
-          module={makeModule()}
-        />,
-      );
-      expect(
-        screen.getByText("Guest Mode — your progress and scores won't be saved."),
-      ).toBeInTheDocument();
-      expect(screen.getByText("👋 Minh Anh")).toBeInTheDocument();
-    });
-
-    it("mở form mật khẩu cho khách qua link share kèm shareToken (D-443 #8)", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ lock: moduleLock({ hasPassword: true, reasons: ["password"] }) })}
-          module={makeModule()}
-        />,
-      );
-      expect(screen.getByTestId("unlock-form")).toHaveTextContent("module:mod-1:real:tok");
-    });
-
-    it("keeps a guest's schedule lock as plain text, not a sign-in prompt", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({
-            lock: moduleLock({
-              reasons: ["schedule_before"],
-              availableFrom: "2030-01-01T00:00:00Z",
-            }),
-          })}
-          module={makeModule()}
-        />,
-      );
-      expect(screen.queryByText("Sign in to continue")).not.toBeInTheDocument();
-    });
-
-    it("hiển thị đề bài tập cho khách qua link share (D-443 #1)", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ type: "ASSIGNMENT" })}
-          module={makeModule()}
-        />,
-      );
-      expect(screen.getByTestId("assignment-submit")).toBeInTheDocument();
-    });
-
-    it("hiển thị thảo luận cho khách qua link share (D-443 #4)", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ type: "DISCUSSION" })}
-          module={makeModule()}
-        />,
-      );
-      expect(screen.getByTestId("discussion-thread")).toBeInTheDocument();
-    });
-
-    it("still renders a READING lesson body for a guest", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson()}
-          module={makeModule()}
-        />,
-      );
-      expect(screen.getByText("Hi")).toBeInTheDocument();
-    });
-
-    it("records a guest quiz score in localStorage (onGuestScore wiring)", async () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      const user = userEvent.setup();
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "quiz-1", type: "QUIZ" })}
-          module={makeModule()}
-        />,
-      );
-      await user.click(screen.getByTestId("quiz-runner"));
-      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
-      expect(stored.quizScores["quiz-1"]).toEqual({ score: 90, total: 100 });
-    });
-
-    it("records a guest lesson completion in localStorage (footer complete wiring)", async () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      const user = userEvent.setup();
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "read-1" })}
-          module={makeModule()}
-        />,
-      );
-      await user.click(screen.getByRole("link", { name: "Complete course" }));
-      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
-      expect(stored.completedLessonIds).toContain("read-1");
-    });
-
-    it("mount rail cho khách và trao đúng isGuest/courseFiles (M5)", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      const files = [
-        {
-          id: "att-1",
-          name: "Đề cương",
-          fileName: "de-cuong.pdf",
-          mime: "application/pdf",
-          sizeBytes: 1024,
-        },
-      ];
-      // Trước M5, rail (LessonSideRail — nơi có tab Tệp) chỉ mount khi
-      // `notesEnabled`, đòi isAuthenticated — guest KHÔNG BAO GIỜ thấy tab
-      // Tệp. `railEnabled` giờ cũng mở cho guest; hành vi hiện/ẩn từng tab và
-      // khoá nút tải là trách nhiệm của LessonSideRail (đã test riêng).
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson()}
-          module={makeModule()}
-          courseAttachments={files}
-        />,
-      );
-      expect(screen.getByTestId("lesson-side-rail")).toBeInTheDocument();
-      expect(lessonSideRailProps.current?.isGuest).toBe(true);
-      expect(lessonSideRailProps.current?.courseFiles).toEqual(files);
-      // READING lesson nên hintsLessonId là null
-      expect(lessonSideRailProps.current?.hintsLessonId).toBeNull();
-    });
-
-    it("truyền hintsLessonId cho khách khi bài học là ASSIGNMENT (D-443 #3)", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "assign-1", type: "ASSIGNMENT" })}
-          module={makeModule()}
-        />,
-      );
-      expect(lessonSideRailProps.current?.hintsLessonId).toBe("assign-1");
-      expect(lessonSideRailProps.current?.shareToken).toBe("tok");
-    });
-
-    it("lưu điểm tiếp tục vào localStorage guest-resume cho khách (D-443 #14)", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "lesson-resume-1" })}
-          module={makeModule()}
-        />,
-      );
-      expect(localStorage.getItem("guest-resume:course-1")).toBe("lesson-resume-1");
-    });
-
-    it("khách học thử ghi trial-resume và KHÔNG ghi guest-resume (D-444 R2-M1)", () => {
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken={null}
-          lesson={makeLesson({ id: "lesson-resume-trial" })}
-          module={makeModule()}
-        />,
-      );
-      expect(localStorage.getItem("guest-resume:course-1")).toBeNull();
-      expect(localStorage.getItem("trial-resume:course-1")).toBe("lesson-resume-trial");
-    });
-
-    it("hiển thị banner chúc mừng cho khách khi hoàn thành và không có nút chứng chỉ (D-443 #11)", async () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      localStorage.setItem(
-        "guest-progress:course-1",
-        JSON.stringify({ completedLessonIds: ["l1", "l2"], quizScores: {} }),
-      );
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "l1" })}
-          module={makeModule()}
-          progressCompleted={0}
-          progressTotal={2}
-          hasCertificate={true}
-        />,
-      );
-      expect(
-        await screen.findByText("Congratulations on completing the course!"),
-      ).toBeInTheDocument();
-      expect(screen.getByText(/You have completed all the lessons/i)).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: "Download certificate" }),
-      ).not.toBeInTheDocument();
-    });
-
-    it("KHÔNG mount rail cho guest khi module đang khoá", () => {
-      localStorage.setItem("guest-name:course-1", "Minh Anh");
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ lock: moduleLock({}) })}
-          module={makeModule({ lock: { ...NO_LOCK, locked: true } })}
-        />,
-      );
-      expect(screen.queryByTestId("lesson-side-rail")).not.toBeInTheDocument();
-    });
   });
 });
 
@@ -1239,7 +960,6 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       "co-teacher ACCEPTED / admin (cùng tổ hợp prop)",
       { isTeacher: true, canModerate: true, preview: false },
     ],
-    ["guest", { isTeacher: false, canModerate: false, preview: false, isGuest: true }],
   ])("vai %s thấy cùng một màu loại bài", (_name, roleProps) => {
     renderPane(
       <LessonPane
@@ -1258,31 +978,6 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       routerMock.refresh.mockReset();
       snackbarMock.error.mockReset();
       snackbarMock.success.mockReset();
-    });
-    it("(a) khách bấm nút thật Complete & next ⇒ markCompleted + chuyển bài, không gọi /progress", async () => {
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isGuest
-          shareToken="tok"
-          nextHref="/courses/course-1/learn?lesson=l2"
-          lesson={makeLesson({ id: "read-1" })}
-          module={makeModule()}
-        />,
-      );
-      const realBtn = screen.getByRole("link", { name: /complete & next/i });
-      const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
-      const preventDefaultSpy = vi.spyOn(clickEvent, "preventDefault");
-      fireEvent(realBtn, clickEvent);
-
-      expect(preventDefaultSpy).toHaveBeenCalled();
-      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
-      expect(stored.completedLessonIds).toContain("read-1");
-      expect(routerMock.push).toHaveBeenCalledWith("/courses/course-1/learn?lesson=l2");
-      expect(fetch).not.toHaveBeenCalledWith(
-        expect.stringContaining("/progress"),
-        expect.anything(),
-      );
     });
 
     it("(b) học sinh bấm nút thật Complete & next ⇒ POST /progress rồi chuyển bài + refresh", async () => {
@@ -1537,85 +1232,6 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       expect(screen.queryByRole("button", { name: /enroll/i })).not.toBeInTheDocument();
     });
 
-    it("(M3) khách nộp bài tập ⇒ bài được đánh dấu xong cục bộ, nút chính đổi sang Next lesson primary", async () => {
-      const user = userEvent.setup();
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isGuest
-          shareToken="tok"
-          nextHref="/courses/course-1/learn?lesson=l2"
-          lesson={makeLesson({ id: "assign-1", type: "ASSIGNMENT", completionRule: "SUBMIT" })}
-          module={makeModule()}
-        />,
-      );
-      // Trước khi nộp: nút phụ secondary và có dòng nhắc nộp bài
-      const nextBtnBefore = screen.getByRole("link", { name: /next lesson/i });
-      expect(nextBtnBefore).toHaveAttribute("data-variant", "secondary");
-      expect(screen.getByText(/submit the assignment to complete/i)).toBeInTheDocument();
-
-      // Khách nộp bài
-      const submitBtn = screen.getByTestId("assignment-submit");
-      await user.click(submitBtn);
-
-      // Bài được đánh dấu xong trong localStorage của khách
-      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1") || "{}");
-      expect(stored.completedLessonIds).toContain("assign-1");
-
-      // Sau khi nộp: nút đổi sang primary và hết dòng nhắc nộp bài
-      await waitFor(() => {
-        const nextBtnAfter = screen.getByRole("link", { name: /next lesson/i });
-        expect(nextBtnAfter).toHaveAttribute("data-variant", "primary");
-        expect(screen.queryByText(/submit the assignment to complete/i)).not.toBeInTheDocument();
-      });
-    });
-
-    it("(C3) banner hoàn thành của khách chỉ tính giao với bài bắt buộc hiện có, id thừa không làm hiện sớm", () => {
-      localStorage.setItem(
-        "guest-progress:course-1",
-        JSON.stringify({
-          completedLessonIds: ["req-1", "stale-deleted-id", "optional-3"],
-          quizScores: {},
-        }),
-      );
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "req-1" })}
-          module={makeModule()}
-          requiredLessonIds={["req-1", "req-2"]}
-          progressTotal={2}
-        />,
-      );
-      // Chưa đủ 2 bài bắt buộc ("req-1" và "req-2") ⇒ banner hoàn thành KHÔNG hiện
-      expect(
-        screen.queryByText(/chúc mừng bạn đã hoàn thành|congratulations/i),
-      ).not.toBeInTheDocument();
-    });
-
-    it("(C5 #13) khách đã xong video trong tiến độ cục bộ ⇒ VideoLessonPlayer nhận completed=true", () => {
-      localStorage.setItem(
-        "guest-progress:course-1",
-        JSON.stringify({
-          completedLessonIds: ["vid-1"],
-          quizScores: {},
-        }),
-      );
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson({ id: "vid-1", type: "VIDEO", videoUrl: "https://example.com/v.mp4" })}
-          module={makeModule()}
-        />,
-      );
-      const videoPlayer = screen.getByTestId("video-lesson-player");
-      expect(videoPlayer).toHaveAttribute("data-completed", "true");
-    });
-
     describe("Đúng một nút hành động chính ở chân bài, không trùng lặp (Fix B2)", () => {
       it("(a) học sinh đã ghi danh: 0 nút markComplete / Đánh dấu hoàn thành, 1 nút Xong, sang bài tiếp", () => {
         renderPane(
@@ -1657,58 +1273,6 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
         ).not.toBeInTheDocument();
         // 0 nút actions cũ
         expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
-      });
-
-      it("(c) khách: đúng 1 nút Xong, 0 nút đánh dấu riêng", () => {
-        renderPane(
-          <LessonPane
-            {...BASE_PROPS}
-            isGuest
-            shareToken="tok"
-            nextHref="/courses/course-1/learn?lesson=l2"
-            lesson={makeLesson({ id: "read-1" })}
-            module={makeModule()}
-          />,
-        );
-        // Đúng 1 nút Xong (Complete & next)
-        expect(screen.getByRole("link", { name: /complete & next/i })).toBeInTheDocument();
-        // 0 nút đánh dấu hoàn thành riêng
-        expect(
-          screen.queryByRole("button", { name: /mark as complete|đánh dấu hoàn thành/i }),
-        ).not.toBeInTheDocument();
-        expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
-      });
-
-      it("(d) chế độ học thử (trialEnrollHref): đúng 1 nút Đăng nhập để ghi danh, 0 nút Bài trước, 0 nút Sang bài tiếp, 0 banner hoàn thành (D-444)", () => {
-        renderPane(
-          <LessonPane
-            {...BASE_PROPS}
-            isGuest
-            trialEnrollHref="/login?next=%2Fcourses%2Fcourse-1"
-            prevHref="/courses/course-1/learn?lesson=l0"
-            nextHref="/courses/course-1/learn?lesson=l2"
-            progressCompleted={10}
-            progressTotal={10}
-            lesson={makeLesson({ id: "read-1" })}
-            module={makeModule()}
-          />,
-        );
-        // Đúng 1 nút chính "Sign in to enroll" trỏ trialEnrollHref
-        const trialBtn = screen.getByRole("link", { name: /sign in to enroll/i });
-        expect(trialBtn).toBeInTheDocument();
-        expect(trialBtn).toHaveAttribute("href", "/login?next=%2Fcourses%2Fcourse-1");
-
-        // Không có nút Bài trước hay Sang bài tiếp hay Xong
-        expect(screen.queryByRole("link", { name: /previous|bài trước/i })).not.toBeInTheDocument();
-        expect(
-          screen.queryByRole("link", { name: /complete & next|complete course|xong/i }),
-        ).not.toBeInTheDocument();
-        expect(
-          screen.queryByRole("link", { name: /next item|next lesson|sang bài tiếp/i }),
-        ).not.toBeInTheDocument();
-
-        // Không banner hoàn thành (kể cả khi progressCompleted === progressTotal)
-        expect(screen.queryByText(/congratulations|chúc mừng/i)).not.toBeInTheDocument();
       });
     });
   });

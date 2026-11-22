@@ -142,11 +142,11 @@ So the route does one `prisma.user.update` (both `role` and `roleChosenAt`; admi
 - **Magic link & verification & reset:** Better Auth generates token → our email adapter sends a localized (vi/en) message.
 - **Admin:** seeded via `db:seed` (env `ADMIN_EMAIL`); can promote/ban/impersonate (admin plugin). Not selectable at signup.
 - **Sessions:** httpOnly cookie. **Access model = login-only with a small public read surface (D-147):** signed-out routes are `/` (landing), the auth pages (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/link-device`, `/payment/result`), plus two regex-allowlisted read-only pages in `src/proxy.ts` — the course overview `^/courses/[^/]+$` and the instructor profile `^/instructor/[^/]+$` (row-level access is then enforced server-side: PRIVATE/DRAFT courses 404 to unauthorized viewers via `getCourseOverviewData`/`courseListWhere`). Everything else (`/courses` index, the player `/courses/[slug]/learn`, `/account`, `/teach/*`) requires a session — the regexes' `[^/]+` cannot span a `/`, so those stay gated.
-  - **The public surface has grown since D-147.** The authority is `PUBLIC_PATHS` + `isPublicPath` in `src/proxy.ts`. As of 2026-11-16 it also includes `/pricing`, `/help` and `/help/[slug]`, `/terms`, `/privacy`, `/verify` and `/verify/[code]` (D-388), the catalog `/courses`, `/courses/category/[slug]`, `/courses/level/[level]` (D-443), the two landings `/teaching` and `/learning` (D-444), `sitemap.xml`, `robots.txt` — and the player `/courses/[slug]/learn` when the URL carries `?share=` (D-233) or `?trial=` (D-444); the token is validated in the loader, the proxy only widens the gate. `/api/*` is outside the proxy matcher entirely.
+  - **The public surface has grown since D-147.** The authority is `PUBLIC_PATHS` + `isPublicPath` in `src/proxy.ts`. As of 2026-11-16 it also includes `/pricing`, `/help` and `/help/[slug]`, `/terms`, `/privacy`, `/verify` and `/verify/[code]` (D-388), the catalog `/courses`, `/courses/category/[slug]`, `/courses/level/[level]` (D-443), the two landings `/teaching` and `/learning` (D-444), `sitemap.xml`, `robots.txt`. `/api/*` is outside the proxy matcher entirely.
   - **Two-layer guard.** (1) `src/proxy.ts` middleware does an edge-safe **optimistic** check (`getSessionCookie`): a protected path with no session cookie → 307 to `/login?next=<path>`. It also forwards the path as the `x-pathname` request header. (2) `<AuthGuard>` (`src/components/AuthGuard/`, a server component used in route `layout.tsx` — or wrapped inline by a page, as the `/courses` listing does since its segment layout no longer guards) is the **authoritative** check — `getCurrentUser()` validates the session (catches expired/forged cookies) and enforces `roles` (e.g. `["teacher","admin"]` for `/teach`), redirecting to `/login?next=…` or `/courses`. So a guarded page never renders or ships data to a signed-out visitor. The player's guard lives at `src/app/courses/[slug]/learn/layout.tsx`.
   - **Logout** (`HeaderAuth`, `/account`, the D-326 role gate) → `signOut()` then redirect to `/` (the landing). **Login** honors a safe in-app `?next=` (open-redirect-guarded) as the post-login destination.
     - **Always go through `useAuth().signOut()`, never `authClient.signOut()` directly, and always navigate afterwards** (D-327). The context call marks an "intentional sign-out" flag (`src/lib/signout-intent.ts`) that `SessionSentinel` reads; skipping it makes the sentinel race the sign-out's own navigation. Skipping the navigation is worse: the session is gone but no new request is made, so the server layout never gets a chance to redirect and the user sits on a page for an account that no longer exists (the exact bug reported on the role gate).
-  - **Third layer — `SessionSentinel` (client, D-327).** `AuthGuard` only runs when the server renders a request, so a session that dies _while the user is on the page_ (sign-out in another tab, expiry, eviction by the per-tier device limit) leaves them parked on stale content with every later action silently 401ing. `AuthGuard` mounts `<SessionSentinel/>` next to `children`, so every guarded segment is covered from one place (the `/onboarding` layout mounts it too, since it deliberately doesn't use `AuthGuard`). It `router.replace`s to `/login` only when **all three** hold: `!isPending`, `error == null` (Better Auth keeps the previous `data` and only sets `error` on a failed fetch, so a null+error means "offline", not "signed out"), and no intentional sign-out is in flight. A valid share-link guest never mounts it — that path returns `children` without `AuthGuard` (D-233).
+  - **Third layer — `SessionSentinel` (client, D-327).** `AuthGuard` only runs when the server renders a request, so a session that dies _while the user is on the page_ (sign-out in another tab, expiry, eviction by the per-tier device limit) leaves them parked on stale content with every later action silently 401ing. `AuthGuard` mounts `<SessionSentinel/>` next to `children`, so every guarded segment is covered from one place (the `/onboarding` layout mounts it too, since it deliberately doesn't use `AuthGuard`). It `router.replace`s to `/login` only when **all three** hold: `!isPending`, `error == null` (Better Auth keeps the previous `data` and only sets `error` on a failed fetch, so a null+error means "offline", not "signed out"), and no intentional sign-out is in flight.
 
 ## 5. Email adapter (`src/lib/email/`)
 
@@ -182,14 +182,22 @@ ADMIN_EMAIL=                 # seeded admin account
 This is now built (the section previously said "not built now" — stale):
 
 - **Scan-to-approve:** `DeviceLoginRequest` model + `POST /api/device-link` (desktop creates a short-lived
-  request, renders the QR), `GET /api/device-link/[requestId]` (poll for the minted one-time token), and
-  `POST /api/device-link/approve` (authenticated phone approves). Pages under `/link-device`. Built on
-  Better Auth's `oneTimeToken` plugin.
-- **Device limits:** the per-tier `device_limit` numeric feature (free 2 / premium 5 / ultra 10) is enforced
-  in the `session.create.after` hook (`src/lib/auth-server.ts`) via `getLimitForTier(tier, device_limit)`.
+  request, renders the QR), `GET /api/device-link/[requestId]` (poll — status only, never a token),
+  `POST /api/device-link/[requestId]/approve` (authenticated phone approves; no token in the body; refused for an
+  impersonated session) and `POST /api/auth/device-link/claim` (Better Auth plugin
+  `src/lib/auth-plugins/device-link-claim.ts`). Pages under `/link-device`.
+- **New session per device (D-464, H1):** the claim endpoint checks the `pollSecret` cookie, flips
+  `APPROVED → CONSUMED` atomically, then creates a **new** session for the approver with
+  `internalAdapter.createSession` inside the Better Auth endpoint context. Before D-464 the flow used Better
+  Auth's `oneTimeToken` plugin, which handed the approving phone's **own** session to the new device (shared
+  session, invisible in the device list, survived a password change) — that plugin is removed.
+- **Device limits:** the per-tier `device_limit` value (measured in the DB 2026-11-22: free 1 / premium 3 /
+  ultra 3) is enforced in the `session.create.after` hook (`src/lib/auth-server.ts`) via
+  `getLimitForTier(tier, device_limit)`. A QR claim counts like any sign-in: on free tier it signs the
+  approving phone out.
 - `Session.userAgent`/`ipAddress` are populated for device listing.
 
-**Token binding (SEC-H3, done 2026-07-02):** the poll endpoint returns the one-time login token **only**
+**Token binding (SEC-H3, done 2026-07-02 — superseded by D-464, kept as history):** the poll endpoint returned the one-time login token **only**
 to the device that created the request, matched via a `pollSecret` httpOnly cookie (column
 `DeviceLoginRequest.pollSecret`) — knowing the QR `requestId` alone yields device info but never the
 token. The token is **single-use**: on delivery the request is atomically flipped to `CONSUMED` and the

@@ -8,7 +8,7 @@
  * so the cluster looks identical wherever it appears.
  *
  * `help` is the one item that defaults OFF (D-355) — only the global header
- * opts in; the landings and GuestGate keep their existing shape.
+ * opts in; the landings keep their existing shape.
  *
  * The old `weather` prop (clock chip) was REMOVED in D-355: once the clock left
  * the global header, all four call sites passed `weather={false}`, so the branch
@@ -31,7 +31,7 @@ interface UtilityControlsProps {
   notifications?: boolean;
   /** Show the auth control (sign-in button / account menu). */
   account?: boolean;
-  /** Show the "?" help popover (D-355). Default OFF: the landings and GuestGate
+  /** Show the "?" help popover (D-355). Default OFF: the landings
    *  keep their current shape; only the global header opts in. */
   help?: boolean;
   /** Wrap the cluster in a translucent blurred pill — keeps the controls legible

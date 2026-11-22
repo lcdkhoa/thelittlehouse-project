@@ -24,8 +24,6 @@ export const CLIENT_BUILD_TIME_ENV: Record<string, string | undefined> = {
   // be baked or the client silently degrades to polling.
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  // src/components/Analytic/utils.ts — empty simply disables analytics.
-  NEXT_PUBLIC_GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
   // src/components/Auth/SocialButtons.tsx — shows the Google button.
   NEXT_PUBLIC_AUTH_GOOGLE: process.env.NEXT_PUBLIC_AUTH_GOOGLE,
   // src/configs/constants.ts — sender address shown in UI copy.

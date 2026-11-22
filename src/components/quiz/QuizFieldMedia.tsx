@@ -11,7 +11,6 @@ export interface AudioBudget {
   maxPlays: number;
   playsUsed: number;
   attemptId?: string | null;
-  shareToken?: string | null;
   /** QuizFieldMedia has no locale context of its own, so `t` comes from the caller. */
   t: (key: string, params?: Record<string, string | number>) => string;
 }
@@ -63,7 +62,6 @@ export default function QuizFieldMedia({
           maxPlays={audioBudget.maxPlays}
           playsUsed={audioBudget.playsUsed}
           attemptId={audioBudget.attemptId ?? null}
-          shareToken={audioBudget.shareToken ?? null}
           t={audioBudget.t}
         />
       );

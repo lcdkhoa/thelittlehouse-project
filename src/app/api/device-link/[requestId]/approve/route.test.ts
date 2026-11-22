@@ -4,10 +4,21 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 
 /**
  * Tests for POST /api/device-link/[requestId]/approve — the authenticated phone
- * device attaches its one-time token to a PENDING request. Mocks prisma + auth.
+ * device marks a PENDING request as APPROVED. Mocks prisma + auth.
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+const { mockGetSession } = vi.hoisted(() => ({
+  mockGetSession: vi.fn(),
+}));
+vi.mock("@/lib/auth-server", () => ({
+  auth: {
+    api: {
+      getSession: mockGetSession,
+    },
+  },
+}));
 
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
@@ -36,60 +47,86 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedRequireAuth.mockResolvedValue({ id: "u-phone" } as never);
+  mockGetSession.mockResolvedValue({
+    session: { impersonatedBy: null },
+    user: { id: "u-phone" },
+  });
 });
 
 describe("POST /api/device-link/[requestId]/approve", () => {
-  it("approves a pending request with the token", async () => {
+  it("rejects approval from an impersonated session with 403 and never updates request", async () => {
+    mockGetSession.mockResolvedValue({
+      session: { impersonatedBy: "admin-1" },
+      user: { id: "u-phone" },
+    });
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("Không thể phê duyệt liên kết thiết bị từ phiên mạo danh.");
+    expect(prismaMock.deviceLoginRequest.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.deviceLoginRequest.updateMany).not.toHaveBeenCalled();
+  });
+  it("a token in the body is ignored and never stored", async () => {
     prismaMock.deviceLoginRequest.findUnique.mockResolvedValue({
       status: "PENDING",
       expiresAt: new Date("2999-01-01"),
     });
-    prismaMock.deviceLoginRequest.update.mockResolvedValue({});
+    prismaMock.deviceLoginRequest.updateMany.mockResolvedValue({ count: 1 });
 
-    const res = await POST(makeReq({ token: "one-time-tok" }), params);
+    const res = await POST(makeReq({ token: "attacker-token-123" }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data).toEqual({ ok: true });
-    expect(prismaMock.deviceLoginRequest.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ status: "APPROVED", approvedById: "u-phone" }),
-      }),
-    );
+    expect(prismaMock.deviceLoginRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        requestId: "req-1",
+        status: "PENDING",
+        expiresAt: { gt: expect.any(Date) },
+      },
+      data: {
+        status: "APPROVED",
+        approvedById: "u-phone",
+      },
+    });
+    const updateData = prismaMock.deviceLoginRequest.updateMany.mock.calls[0][0].data;
+    expect(updateData).not.toHaveProperty("token");
   });
 
-  it("returns 404 when the request is unknown", async () => {
-    prismaMock.deviceLoginRequest.findUnique.mockResolvedValue(null);
-    const res = await POST(makeReq({ token: "t" }), params);
-    expect(res.status).toBe(404);
-  });
-
-  it("returns 400 when the request is already handled (not PENDING)", async () => {
+  it("two concurrent approvals: the second gets 400", async () => {
     prismaMock.deviceLoginRequest.findUnique.mockResolvedValue({
-      status: "APPROVED",
+      status: "PENDING",
       expiresAt: new Date("2999-01-01"),
     });
-    const res = await POST(makeReq({ token: "t" }), params);
+    prismaMock.deviceLoginRequest.updateMany.mockResolvedValue({ count: 0 });
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+
     expect(res.status).toBe(400);
+    expect(body.error).toBe("Yêu cầu đã được xử lý.");
   });
 
-  it("returns 400 when the request has expired", async () => {
+  it("expired request ⇒ 400", async () => {
     prismaMock.deviceLoginRequest.findUnique.mockResolvedValue({
       status: "PENDING",
       expiresAt: new Date("2000-01-01"),
     });
-    const res = await POST(makeReq({ token: "t" }), params);
-    expect(res.status).toBe(400);
-  });
-
-  it("returns 400 when the token is missing (zod)", async () => {
     const res = await POST(makeReq({}), params);
     expect(res.status).toBe(400);
   });
 
+  it("returns 404 when the request is unknown", async () => {
+    prismaMock.deviceLoginRequest.findUnique.mockResolvedValue(null);
+    const res = await POST(makeReq({}), params);
+    expect(res.status).toBe(404);
+  });
+
   it("maps a 401 from requireAuth", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
-    const res = await POST(makeReq({ token: "t" }), params);
+    const res = await POST(makeReq({}), params);
     expect(res.status).toBe(401);
   });
 });

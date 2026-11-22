@@ -33,7 +33,6 @@ import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
-import { prefix } from "@/hooks/useSimulationSession";
 import PledgeOverlay from "./PledgeOverlay";
 
 interface Quiz {
@@ -72,21 +71,16 @@ interface Quiz {
 }
 export default function QuizRunner({
   lessonId,
-  courseId,
   userId,
   isAuthenticated,
   preview,
   simulate = false,
-  isGuest = false,
-  shareToken = null,
-  onGuestScore,
   status,
   optional,
   durationMinutes,
   nextHref,
 }: {
   lessonId: string;
-  courseId?: string;
   userId?: string | null;
   /** Lesson title. Accepted for compatibility but no longer rendered inside the
    *  quiz banner — the pinned lesson header carries it now, like every other type
@@ -96,11 +90,6 @@ export default function QuizRunner({
   preview: boolean;
   /** Mô phỏng học sinh chặt (D-349) — trần lượt làm được dựng lại trong phiên. */
   simulate?: boolean;
-  /** Guest mode (D-233): grades ephemerally (like preview) with the share token;
-   *  no server refresh, and the score is reported up via onGuestScore. */
-  isGuest?: boolean;
-  shareToken?: string | null;
-  onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
   status?: string;
   /** Optional lessons don't require passing, so their review stays available even
    *  on a fail. A required quiz hides the answer review until the learner passes
@@ -113,32 +102,26 @@ export default function QuizRunner({
   const router = useRouter();
   // Phiên ephemeral (D-233/349) — nguồn đếm lượt làm khi mô phỏng.
   const session = useSimulationSessionContext();
-  // Ephemeral = grade without persisting: owner preview OR anonymous guest.
-  const ephemeral = preview || isGuest;
-  // Build a quiz endpoint URL carrying the preview/guest query params. Stable so
+  // Ephemeral = grade without persisting: owner preview OR simulation.
+  const ephemeral = preview || simulate;
+  // Build a quiz endpoint URL carrying the preview/simulate query params. Stable so
   // the submit/start callbacks don't need to re-create on every render.
   const withQuery = useCallback(
     (base: string) => {
       const params = new URLSearchParams();
       if (preview) params.set("preview", "1");
       if (simulate) params.set("simulate", "1");
-      if (isGuest && shareToken) params.set("share", shareToken);
       const qs = params.toString();
       return qs ? `${base}?${qs}` : base;
     },
-    [preview, simulate, isGuest, shareToken],
+    [preview, simulate],
   );
   const draftKey = useMemo(() => {
-    if (isGuest) {
-      const pfx = prefix(session?.mode === "trial" || !shareToken ? "trial" : session?.mode);
-      return `${pfx}-quiz-draft:${courseId ?? "default"}:${lessonId}`;
-    }
     if (userId) {
       return `quiz_answers_${userId}_${lessonId}`;
     }
     return null;
-  }, [isGuest, session?.mode, shareToken, courseId, userId, lessonId]);
-  const attemptKey = `${prefix(session?.mode === "trial" || (isGuest && !shareToken) ? "trial" : session?.mode)}-quiz-attempt:${lessonId}`;
+  }, [userId, lessonId]);
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -174,7 +157,6 @@ export default function QuizRunner({
   const examMode = isExam;
   const [examAttemptId, setExamAttemptId] = useState<string | null>(null);
   const [examServed, setExamServed] = useState<Question[] | null>(null);
-  const [guestTicket, setGuestTicket] = useState<string | null>(null);
   const [examStarting, setExamStarting] = useState(false);
 
   const {
@@ -229,10 +211,8 @@ export default function QuizRunner({
     setLoading(true);
     try {
       // Đường ĐỌC ĐỀ phải mang đúng bộ tham số như `start`/`submit` (D-398):
-      // `share` để server nhận khách vô danh (thiếu ⇒ 404 và `if (!quiz)` dịch
-      // thành "chưa có câu hỏi"), `simulate` để server TẮT `staffBypass` khi chủ
-      // khoá mô phỏng học sinh (thiếu ⇒ họ nhận payload nhân sự, ORDERING hiện
-      // sẵn đúng thứ tự đáp án — D-349).
+      // `simulate` để server TẮT `staffBypass` khi chủ khoá mô phỏng học sinh
+      // (thiếu ⇒ họ nhận payload nhân sự, ORDERING hiện sẵn đúng thứ tự đáp án — D-349).
       const res = await fetch(withQuery(`/api/lessons/${lessonId}/quiz`));
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.loadError"));
@@ -252,28 +232,13 @@ export default function QuizRunner({
           passingScore: json.data.passingScore,
           results: [],
         });
-      } else if (isGuest) {
-        try {
-          const raw = localStorage.getItem(attemptKey);
-          if (raw) {
-            const saved = JSON.parse(raw);
-            setResult({
-              score: saved.score ?? 0,
-              passed: !!saved.passed,
-              passingScore: saved.passingScore ?? json.data?.passingScore ?? 70,
-              results: [],
-            });
-          }
-        } catch {
-          /* ignore */
-        }
       }
     } catch (e) {
       setError(serverErrorMessage(t, e, t("courses.quiz.loadErrorShort")));
     } finally {
       setLoading(false);
     }
-  }, [lessonId, t, status, withQuery, isGuest, attemptKey]);
+  }, [lessonId, t, status, withQuery]);
 
   useEffect(() => {
     load();
@@ -418,7 +383,7 @@ export default function QuizRunner({
             ? Math.round((Date.now() - startTimeRef.current) / 1000)
             : null;
 
-        // Preview/guest: grade on the server but don't persist (no progress
+        // Preview/simulate: grade on the server but don't persist (no progress
         // recorded). apiFetch so a 403 FEATURE_LOCKED (retry limit) opens the modal.
         const res = await apiFetch(withQuery(`/api/lessons/${lessonId}/quiz/submit`), {
           method: "POST",
@@ -426,13 +391,12 @@ export default function QuizRunner({
           body: JSON.stringify({
             answers: cleanedAnswers,
             ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
-            // Preview/guest exam has no persisted attempt: echo the served ids so
+            // Preview/simulate exam has no persisted attempt: echo the served ids so
             // the server grades only what was shown (D-227/233).
             ...(examMode && ephemeral && examServed
               ? { servedQuestionIds: examServed.map((q) => q.id) }
               : {}),
             ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
-            ...(isGuest && guestTicket ? { guestTicket } : {}),
             ...(collected ?? {}),
           }),
         });
@@ -451,24 +415,6 @@ export default function QuizRunner({
             /* ignore */
           }
         }
-        // A guest records the score in localStorage (nothing server-side, D-233, D-443 #12, D-444 R2-M1).
-        if (isGuest) {
-          try {
-            localStorage.setItem(
-              attemptKey,
-              JSON.stringify({
-                score: json.data.score ?? 0,
-                passed: Boolean(json.data.passed),
-                passingScore: quiz?.passingScore ?? 70,
-                results: json.data.results ?? [],
-                answers: cleanedAnswers,
-              }),
-            );
-          } catch {
-            /* ignore */
-          }
-          onGuestScore?.(lessonId, { score: json.data.score ?? 0, total: 100 });
-        }
         if (!ephemeral) router.refresh(); // reflect completion in the rail/progress
       } catch (e) {
         setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
@@ -479,8 +425,6 @@ export default function QuizRunner({
     [
       lessonId,
       ephemeral,
-      isGuest,
-      onGuestScore,
       withQuery,
       t,
       router,
@@ -489,10 +433,8 @@ export default function QuizRunner({
       examMode,
       examServed,
       examAttemptId,
-      guestTicket,
       proctorPolicy,
       draftKey,
-      attemptKey,
     ],
   );
 
@@ -505,25 +447,7 @@ export default function QuizRunner({
       return;
     }
     if (!result || result.results.length === 0) {
-      let la = quiz?.lastAttempt;
-      if (!la && isGuest) {
-        try {
-          const raw = localStorage.getItem(attemptKey);
-          if (raw) {
-            const saved = JSON.parse(raw);
-            la = {
-              id: "guest-attempt",
-              createdAt: new Date().toISOString(),
-              score: saved.score ?? null,
-              passed: saved.passed ?? null,
-              results: saved.results ?? [],
-              answers: saved.answers ?? {},
-            };
-          }
-        } catch {
-          /* ignore */
-        }
-      }
+      const la = quiz?.lastAttempt;
       if (la) {
         setAnswers(la.answers);
         setResult({
@@ -550,14 +474,6 @@ export default function QuizRunner({
       } catch {
         /* ignore */
       }
-    }
-    if (isGuest) {
-      try {
-        localStorage.removeItem(attemptKey);
-      } catch {
-        /* ignore */
-      }
-      setGuestTicket(null);
     }
     if (examMode) {
       // Reset the exam so the learner re-starts (draws a fresh served set + attempt).
@@ -590,7 +506,7 @@ export default function QuizRunner({
     setError(null);
     startTimeRef.current = Date.now();
     try {
-      // Preview/guest draw the served set without persisting (D-227/233).
+      // Preview draws the served set without persisting (D-227).
       const res = await apiFetch(withQuery(`/api/lessons/${lessonId}/quiz/start`), {
         method: "POST",
       });
@@ -598,13 +514,12 @@ export default function QuizRunner({
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
       setExamAttemptId(json.data.attemptId);
       setExamServed(json.data.questions);
-      if (json.data.guestTicket) setGuestTicket(json.data.guestTicket);
       setAnswers({});
       // Drive the shared player timer (header countdown) with the server's exact
       // limit — same path the teacher preview uses. No student-only in-body clock.
       if (json.data.timeLimitSeconds) startExamTimer(lessonId, json.data.timeLimitSeconds);
       // Ghi lượt SAU khi rút đề thành công — rút hỏng thì không được đốt lượt.
-      if (simulate || isGuest) session?.noteQuizAttempt(lessonId);
+      if (simulate) session?.noteQuizAttempt(lessonId);
     } catch (e) {
       setError(serverErrorMessage(t, e, t("courses.quiz.submitErrorShort")));
     } finally {
@@ -654,14 +569,14 @@ export default function QuizRunner({
   const handleStart = () => {
     startTimeRef.current = Date.now();
     startTimer();
-    if (simulate || isGuest) session?.noteQuizAttempt(lessonId);
+    if (simulate) session?.noteQuizAttempt(lessonId);
   };
 
   // Plain (untimed, non-exam) quiz: reveal the questions and start the clock.
   const beginPlain = () => {
     startTimeRef.current = Date.now();
     setStarted(true);
-    if (simulate || isGuest) session?.noteQuizAttempt(lessonId);
+    if (simulate) session?.noteQuizAttempt(lessonId);
   };
 
   if (loading) {
@@ -678,13 +593,12 @@ export default function QuizRunner({
 
   // Teacher-set attempt cap (D-226). null = unlimited; the server enforces it.
   const maxAttempts = quiz.maxAttempts ?? null;
-  // Khi MÔ PHỎNG (D-349) & KHÁCH (D-443 #17), server không tạo attempt nên không có gì để nó đếm —
+  // Khi MÔ PHỎNG (D-349), server không tạo attempt nên không có gì để nó đếm —
   // phiên ephemeral đếm thay. Đây là bản dựng lại phía client của một luật do
   // server áp: nó cho người dùng THẤY đúng cái học sinh gặp, không kiểm chứng
   // được server. "Bắt đầu lại" trong banner xem thử là cách reset.
-  const guestOrSim = simulate || isGuest;
-  const simAttemptsUsed = guestOrSim ? (session?.quizAttemptsUsed[lessonId] ?? 0) : 0;
-  const simCapReached = guestOrSim && maxAttempts != null && simAttemptsUsed >= maxAttempts;
+  const simAttemptsUsed = simulate ? (session?.quizAttemptsUsed[lessonId] ?? 0) : 0;
+  const simCapReached = simulate && maxAttempts != null && simAttemptsUsed >= maxAttempts;
 
   // `isTimed` / `hasStarted` are declared above the proctor hook — proctoring is
   // armed by the attempt, so it needs them before the early returns.
@@ -700,11 +614,7 @@ export default function QuizRunner({
   // review never outlives the permission.
   const reviewAllowed = !!result?.passed || !!optional;
   const canReview =
-    reviewAllowed &&
-    (reviewing ||
-      (!!result && result.results.length > 0) ||
-      !!quiz.lastAttempt ||
-      (isGuest && typeof window !== "undefined" && Boolean(localStorage.getItem(attemptKey))));
+    reviewAllowed && (reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt);
 
   // ── Start-gate content (D-225). One frame, three flavours. ──
   const timeLimitMinutes = quiz.timeLimitSeconds
@@ -719,7 +629,7 @@ export default function QuizRunner({
   const attemptsFactValue =
     maxAttempts == null
       ? t("courses.quiz.facts.unlimited")
-      : guestOrSim
+      : simulate
         ? t("courses.player.simulate.attemptsUsed", { used: simAttemptsUsed, max: maxAttempts })
         : t("courses.quiz.facts.upTo", { n: maxAttempts });
   const gateFacts: FactItem[] = [
@@ -764,7 +674,7 @@ export default function QuizRunner({
   return (
     <Stack spacing={2}>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-      {!isAuthenticated && !isGuest ? (
+      {!isAuthenticated ? (
         <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
       ) : null}
 
@@ -830,7 +740,7 @@ export default function QuizRunner({
                   qi={qi}
                   selected={selected}
                   r={r}
-                  disabled={!!result || (!isAuthenticated && !isGuest) || submitting}
+                  disabled={!!result || !isAuthenticated || submitting}
                   select={select}
                   setIndexed={setIndexed}
                   setWhole={setWhole}
@@ -842,7 +752,6 @@ export default function QuizRunner({
                   // lesson + question, scoped to this exam attempt when there is one.
                   lessonId={lessonId}
                   attemptId={examMode ? examAttemptId : null}
-                  shareToken={shareToken}
                 />
               );
               // All questions render on one page, so "which question am I on" is
@@ -882,7 +791,7 @@ export default function QuizRunner({
           <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
             <ModernButton
               onClick={() => submit()}
-              disabled={!isAuthenticated && !isGuest}
+              disabled={!isAuthenticated}
               loading={submitting}
               loadingPosition="start"
               sx={{ width: { xs: "100%", sm: "auto" } }}

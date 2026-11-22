@@ -149,7 +149,7 @@ Each module (and optionally course/lesson) carries config:
 
 | Config                            | Behavior                                                                                                                                                                                                                                            | Identity need                     |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| **Password gate**                 | Module locked → content **blurred** + unlock prompt. Verify against per-module hashed secret (bcrypt/argon). Unlock state stored per session/user.                                                                                                  | none (works pre-auth)             |
+| **Password gate**                 | Module locked → content **blurred** + unlock prompt. Verify against per-module hashed secret (bcrypt/argon). Unlock state stored per session/user.                                                                                                  | per-user                          |
 | **Scheduled release**             | `availableFrom` / `availableUntil`. Before/after window → locked state with countdown. Server-enforced (don't trust client clock).                                                                                                                  | none                              |
 | **Progress tracking**             | Per-item completion, course % complete, "resume where you left off".                                                                                                                                                                                | **per-user (auth)** — see auth.md |
 | **Section / Lesson gate (D-410)** | Password + schedule also per **section** (nhóm) and per **lesson**; effective lock = module → section → lesson, outermost locking tier wins (`computeAccessLock`, `src/lib/module-gating.ts`). Own unlock tables (`SectionUnlock`, `LessonUnlock`). | per-user (unlock)                 |
@@ -168,7 +168,7 @@ Gating is **server-enforced**: the API never returns gated bodies to an unauthor
 > **Per-class schedule / password (D-432, phase 3 part 2).** A `MANAGED` class may override the
 > course window, due date and password per module/section/lesson via `ClassScheduleOverride`
 > (`prisma/schema.prisma`). Effective lock columns come from `applyLockOverride` →
-> `lessonLockTiers(…, overrides)` (`src/lib/module-gating.ts`); staff / guests / self-paced
+> `lessonLockTiers(…, overrides)` (`src/lib/module-gating.ts`); staff / self-paced
 > (`OPEN`) learners see the course schedule (`NO_OVERRIDES`).
 
 ---

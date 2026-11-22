@@ -2,8 +2,7 @@
 // The full-figure mascot as it appears on the landing hero: a glow halo behind
 // her, a soft ground shadow under her feet, and the looping clip on top
 // (`objectFit: contain`, so she is never cropped). Extracted so the signed-out
-// landing and the share-link Guest gate (D-237) render the exact same character
-// over the same `WeatherScene` background instead of drifting apart.
+// landing renders the character over the `WeatherScene` background consistently.
 "use client";
 
 import { Box } from "@mui/material";

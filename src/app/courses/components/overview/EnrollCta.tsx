@@ -29,8 +29,6 @@ export default function EnrollCta({
   isOwnerOrAdmin,
   progressPercent,
   canUnenroll,
-  shareToken,
-  trialHref,
 }: {
   courseId: string;
   courseSlug: string;
@@ -43,10 +41,6 @@ export default function EnrollCta({
   progressPercent: number | null;
   /** Server-computed unenroll eligibility — mirrors the DELETE guard (D-151). */
   canUnenroll: boolean;
-  /** Guest share token (D-443 Guest #9) */
-  shareToken?: string | null;
-  /** Link học thử bài đầu (D-444) */
-  trialHref?: string | null;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -138,19 +132,7 @@ export default function EnrollCta({
   }
 
   if (!isAuthenticated) {
-    if (shareToken) {
-      return (
-        <ModernButton
-          component={Link}
-          href={`/courses/${courseSlug}/learn?share=${encodeURIComponent(shareToken)}`}
-          withArrow
-          sx={ctaSx}
-        >
-          {t("courses.overview.continueLearning")}
-        </ModernButton>
-      );
-    }
-    const enrollBtn = (
+    return (
       <ModernButton
         component={Link}
         href={`/login?next=${encodeURIComponent(`/courses/${courseSlug}`)}`}
@@ -159,19 +141,6 @@ export default function EnrollCta({
         {t("courses.overview.enrollFree")}
       </ModernButton>
     );
-
-    if (trialHref) {
-      return (
-        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
-          {enrollBtn}
-          <ModernButton component={Link} href={trialHref} buttonVariant="secondary" sx={ctaSx}>
-            {t("courses.overview.trialCta")}
-          </ModernButton>
-        </Stack>
-      );
-    }
-
-    return enrollBtn;
   }
 
   const enroll = async () => {

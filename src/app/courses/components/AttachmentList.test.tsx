@@ -67,28 +67,8 @@ describe("AttachmentList", () => {
     expect(screen.queryByText("Bài này chưa có tệp nào.")).not.toBeInTheDocument();
   });
 
-  it("khách học thử (không token) có link tải đúng, không kèm token và không có icon khoá (D-444)", () => {
-    renderWithProviders(
-      <AttachmentList lessonFiles={[F()]} courseFiles={[]} isGuest shareToken={null} />,
-      { locale: "vi" },
-    );
-    const link = screen.getByRole("link", { name: /Syllabus/ });
-    expect(link).toHaveAttribute("href", "/api/attachments/a1/download");
-    // Không có icon khoá, không có tooltip khoá
-    expect(screen.queryByText("Đăng nhập để tải tệp này.")).not.toBeInTheDocument();
-  });
-
-  it("khách có shareToken có link tải sống mang ?share= và hiện icon tải (D-443 #7)", () => {
-    renderWithProviders(
-      <AttachmentList lessonFiles={[F()]} courseFiles={[]} isGuest shareToken="valid-token" />,
-      { locale: "vi" },
-    );
-    const link = screen.getByRole("link", { name: /Syllabus/ });
-    expect(link).toHaveAttribute("href", "/api/attachments/a1/download?share=valid-token");
-  });
-
   it("học sinh đăng nhập có link tải trực tiếp không mang token (như cũ)", () => {
-    renderWithProviders(<AttachmentList lessonFiles={[F()]} courseFiles={[]} isGuest={false} />, {
+    renderWithProviders(<AttachmentList lessonFiles={[F()]} courseFiles={[]} />, {
       locale: "vi",
     });
     const link = screen.getByRole("link", { name: /Syllabus/ });

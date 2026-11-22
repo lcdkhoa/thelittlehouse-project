@@ -26,21 +26,14 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth, getAuthContext };
 });
 
-vi.mock("@/lib/rate-limit", () => {
-  class RateLimitError extends Error {}
-  return { RateLimitError, enforceRateLimit: vi.fn() };
-});
-
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { enforceRateLimit } from "@/lib/rate-limit";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
-const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
 function makeReq(
   body?: unknown,
@@ -96,6 +89,23 @@ beforeEach(() => {
 });
 
 describe("POST /api/lessons/[id]/quiz/check", () => {
+  it("không phiên + ?share=<token hợp lệ> ⇒ 401, body không có dữ liệu bài", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.question.findFirst.mockResolvedValue(checkpointQuestion);
+
+    const res = await POST(
+      makeReq(
+        { questionId: "que1", answers: ["o1"] },
+        "http://localhost/api/lessons/l1/quiz/check?share=valid-tok",
+      ),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body.data).toBeUndefined();
+  });
   it("returns correct:true when the selected set matches the answer key", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(gate as never);
@@ -249,89 +259,5 @@ describe("POST /api/lessons/[id]/quiz/check", () => {
 
     const res = await POST(makeReq({ questionId: "que1", answers: ["o1"] }), params);
     expect(res.status).toBe(404);
-  });
-
-  describe("Guest mode (D-443 #19, D-444)", () => {
-    it("allows trial guest without token to check checkpoint question mid-video without DB writes", async () => {
-      mockedRequireAuth.mockRejectedValue(new Error("no session"));
-      mockedGetLessonGate.mockResolvedValue(gate as never);
-      prismaMock.question.findFirst.mockResolvedValue(checkpointQuestion);
-
-      const res = await POST(
-        makeReq(
-          { questionId: "que1", answers: ["o1"] },
-          "http://localhost/api/lessons/l1/quiz/check",
-          { "x-forwarded-for": "192.0.2.77" },
-        ),
-        params,
-      );
-      const body = await res.json();
-
-      expect(res.status).toBe(200);
-      expect(body.data.correct).toBe(true);
-
-      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
-        "guest-quiz-check:192.0.2.77",
-        expect.objectContaining({ name: "quiz-check", limit: 60, windowSec: 60 }),
-      );
-
-      // Verify NO DB writes occurred
-      expect(prismaMock.lessonProgress.create).not.toHaveBeenCalled();
-      expect(prismaMock.lessonProgress.update).not.toHaveBeenCalled();
-      expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
-    });
-
-    it("allows guest with share token to check checkpoint question mid-video without DB writes", async () => {
-      mockedRequireAuth.mockRejectedValue(new Error("no session"));
-      mockedGetLessonGate.mockResolvedValue(gate as never);
-      prismaMock.question.findFirst.mockResolvedValue(checkpointQuestion);
-
-      const res = await POST(
-        makeReq(
-          { questionId: "que1", answers: ["o1"] },
-          "http://localhost/api/lessons/l1/quiz/check?share=valid-tok",
-          { "x-forwarded-for": "192.0.2.77" },
-        ),
-        params,
-      );
-      const body = await res.json();
-
-      expect(res.status).toBe(200);
-      expect(body.data.correct).toBe(true);
-
-      expect(mockedEnforceRateLimit).toHaveBeenCalledWith(
-        "guest-quiz-check:192.0.2.77",
-        expect.objectContaining({ name: "quiz-check", limit: 60, windowSec: 60 }),
-      );
-
-      // Verify NO DB writes occurred
-      expect(prismaMock.lessonProgress.create).not.toHaveBeenCalled();
-      expect(prismaMock.lessonProgress.update).not.toHaveBeenCalled();
-      expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
-    });
-
-    it("returns 401 when unauthenticated and no share token on non-trial lesson (canView: false)", async () => {
-      mockedRequireAuth.mockRejectedValue(new Error("no session"));
-      mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
-
-      const res = await POST(makeReq({ questionId: "que1", answers: ["o1"] }), params);
-      expect(res.status).toBe(401);
-    });
-
-    it("does not rate limit with guest prefix when authenticated user provides share token", async () => {
-      mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
-      mockedGetLessonGate.mockResolvedValue(gate as never);
-      prismaMock.question.findFirst.mockResolvedValue(checkpointQuestion);
-
-      const res = await POST(
-        makeReq(
-          { questionId: "que1", answers: ["o1"] },
-          "http://localhost/api/lessons/l1/quiz/check?share=tok",
-        ),
-        params,
-      );
-      expect(res.status).toBe(200);
-      expect(mockedEnforceRateLimit).not.toHaveBeenCalled();
-    });
   });
 });

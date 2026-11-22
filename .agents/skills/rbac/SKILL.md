@@ -1,6 +1,6 @@
 ---
 name: rbac
-description: Use when adding or changing an API route, a server action, a page loader that returns data, a role or ownership check, a co-teacher or admin power, a guest `?share=` path, a webhook, a cron endpoint, a rate limit, or anything that renders text a user typed. Also use when a request returns 401/403/404 unexpectedly, or when one role sees what another role should not.
+description: Use when adding or changing an API route, a server action, a page loader that returns data, a role or ownership check, a co-teacher or admin power, a webhook, a cron endpoint, a rate limit, or anything that renders text a user typed. Also use when a request returns 401/403/404 unexpectedly, or when one role sees what another role should not.
 ---
 
 # RBAC and the trust boundary
@@ -17,7 +17,7 @@ Authorization has **two independent axes**, and a request must pass both:
 
 `admin` > `teacher` > `student`, stored on `User.role`. Two more positions come from rows, not from
 the role column: **course owner** (`Course.ownerId`) and **co-teacher** (`CourseTeacher` with
-`status = "ACCEPTED"`). A guest is a visitor with a valid `?share=` token and no session.
+`status = "ACCEPTED"`).
 
 | Capability                                                                                 | student | teacher (other course) | co-teacher | owner | admin |
 | ------------------------------------------------------------------------------------------ | ------- | ---------------------- | ---------- | ----- | ----- |
@@ -43,7 +43,6 @@ invitee-only, with no admin bypass (D-263).
 | `getCourseViewAccess`, `getLessonGate` (`src/lib/course-access.ts`)    | Every read of course or lesson data.                           |
 | `requireCertOwner`, `requireProctorOwner`, `requireCourseBackupAccess` | Their feature; each bundles owner + tier.                      |
 | `canDownloadAttachment`, `canManageAsset`                              | Files and media.                                               |
-| `verifyShareToken` (`src/lib/share-access.ts`)                         | Guest access through `?share=`.                                |
 | `isCourseTeacher(userId, courseId)`                                    | Read-side "is on the teaching team".                           |
 
 Pages use `<AuthGuard roles={[…]}>` in the segment `layout.tsx`. `src/proxy.ts` only checks that a
@@ -70,7 +69,7 @@ session cookie exists; it authorizes nothing.
 7. **Learner-only writes call `assertLearner(user)`**, including upload-URL routes that precede the
    write. Simulation mode (`simulate=1`, D-349) sends no write to the server.
 8. **A new privileged or abusable endpoint has a rate limit**: `enforceRateLimit(user.id, …)` for
-   signed-in callers, `enforceRateLimit("<name>:" + clientIp(req), …)` for guests.
+   signed-in callers, `enforceRateLimit("<name>:" + clientIp(req), …)` for unauthenticated callers.
    **`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP.** The first
    entry of `X-Forwarded-For` is whatever the client typed.
 9. **Webhooks and IPNs** verify a signature over the raw body with `crypto.timingSafeEqual`, check
@@ -96,7 +95,7 @@ session cookie exists; it authorizes nothing.
 ## Tests (D-213)
 
 A route whose behaviour differs by role has a test for **each** of: student, teacher who is not on
-the course, co-teacher `ACCEPTED`, owner, admin, and signed-out — plus guest when `?share=` applies.
+the course, co-teacher `ACCEPTED`, owner, admin, and signed-out.
 Assert status and payload, not mock calls. Two roles that must agree share one test that runs both.
 
 ## Before you finish
@@ -104,7 +103,7 @@ Assert status and payload, not mock calls. Two roles that must agree share one t
 - [ ] Every handler has a guard before data access, and GETs do not rely on `"read"`.
 - [ ] `update`/`delete` pass `courseId` or `ownerId`; owner-only powers pass `requireOwner: true`.
 - [ ] Hidden rows return 404.
-- [ ] IP read through `clientIp(req)`; rate limit on new guest-reachable or expensive endpoints.
+- [ ] IP read through `clientIp(req)`; rate limit on new unauthenticated or expensive endpoints.
 - [ ] No user-authored string reaches `dangerouslySetInnerHTML`, `href` or `src` unchecked.
 - [ ] One test per role.
 - [ ] New role, resource, or guard ⇒ update `docs/auth.md` §3 and the Decision Log.

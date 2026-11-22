@@ -35,13 +35,13 @@ const props = {
 beforeEach(() => localStorage.clear());
 
 describe("GuestAwareProgressBar (D-237)", () => {
-  it("recomputes completed/total/by-type from the guest's localStorage set", async () => {
+  it("recomputes completed/total/by-type from the simulate localStorage set", async () => {
     localStorage.setItem(
-      "guest-progress:c1",
+      "sim-progress:c1",
       JSON.stringify({ completedLessonIds: ["r1", "q1"], quizScores: {} }),
     );
     render(
-      <SimulationSessionProvider courseId="c1" mode="guest">
+      <SimulationSessionProvider courseId="c1" mode="simulate">
         <GuestAwareProgressBar {...props} />
       </SimulationSessionProvider>,
     );

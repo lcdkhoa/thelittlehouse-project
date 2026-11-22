@@ -4,7 +4,7 @@
 //
 // Vì sao là một tầng riêng chứ không phải `background.default`: token đó đang
 // được dùng làm MÀU ở nhiều component (`ClassificationField.tsx:300` khay thả,
-// `GroupField.tsx:64`, `GuestGate.tsx:69`, `DiscussionThread.tsx:242`). Nhét
+// `GroupField.tsx:64`, `DiscussionThread.tsx:242`). Nhét
 // gradient vào chính nó thì mọi bề mặt kia cũng bị kẻ sọc. Hoa văn đi đúng lối
 // 3 token gradient đã có ở `semantic.ts` (`--lh-hero-gradient`, …): dựng chuỗi
 // từ ramp, phát ra CSS var, vẽ ở `body::before`.

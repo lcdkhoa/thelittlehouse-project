@@ -2,6 +2,7 @@ export type CronName =
   | "subscriptions"
   | "notifications-cleanup"
   | "demo-accounts"
+  | "unverified-accounts"
   | "media-purge"
   | "asr-sweep"
   | "health-check";
@@ -30,6 +31,11 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
     name: "demo-accounts",
     labelKey: "admin.health.cron.demo-accounts",
     schedule: { dailyAtUtc: { hour: 4, minute: 0 } },
+  },
+  {
+    name: "unverified-accounts",
+    labelKey: "admin.health.cron.unverified-accounts",
+    schedule: { dailyAtUtc: { hour: 4, minute: 30 } },
   },
   {
     name: "media-purge",

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
@@ -19,22 +19,30 @@ vi.mock("nextjs-toploader/app", () => ({
 const useBrand = vi.fn();
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => useBrand() }));
 
-// Giả lập nút Google nhưng GIỮ đường `beforeStart`: đó chính là cổng điều khoản
-// cho luồng OAuth (D-389), nên mock nuốt nó đi là mock che mất thứ đang test.
-const socialStarted = vi.fn();
+// Giả lập nút Google. Trang đăng ký KHÔNG còn cổng điều khoản quanh nút này
+// (R-04): tài khoản Google mới tick điều khoản ở cổng chọn vai trò.
+const { socialStarted, lastSocialProps } = vi.hoisted(() => ({
+  socialStarted: vi.fn(),
+  lastSocialProps: {
+    current: null as { disabled?: boolean; beforeStart?: () => boolean } | null,
+  },
+}));
 vi.mock("@/components/Auth/SocialButtons", () => ({
-  default: ({ beforeStart }: { beforeStart?: () => boolean }) => (
-    <button
-      type="button"
-      data-testid="social-buttons"
-      onClick={() => {
-        if (beforeStart && !beforeStart()) return;
-        socialStarted();
-      }}
-    >
-      social
-    </button>
-  ),
+  default: (props: { disabled?: boolean; beforeStart?: () => boolean }) => {
+    lastSocialProps.current = props;
+    return (
+      <button
+        type="button"
+        data-testid="social-buttons"
+        onClick={() => {
+          const allowed = props.beforeStart ? props.beforeStart() : true;
+          if (allowed) socialStarted();
+        }}
+      >
+        social
+      </button>
+    );
+  },
 }));
 
 const signUpEmail = vi.fn();
@@ -54,6 +62,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   useBrand.mockReturnValue(brandStub(true));
   signUpEmail.mockResolvedValue({ error: null });
+});
+
+afterEach(() => {
+  window.history.pushState(null, "", "/");
 });
 
 describe("SignupPage — gate OAuth theo brand", () => {
@@ -100,6 +112,14 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ intendedRole: "teacher" }));
   });
 
+  it("email sign-up sends acceptTerms: true with intendedRole", async () => {
+    await fillAndSubmit("teacher");
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ acceptTerms: true, intendedRole: "teacher" }),
+    );
+  });
+
   it("đăng ký xong thì đưa sang trang xác minh email, không tự đăng nhập", async () => {
     await fillAndSubmit();
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringContaining("a%40test.dev")));
@@ -129,6 +149,45 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     await fillAndSubmit();
     expect(await screen.findByText(/Email already taken/i)).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("callbackURL = next an toàn từ query string", async () => {
+    const nextTarget = "/courses/x/learn?share=t";
+    window.history.pushState(null, "", `/signup?next=${encodeURIComponent(nextTarget)}`);
+    await fillAndSubmit();
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: nextTarget }));
+  });
+
+  it("next //evil.com ⇒ callbackURL HOME (/)", async () => {
+    window.history.pushState(null, "", "/signup?next=%2F%2Fevil.com");
+    await fillAndSubmit();
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/" }));
+  });
+
+  it("next có # ⇒ callbackURL HOME (/)", async () => {
+    window.history.pushState(null, "", "/signup?next=%2Fcourses%2Fx%23frag");
+    await fillAndSubmit();
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/" }));
+  });
+
+  it("footer link Đăng nhập mang ?next= an toàn khi có next", async () => {
+    const nextTarget = "/courses/x/learn?share=t";
+    window.history.pushState(null, "", `/signup?next=${encodeURIComponent(nextTarget)}`);
+    renderWithProviders(<SignupPage />);
+    await waitFor(() => {
+      const link = screen.getByRole("link", { name: /sign in/i });
+      expect(link).toHaveAttribute("href", `/login?next=${encodeURIComponent(nextTarget)}`);
+    });
+  });
+
+  it("footer link Đăng nhập lùi về /login khi next độc hại hoặc không có", async () => {
+    window.history.pushState(null, "", "/signup?next=%2F%2Fevil.com");
+    renderWithProviders(<SignupPage />);
+    const link = screen.getByRole("link", { name: /sign in/i });
+    expect(link).toHaveAttribute("href", "/login");
   });
 });
 
@@ -194,20 +253,26 @@ describe("SignupPage — cổng chấp nhận điều khoản (D-389)", () => {
     expect(screen.getByRole("checkbox")).toHaveFocus();
   });
 
-  it("chặn CẢ nút Google — nếu không thì ô tick chỉ là trang trí", async () => {
-    // Đăng ký bằng Google cũng tạo tài khoản. Không chặn đường này thì người ta
-    // vòng qua ô tick trong một cú bấm.
-    const user = await fill();
-    await user.click(screen.getByTestId("social-buttons"));
-    expect(socialStarted).not.toHaveBeenCalled();
-    expect(screen.getByText(/must accept the Terms of service/i)).toBeInTheDocument();
-  });
-
-  it("cho nút Google đi tiếp sau khi đã tick", async () => {
+  it("server TERMS_NOT_ACCEPTED shows the consent field error", async () => {
+    signUpEmail.mockResolvedValue({
+      error: { code: "TERMS_NOT_ACCEPTED", message: "TERMS_NOT_ACCEPTED" },
+    });
     const user = await fill();
     await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /sign up/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox")).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(screen.getByText(/must accept the Terms of service/i)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("Google button starts OAuth without ticking the box", async () => {
+    const user = await fill();
     await user.click(screen.getByTestId("social-buttons"));
+    expect(lastSocialProps.current?.beforeStart).toBeUndefined();
     expect(socialStarted).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/must accept the Terms of service/i)).not.toBeInTheDocument();
   });
 });
 

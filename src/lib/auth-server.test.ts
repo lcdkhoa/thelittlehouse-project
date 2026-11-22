@@ -66,6 +66,27 @@ vi.mock("better-auth", () => ({
   },
 }));
 
+vi.mock("better-auth/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("better-auth/api")>();
+  class APIError extends Error {
+    status: string;
+    body: unknown;
+    constructor(status: string, body?: { message?: string; code?: string }) {
+      super(body?.message ?? body?.code ?? status);
+      this.name = "APIError";
+      this.status = status;
+      this.body = body;
+    }
+  }
+  return {
+    ...actual,
+    APIError,
+    // The real middleware wrapper is not what we test; return the handler so
+    // the test can invoke it directly.
+    createAuthMiddleware: (fn: unknown) => fn,
+  };
+});
+
 // The real `magicLink` plugin buries `sendMagicLink` inside an endpoint-handler
 // closure (not on the returned plugin object), so it can't be reached the way
 // databaseHooks/emailAndPassword/emailVerification can. Stub just this one
@@ -88,6 +109,7 @@ vi.mock("better-auth/plugins", async (importOriginal) => {
 });
 
 import { BRANDS, DEFAULT_BRAND_ID } from "@/brands/registry";
+import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -266,6 +288,115 @@ describe("databaseHooks.user.create.before — role clamping + brand capture", (
   });
 });
 
+describe("sign-up terms consent (R-04 / D-464)", () => {
+  type HookCtx = { path?: string; body?: unknown; headers?: unknown };
+
+  async function loadSignUpHook() {
+    const options = await loadAuthOptions();
+    return (options.hooks as { before: (ctx: HookCtx) => Promise<unknown> }).before;
+  }
+
+  async function callCreateBefore(ctx: HookCtx) {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: {
+          create: {
+            before: (u: unknown, ctx: unknown) => Promise<{ data: Record<string, unknown> }>;
+          };
+        };
+      }
+    ).user.create.before;
+    return before({ email: "a@test.dev" }, ctx);
+  }
+
+  it("sign-up hook rejects /sign-up/email without acceptTerms", async () => {
+    const before = await loadSignUpHook();
+    await expect(before({ path: "/sign-up/email", body: {} })).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      body: { code: "TERMS_NOT_ACCEPTED" },
+    });
+  });
+
+  it('sign-up hook rejects acceptTerms: "true" (string)', async () => {
+    const before = await loadSignUpHook();
+    await expect(
+      before({ path: "/sign-up/email", body: { acceptTerms: "true" } }),
+    ).rejects.toMatchObject({ body: { code: "TERMS_NOT_ACCEPTED" } });
+  });
+
+  it("sign-up hook passes with acceptTerms: true", async () => {
+    const before = await loadSignUpHook();
+    await expect(
+      before({ path: "/sign-up/email", body: { acceptTerms: true } }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("ignores other paths", async () => {
+    const before = await loadSignUpHook();
+    await expect(before({ path: "/sign-in/email" })).resolves.toBeUndefined();
+  });
+
+  it("create.before stamps consent on /sign-up/email with acceptTerms true", async () => {
+    const result = await callCreateBefore({
+      path: "/sign-up/email",
+      body: { acceptTerms: true },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(result.data.termsVersion).toBe(LEGAL_EFFECTIVE_DATE);
+  });
+
+  it("create.before leaves consent null on /sign-up/email when acceptTerms is missing", async () => {
+    const result = await callCreateBefore({
+      path: "/sign-up/email",
+      body: { email: "a@b.c", name: "A" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it('create.before leaves consent null on /sign-up/email when acceptTerms is the string "true"', async () => {
+    const result = await callCreateBefore({
+      path: "/sign-up/email",
+      body: { email: "a@b.c", name: "A", acceptTerms: "true" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it("create.before leaves consent null for OAuth (no body)", async () => {
+    const result = await callCreateBefore({
+      path: "/callback/google",
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it("create.before leaves consent null for admin createUser (demo accounts)", async () => {
+    const result = await callCreateBefore({
+      path: "/admin/create-user",
+      body: { email: "demo@test.dev", password: "secret", name: "Demo" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+
+  it("create.before leaves consent null when acceptTerms arrives on a non-signup path", async () => {
+    const result = await callCreateBefore({
+      path: "/sign-in/social",
+      body: { acceptTerms: true, provider: "google" },
+      headers: fakeHeaders({ host: "unknown.example.com" }),
+    });
+    expect(result.data.termsAcceptedAt).toBeNull();
+    expect(result.data.termsVersion).toBeNull();
+  });
+});
+
 describe("databaseHooks.user image guard (D-460 H3)", () => {
   async function loadAssertHttpImage() {
     const mod = await import("./auth-server");
@@ -409,6 +540,24 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, {});
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+    );
+  });
+
+  it("calling the hook with ctx = null logs and does not throw", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    await expect(after({ userId: "u1" }, null)).resolves.toBeUndefined();
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+    );
   });
 
   it("does not evict anything when session count is within the limit", async () => {
@@ -813,6 +962,10 @@ describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificatio
     expect(mockWithOrigin).toHaveBeenCalledWith("https://app.test/magic?t=x", null);
     expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
   });
+  it("magicLink is configured with disableSignUp: true", async () => {
+    await loadAuthOptions();
+    expect(capturedMagicLinkOptions.current.disableSignUp).toBe(true);
+  });
 });
 
 describe("emailAndPassword.onExistingUserSignUp — duplicate-signup notification", () => {
@@ -1085,7 +1238,8 @@ describe("hardening wave 4 (W1/W2)", () => {
     const plugins = options.plugins as Array<{ id?: string }>;
     expect(Array.isArray(plugins)).toBe(true);
     expect(plugins.some((p) => p.id === "expo")).toBe(false);
-    expect(plugins.some((p) => p.id === "one-time-token")).toBe(true);
+    expect(plugins.some((p) => p.id === "one-time-token")).toBe(false);
+    expect(plugins.some((p) => p.id === "device-link-claim")).toBe(true);
   });
 
   it("revokes other sessions on password reset", async () => {
@@ -1094,5 +1248,35 @@ describe("hardening wave 4 (W1/W2)", () => {
       revokeSessionsOnPasswordReset?: boolean;
     };
     expect(emailAndPassword.revokeSessionsOnPasswordReset).toBe(true);
+  });
+});
+
+describe("emailAndPassword.onPasswordReset — reset proves mailbox ownership (H4 / D-464)", () => {
+  async function loadHook() {
+    const options = await loadAuthOptions();
+    return (
+      options.emailAndPassword as {
+        onPasswordReset: (data: { user: { id: string; emailVerified: boolean } }) => Promise<void>;
+      }
+    ).onPasswordReset;
+  }
+
+  it("onPasswordReset verifies an unverified email", async () => {
+    const onPasswordReset = await loadHook();
+
+    await onPasswordReset({ user: { id: "u1", emailVerified: false } });
+
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { emailVerified: true },
+    });
+  });
+
+  it("onPasswordReset does nothing for an already verified user", async () => {
+    const onPasswordReset = await loadHook();
+
+    await onPasswordReset({ user: { id: "u1", emailVerified: true } });
+
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 });

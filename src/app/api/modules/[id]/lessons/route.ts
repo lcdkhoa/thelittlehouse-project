@@ -7,6 +7,7 @@ import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { lessonCreateSchema } from "@/lib/validation";
 import { serializeLockable } from "@/utils/get-course";
+import { assertSectionInModule } from "@/lib/section-belongs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     await requirePermission(req, "create", "lesson", { courseId: ctx.courseId });
     const data = lessonCreateSchema.parse(await req.json());
+    await assertSectionInModule(data.sectionId, moduleId);
 
     // Assignment lessons are capped per course by the OWNER's plan (Phase 11,
     // D-135) — never the acting author's: an ACCEPTED co-teacher passes
