@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SimulationMode } from "@/hooks/useSimulationSession";
 import { SimulationSessionProvider, useSimulationSessionContext } from "./SimulationSessionContext";
@@ -25,23 +25,22 @@ describe("SimulationSessionProvider (D-237, mở rộng D-349)", () => {
   });
 
   // ── D-349 ──────────────────────────────────────────────────────────────────
-  it('chế độ "simulate" ghi vào namespace sim-*', async () => {
+  it('chế độ "simulate" ghi vào namespace sim-*', () => {
     const { result } = renderHook(() => useSimulationSessionContext(), {
       wrapper: wrapper("simulate"),
     });
     expect(result.current?.mode).toBe("simulate");
-    await waitFor(() => expect(result.current?.hydrated).toBe(true));
 
-    act(() => result.current?.markCompleted("lesson-9"));
-    expect(JSON.parse(localStorage.getItem("sim-progress:c1")!).completedLessonIds).toContain(
-      "lesson-9",
-    );
+    act(() => result.current?.noteQuizAttempt("lesson-9"));
+    expect(JSON.parse(localStorage.getItem("sim-progress:c1")!).quizAttemptsUsed).toEqual({
+      "lesson-9": 1,
+    });
     expect(localStorage.getItem("guest-progress:c1")).toBeNull();
   });
 
-  it("người dùng THẬT (mode null) vẫn dựng phiên nhưng không ai đọc — số hook không đổi", async () => {
+  it("người dùng THẬT (mode null) vẫn dựng phiên nhưng không ai đọc — số hook không đổi", () => {
     const { result } = renderHook(() => useSimulationSessionContext(), { wrapper: wrapper(null) });
-    await waitFor(() => expect(result.current?.hydrated).toBe(true));
     expect(result.current?.completedLessonIds).toEqual([]);
+    expect(result.current?.quizAttemptsUsed).toEqual({});
   });
 });
