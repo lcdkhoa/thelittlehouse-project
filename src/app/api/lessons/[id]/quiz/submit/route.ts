@@ -131,20 +131,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     const score = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;
     const passed = score >= quiz.passingScore;
 
-    let status: ProgressStatus = passed ? "COMPLETED" : "IN_PROGRESS";
-    // This status lookup keys on user.id and only matters for persistence, so it
-    // is skipped for ephemeral (preview/simulate) grading.
-    if (quiz.lesson.type === "VIDEO" && !ephemeral) {
-      const existingProgress = await prisma.lessonProgress.findUnique({
-        where: { userId_lessonId: { userId: user.id, lessonId: id } },
-        select: { status: true },
-      });
-      status = (
-        existingProgress?.status === "COMPLETED" ? "COMPLETED" : "IN_PROGRESS"
-      ) as ProgressStatus;
-    }
-
-    const completedAt = status === "COMPLETED" ? new Date() : null;
+    // Persisted status is decided inside the transaction from the best existing
+    // result (D-466) — the attempt's own score/passed still drive the response.
+    let persistedStatus: ProgressStatus = passed ? "COMPLETED" : "IN_PROGRESS";
 
     // Ephemeral (owner/admin testing via preview/simulate): grade and return
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
@@ -227,10 +216,37 @@ export async function POST(req: NextRequest, { params }: Params) {
           data: { lastLessonId: id },
         });
         if (count === 0) throw new AuthError(403, "Enroll in this course to take the quiz");
+        // Keep the best result across retakes (D-466): a later attempt can
+        // never lower the stored score, un-complete the lesson, or move
+        // completedAt.
+        const existingProgress = await tx.lessonProgress.findUnique({
+          where: { userId_lessonId: { userId: user.id, lessonId: id } },
+          select: { status: true, score: true, completedAt: true },
+        });
+        const persistedScore = Math.max(existingProgress?.score ?? -Infinity, score);
+        // A QUIZ lesson is completed by passing it. A VIDEO lesson is completed by
+        // watching (via /progress) — its checkpoint quiz only gates that, so passing
+        // it never raises the VIDEO status (D-466).
+        persistedStatus =
+          existingProgress?.status === "COMPLETED" || (isQuiz && passed)
+            ? "COMPLETED"
+            : "IN_PROGRESS";
+        const persistedCompletedAt =
+          existingProgress?.completedAt ?? (persistedStatus === "COMPLETED" ? new Date() : null);
         await tx.lessonProgress.upsert({
           where: { userId_lessonId: { userId: user.id, lessonId: id } },
-          update: { status, score, completedAt },
-          create: { userId: user.id, lessonId: id, status, score, completedAt },
+          update: {
+            status: persistedStatus,
+            score: persistedScore,
+            completedAt: persistedCompletedAt,
+          },
+          create: {
+            userId: user.id,
+            lessonId: id,
+            status: persistedStatus,
+            score: persistedScore,
+            completedAt: persistedCompletedAt,
+          },
         });
         // Persist the submitted answers so a completed QUIZ lesson can be reopened
         // for per-question review (D-220). Re-grading these reproduces the answer
@@ -267,7 +283,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     );
 
     // Trigger certificate generation if the lesson is now complete.
-    if (status === "COMPLETED") {
+    if (persistedStatus === "COMPLETED") {
       await checkAndIssueCert(user.id, gate.courseId);
     }
 
