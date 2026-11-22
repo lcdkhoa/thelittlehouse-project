@@ -144,6 +144,8 @@ nhập lại mật khẩu đã đặt lúc đăng ký. Người không biết m�
 
 #### 3.1.4 Email xác minh mới
 
+> Owner 2026-11-22: duyệt bản HTML dưới đây ("tạm vậy, điều chỉnh sau nếu cần").
+
 Bản duyệt: `docs/superpowers/specs/assets/2026-11-22-verify-email-new.html` (controller dựng
 2026-11-22 từ template thật, cùng màu và khung; bản hiện hành để so:
 `assets/2026-11-22-verify-email-current.html`).
@@ -215,10 +217,11 @@ admin của phiên gốc, resource: "user", targetId, targetLabel: email })`.
 ### 3.3 S5 — Quét lỗ hổng thư viện (R-19)
 
 - **Trước khi bật cổng, trả nợ:** `npm audit --omit=dev --audit-level=high` hôm nay báo **3 high**
-  (`effect` ≤ 3.22.0, ReDoS GHSA-7589-6fvf-x4pw) qua `prisma@7.10.1 → @prisma/config@7.10.1 →
-effect@3.20.0`. `npm audit fix --force` đề xuất hạ prisma xuống 6.12 — **cấm**. Cách sửa: thêm
-  `overrides.effect: "^3.22.5"` trong `package.json` (cùng major), chạy `npm install`, `npm run
-db:generate`, `npm run build`, full vitest. Nếu prisma CLI gãy ⇒ dừng, báo controller.
+  (`effect` ≤ 3.22.0, ReDoS GHSA-7589-6fvf-x4pw) qua chuỗi
+  `prisma@7.10.1 → @prisma/config@7.10.1 → effect@3.20.0`. `npm audit fix --force` đề xuất hạ
+  prisma xuống 6.12 — **cấm**. Cách sửa: thêm `overrides.effect: "^3.22.5"` trong `package.json`
+  (cùng major), chạy `npm install`, `npm run db:generate`, `npm run build`, full vitest. Nếu
+  prisma CLI gãy ⇒ dừng, báo controller.
 - `ci.yml` (chạy khi push `master`): thêm bước `npm audit --omit=dev --audit-level=high`. **Không** thêm
   vào job `verify` của `deploy-oracle.yml` — một advisory mới công bố không được chặn deploy khẩn.
 - `.github/dependabot.yml`: hệ `npm` (thư mục gốc) + `github-actions`; lịch hằng tuần; gộp
@@ -233,10 +236,26 @@ db:generate`, `npm run build`, full vitest. Nếu prisma CLI gãy ⇒ dừng, b�
 3. Câu 403 tiếng Việt viết cứng ở `src/app/api/device-link/[requestId]/approve/route.ts:24` (và các câu
    400 cùng file, dòng 29/30/37) ⇒ khoá i18n theo khuôn lỗi hiện hành; client hiện qua helper rơi về
    `errors.validation`.
-4. Quiz checkpoint VIDEO làm lại ghi đè `LessonProgress.score`
-   (`src/app/api/lessons/[id]/quiz/submit/route.ts:230-233`): đã đạt rồi làm lại trượt ⇒ score giảm ⇒
-   player coi checkpoint chưa đạt (`/progress` 400). Status đã được giữ (dòng 137-144); thêm: với
-   VIDEO, **score không bao giờ giảm** (giữ max của điểm cũ và mới). Chỉ áp cho VIDEO.
+4. **Làm lại không bao giờ làm tụt kết quả — VIDEO checkpoint VÀ QUIZ (owner chốt 2026-11-22:
+   "quiz giữ kết quả tốt nhất", như cách tính mặc định "điểm cao nhất" của Moodle).**
+   `src/app/api/lessons/[id]/quiz/submit/route.ts:230-233` upsert ghi đè `status`, `score`,
+   `completedAt` mỗi lần nộp:
+   - VIDEO: status đã được giữ (dòng 137-144) nhưng score bị ghi đè ⇒ đạt rồi làm lại trượt ⇒ player
+     coi checkpoint chưa đạt (`/progress` 400).
+   - QUIZ: status tính lại `passed ? COMPLETED : IN_PROGRESS` (dòng 134) ⇒ đã đạt, làm lại trượt ⇒ bài
+     quay về "đang học".
+
+   Quy tắc mới cho `LessonProgress` của cả hai loại:
+   - `score` = max(điểm đã lưu, điểm lần này);
+   - `status` đã `COMPLETED` thì giữ `COMPLETED`;
+   - `completedAt` giữ mốc lần đạt ĐẦU TIÊN (không đặt lại mỗi lần nộp).
+
+   Không đổi: mỗi lượt vẫn ghi một `QuizAttempt` riêng với điểm thật của lượt đó (lịch sử + sổ điểm
+   theo lượt); giới hạn số lượt (`quiz_retries`, `maxAttempts`) vẫn tính như cũ; nhánh mô phỏng /
+   xem thử (`ephemeral`) không ghi gì. Đọc giá trị cũ và ghi phải nằm trong cùng transaction (hai lần
+   nộp song song không được làm tụt điểm). Builder rà mọi nơi đọc `LessonProgress.score` /
+   `status` của QUIZ (sổ điểm, readiness, cấp chứng chỉ, màn kết quả) và báo nơi nào đang ngầm hiểu
+   "điểm lần cuối".
 
 ## 4. Phương án đã cân nhắc
 
@@ -245,7 +264,7 @@ db:generate`, `npm run build`, full vitest. Nếu prisma CLI gãy ⇒ dừng, b�
 | S1   | A — trang xác minh hỏi lại mật khẩu (owner) | B — bỏ ô mật khẩu ở form đăng ký, email = link đặt mật khẩu (kín nhất nhưng đổi form đăng ký và onboarding nhiều); C — xác minh xong thu hồi phiên + báo "nếu không phải bạn thì đặt lại" (kẻ gian vẫn giữ mật khẩu); cookie trình duyệt (đã thử ở đợt 5, gỡ vì máy quét link và trình duyệt nhúng) |
 | S3   | `hooks.after` ở server, bỏ route client     | Giữ POST client + thêm hook (hai nguồn, trùng dòng); `hooks.before` (ghi cả lần thất bại, phải tự kiểm quyền admin trước plugin)                                                                                                                                                                    |
 | S5   | override `effect` + cổng ở `ci.yml`         | Hạ `--audit-level=critical` (né nợ thay vì trả); gắn vào `verify` của deploy (advisory mới chặn deploy khẩn)                                                                                                                                                                                        |
-| S8.4 | VIDEO giữ điểm cao nhất                     | Giữ điểm lần cuối (lỗi hiện tại)                                                                                                                                                                                                                                                                    |
+| S8.4 | VIDEO + QUIZ giữ kết quả tốt nhất (owner)   | Giữ điểm lần cuối (lỗi hiện tại)                                                                                                                                                                                                                                                                    |
 
 ## 5. Ràng buộc
 
