@@ -250,10 +250,9 @@ unanswerable there (D-392: 8240 green tests, player broken in production). The *
 files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
 
 1. Run `npm run test:layout` (real browser) before merge and **paste the measurements** into the
-   Decision Log. The player needs `LAYOUT_PLAYER_URL` pointing at a `?share=` link to the fixed
-   `qa-layout` course (`npm run seed:qa-layout`, idempotent) — keep the token out of the repo and
-   keep the gate off customer courses. (Admins see this private course in the catalog; that is
-   intended.)
+   Decision Log. The player is measured on the fixed `qa-layout` course (`/courses/qa-layout/learn`,
+   override with `LAYOUT_PLAYER_URL`); keep the gate off customer courses. (Admins see this private
+   course in the catalog; that is intended.)
 2. The layout gate signs in as the test student enrolled in `qa-layout` (`npm run seed:qa-layout`
    enrolls `STUDENT_EMAIL`), so "needs login" is never a reason to ship unmeasured (that is how
    D-392 slipped through D-390).
