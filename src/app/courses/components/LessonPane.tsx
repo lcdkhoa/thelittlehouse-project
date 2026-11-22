@@ -1055,8 +1055,6 @@ function LessonBody({
             isAuthenticated={isAuthenticated}
             preview={preview}
             simulate={simulate}
-            isGuest={false}
-            shareToken={undefined}
             onWatchedEnough={onWatchedEnough}
             onControllerReady={onControllerReady}
           />
@@ -1090,8 +1088,6 @@ function LessonBody({
             isAuthenticated={isAuthenticated}
             preview={preview}
             simulate={simulate}
-            isGuest={false}
-            shareToken={undefined}
             onWatchedEnough={onWatchedEnough}
             onControllerReady={onControllerReady}
           />
@@ -1111,8 +1107,6 @@ function LessonBody({
         isAuthenticated={isAuthenticated}
         preview={preview}
         simulate={simulate}
-        isGuest={false}
-        shareToken={undefined}
         status={status}
         optional={optional}
         durationMinutes={durationMinutes}
@@ -1149,9 +1143,6 @@ function LessonBody({
           isAuthenticated={isAuthenticated}
           preview={preview}
           simulate={simulate}
-          isGuest={false}
-          shareToken={undefined}
-          onComplete={undefined}
         />
       </>
     );

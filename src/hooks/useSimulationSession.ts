@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
  * Giáo viên đang mô phỏng cố ý không ghi lên server. Nên tên, tiến độ, điểm quiz,
  * số lượt làm và số lượt nghe audio đều nằm ở localStorage, dùng tiền tố sim-*.
  */
-export type SimulationMode = "simulate" | "trial" | "guest";
+export type SimulationMode = "simulate";
 
 export type GuestQuizScore = { score: number; total: number };
 
@@ -20,12 +20,7 @@ type Progress = {
   audioPlaysUsed: Record<string, number>;
 };
 
-export const prefix = (mode?: SimulationMode | string | null | boolean): string => {
-  if (mode === "simulate") return "sim";
-  if (typeof mode === "boolean") return mode ? "trial" : "guest";
-  if (mode === "trial") return "trial";
-  return "sim";
-};
+export const prefix = (_mode?: SimulationMode | string | null | boolean): string => "sim";
 const nameKey = (courseId: string, _mode: SimulationMode) => `sim-name:${courseId}`;
 const progressKey = (courseId: string, _mode: SimulationMode) => `sim-progress:${courseId}`;
 

@@ -20,7 +20,6 @@ export function useAssignmentAnswerKey(
   lessonId: string,
   enabled: boolean,
   reloadKey: string | null,
-  shareToken?: string | null,
 ): AnswerKeyMap {
   const [keys, setKeys] = useState<AnswerKeyMap>(EMPTY);
 
@@ -29,8 +28,7 @@ export function useAssignmentAnswerKey(
     let cancelled = false;
     (async () => {
       try {
-        const qs = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-        const res = await fetch(`/api/lessons/${lessonId}/assignment/hints${qs}`);
+        const res = await fetch(`/api/lessons/${lessonId}/assignment/hints`);
         const json = await res.json();
         if (cancelled || !res.ok || json?.success !== true || json.data?.locked) return;
         const next: AnswerKeyMap = {};
@@ -45,7 +43,7 @@ export function useAssignmentAnswerKey(
     return () => {
       cancelled = true;
     };
-  }, [lessonId, enabled, reloadKey, shareToken]);
+  }, [lessonId, enabled, reloadKey]);
 
   return enabled ? keys : EMPTY;
 }

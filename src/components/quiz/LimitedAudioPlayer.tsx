@@ -36,7 +36,6 @@ export default function LimitedAudioPlayer({
   maxPlays,
   playsUsed: initialPlaysUsed,
   attemptId = null,
-  shareToken = null,
   disabled = false,
   t,
 }: {
@@ -46,7 +45,6 @@ export default function LimitedAudioPlayer({
   maxPlays: number;
   playsUsed: number;
   attemptId?: string | null;
-  shareToken?: string | null;
   disabled?: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
@@ -55,11 +53,10 @@ export default function LimitedAudioPlayer({
   /** Furthest position genuinely played — the mark a stray seek is pulled back to. */
   const watched = useRef(0);
 
-  // Mô phỏng học sinh chặt (D-349) & khách qua link chia sẻ (D-443 #18):
+  // Mô phỏng học sinh chặt (D-349):
   // lượt được đếm trong phiên ephemeral / localStorage, không gọi route audio-play.
   const session = useSimulationSessionContext();
-  const ephemeral =
-    session?.mode === "simulate" || session?.isGuest === true || Boolean(shareToken);
+  const ephemeral = session?.mode === "simulate";
 
   const initialPlays =
     ephemeral && session?.audioPlaysUsed?.[questionId] != null
@@ -87,8 +84,7 @@ export default function LimitedAudioPlayer({
     setLoading(true);
     setError(null);
     try {
-      const qs = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-      const res = await fetch(`/api/lessons/${lessonId}/quiz/audio-play${qs}`, {
+      const res = await fetch(`/api/lessons/${lessonId}/quiz/audio-play`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ questionId, attemptId }),
@@ -108,7 +104,7 @@ export default function LimitedAudioPlayer({
     } finally {
       setLoading(false);
     }
-  }, [attemptId, lessonId, maxPlays, playsUsed, questionId, session, shareToken, ephemeral, t]);
+  }, [attemptId, lessonId, maxPlays, playsUsed, questionId, session, ephemeral, t]);
 
   const onToggle = async () => {
     const el = audioRef.current;

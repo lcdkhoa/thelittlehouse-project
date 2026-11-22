@@ -200,8 +200,6 @@ export default function VideoLessonPlayer({
   isAuthenticated,
   preview,
   simulate = false,
-  isGuest = false,
-  shareToken = null,
   onWatchedEnough,
   onRequiredQuizChange,
   onControllerReady,
@@ -219,10 +217,6 @@ export default function VideoLessonPlayer({
   preview: boolean;
   /** Mô phỏng học sinh chặt (D-349): chống tua bật lại dù đang ở chế độ xem thử. */
   simulate?: boolean;
-  /** Guest mode (D-233): the end-of-video quiz submit carries the share token
-   *  and grades ephemerally (no server refresh). */
-  isGuest?: boolean;
-  shareToken?: string | null;
   onWatchedEnough: () => void;
   /** Tells the parent whether completion is gated by required in-video questions. */
   onRequiredQuizChange?: (hasRequiredQuiz: boolean) => void;
@@ -282,7 +276,6 @@ export default function VideoLessonPlayer({
   const playMeterCleanupRef = useRef<(() => void) | null>(null);
   const quizPassedRef = useRef(quizPassed);
   const isExamRef = useRef(false);
-  const guestTicketRef = useRef<string | null>(null);
 
   // Anti-seek tracking (D-143): furthest continuously watched position, the
   // last sampled time (to tell playback from jumps), the last persisted mark,
@@ -408,7 +401,6 @@ export default function VideoLessonPlayer({
         const params = new URLSearchParams();
         if (preview) params.set("preview", "1");
         if (simulate) params.set("simulate", "1");
-        if (isGuest && shareToken) params.set("share", shareToken);
         const query = params.toString();
         const res = await fetch(`/api/lessons/${lessonId}/quiz${query ? `?${query}` : ""}`);
         const json = await res.json();
@@ -452,7 +444,7 @@ export default function VideoLessonPlayer({
     return () => {
       active = false;
     };
-  }, [lessonId, preview, simulate, isGuest, shareToken]);
+  }, [lessonId, preview, simulate]);
 
   // Surface "this video is gated by required questions" to the parent so the
   // single mark-complete hint can be accurate (watch-to-end vs answer-questions).
@@ -475,38 +467,17 @@ export default function VideoLessonPlayer({
         if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
       }
 
-      // Guest exam mode (D-443 #20/#21 / C4, D-444): if quiz is an exam and user is a guest,
-      // call /start to obtain guestTicket before submitting (ticket doesn't require shareToken for trial guest)
-      let ticket = guestTicketRef.current;
-      if (isGuest && isExamRef.current && !ticket) {
-        try {
-          const startQs = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-          const startRes = await fetch(`/api/lessons/${lessonId}/quiz/start${startQs}`, {
-            method: "POST",
-          });
-          const startJson = await startRes.json();
-          if (startRes.ok && startJson.success && startJson.data?.guestTicket) {
-            ticket = startJson.data.guestTicket;
-            guestTicketRef.current = ticket;
-          }
-        } catch {
-          /* best effort; submit will handle ticket validation */
-        }
-      }
-
-      // Ephemeral (preview/guest) grades without persisting; a guest carries the
-      // share token so the server admits them (D-227/233).
-      const ephemeral = preview || isGuest;
+      // Ephemeral (preview/simulate) grades without persisting.
+      const ephemeral = preview || simulate;
       const qs = new URLSearchParams();
       if (preview) qs.set("preview", "1");
-      if (isGuest && shareToken) qs.set("share", shareToken);
+      if (simulate) qs.set("simulate", "1");
       const query = qs.toString();
       const res = await fetch(`/api/lessons/${lessonId}/quiz/submit${query ? `?${query}` : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           answers: cleanedAnswers,
-          ...(ticket ? { guestTicket: ticket } : {}),
         }),
       });
       const json = await res.json();
@@ -533,7 +504,7 @@ export default function VideoLessonPlayer({
     } finally {
       setSubmitting(false);
     }
-  }, [lessonId, preview, isGuest, shareToken, router, onWatchedEnough, t]);
+  }, [lessonId, preview, simulate, router, onWatchedEnough, t]);
 
   const nextUnanswered = useCallback(
     (ans: Set<string>) => questionsRef.current.find((q) => !ans.has(q.id)) ?? null,
@@ -745,16 +716,14 @@ export default function VideoLessonPlayer({
             if (hls) hls.destroy();
           },
         };
-        // Bandwidth metering (D-272, D-443 #23, D-444). Fires ONCE per mount, on the first real
+        // Bandwidth metering (D-272). Fires ONCE per mount, on the first real
         // `play`, and only for HLS — that is the Bunny-hosted case we actually
-        // pay egress for; a YouTube/Vimeo embed costs us nothing. Guests send
-        // `?share=` to meter against the course owner (or trial without share). Fire-and-forget:
+        // pay egress for; a YouTube/Vimeo embed costs us nothing. Fire-and-forget:
         // metering must never disturb playback, so errors are swallowed.
-        if (kind === "hls" && (isAuthenticated || isGuest)) {
+        if (kind === "hls" && isAuthenticated) {
           const onFirstPlay = () => {
             v.removeEventListener("play", onFirstPlay);
-            const query = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-            void apiFetch(`/api/lessons/${lessonId}/video-play${query}`, { method: "POST" }).catch(
+            void apiFetch(`/api/lessons/${lessonId}/video-play`, { method: "POST" }).catch(
               () => {},
             );
           };
@@ -847,7 +816,7 @@ export default function VideoLessonPlayer({
       onControllerReadyRef.current?.(null);
       setHlsInstance(null);
     };
-  }, [kind, url, lessonId, isAuthenticated, isGuest, shareToken]);
+  }, [kind, url, lessonId, isAuthenticated]);
 
   // Answer-state helpers matching QuizQuestionItem's contract (same semantics as
   // QuizRunner's, minus the localStorage draft — a checkpoint is answered in place).
@@ -957,12 +926,10 @@ export default function VideoLessonPlayer({
 
     // Required checkpoints are graded immediately (D-143): a wrong answer
     // keeps the video paused — retry (with reshuffled options) until correct.
-    // Checkpoint bắt buộc phải chấm cả cho khách có link chia sẻ và học thử (D-443 M4, D-444).
-    if (requiredRef.current && (isAuthenticated || isGuest) && activeQ.atSeconds != null) {
+    if (requiredRef.current && isAuthenticated && activeQ.atSeconds != null) {
       setSubmitting(true);
       try {
-        const query = shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-        const res = await fetch(`/api/lessons/${lessonId}/quiz/check${query}`, {
+        const res = await fetch(`/api/lessons/${lessonId}/quiz/check`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1056,8 +1023,7 @@ export default function VideoLessonPlayer({
   // A required checkpoint the learner can actually be graded on — the case
   // where a wrong answer blocks (D-143). End-of-video questions (atSeconds
   // null) keep the plain "continue" flow.
-  const gradedCheckpoint =
-    !!activeQ && required && (isAuthenticated || isGuest) && activeQ.atSeconds != null;
+  const gradedCheckpoint = !!activeQ && required && isAuthenticated && activeQ.atSeconds != null;
 
   // "Xem lại video" is safe on ANY timestamped checkpoint — it only rewinds and
   // re-opens the question. Tying it to `gradedCheckpoint` hid it on ungraded
@@ -1094,7 +1060,6 @@ export default function VideoLessonPlayer({
   };
 
   const retry = () => {
-    guestTicketRef.current = null;
     setResult(null);
     resultRef.current = null;
     setAnswers({});
@@ -1308,7 +1273,7 @@ export default function VideoLessonPlayer({
           <Fade in={!!activeQ} key={activeQ.id} timeout={400}>
             <Stack spacing={1}>
               {dialogError ? <ModernAlert severity="error">{dialogError}</ModernAlert> : null}
-              {!isAuthenticated && !isGuest ? (
+              {!isAuthenticated ? (
                 <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
               ) : null}
               {/* The SAME renderer as the quiz page, so prompt/answer media, MathText
@@ -1334,7 +1299,6 @@ export default function VideoLessonPlayer({
                 // them: replaying the clip to study a graded answer is a feature,
                 // and there is nothing left to game.
                 lessonId={lessonId}
-                shareToken={shareToken}
               />
             </Stack>
           </Fade>

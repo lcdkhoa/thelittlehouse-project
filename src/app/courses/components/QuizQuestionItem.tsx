@@ -370,7 +370,6 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   container = "paper",
   lessonId,
   attemptId = null,
-  shareToken = null,
 }: {
   q: Question;
   qi: number;
@@ -389,7 +388,6 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   /** Needed only to claim server-counted audio plays (D-250); omit ⇒ plain audio. */
   lessonId?: string;
   attemptId?: string | null;
-  shareToken?: string | null;
 }) {
   const {
     blankCount,
@@ -477,7 +475,6 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                 maxPlays: q.audioMaxPlays!,
                 playsUsed: q.audioPlaysUsed ?? 0,
                 attemptId,
-                shareToken,
                 t,
               }
             : undefined
