@@ -1177,6 +1177,82 @@ describe("VideoLessonPlayer — finalize() in preview mode", () => {
     expect(onWatched).toHaveBeenCalled();
     expect(routerHoisted.refresh).not.toHaveBeenCalled();
   });
+
+  it("chủ khoá mô phỏng: nộp câu chốt gửi simulate=1", async () => {
+    let submitUrl = "";
+    stub(async (u) => {
+      if (u.includes("/quiz/check"))
+        return { ok: true, json: async () => ({ success: true, data: { correct: true } }) };
+      if (u.includes("/quiz/submit")) {
+        submitUrl = u;
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { score: 100, passed: true, passingScore: 70 },
+          }),
+        };
+      }
+      if (u.includes("/quiz")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [choiceQ("q1", null)],
+              userProgress: null,
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    });
+
+    const onRequiredQuizChange = vi.fn();
+    const { container } = render({
+      preview: true,
+      simulate: true,
+      onRequiredQuizChange,
+    });
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video);
+    await waitFor(() => expect(video).toBeInTheDocument());
+    await waitFor(() => expect(onRequiredQuizChange).toHaveBeenCalledWith(true));
+
+    clock.end();
+    await screen.findByText("Q q1");
+    fireEvent.click(screen.getByText("A q1"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(submitUrl).toContain("simulate=1");
+  });
+
+  it("mô phỏng: nộp xong không gọi router.refresh (ephemeral)", async () => {
+    mockQuiz({ questions: [choiceQ("q1", null)], submitPassed: true });
+    routerHoisted.refresh.mockClear();
+
+    const onRequiredQuizChange = vi.fn();
+    const { container } = render({
+      preview: false,
+      simulate: true,
+      onRequiredQuizChange,
+    });
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video);
+    await waitFor(() => expect(video).toBeInTheDocument());
+    await waitFor(() => expect(onRequiredQuizChange).toHaveBeenCalledWith(true));
+
+    clock.end();
+    await screen.findByText("Q q1");
+    fireEvent.click(screen.getByText("A q1"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText("100%", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(routerHoisted.refresh).not.toHaveBeenCalled();
+  });
 });
 
 // ── quiz response omitting optional fields ──
