@@ -1,0 +1,94 @@
+import { jwtVerify } from "jose";
+import { z } from "zod";
+import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { auth } from "@/lib/auth-server";
+import { clientIp } from "@/lib/client-ip";
+import { DomainError } from "@/lib/domain-error";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { safeNextPath } from "@/lib/safe-next";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const verifyEmailSchema = z.object({
+  token: z.string().min(1),
+  password: z.string().min(1),
+  next: z.string().optional(),
+});
+
+/**
+ * POST /api/account/verify-email — xác thực email bằng token trong link VÀ mật
+ * khẩu lúc đăng ký. Token chứng minh quyền sở hữu hộp thư; mật khẩu chứng minh
+ * người gọi đúng là chủ tài khoản, nên link bị lộ một mình không đủ để đăng nhập.
+ *
+ * Endpoint công khai: không cần session và không đọc cookie sẵn có — phiên mới
+ * chỉ do Better Auth tạo ra (autoSignInAfterVerification) trong response.
+ */
+export async function POST(req: Request) {
+  try {
+    const body = verifyEmailSchema.parse(await req.json().catch(() => ({})));
+
+    // Chặn dò token trước khi tốn công giải mã / tra DB.
+    await enforceRateLimit(clientIp(req), {
+      name: "verify-email-ip",
+      limit: 5,
+      windowSec: 900,
+    });
+
+    const ctx = await auth.$context;
+
+    // Cùng cách Better Auth xác minh token của chính nó: HS256 với ctx.secret.
+    let email: string | undefined;
+    try {
+      const { payload } = await jwtVerify(body.token, new TextEncoder().encode(ctx.secret), {
+        algorithms: ["HS256"],
+      });
+      // Token đổi email ký bằng cùng secret nhưng không thuộc phạm vi endpoint này.
+      if (
+        typeof payload.email === "string" &&
+        payload.email.length > 0 &&
+        typeof payload.updateTo === "undefined"
+      ) {
+        email = payload.email;
+      }
+    } catch {
+      // Hết hạn, sai chữ ký, hỏng định dạng — mọi trường hợp đều là link không hợp lệ.
+    }
+    if (!email) throw new DomainError("VERIFY_LINK_INVALID", 400);
+
+    await enforceRateLimit(email, {
+      name: "verify-email-email",
+      limit: 5,
+      windowSec: 900,
+    });
+
+    const found = await ctx.internalAdapter.findUserByEmail(email, { includeAccounts: true });
+    if (!found) throw new DomainError("VERIFY_LINK_INVALID", 400);
+    if (found.user.emailVerified) throw new DomainError("ALREADY_VERIFIED", 409);
+
+    const cred = found.accounts.find((a) => a.providerId === "credential");
+    if (
+      !cred?.password ||
+      !(await ctx.password.verify({ hash: cred.password, password: body.password }))
+    ) {
+      throw new DomainError("VERIFY_PASSWORD_WRONG", 400, "password");
+    }
+
+    // KHÔNG truyền headers của request: cookie của một tài khoản khác đang đăng
+    // nhập không được dùng, và before-hook cho phép gọi in-process khi không có
+    // `request`. Response mang Set-Cookie của phiên mới do Better Auth tạo.
+    const baResponse = await auth.api.verifyEmail({
+      query: { token: body.token },
+      asResponse: true,
+    });
+    if (!baResponse.ok) throw new DomainError("VERIFY_LINK_INVALID", 400);
+
+    const res = jsonOk({ next: safeNextPath(body.next) ?? "/" });
+    for (const cookie of baResponse.headers.getSetCookie()) {
+      res.headers.append("set-cookie", cookie);
+    }
+    return res;
+  } catch (err) {
+    return handleApiError(err, "POST /api/account/verify-email", req);
+  }
+}
