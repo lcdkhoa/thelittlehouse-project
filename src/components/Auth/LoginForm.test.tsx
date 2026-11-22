@@ -295,6 +295,21 @@ describe("LoginForm", () => {
     expect(cta).toHaveAttribute("href", "/signup");
   });
 
+  it("?error=new_user_signup_disabled mang ?next= thì CTA Đăng ký giữ next", async () => {
+    const nextTarget = "/courses/x/learn?share=t";
+    window.history.pushState(
+      null,
+      "",
+      `/login?error=new_user_signup_disabled&next=${encodeURIComponent(nextTarget)}`,
+    );
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    expect(await screen.findByText(/Email này chưa có tài khoản/i)).toBeInTheDocument();
+    await waitFor(() => {
+      const cta = screen.getByRole("link", { name: /Tạo tài khoản/i });
+      expect(cta).toHaveAttribute("href", `/signup?next=${encodeURIComponent(nextTarget)}`);
+    });
+  });
+
   it("other error codes do not show the no-account notice", () => {
     window.history.pushState(null, "", "/login?error=some_unknown_thing");
     renderWithProviders(<LoginForm />, { locale: "vi" });

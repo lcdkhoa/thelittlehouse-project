@@ -64,6 +64,15 @@ export default function LoginForm() {
   // gây lệch hydrate.
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [magicNoAccount, setMagicNoAccount] = useState(false);
+  const [signUpHref, setSignUpHref] = useState<string>(AUTH.routes.signUp);
+
+  useEffect(() => {
+    const safe = safeNextPath(readNextParam(window.location.search));
+    if (safe) {
+      setSignUpHref(`${AUTH.routes.signUp}?next=${encodeURIComponent(safe)}`);
+    }
+  }, []);
+
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("error");
     if (code === "account_not_linked") setOauthError(t("auth.social.accountNotLinked"));
@@ -149,7 +158,7 @@ export default function LoginForm() {
           {t("auth.login.magicNoAccountBody")}{" "}
           <MuiLink
             component={Link}
-            href={AUTH.routes.signUp}
+            href={signUpHref}
             variant="body2"
             underline="hover"
             sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}

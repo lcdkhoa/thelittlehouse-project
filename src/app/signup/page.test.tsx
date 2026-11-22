@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
@@ -62,6 +62,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   useBrand.mockReturnValue(brandStub(true));
   signUpEmail.mockResolvedValue({ error: null });
+});
+
+afterEach(() => {
+  window.history.pushState(null, "", "/");
 });
 
 describe("SignupPage — gate OAuth theo brand", () => {
@@ -145,6 +149,45 @@ describe("SignupPage — vai trò gửi kèm khi đăng ký", () => {
     await fillAndSubmit();
     expect(await screen.findByText(/Email already taken/i)).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("callbackURL = next an toàn từ query string", async () => {
+    const nextTarget = "/courses/x/learn?share=t";
+    window.history.pushState(null, "", `/signup?next=${encodeURIComponent(nextTarget)}`);
+    await fillAndSubmit();
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: nextTarget }));
+  });
+
+  it("next //evil.com ⇒ callbackURL HOME (/)", async () => {
+    window.history.pushState(null, "", "/signup?next=%2F%2Fevil.com");
+    await fillAndSubmit();
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/" }));
+  });
+
+  it("next có # ⇒ callbackURL HOME (/)", async () => {
+    window.history.pushState(null, "", "/signup?next=%2Fcourses%2Fx%23frag");
+    await fillAndSubmit();
+    await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
+    expect(signUpEmail).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/" }));
+  });
+
+  it("footer link Đăng nhập mang ?next= an toàn khi có next", async () => {
+    const nextTarget = "/courses/x/learn?share=t";
+    window.history.pushState(null, "", `/signup?next=${encodeURIComponent(nextTarget)}`);
+    renderWithProviders(<SignupPage />);
+    await waitFor(() => {
+      const link = screen.getByRole("link", { name: /sign in/i });
+      expect(link).toHaveAttribute("href", `/login?next=${encodeURIComponent(nextTarget)}`);
+    });
+  });
+
+  it("footer link Đăng nhập lùi về /login khi next độc hại hoặc không có", async () => {
+    window.history.pushState(null, "", "/signup?next=%2F%2Fevil.com");
+    renderWithProviders(<SignupPage />);
+    const link = screen.getByRole("link", { name: /sign in/i });
+    expect(link).toHaveAttribute("href", "/login");
   });
 });
 

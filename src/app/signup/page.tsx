@@ -6,15 +6,16 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import AuthTextField from "@/components/Auth/AuthTextField";
 import RoleChoiceCard, { ROLE_STEP_KEYS } from "@/components/Auth/RoleChoiceCard";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import TermsConsent from "@/components/Auth/TermsConsent";
-import { AUTH, HOME } from "@/configs/constants";
+import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { authCallbackNext, readNextParam, safeNextPath } from "@/lib/safe-next";
 
 type SignupRole = "student" | "teacher";
 
@@ -34,6 +35,14 @@ export default function SignupPage() {
   const [accepted, setAccepted] = useState(false);
   const [consentError, setConsentError] = useState(false);
   const consentRef = useRef<HTMLInputElement>(null);
+  const [signInHref, setSignInHref] = useState<string>(AUTH.routes.signIn);
+
+  useEffect(() => {
+    const safe = safeNextPath(readNextParam(window.location.search));
+    if (safe) {
+      setSignInHref(`${AUTH.routes.signIn}?next=${encodeURIComponent(safe)}`);
+    }
+  }, []);
 
   /** Đặt ô tick vào trạng thái lỗi và đưa con trỏ về đó. */
   const flagConsentError = () => {
@@ -68,7 +77,9 @@ export default function SignupPage() {
         // Bắt buộc phía máy chủ (R-04); chỉ tới đây sau khi cổng tick ở trên
         // đã cho qua, nên cờ này luôn là kết quả của một cú tick thật.
         acceptTerms: true,
-        callbackURL: HOME,
+        callbackURL: authCallbackNext(
+          typeof window === "undefined" ? null : readNextParam(window.location.search),
+        ),
       } as Parameters<typeof authClient.signUp.email>[0]);
       if (error) {
         // Cổng phía máy chủ từ chối ⇒ hiện ĐÚNG lỗi ở ô tick như cổng client.
@@ -95,7 +106,7 @@ export default function SignupPage() {
       footer={
         <>
           {t("auth.signup.haveAccount")}{" "}
-          <MuiLink component={Link} href={AUTH.routes.signIn}>
+          <MuiLink component={Link} href={signInHref}>
             {t("common.signIn")}
           </MuiLink>
         </>
