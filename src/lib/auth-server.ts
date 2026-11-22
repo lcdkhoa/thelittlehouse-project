@@ -392,9 +392,10 @@ export const auth = betterAuth({
     session: {
       create: {
         // Per-tier active-device limit: after a new session is created, evict the
-        // oldest sessions beyond the user's allowance (free=2, premium=5). Uses
-        // Better Auth's internal session store (NOT prisma.session directly) so it
-        // works whether sessions live in the DB or in Redis secondary storage.
+        // oldest sessions beyond the per-plan allowance from FEATURES.DEVICE_LIMIT
+        // (values live in the DB PlanFeature table). Uses Better Auth's internal
+        // session store (NOT prisma.session directly) so it works whether sessions
+        // live in the DB or in Redis secondary storage.
         after: async (session, ctx) => {
           // The hook receives the endpoint context; the session store lives at
           // ctx.context.internalAdapter. Storage-agnostic (DB or Redis secondary
@@ -412,8 +413,10 @@ export const auth = betterAuth({
             }
           )?.context?.internalAdapter;
           if (!ia) {
-            console.error(
-              "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+            logEvent(
+              "warn",
+              "auth",
+              "session.create.after without endpoint context — device limit and LoginEvent skipped",
             );
             return;
           }

@@ -540,8 +540,13 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, {});
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(
-      "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+    expect(mockLogEvent).toHaveBeenCalledWith(
+      "warn",
+      "auth",
+      "session.create.after without endpoint context — device limit and LoginEvent skipped",
+    );
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining("without endpoint context"),
     );
   });
 
@@ -555,8 +560,13 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await expect(after({ userId: "u1" }, null)).resolves.toBeUndefined();
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(
-      "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+    expect(mockLogEvent).toHaveBeenCalledWith(
+      "warn",
+      "auth",
+      "session.create.after without endpoint context — device limit and LoginEvent skipped",
+    );
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining("without endpoint context"),
     );
   });
 

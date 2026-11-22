@@ -21,20 +21,20 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const session = await auth.api.getSession({ headers: req.headers });
     if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) {
-      return jsonError(403, "Không thể phê duyệt liên kết thiết bị từ phiên mạo danh.");
+      return jsonError(403, "DEVICE_LINK_IMPERSONATION_FORBIDDEN");
     }
 
     const r = await prisma.deviceLoginRequest.findUnique({ where: { requestId } });
     if (!r) return jsonError(404, "Request not found");
-    if (r.status !== "PENDING") return jsonError(400, "Yêu cầu đã được xử lý.");
-    if (r.expiresAt < new Date()) return jsonError(400, "Yêu cầu đã hết hạn.");
+    if (r.status !== "PENDING") return jsonError(400, "DEVICE_LINK_ALREADY_HANDLED");
+    if (r.expiresAt < new Date()) return jsonError(400, "DEVICE_LINK_EXPIRED");
 
     // Atomic update: only one concurrent approval may win (H1 / D-464).
     const updated = await prisma.deviceLoginRequest.updateMany({
       where: { requestId, status: "PENDING", expiresAt: { gt: new Date() } },
       data: { status: "APPROVED" satisfies DeviceLoginStatus, approvedById: user.id },
     });
-    if (updated.count === 0) return jsonError(400, "Yêu cầu đã được xử lý.");
+    if (updated.count === 0) return jsonError(400, "DEVICE_LINK_ALREADY_HANDLED");
 
     return jsonOk({ ok: true });
   } catch (error) {

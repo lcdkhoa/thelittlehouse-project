@@ -165,6 +165,10 @@ export const vi = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      DEVICE_LINK_IMPERSONATION_FORBIDDEN:
+        "Không thể phê duyệt liên kết thiết bị từ phiên đăng nhập thay.",
+      DEVICE_LINK_ALREADY_HANDLED: "Yêu cầu đã được xử lý.",
+      DEVICE_LINK_EXPIRED: "Yêu cầu đã hết hạn.",
       COMMENT_TEMPLATE_LIMIT_REACHED:
         "Bạn đã có 50 lời phê mẫu. Vui lòng xoá bớt trước khi tạo mới.",
       UNLOCK_PASSWORD_INCORRECT: "Mật khẩu chưa đúng. Hãy kiểm tra lại với giáo viên.",

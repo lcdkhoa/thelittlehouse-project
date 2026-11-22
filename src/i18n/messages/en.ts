@@ -165,6 +165,10 @@ export const en: Messages = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      DEVICE_LINK_IMPERSONATION_FORBIDDEN:
+        "Device linking can't be approved from an impersonation session.",
+      DEVICE_LINK_ALREADY_HANDLED: "This request has already been handled.",
+      DEVICE_LINK_EXPIRED: "This request has expired.",
       COMMENT_TEMPLATE_LIMIT_REACHED:
         "You have reached the limit of 50 comment templates. Please delete some before adding new ones.",
       UNLOCK_PASSWORD_INCORRECT: "Incorrect password. Check it with your teacher.",
