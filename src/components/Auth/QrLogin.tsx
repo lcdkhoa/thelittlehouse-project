@@ -8,15 +8,14 @@ import { HOME } from "@/configs/constants";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { authClient } from "@/lib/auth-client";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 
 type Phase = "loading" | "waiting" | "approved" | "expired" | "error";
 
 /**
  * QR scan-to-approve sign-in. Creates a device-link request, shows its QR, and
- * polls until an authenticated device approves — then claims the one-time token
- * to sign in here. See docs (Phase 6).
+ * polls until an authenticated device approves — then claims a new session via
+ * POST /api/auth/device-link/claim. See docs (Phase 6 / H1).
  */
 export default function QrLogin() {
   const router = useRouter();
@@ -55,15 +54,20 @@ export default function QrLogin() {
         const res = await fetch(`/api/device-link/${requestId}`);
         const json = await res.json();
         if (!active || !json.success) return;
-        const { status, token } = json.data as { status: string; token: string | null };
+        const { status } = json.data as { status: string };
         if (status === "EXPIRED") {
           clearInterval(interval);
           setPhase("expired");
-        } else if (status === "APPROVED" && token) {
+        } else if (status === "APPROVED") {
           clearInterval(interval);
           setPhase("approved");
-          const { error } = await authClient.oneTimeToken.verify({ token });
-          if (error) throw new Error(error.message ?? t("auth.login.signInFailed"));
+          const claimRes = await fetch("/api/auth/device-link/claim", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ requestId }),
+            credentials: "same-origin",
+          });
+          if (!claimRes.ok) throw new Error(t("auth.login.signInFailed"));
           router.push(HOME);
           router.refresh();
         }

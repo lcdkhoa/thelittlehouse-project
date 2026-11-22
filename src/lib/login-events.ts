@@ -23,7 +23,8 @@ export type LoginMethod =
  * - GOOGLE_CALLBACK: node_modules/better-auth/dist/api/routes/callback.mjs:23
  * - MAGIC_LINK_VERIFY: node_modules/better-auth/dist/plugins/magic-link/index.mjs:131
  * - EMAIL_VERIFICATION: node_modules/better-auth/dist/api/routes/email-verification.mjs:125
- * - ONE_TIME_TOKEN_VERIFY: node_modules/better-auth/dist/plugins/one-time-token/index.mjs:74
+ * - DEVICE_LINK_CLAIM: src/lib/auth-plugins/device-link-claim.ts (the one-time-token plugin is gone)
+ * - ONE_TIME_TOKEN_VERIFY: node_modules/better-auth/dist/plugins/one-time-token/index.mjs:74 (legacy)
  */
 export const LOGIN_PATHS = {
   EMAIL_PASSWORD: "/sign-in/email",
@@ -31,6 +32,7 @@ export const LOGIN_PATHS = {
   GOOGLE_CALLBACK_PATTERN: "/callback/:id",
   MAGIC_LINK_VERIFY: "/magic-link/verify",
   EMAIL_VERIFICATION: "/verify-email",
+  DEVICE_LINK_CLAIM: "/device-link/claim",
   ONE_TIME_TOKEN_VERIFY: "/one-time-token/verify",
 } as const;
 
@@ -46,7 +48,9 @@ export function loginMethodFromPath(path: string | undefined): LoginMethod {
   }
   if (path === LOGIN_PATHS.MAGIC_LINK_VERIFY) return "magic-link";
   if (path === LOGIN_PATHS.EMAIL_VERIFICATION) return "email-verification";
-  if (path === LOGIN_PATHS.ONE_TIME_TOKEN_VERIFY) return "one-time-token";
+  if (path === LOGIN_PATHS.DEVICE_LINK_CLAIM || path === LOGIN_PATHS.ONE_TIME_TOKEN_VERIFY) {
+    return "one-time-token";
+  }
   return "other";
 }
 

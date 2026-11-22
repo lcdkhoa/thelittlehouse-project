@@ -23,9 +23,16 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
+  const getAuthContext = vi.fn();
+  const requireAuth = vi.fn(async (req) => {
+    const ctx = await getAuthContext(req);
+    if (!ctx?.user) throw new AuthError(401, "Authentication required");
+    return ctx.user;
+  });
   return {
     AuthError,
-    getAuthContext: vi.fn(),
+    getAuthContext,
+    requireAuth,
     requirePermission: vi.fn(),
   };
 });
@@ -44,14 +51,6 @@ vi.mock("@/lib/rate-limit", () => {
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
 
-vi.mock("@/lib/share-access", () => ({
-  verifyShareToken: vi.fn(),
-}));
-
-vi.mock("@/lib/course-trial", () => ({
-  getTrialLesson: vi.fn(),
-}));
-
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
@@ -59,8 +58,6 @@ import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { hashModulePassword } from "@/lib/module-password";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
-import { getTrialLesson } from "@/lib/course-trial";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -69,8 +66,6 @@ const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetModuleContext = vi.mocked(getModuleContext);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
-const mockedVerifyShareToken = vi.mocked(verifyShareToken);
-const mockedGetTrialLesson = vi.mocked(getTrialLesson);
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/modules/m1${search}`;
@@ -87,121 +82,18 @@ const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner", ownerTie
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  mockedGetAuthContext.mockResolvedValue({ user: { id: "u-student", role: "student" } } as never);
 });
 
 describe("GET /api/modules/[id]", () => {
-  // ── Đợt 4 (D-444): Người xem không phiên chỉ thấy media của bài học thử ──
-  it("khách không token: bài học thử giữ video/audio, bài thứ hai bị null videoUrl/bunnyVideoId/audioUrl/audioTranscript", async () => {
+  it("không phiên ⇒ 401", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedGetTrialLesson.mockResolvedValue({ courseId: "c1", slug: "c1", lessonId: "l1" });
-    mockedGetCourseViewAccess.mockResolvedValue({
-      visibility: "PUBLIC",
-      ownerId: "u-owner",
-      isOwnerOrAdmin: false,
-      canView: true,
-      canViewContent: true,
-    } as never);
-    prismaMock.module.findUnique.mockResolvedValue({
-      id: "m1",
-      courseId: "c1",
-      title: "Mod 1",
-      passwordHash: null,
-      availableFrom: null,
-      availableUntil: null,
-      sortOrder: 0,
-      lessons: [
-        {
-          id: "l1",
-          videoUrl: "https://v/trial",
-          bunnyVideoId: "bunny-trial",
-          audioUrl: "https://a/trial",
-          audioTranscript: "Transcript trial",
-          sortOrder: 0,
-          unlocks: [],
-        },
-        {
-          id: "l2",
-          videoUrl: "https://v/second",
-          bunnyVideoId: "bunny-second",
-          audioUrl: "https://a/second",
-          audioTranscript: "Transcript second",
-          sortOrder: 1,
-          unlocks: [],
-        },
-      ],
-      sections: [],
-      course: { ownerId: "u-owner" },
-      unlocks: [],
-    });
-
-    const req = makeReq();
-    req.headers.set("x-forwarded-for", "198.51.100.55");
-    const res = await GET(req, params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("guest-module:198.51.100.55", {
-      name: "module",
-      limit: 60,
-      windowSec: 60,
-    });
-    // Bài 1 là học thử: giữ nguyên
-    expect(body.data.lessons[0].videoUrl).toBe("https://v/trial");
-    expect(body.data.lessons[0].bunnyVideoId).toBe("bunny-trial");
-    expect(body.data.lessons[0].audioUrl).toBe("https://a/trial");
-    expect(body.data.lessons[0].audioTranscript).toBe("Transcript trial");
-    // Bài 2 KHÔNG phải học thử: bị null toàn bộ media
-    expect(body.data.lessons[1].videoUrl).toBeNull();
-    expect(body.data.lessons[1].bunnyVideoId).toBeNull();
-    expect(body.data.lessons[1].audioUrl).toBeNull();
-    expect(body.data.lessons[1].audioTranscript).toBeNull();
-  });
-
-  it("khách share hợp lệ: bài thứ hai giữ nguyên video/audio", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
-    mockedGetCourseViewAccess.mockResolvedValue({
-      visibility: "PUBLIC",
-      ownerId: "u-owner",
-      isOwnerOrAdmin: false,
-      canView: true,
-      canViewContent: true,
-    } as never);
-    prismaMock.module.findUnique.mockResolvedValue({
-      id: "m1",
-      courseId: "c1",
-      title: "Mod 1",
-      passwordHash: null,
-      availableFrom: null,
-      availableUntil: null,
-      sortOrder: 0,
-      lessons: [
-        {
-          id: "l2",
-          videoUrl: "https://v/second",
-          bunnyVideoId: "bunny-second",
-          audioUrl: "https://a/second",
-          audioTranscript: "Transcript second",
-          sortOrder: 1,
-          unlocks: [],
-        },
-      ],
-      sections: [],
-      course: { ownerId: "u-owner" },
-      unlocks: [],
-    });
-
-    const res = await GET(makeReq(undefined, "?share=valid-share"), params);
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.lessons[0].videoUrl).toBe("https://v/second");
-    expect(body.data.lessons[0].bunnyVideoId).toBe("bunny-second");
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(401);
   });
 
   it("người đăng nhập chưa ghi danh + share khoá PRIVATE ⇒ 404 như cũ", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u-student", role: "student" } } as never);
-    mockedVerifyShareToken.mockResolvedValue(true);
     mockedGetCourseViewAccess.mockResolvedValue({
       visibility: "PRIVATE",
       ownerId: "u-owner",
@@ -336,7 +228,7 @@ describe("GET /api/modules/[id]", () => {
   });
 
   it("returns 404 when the module does not exist", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
     prismaMock.module.findUnique.mockResolvedValue(null);
 
     const res = await GET(makeReq(), params);
@@ -344,7 +236,7 @@ describe("GET /api/modules/[id]", () => {
   });
 
   it("returns 404 when the viewer cannot view the course", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1", role: "student" } } as never);
     prismaMock.module.findUnique.mockResolvedValue({
       id: "m1",
       courseId: "c1",

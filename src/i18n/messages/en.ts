@@ -150,6 +150,7 @@ export const en: Messages = {
       profileGenderInvalid: "Pick one of the listed options.",
       profileDateInvalid: "Pick a valid date.",
       profileImageInvalid: "That image address is not valid.",
+      sectionNotInModule: "The chosen group is not part of this module.",
       attachmentTooLarge: "This file is larger than your plan allows.",
       attachmentTypeNotAllowed: "This file type is not allowed.",
       attachmentUploadIncomplete: "The upload did not finish. Please try again.",
@@ -182,6 +183,8 @@ export const en: Messages = {
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",
+      SUBMIT_REQUIRED: "Submit your work before marking this lesson complete.",
+      QUIZ_PASS_REQUIRED: "Pass the questions in this lesson before marking it complete.",
       // Better Auth codes, mapped in `/api/account/password`.
       INVALID_PASSWORD: "Current password is incorrect.",
       PASSWORD_TOO_SHORT: "The new password is too short.",
@@ -244,6 +247,9 @@ export const en: Messages = {
       forgotPassword: "Forgot password?",
       useQr: "Sign in with QR code",
       magicLinkFailed: "Could not send the sign-in link.",
+      magicNoAccountTitle: "This email has no account yet.",
+      magicNoAccountBody: "Create an account first. After that you can sign in with an email link.",
+      magicNoAccountCta: "Create account",
       signInFailed: "Sign-in failed.",
     },
     signup: {
@@ -315,6 +321,7 @@ export const en: Messages = {
       approveWarning:
         "Only approve if this is your own device. Approving signs that device into your account.",
       approved: "Approved. The other device will be signed in.",
+      approvedMaySignOut: "If your plan allows only one device, this device will be signed out.",
       approving: "Approving…",
       approve: "Approve",
       requestNotFound: "Request not found.",
@@ -325,9 +332,8 @@ export const en: Messages = {
     social: {
       redirecting: "Redirecting…",
       continueGoogle: "Continue with Google",
-      continueConsent: "By continuing you agree to the Terms of service and the Privacy policy.",
       accountNotLinked:
-        "This email was registered with a password but never verified. Sign in with your password to get a fresh verification link, then try Google again.",
+        "This email was registered but never verified. Use “Forgot password” or “Sign in with an email link” to verify it, then try Google again.",
       or: "or",
     },
     roleSteps: {
@@ -1540,6 +1546,7 @@ export const en: Messages = {
         subscriptions: "Downgrade expired subscriptions",
         "notifications-cleanup": "Clean up old notifications",
         "demo-accounts": "Lock demo accounts after 14 days",
+        "unverified-accounts": "Delete accounts not verified within 72 hours",
         "media-purge": "Purge deleted media from R2",
         "asr-sweep": "Automatic speech recognition sweep",
         "health-check": "Check DB, log storage, overdue crons; send alert emails",
@@ -1705,7 +1712,6 @@ export const en: Messages = {
     overview: {
       enroll: "Enroll",
       enrollFree: "Enroll for free",
-      trialCta: "Try the first lesson",
       enrolling: "Enrolling…",
       enrollFailed: "Could not enroll. Please try again.",
       signInToEnroll: "Sign in to enroll",
@@ -1794,8 +1800,6 @@ export const en: Messages = {
       public: "Public",
     },
     player: {
-      trialEnroll: "Sign in to enroll",
-      trialLocked: "Enroll to take this lesson",
       backToCourses: "All courses",
       backToCourseHome: "Back to course home",
       lessonsMenu: "Course content",
@@ -1852,7 +1856,6 @@ export const en: Messages = {
       congratsBody:
         "You have completed all the lessons. Your certificate of completion is ready to download.",
       congratsBodyNoCert: "You have completed all the lessons.",
-      congratsGuestBody: "You have completed all the lessons. Sign up to receive a certificate.",
       downloadCert: "Download certificate",
       type: {
         video: "Video",
@@ -2124,7 +2127,6 @@ export const en: Messages = {
       submittedAt: "Submitted {date}",
       awaitingGrade: "Submitted — awaiting grading.",
       selfCheckNote: "Submitted. You have finished your assignment",
-      guestSubmittedNote: "Guest submissions are not saved.",
       editResubmit: "Edit & resubmit",
       gradedTitle: "Graded",
       gradeLabel: "{grade}/{max} points",
@@ -2786,18 +2788,20 @@ export const en: Messages = {
       emailLabel: "Email to invite",
       empty: "No one invited yet.",
     },
-    // Guest-mode share link (D-233).
+    // Share link for self-enrollment (D-233).
     share: {
       button: "Share course…",
       title: 'Share "{title}"',
-      subtitle: "Invite people, or turn on a link anyone can learn from as a guest.",
+      subtitle:
+        "Invite people, or turn on a link so anyone with the link can sign in and enroll themselves.",
       invitePlaceholder: "Add an email to invite (role: Student)",
       invite: "Invite",
       generalAccess: "General access",
       restricted: "Restricted",
       restrictedNote: "Only people invited above can open it.",
       anyone: "Anyone with the link",
-      anyoneNote: "Anyone with the link learns as a guest (progress isn't saved).",
+      anyoneNote:
+        "Anyone with the link signs in, then enrolls themselves (saves progress & scores).",
       copy: "Copy link",
       copied: "Copied",
       rotate: "Reset link",
@@ -2806,7 +2810,7 @@ export const en: Messages = {
       done: "Done",
       statusPublic: "Shared publicly",
       statusRestricted: "Restricted sharing",
-      statusPublicSub: "Guests visiting via the shared link can learn.",
+      statusPublicSub: "People with the shared link can sign in, then enroll themselves.",
       statusRestrictedSub: "Only people on the invite list can access.",
     },
     // Phase 13: class & communication.
@@ -2924,7 +2928,7 @@ export const en: Messages = {
             "Clear the certificate issuer name and signature; the recipient re-enters them.",
           COTEACHER_ROW_REMOVED: "Remove the recipient from the co-teacher list.",
           OLD_OWNER_STAYS: "Keep the old owner on as a co-teacher.",
-          SHARE_DISABLED: "Disable the guest share link.",
+          SHARE_DISABLED: "Disable the self-enrollment share link.",
           STUDENTS_NOTIFIED: "Notify enrolled students.",
         },
         accept: {
@@ -3689,9 +3693,12 @@ export const en: Messages = {
           duplicateStudent: "This student appears twice in the same save.",
           badCode: "This code is not valid.",
           saveFailed: "Could not save the code. Try again later.",
-          stale: "Someone else just changed this student's code to {code}. Saving again replaces it.",
-          staleRemoved: "Someone else just removed this student's code. Saving again sets a new one.",
-          staleUnknown: "This student's code was just changed elsewhere. Reload the page to see it.",
+          stale:
+            "Someone else just changed this student's code to {code}. Saving again replaces it.",
+          staleRemoved:
+            "Someone else just removed this student's code. Saving again sets a new one.",
+          staleUnknown:
+            "This student's code was just changed elsewhere. Reload the page to see it.",
           loadFailed: "Could not load the class list. Try again later.",
           patternEmpty: "The code pattern cannot be empty.",
           patternTooLong: "The code pattern is longer than 20 characters.",
@@ -3775,7 +3782,7 @@ export const en: Messages = {
       admitByEmailPlaceholder: "email@example.com",
       admitByEmailSubmit: "Send",
       admitByEmailHelp:
-        "Existing student accounts are admitted immediately; new emails get an invite.",
+        "Students already enrolled in this course join the class at once; other emails get an invite they must accept.",
       resultAdmitted: "Admitted {count}",
       resultSkipped: "Skipped {count} (already in class)",
       resultInvited: "Invited {count} email(s)",
@@ -3985,7 +3992,7 @@ export const en: Messages = {
         "An extra answer must not repeat a correct answer or another extra answer.",
       audioMaxPlays: "Plays allowed",
       audioMaxPlaysHint:
-        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Share-link visitors and teacher previews are not limited. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
+        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Plain teacher previews are not limited; when simulating a learner, plays are still limited and counted locally in the browser. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
       audioTranscript: "Audio transcript",
       audioTranscriptHint:
         "Leave empty to use the audio file's own transcript (edit it in the Media library). Type here to override it for this question only. Audio pasted from an external link is not in the library, so it must be typed here.",
@@ -4734,38 +4741,6 @@ export const en: Messages = {
       last30: "Last 30 days",
     },
   },
-  guest: {
-    banner: {
-      title: "Guest Mode — your progress and scores won't be saved.",
-      hint: "Sign in anytime to keep your results and earn a certificate.",
-    },
-    entry: {
-      heading: "How would you like to learn?",
-      invited: "You've been invited to this course via a share link.",
-      haveAccount: "I have an account",
-      haveAccountHint: "Sign in to save progress & earn a certificate.",
-      asGuest: "Continue as guest",
-      asGuestHint: "No account needed · progress isn't saved.",
-      or: "or",
-      nameHeading: "What's your name?",
-      nameHint: "Just so we can greet you.",
-      nameLabel: "Your name",
-      namePlaceholder: "e.g. Alex",
-      start: "Start learning",
-      back: "Back",
-    },
-    locked: {
-      heading: "Sign in to continue",
-      assignment:
-        "Assignments are graded and saved by your teacher, so they're for signed-in learners. Create a free account to submit work, join discussions, and start saving your progress.",
-      discussion:
-        "Discussions are tied to your account, so they're for signed-in learners. Create a free account to join in and start saving your progress.",
-      password:
-        "This part is password-locked. Unlocking needs an account so your access can be saved, so it's for signed-in learners. Create a free account or sign in to enter the password.",
-      signup: "Create a free account",
-      login: "I already have an account",
-    },
-  },
   shareLink: {
     claim: {
       heading: "You've been invited to this course",
@@ -4773,12 +4748,6 @@ export const en: Messages = {
       signedInAs: "Signed in as {email}",
       enroll: "Enroll & start learning",
       failed: "Couldn't enroll. Please try again.",
-    },
-    migrate: {
-      heading: "Bring your progress over?",
-      body: "You completed {count} items as a guest in this browser.",
-      confirm: "Move to my account",
-      skip: "Skip",
     },
     invalid: {
       heading: "This share link is no longer valid",

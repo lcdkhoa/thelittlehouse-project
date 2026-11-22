@@ -1,14 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
 import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { getTrialLesson } from "@/lib/course-trial";
 import { requireFeature, requireWithinForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
-import { enforceRateLimit } from "@/lib/rate-limit";
-import { verifyShareToken } from "@/lib/share-access";
 import { effectiveTier } from "@/lib/subscription-core";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
@@ -27,21 +23,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
-    const anon = !ctx.user;
-
-    if (anon) {
-      await enforceRateLimit("guest-course:" + clientIp(req), {
-        name: "course",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
-
-    const shareToken = req.nextUrl?.searchParams?.get("share");
-    const hasValidShare = anon && shareToken ? await verifyShareToken(id, shareToken) : false;
 
     const access = await getCourseViewAccess(id, ctx.user);
-    if (!access?.canView && !hasValidShare) return jsonError(404, "Course not found");
+    if (!access?.canView) return jsonError(404, "Course not found");
 
     // Pass the viewer so locked modules have their videoUrl stripped for
     // non-owner/admin learners (module gating is server-enforced).
@@ -51,23 +35,17 @@ export async function GET(req: NextRequest, { params }: Params) {
     // shareToken không bao giờ được trả ra ngoài qua GET /api/courses/[id] (D-444 R2-C1).
     const { shareToken: _shareToken, ...cleanCourse } = course as Record<string, unknown>;
 
-    if (anon && !hasValidShare && course.modules) {
-      const trial = await getTrialLesson({ id });
-      const trialLessonId = trial?.lessonId ?? null;
-
+    // Người không phiên: trả metadata, che hết media bài học (không còn ngoại lệ bài học thử).
+    if (!ctx.user && course.modules) {
       const safeModules = course.modules.map((m) => ({
         ...m,
-        lessons: (m.lessons ?? []).map((l) =>
-          l.id === trialLessonId
-            ? l
-            : {
-                ...l,
-                videoUrl: null,
-                bunnyVideoId: null,
-                audioUrl: null,
-                audioTranscript: null,
-              },
-        ),
+        lessons: (m.lessons ?? []).map((l) => ({
+          ...l,
+          videoUrl: null,
+          bunnyVideoId: null,
+          audioUrl: null,
+          audioTranscript: null,
+        })),
       }));
       return jsonOk({ ...cleanCourse, modules: safeModules });
     }
@@ -102,6 +80,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // metadata (title/description/category…) — Phase 13b.
     const ctx = await requirePermission(req, "update", "course", { courseId: id });
     const data = courseUpdateSchema.parse(await req.json());
+
+    // Global catalog order is admin-curated (H6 / D-464); drop non-admin sortOrder.
+    if (ctx.user?.role !== "admin") {
+      delete data.sortOrder;
+    }
 
     // Owner-only settings: re-scoping (visibility), re-branding (accent) or
     // re-shelving (series, D-147) a course is reserved for the owner — a

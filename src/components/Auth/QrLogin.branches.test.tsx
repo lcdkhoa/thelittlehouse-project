@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
 import QrLogin from "./QrLogin";
@@ -9,22 +9,9 @@ vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh, back: vi.fn() }),
 }));
 
-const verify = vi.fn();
-vi.mock("@/lib/auth-client", () => ({
-  authClient: {
-    oneTimeToken: {
-      verify: (...args: unknown[]) => verify(...args),
-    },
-  },
-}));
-
 function jsonResponse(body: unknown, ok = true) {
   return { ok, json: async () => body } as Response;
 }
-
-beforeEach(() => {
-  verify.mockResolvedValue({ error: null });
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -70,15 +57,14 @@ describe("QrLogin — extra branch coverage", () => {
     await new Promise((r) => setTimeout(r, 2200));
     expect(document.querySelector("svg")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
-    expect(verify).not.toHaveBeenCalled();
   }, 10000);
 
-  it("keeps waiting when status is APPROVED but no token is present yet", async () => {
+  it("keeps waiting when status is PENDING", async () => {
     const fetchMock = vi.fn().mockImplementation(async (url: string) => {
       if (url === "/api/device-link") {
         return jsonResponse({ success: true, data: { requestId: "req-1" } });
       }
-      return jsonResponse({ success: true, data: { status: "APPROVED", token: null } });
+      return jsonResponse({ success: true, data: { status: "PENDING" } });
     });
     vi.stubGlobal("fetch", fetchMock);
     renderWithProviders(<QrLogin />);
@@ -86,37 +72,27 @@ describe("QrLogin — extra branch coverage", () => {
     await waitFor(() => expect(document.querySelector("svg")).toBeInTheDocument());
     await new Promise((r) => setTimeout(r, 2200));
     expect(document.querySelector("svg")).toBeInTheDocument();
-    expect(verify).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   }, 10000);
 
-  it("shows the token-verify error message when authClient.verify returns an error with a message", async () => {
-    verify.mockResolvedValue({ error: { message: "Token replayed." } });
+  it("claim failure ⇒ error phase, no navigation", async () => {
     const fetchMock = vi.fn().mockImplementation(async (url: string) => {
       if (url === "/api/device-link") {
         return jsonResponse({ success: true, data: { requestId: "req-1" } });
       }
-      return jsonResponse({ success: true, data: { status: "APPROVED", token: "tok-1" } });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    renderWithProviders(<QrLogin />);
-
-    expect(await screen.findByText("Token replayed.", {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
-  }, 10000);
-
-  it("falls back to the generic sign-in-failed message when authClient.verify errors with no message", async () => {
-    verify.mockResolvedValue({ error: {} });
-    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
-      if (url === "/api/device-link") {
-        return jsonResponse({ success: true, data: { requestId: "req-1" } });
+      if (url === "/api/device-link/req-1") {
+        return jsonResponse({ success: true, data: { status: "APPROVED" } });
       }
-      return jsonResponse({ success: true, data: { status: "APPROVED", token: "tok-1" } });
+      if (url === "/api/auth/device-link/claim") {
+        return jsonResponse({ message: "device_link_invalid" }, false);
+      }
+      return jsonResponse({ success: false }, false);
     });
     vi.stubGlobal("fetch", fetchMock);
     renderWithProviders(<QrLogin />);
 
     expect(await screen.findByText("Sign-in failed.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   }, 10000);
 
   it("silently drops a poll rejection that settles after the component has unmounted", async () => {

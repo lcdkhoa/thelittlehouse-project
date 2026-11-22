@@ -241,7 +241,7 @@ export default function CourseEditor({
   course: SafeCourseDetail;
   readiness: LessonReadiness | null;
   categories: CategoryOption[];
-  /** The course's guest-mode share token (owner-only, D-233). */
+  /** The course's self-enrollment share token (owner-only, D-233). */
   initialShareToken?: string | null;
   /** MANAGED classes a live session can be assigned to (P3-5). */
   liveSessionClasses?: LiveSessionClassOption[];

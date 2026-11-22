@@ -2,14 +2,12 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { parseQuestions, questionPointsSum, stripQuestionHints } from "@/lib/assignment-questions";
-import { getAuthContext, requirePermission } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { requireAuth, requirePermission } from "@/lib/auth";
 import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
-import { enforceRateLimit } from "@/lib/rate-limit";
 import { assignmentSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -24,21 +22,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const ctx = await getAuthContext(req);
-    const shareToken = req.nextUrl?.searchParams?.get("share");
-    const anon = !ctx.user;
+    const user = await requireAuth(req);
 
-    if (anon) {
-      await enforceRateLimit("guest-assignment:" + clientIp(req), {
-        name: "assignment",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
-
-    const gate = await getLessonGate(id, ctx.user, {
-      guestToken: shareToken ?? undefined,
-    });
+    const gate = await getLessonGate(id, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 

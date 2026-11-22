@@ -22,7 +22,6 @@
   "src/app/courses/components/CourseCard.tsx": 1,
   "src/app/courses/components/CourseSettingsDialog.tsx": 1,
   "src/app/courses/components/DiscussionThread.tsx": 2,
-  "src/app/courses/components/GuestGate.tsx": 1,
   "src/app/courses/components/LessonPane.tsx": 1,
   "src/app/courses/components/PlayerShell.tsx": 1,
   "src/app/courses/components/PledgeOverlay.tsx": 1,

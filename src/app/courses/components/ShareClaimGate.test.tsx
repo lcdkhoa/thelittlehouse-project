@@ -81,70 +81,18 @@ describe("ShareClaimGate", () => {
     expect(screen.queryByText("shareLink.migrate.heading")).toBeNull();
   });
 
-  it("blob rỗng KHÔNG tính là có tiến độ — không hỏi suông", async () => {
-    localStorage.setItem(KEY, JSON.stringify({ completedLessonIds: [], quizScores: {} }));
-    mockFetch.mockResolvedValue(ok());
-    renderGate();
-    await userEvent.click(enrollBtn());
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-    expect(screen.queryByText("shareLink.migrate.heading")).toBeNull();
-  });
-
-  it("blob hỏng JSON ⇒ bỏ qua, vẫn vào bài", async () => {
-    localStorage.setItem(KEY, "{khong-phai-json");
-    mockFetch.mockResolvedValue(ok());
-    renderGate();
-    await userEvent.click(enrollBtn());
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-  });
-
-  it("có tiến độ khách ⇒ HỎI trước, chưa chuyển gì", async () => {
+  it("ShareClaimGate ghi danh không gọi guest-progress kể cả khi có blob localStorage cũ", async () => {
     localStorage.setItem(KEY, JSON.stringify({ completedLessonIds: ["l1", "l2"], quizScores: {} }));
     mockFetch.mockResolvedValue(ok());
     renderGate();
     await userEvent.click(enrollBtn());
-    await screen.findByText("shareLink.migrate.heading");
-    expect(mockFetch).toHaveBeenCalledTimes(1); // mới chỉ ghi danh
-    expect(mockRefresh).not.toHaveBeenCalled();
-  });
-
-  it("đồng ý chuyển ⇒ POST guest-progress rồi xoá blob localStorage", async () => {
-    localStorage.setItem(
-      KEY,
-      JSON.stringify({ completedLessonIds: ["l1"], quizScores: { l1: { score: 1, total: 2 } } }),
-    );
-    mockFetch.mockResolvedValue(ok());
-    renderGate();
-    await userEvent.click(enrollBtn());
-    await screen.findByText("shareLink.migrate.heading");
-    await userEvent.click(screen.getByRole("button", { name: "shareLink.migrate.confirm" }));
-
-    await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/courses/c1/guest-progress",
-        expect.objectContaining({ method: "POST" }),
-      ),
-    );
-    const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
-    expect(body).toMatchObject({
-      token: "tok",
-      completedLessonIds: ["l1"],
-      quizScores: { l1: { score: 1, total: 2 } },
-    });
-    await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
-    expect(mockRefresh).toHaveBeenCalled();
-  });
-
-  it("bỏ qua ⇒ vào bài, KHÔNG gọi guest-progress, blob giữ nguyên", async () => {
-    localStorage.setItem(KEY, JSON.stringify({ completedLessonIds: ["l1"], quizScores: {} }));
-    mockFetch.mockResolvedValue(ok());
-    renderGate();
-    await userEvent.click(enrollBtn());
-    await screen.findByText("shareLink.migrate.heading");
-    await userEvent.click(screen.getByRole("button", { name: "shareLink.migrate.skip" }));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem(KEY)).not.toBeNull();
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/courses/c1/enroll?share=tok",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(screen.queryByText("shareLink.migrate.heading")).toBeNull();
   });
 
   it("ghi danh lỗi ⇒ banner lỗi trong thẻ, nút vẫn bấm lại được", async () => {
@@ -162,19 +110,6 @@ describe("ShareClaimGate", () => {
     await userEvent.click(enrollBtn());
     await waitFor(() => expect(screen.getByText("shareLink.claim.failed")).toBeInTheDocument());
     expect(mockRefresh).not.toHaveBeenCalled();
-  });
-
-  // Chuyển tiến độ là việc PHỤ. Giữ người ta lại ở cổng vì nó hỏng là biến phiền
-  // toái nhỏ thành bế tắc.
-  it("chuyển tiến độ lỗi ⇒ vẫn vào bài, blob giữ lại để thử lần sau", async () => {
-    localStorage.setItem(KEY, JSON.stringify({ completedLessonIds: ["l1"], quizScores: {} }));
-    mockFetch.mockResolvedValueOnce(ok()).mockResolvedValueOnce(fail());
-    renderGate();
-    await userEvent.click(enrollBtn());
-    await screen.findByText("shareLink.migrate.heading");
-    await userEvent.click(screen.getByRole("button", { name: "shareLink.migrate.confirm" }));
-    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
-    expect(localStorage.getItem(KEY)).not.toBeNull();
   });
 
   // MUI đặt `pointer-events: none` khi `loading`, nên cú bấm thứ hai KHÔNG xảy ra

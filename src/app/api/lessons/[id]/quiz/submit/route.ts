@@ -1,12 +1,9 @@
 import type { NextRequest } from "next/server";
 import { Prisma, type ProgressStatus } from "@prisma/client";
 import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { assertLearner, AuthError, getAuthContext } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { verifyShareToken } from "@/lib/share-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
-import { verifyGuest } from "@/lib/guest-sign";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
@@ -15,7 +12,7 @@ import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcrip
 import { isAttemptOverdue, isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { summarizeIntegrity, type ProctorReport } from "@/lib/quiz-proctor";
-import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
+import { RateLimitError } from "@/lib/rate-limit";
 import { quizSubmitSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -30,47 +27,21 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const ctx = await getAuthContext(req);
-    const user = ctx.user;
+    const user = await requireAuth(req);
     // Mô phỏng học sinh chặt (D-349): khoá module phải chặn được cả đường chấm
     // bài, nếu không giáo viên vẫn nộp được đề của module lẽ ra đang khoá.
     const simulate = req.nextUrl?.searchParams?.get("simulate") === "1";
-    const shareToken = req.nextUrl?.searchParams?.get("share");
-    const anon = !user;
+    const preview = req.nextUrl?.searchParams?.get("preview") === "1";
 
-    if (anon) {
-      await enforceRateLimit("guest-quiz-submit:" + clientIp(req), {
-        name: "quiz-submit",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
+    const gate = await getLessonGate(id, user, { simulate });
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
 
-    const gate = await getLessonGate(id, user, {
-      simulate,
-      guestToken: shareToken ?? undefined,
-    });
-    if (!gate) return jsonError(404, "Lesson not found");
-
-    // Share token access (D-233, D-443, D-444): grades through the same path but persists
-    // nothing (mirrors preview). The token grants access in place of canView.
-    const hasShareAccess =
-      gate.canView || (shareToken ? await verifyShareToken(gate.courseId, shareToken) : false);
-    if (!user && !hasShareAccess) return jsonError(401, "Authentication required");
-    if (!hasShareAccess) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !(gate.isOwnerOrAdmin && !simulate)) {
       return jsonError(403, "This module is locked");
     }
 
-    const {
-      answers,
-      attemptId,
-      integrity,
-      questionTimes,
-      durationSeconds,
-      servedQuestionIds,
-      guestTicket,
-    } = quizSubmitSchema.parse(await req.json());
+    const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
+      quizSubmitSchema.parse(await req.json());
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -85,21 +56,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     // learner started with — never the live question list. Load the pending
     // attempt and restrict grading to its served question set.
     const exam = isExamQuiz(quiz);
-    // Ephemeral grading (no persistence): owner/admin preview (D-227) OR
-    // share token access without direct canView (D-233) OR anonymous guest.
-    // All grade the served subset and return before any DB write.
-    const preview0 =
-      (req.nextUrl?.searchParams?.get("preview") === "1" && gate.isOwnerOrAdmin) ||
-      !gate.canView ||
-      !user;
+    // Ephemeral grading (no persistence): only owner/admin preview or simulate (D-227, D-349).
+    const ephemeral = (preview || simulate) && gate.isOwnerOrAdmin;
     let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null =
       null;
     let gradableQuestions = quiz.questions;
-    if (exam && !preview0) {
-      // `!preview0` excludes both preview and guest, so a user is guaranteed here.
+    if (exam && !ephemeral) {
       if (!attemptId) return jsonError(400, "Missing attemptId for a timed/pooled quiz");
       pendingAttempt = await prisma.quizAttempt.findFirst({
-        where: { id: attemptId, userId: user!.id, lessonId: id, score: null },
+        where: { id: attemptId, userId: user.id, lessonId: id, score: null },
         select: { id: true, startedAt: true, servedQuestions: true },
       });
       if (!pendingAttempt) return jsonError(409, "No active attempt — start the quiz again");
@@ -129,47 +94,8 @@ export async function POST(req: NextRequest, { params }: Params) {
         });
         throw new DomainError("QUIZ_TIME_EXPIRED", 409);
       }
-    } else if (exam && anon && hasShareAccess) {
-      // Guest exam submission (D-443 #20/#21, D-444): guestTicket is required, cryptographically signed
-      if (!guestTicket) {
-        return jsonError(400, "Missing guest ticket for timed/pooled quiz");
-      }
-      const ticket = verifyGuest<{
-        lessonId: string;
-        courseId?: string;
-        startedAt: string;
-        served: string[];
-        token?: string;
-      }>(guestTicket, "quiz");
-      if (!ticket || ticket.lessonId !== id || !Array.isArray(ticket.served)) {
-        return jsonError(400, "Invalid guest ticket");
-      }
-      if (ticket.courseId && ticket.courseId !== gate.courseId) {
-        return jsonError(400, "Invalid guest ticket");
-      }
-      if (ticket.token && ticket.token !== shareToken) {
-        return jsonError(400, "Invalid guest ticket");
-      }
-
-      // If client echoed servedQuestionIds, ensure exact match
-      if (
-        servedQuestionIds &&
-        servedQuestionIds.length > 0 &&
-        (servedQuestionIds.length !== ticket.served.length ||
-          servedQuestionIds.some((qid, idx) => qid !== ticket.served[idx]))
-      ) {
-        return jsonError(400, "Served questions mismatch");
-      }
-
-      // Overdue check identical to students
-      if (isAttemptOverdue(new Date(ticket.startedAt), quiz.timeLimitSeconds, new Date())) {
-        throw new DomainError("QUIZ_TIME_EXPIRED", 409);
-      }
-
-      const servedIds = new Set(ticket.served);
-      gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
-    } else if (exam && preview0 && servedQuestionIds && servedQuestionIds.length > 0) {
-      // Preview of a pooled/shuffled exam (D-227): there is no persisted attempt to
+    } else if (exam && ephemeral && servedQuestionIds && servedQuestionIds.length > 0) {
+      // Preview/simulate of a pooled/shuffled exam (D-227, D-349): there is no persisted attempt to
       // read the served set from, so grade only the questions the client was served
       // (echoed back here) — else the unserved questions count as wrong.
       const servedIds = new Set(servedQuestionIds);
@@ -207,10 +133,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     let status: ProgressStatus = passed ? "COMPLETED" : "IN_PROGRESS";
     // This status lookup keys on user.id and only matters for persistence, so it
-    // is skipped for ephemeral (preview/guest) grading — a guest has no user.
-    if (quiz.lesson.type === "VIDEO" && !preview0) {
+    // is skipped for ephemeral (preview/simulate) grading.
+    if (quiz.lesson.type === "VIDEO" && !ephemeral) {
       const existingProgress = await prisma.lessonProgress.findUnique({
-        where: { userId_lessonId: { userId: user!.id, lessonId: id } },
+        where: { userId_lessonId: { userId: user.id, lessonId: id } },
         select: { status: true },
       });
       status = (
@@ -220,9 +146,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const completedAt = status === "COMPLETED" ? new Date() : null;
 
-    // Preview (owner/admin testing via the "Xem trước" button): grade and return
+    // Ephemeral (owner/admin testing via preview/simulate): grade and return
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
-    if (preview0) {
+    if (ephemeral) {
       return jsonOk({
         score,
         passed,
@@ -235,11 +161,6 @@ export async function POST(req: NextRequest, { params }: Params) {
         durationSeconds: durationSeconds ?? null,
       });
     }
-
-    // Past the preview return, a user is guaranteed (both preview and guest have
-    // already returned). This guard is unreachable but narrows `user` to non-null
-    // for every persistence call below.
-    if (!user) return jsonError(401, "Authentication required");
 
     // Everything below PERSISTS progress/attempts — teachers author, they don't
     // learn (D-150).

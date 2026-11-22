@@ -354,47 +354,4 @@ describe("DiscussionThread", () => {
       ),
     );
   });
-
-  it("khách xem qua share link gọi API kèm ?share=, hiện vai thay tên tác giả và không có ô đăng (D-443 #4/#5)", async () => {
-    const guestMsgTeacher: Message = {
-      id: "m-teacher",
-      body: "Thầy hướng dẫn đây",
-      imageUrl: null,
-      parentId: null,
-      createdAt: "2026-07-15T00:00:00.000Z",
-      userId: null,
-      author: { name: "", image: null, role: "TEACHER" },
-    };
-    const guestMsgStudent: Message = {
-      id: "m-student",
-      body: "Em cảm ơn ạ",
-      imageUrl: null,
-      parentId: null,
-      createdAt: "2026-07-15T00:01:00.000Z",
-      userId: null,
-      author: { name: "", image: null, role: "STUDENT" },
-    };
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      jsonResponse({ success: true, data: [guestMsgTeacher, guestMsgStudent] }),
-    );
-
-    renderThread(
-      <DiscussionThread
-        lessonId="lesson-1"
-        currentUserId={null}
-        canModerate={false}
-        isAuthenticated={false}
-        preview={false}
-        isGuest
-        shareToken="guest-tok"
-      />,
-    );
-
-    expect(await screen.findByText("Thầy hướng dẫn đây")).toBeInTheDocument();
-    expect(screen.getByText("Em cảm ơn ạ")).toBeInTheDocument();
-    expect(screen.getByText("Teacher")).toBeInTheDocument();
-    expect(screen.getByText("Student")).toBeInTheDocument();
-    expect(screen.getByText("Sign in to join the discussion.")).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith("/api/lessons/lesson-1/discussion?share=guest-tok");
-  });
 });

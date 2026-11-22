@@ -25,7 +25,7 @@ beforeEach(() => {
           admitted: ["u1"],
           skipped: [],
           invited: ["new@x.com"],
-          rejected: [{ email: "t@x.com", reason: "TEACHER_ACCOUNT" }],
+          rejected: [],
         },
       }),
     }),
@@ -43,7 +43,7 @@ describe("AdmitByEmailField", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("commits draft on blur before POST and surfaces rejected teachers", async () => {
+  it("commits draft on blur before POST and reports invites (H3: no teacher rejection from emails)", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <SnackbarProvider>
@@ -62,8 +62,8 @@ describe("AdmitByEmailField", () => {
         body: JSON.stringify({ emails: ["new@x.com"] }),
       }),
     );
-    expect(await screen.findByText(/Teacher accounts cannot be admitted/i)).toBeInTheDocument();
-    expect(screen.getByText(/Invited 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Teacher accounts cannot be admitted/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Invited 1/i)).toBeInTheDocument();
   });
 
   it("shows a spinner on the Send button while the admit request is in flight", async () => {

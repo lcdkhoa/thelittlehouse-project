@@ -17,6 +17,7 @@ vi.mock("@/lib/auth", () => {
   return {
     AuthError,
     getAuthContext: vi.fn(),
+    requireAuth: vi.fn(),
   };
 });
 
@@ -38,13 +39,14 @@ vi.mock("@/lib/notifications", () => ({
 }));
 
 import { POST } from "./route";
-import { getAuthContext } from "@/lib/auth";
+import { AuthError, getAuthContext, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { recordVideoPlay } from "@/lib/usage-metering";
 import { createTransactionalNotification } from "@/lib/notifications";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
+const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 const mockedRecordVideoPlay = vi.mocked(recordVideoPlay);
@@ -63,6 +65,7 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedGetAuthContext.mockResolvedValue({ user: student as never });
+  mockedRequireAuth.mockResolvedValue(student as never);
   mockedGetLessonGate.mockResolvedValue({
     courseId: "c1",
     ownerId: "owner-1",
@@ -102,95 +105,13 @@ describe("POST /api/lessons/[id]/video-play", () => {
       durationSec: 120,
       height: 1080,
     });
+    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", student);
   });
 
-  // ── Đợt 4 (D-444): Người xem không phiên chỉ xem bài học thử hoặc có share ──
-  it("khách không token + bài học thử: 200, ghi nhận egress cho chủ khoá, rate limit theo IP, không ghi DB", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null });
-    mockedGetLessonGate.mockResolvedValue({
-      courseId: "c1",
-      ownerId: "owner-1",
-      canView: true,
-      isOwnerOrAdmin: false,
-      lock: { locked: false },
-    } as never);
-
-    const res = await POST(makeReq("http://localhost/api/lessons/l1/video-play", "203.0.113.88"), {
-      params: Promise.resolve({ id: "l1" }),
-    });
-    expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ recorded: true });
-
-    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("guest-video-play:203.0.113.88", {
-      name: "video-play",
-      limit: 60,
-      windowSec: 60,
-    });
-    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, { guestToken: undefined });
-    expect(mockedRecordVideoPlay).toHaveBeenCalledWith({
-      ownerId: "owner-1",
-      durationSec: 120,
-      height: 1080,
-    });
-    expect(prismaMock.lesson.create).not.toHaveBeenCalled();
-    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
-    expect(prismaMock.lesson.delete).not.toHaveBeenCalled();
-  });
-
-  it("khách không token + bài thứ hai PUBLIC: 404 bị từ chối", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null });
-    mockedGetLessonGate.mockResolvedValue({
-      canView: false,
-    } as never);
+  it("không phiên ⇒ 401, không tăng egress chủ khoá", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await POST(makeReq(), { params: Promise.resolve({ id: "l1" }) });
-    expect(res.status).toBe(404);
-    expect(mockedRecordVideoPlay).not.toHaveBeenCalled();
-  });
-
-  it("khách token đúng: ghi nhận egress cho chủ khoá, rate limit theo IP (D-443 #23)", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null });
-    mockedGetLessonGate.mockResolvedValue({
-      courseId: "c1",
-      ownerId: "owner-1",
-      canView: true,
-      isOwnerOrAdmin: false,
-      lock: { locked: false },
-    } as never);
-
-    const res = await POST(
-      makeReq("http://localhost/api/lessons/l1/video-play?share=valid-token", "203.0.113.1"),
-      { params: Promise.resolve({ id: "l1" }) },
-    );
-    expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ recorded: true });
-
-    // Rate limit theo IP khách
-    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("guest-video-play:203.0.113.1", {
-      name: "video-play",
-      limit: 60,
-      windowSec: 60,
-    });
-    // getLessonGate nhận guestToken
-    expect(mockedGetLessonGate).toHaveBeenCalledWith("l1", null, { guestToken: "valid-token" });
-    // Egress ghi vào chủ khoá
-    expect(mockedRecordVideoPlay).toHaveBeenCalledWith({
-      ownerId: "owner-1",
-      durationSec: 120,
-      height: 1080,
-    });
-  });
-
-  it("khách share token sai ⇒ 404", async () => {
-    mockedGetAuthContext.mockResolvedValue({ user: null });
-    mockedGetLessonGate.mockResolvedValue({
-      canView: false,
-    } as never);
-
-    const res = await POST(
-      makeReq("http://localhost/api/lessons/l1/video-play?share=wrong-token"),
-      { params: Promise.resolve({ id: "l1" }) },
-    );
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(401);
     expect(mockedRecordVideoPlay).not.toHaveBeenCalled();
   });
 

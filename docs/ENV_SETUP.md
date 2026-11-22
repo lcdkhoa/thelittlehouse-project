@@ -25,14 +25,11 @@ Tài liệu liên quan: [`auth.md`](./auth.md) · [`README.md`](../README.md).
 # Production: https://your-domain.com
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 
-# Google Analytics 4 — Measurement ID (G-XXXXXXXXXX). Để trống = tắt analytics.
-NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ```
 
-| Biến                            | Bắt buộc  | Ghi chú                                                                                                                                                                                                         |
-| ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`           | ✅ (prod) | URL gốc cho sitemap/OG, link chia sẻ, QR chứng chỉ; fallback cho `BETTER_AUTH_URL`. **Thiếu ở production ⇒ `/api/payments/checkout` ném lỗi** (`src/lib/payments/config.ts:18`). Soát bằng `npm run check:env`. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌        | Bật GA4 (`src/components/Analytic`). Để trống → analytics tắt. Dev dùng `testMode` (không gửi hit thật), chỉ production mới gửi dữ liệu.                                                                        |
+| Biến                  | Bắt buộc  | Ghi chú                                                                                                                                                                                                         |
+| --------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL` | ✅ (prod) | URL gốc cho sitemap/OG, link chia sẻ, QR chứng chỉ; fallback cho `BETTER_AUTH_URL`. **Thiếu ở production ⇒ `/api/payments/checkout` ném lỗi** (`src/lib/payments/config.ts:18`). Soát bằng `npm run check:env`. |
 
 > `VERCEL_URL` và `NODE_ENV` được Vercel/Next tự set khi deploy — **không** cần khai báo thủ công.
 

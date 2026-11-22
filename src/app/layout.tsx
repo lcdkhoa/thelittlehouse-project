@@ -10,9 +10,7 @@ import {
   Playpen_Sans,
   Roboto_Slab,
 } from "next/font/google";
-import { Suspense } from "react";
 import NextTopLoader from "nextjs-toploader";
-import Analytic from "@/components/Analytic";
 import { getRequestBrand } from "@/brands/server";
 import { getLocale } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -158,9 +156,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {children}
         </Providers>
-        <Suspense fallback={null}>
-          <Analytic />
-        </Suspense>
       </body>
     </html>
   );

@@ -22,7 +22,8 @@ skill for that.
 | Email sending                     | `sendEmail` in `src/lib/email/` (console / Resend)                                |
 | Design notes and history          | `docs/auth.md`                                                                    |
 
-Methods: email + password, Google OAuth, magic link, QR device link (`oneTimeToken`). Microsoft
+Methods: email + password, Google OAuth, magic link (sign-in only — `disableSignUp`, D-464), QR device
+link (plugin `device-link-claim` mints a new session per device, D-464). Microsoft
 OAuth was removed in D-326 and usernames in D-313; do not add them back. Email verification is
 required, so sign-up creates **no** session.
 

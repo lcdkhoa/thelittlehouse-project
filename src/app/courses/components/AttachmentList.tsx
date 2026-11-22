@@ -29,18 +29,10 @@ export default function AttachmentList({
   lessonFiles,
   courseFiles,
   locked = false,
-  isGuest = false,
-  shareToken,
 }: {
   lessonFiles: PlayerAttachment[];
   courseFiles: PlayerAttachment[];
   locked?: boolean;
-  /**
-   * Khách xem qua share-link (D-443 #7): khi có shareToken, link tải sống và mang
-   * query ?share=.
-   */
-  isGuest?: boolean;
-  shareToken?: string | null;
 }) {
   const { t } = useTranslation();
 
@@ -71,36 +63,16 @@ export default function AttachmentList({
   return (
     <Stack sx={{ gap: 2 }}>
       {lessonFiles.length > 0 ? (
-        <Group
-          title={t("courses.notes.filesLesson")}
-          files={lessonFiles}
-          isGuest={isGuest}
-          shareToken={shareToken}
-        />
+        <Group title={t("courses.notes.filesLesson")} files={lessonFiles} />
       ) : null}
       {courseFiles.length > 0 ? (
-        <Group
-          title={t("courses.notes.filesCourse")}
-          files={courseFiles}
-          isGuest={isGuest}
-          shareToken={shareToken}
-        />
+        <Group title={t("courses.notes.filesCourse")} files={courseFiles} />
       ) : null}
     </Stack>
   );
 }
 
-function Group({
-  title,
-  files,
-  isGuest,
-  shareToken,
-}: {
-  title: string;
-  files: PlayerAttachment[];
-  isGuest?: boolean;
-  shareToken?: string | null;
-}) {
+function Group({ title, files }: { title: string; files: PlayerAttachment[] }) {
   return (
     <Box>
       <Typography
@@ -111,27 +83,16 @@ function Group({
       </Typography>
       <Stack sx={{ gap: 0.5 }}>
         {files.map((f) => (
-          <Row key={f.id} file={f} isGuest={isGuest} shareToken={shareToken} />
+          <Row key={f.id} file={f} />
         ))}
       </Stack>
     </Box>
   );
 }
 
-function Row({
-  file,
-  isGuest,
-  shareToken,
-}: {
-  file: PlayerAttachment;
-  isGuest?: boolean;
-  shareToken?: string | null;
-}) {
+function Row({ file }: { file: PlayerAttachment }) {
   const { t } = useTranslation();
-  const downloadUrl =
-    isGuest && shareToken
-      ? `/api/attachments/${file.id}/download?share=${encodeURIComponent(shareToken)}`
-      : `/api/attachments/${file.id}/download`;
+  const downloadUrl = `/api/attachments/${file.id}/download`;
 
   return (
     <MuiLink

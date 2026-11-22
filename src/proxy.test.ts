@@ -277,16 +277,27 @@ describe("proxy middleware", () => {
       expect(mockedRedirect).not.toHaveBeenCalled();
     });
 
-    it("lets an anonymous /learn?share= request through (guest link)", () => {
-      const res = proxy(makeReq({ path: "/courses/my-course/learn", query: { share: "tok123" } }));
-      expect(mockedRedirect).not.toHaveBeenCalled();
-      expect((res as { kind: string }).kind).toBe("next");
+    it("không phiên + /learn?share=<t> ⇒ redirect login, next giữ nguyên query", () => {
+      proxy(makeReq({ path: "/courses/my-course/learn", query: { share: "tok123" } }));
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(mockedRedirect.mock.calls[0][0].pathname).toBe("/login");
+      expect(mockedRedirect.mock.calls[0][0].searchParams.get("next")).toBe(
+        "/courses/my-course/learn?share=tok123",
+      );
     });
 
-    it("lets an anonymous /learn?trial=1 request through (trial mode, D-444)", () => {
-      const res = proxy(makeReq({ path: "/courses/my-course/learn", query: { trial: "1" } }));
-      expect(mockedRedirect).not.toHaveBeenCalled();
-      expect((res as { kind: string }).kind).toBe("next");
+    it("không phiên + /learn?lesson=l&trial=1 ⇒ redirect login, next giữ nguyên query", () => {
+      proxy(
+        makeReq({
+          path: "/courses/my-course/learn",
+          query: { lesson: "l1", trial: "1" },
+        }),
+      );
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+      expect(mockedRedirect.mock.calls[0][0].pathname).toBe("/login");
+      expect(mockedRedirect.mock.calls[0][0].searchParams.get("next")).toBe(
+        "/courses/my-course/learn?lesson=l1&trial=1",
+      );
     });
 
     it("still redirects anonymous /learn with no share token or trial parameter", () => {

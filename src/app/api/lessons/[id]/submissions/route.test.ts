@@ -34,11 +34,6 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth, getAuthContext, assertLearner: vi.fn() };
 });
 
-vi.mock("@/lib/rate-limit", () => {
-  class RateLimitError extends Error {}
-  return { RateLimitError, enforceRateLimit: vi.fn() };
-});
-
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/cert-service", () => ({ checkAndIssueCert: vi.fn() }));
 vi.mock("@/lib/class-roster", () => ({
@@ -58,8 +53,7 @@ vi.mock("@/utils/submission-content", async (importOriginal) => {
 });
 
 import { GET, POST } from "./route";
-import { AuthError, assertLearner, getAuthContext, requireAuth } from "@/lib/auth";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
 import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
@@ -145,6 +139,17 @@ beforeEach(() => {
 });
 
 describe("GET /api/lessons/[id]/submissions", () => {
+  it("không phiên + ?share=<token hợp lệ> ⇒ 401, body không có dữ liệu bài", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+    mockedGate.mockResolvedValue(gate({ canView: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body.data).toBeUndefined();
+  });
   it("returns every submission to the teaching team", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
     mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
@@ -982,95 +987,5 @@ describe("GET /api/lessons/[id]/submissions — lọc bài nộp theo lớp", ()
     expect(body.data.role).toBe("student");
     expect(body.data.submission).toBeNull();
     expect(prismaMock.class.findFirst).not.toHaveBeenCalled();
-  });
-});
-
-describe("GET /api/lessons/[id]/submissions — nhánh khách (Guest #1, D-443, D-444)", () => {
-  it("khách học thử không token: trả publicAssignment, submission null, rate limit IP, KHÔNG ghi DB", async () => {
-    vi.mocked(getAuthContext).mockResolvedValue({ user: null });
-    mockedGate.mockResolvedValue(gate({ canView: true }) as never);
-    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
-
-    const req = {
-      headers: new Headers({ "x-forwarded-for": "198.51.100.99" }),
-      nextUrl: new URL("http://localhost/api/lessons/l1/submissions"),
-    } as unknown as NextRequest;
-
-    const res = await GET(req, params);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.data.role).toBe("student");
-    expect(body.data.submission).toBeNull();
-    expect(body.data.assignment).toBeDefined();
-
-    // Rate limit
-    expect(enforceRateLimit).toHaveBeenCalledWith("guest-submissions:198.51.100.99", {
-      name: "submissions",
-      limit: 60,
-      windowSec: 60,
-    });
-
-    // Không gọi bất kỳ hàm ghi DB nào
-    expect(prismaMock.submission.create).not.toHaveBeenCalled();
-    expect(prismaMock.submission.update).not.toHaveBeenCalled();
-    expect(prismaMock.submission.upsert).not.toHaveBeenCalled();
-    expect(prismaMock.submission.delete).not.toHaveBeenCalled();
-  });
-
-  it("khách token đúng: trả publicAssignment, submission null, rate limit IP, KHÔNG ghi DB", async () => {
-    vi.mocked(getAuthContext).mockResolvedValue({ user: null });
-    mockedGate.mockResolvedValue(gate({ canView: true }) as never);
-    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
-
-    const req = {
-      headers: new Headers({ "x-forwarded-for": "198.51.100.99" }),
-      nextUrl: new URL("http://localhost/api/lessons/l1/submissions?share=tok-valid"),
-    } as unknown as NextRequest;
-
-    const res = await GET(req, params);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.data.role).toBe("student");
-    expect(body.data.submission).toBeNull();
-    expect(body.data.assignment).toBeDefined();
-
-    // Rate limit
-    expect(enforceRateLimit).toHaveBeenCalledWith("guest-submissions:198.51.100.99", {
-      name: "submissions",
-      limit: 60,
-      windowSec: 60,
-    });
-
-    // V2: Không gọi bất kỳ hàm ghi DB nào
-    expect(prismaMock.submission.create).not.toHaveBeenCalled();
-    expect(prismaMock.submission.update).not.toHaveBeenCalled();
-    expect(prismaMock.submission.upsert).not.toHaveBeenCalled();
-    expect(prismaMock.submission.delete).not.toHaveBeenCalled();
-  });
-
-  it("khách không token trên bài không được xem (canView: false) ⇒ 401", async () => {
-    vi.mocked(getAuthContext).mockResolvedValue({ user: null });
-    mockedGate.mockResolvedValue(gate({ canView: false }) as never);
-
-    const req = {
-      headers: new Headers(),
-      nextUrl: new URL("http://localhost/api/lessons/l1/submissions"),
-    } as unknown as NextRequest;
-
-    const res = await GET(req, params);
-    expect(res.status).toBe(401);
-  });
-
-  it("khách token sai ⇒ 404", async () => {
-    vi.mocked(getAuthContext).mockResolvedValue({ user: null });
-    mockedGate.mockResolvedValue(null as never);
-
-    const req = {
-      headers: new Headers(),
-      nextUrl: new URL("http://localhost/api/lessons/l1/submissions?share=tok-invalid"),
-    } as unknown as NextRequest;
-
-    const res = await GET(req, params);
-    expect(res.status).toBe(404);
   });
 });

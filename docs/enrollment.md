@@ -101,9 +101,7 @@ Reset tiến độ (admin action) **chỉ xóa `LessonProgress`, giữ nguyên E
 
 ### 3.6 Analytics
 
-- GA4 event `course_enroll` fire qua `trackCourseEnroll()` trong `src/components/Analytic/utils.ts`.
-- Event type: `GA4Event.COURSE_ENROLL` trong `src/components/Analytic/types.ts`.
-- Chỉ fire khi ghi danh **thủ công** (nhấn nút); auto-enroll không fire event.
+- Không có analytics phía client: Google Analytics 4 đã bị gỡ (D-464, mục R-03 trong `docs/legal-compliance.md`).
 
 ### 3.7 Account / Communication Preferences
 
@@ -155,7 +153,6 @@ User chưa ghi danh, vào /courses/<slug>
 | `src/app/courses/components/LessonActions.tsx` | UI nút ghi danh / mark complete              |
 | `src/lib/course-access.ts`                     | `canViewCourse()` — access control trung tâm |
 | `src/utils/get-course-player.ts`               | Đọc enrollment + resumeLessonId cho player   |
-| `src/components/Analytic/utils.ts`             | `trackCourseEnroll()` — GA4 event            |
 
 ---
 

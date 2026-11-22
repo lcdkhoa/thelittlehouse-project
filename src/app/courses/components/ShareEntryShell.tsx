@@ -10,7 +10,7 @@ import WeatherScene from "@/components/Landing/WeatherScene";
 
 /**
  * Khung toàn màn hình dùng chung cho MỌI màn hình "cửa vào bằng link chia sẻ":
- * `GuestGate` (D-237), `ShareClaimGate` và `ShareLinkNotice` (2026-08-16).
+ * `ShareClaimGate` và `ShareLinkNotice` (2026-08-16).
  *
  * Tách ra vì ba màn hình chỉ khác nhau ở nội dung thẻ trắng; chép khung ba lần
  * là cách chắc chắn để chúng trôi khỏi nhau.

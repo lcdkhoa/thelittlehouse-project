@@ -15,8 +15,8 @@ const TTL_MS = 3 * 60 * 1000; // 3 minutes
 // ─── POST /api/device-link ────────────────────────────────────────────────────
 // Unauthenticated. Creates a pending login request for a device showing a QR.
 // `requestId` is the high-entropy secret encoded in the QR; `pollSecret` is a
-// separate secret set as an httpOnly cookie so ONLY this device can later read
-// the minted login token (see SEC-H3 / docs/auth.md §7).
+// separate secret set as an httpOnly cookie so ONLY this device can later claim
+// the new session via POST /api/auth/device-link/claim (H1 / docs/auth.md §7).
 export async function POST(req: NextRequest) {
   try {
     const ip = clientIp(req);
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      path: "/api/device-link",
+      path: "/api/auth/device-link",
       maxAge: Math.floor(TTL_MS / 1000),
     });
 

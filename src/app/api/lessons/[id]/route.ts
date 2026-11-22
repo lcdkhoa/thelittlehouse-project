@@ -1,11 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
-import { getAuthContext, requirePermission } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { requireAuth, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { assertSectionInModule } from "@/lib/section-belongs";
 import { prisma } from "@/lib/prisma";
-import { enforceRateLimit } from "@/lib/rate-limit";
 import { lessonUpdateSchema } from "@/lib/validation";
 import { serializeLockable } from "@/utils/get-course";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -24,21 +23,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const ctx = await getAuthContext(req);
-    const shareToken = req.nextUrl?.searchParams?.get("share");
-    const anon = !ctx.user;
+    const user = await requireAuth(req);
 
-    if (anon) {
-      await enforceRateLimit("guest-lesson:" + clientIp(req), {
-        name: "lesson",
-        limit: 120,
-        windowSec: 60,
-      });
-    }
-
-    const gate = await getLessonGate(id, ctx.user, {
-      guestToken: shareToken ?? undefined,
-    });
+    const gate = await getLessonGate(id, user);
     if (!gate) return jsonError(404, "Lesson not found");
     if (!gate.canView) return jsonError(404, "Lesson not found");
 
@@ -76,6 +63,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const { password, availableFrom, availableUntil, ...data } = lessonUpdateSchema.parse(
       await req.json(),
     );
+    if (data.sectionId !== undefined) {
+      await assertSectionInModule(data.sectionId, ctx.moduleId);
+    }
+
     // Khoá truy cập (D-410): luật gác bật/gỡ xem access-lock-write.ts.
     const lockData = await resolveLockWrite(
       { password, availableFrom, availableUntil },

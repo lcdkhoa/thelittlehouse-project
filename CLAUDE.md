@@ -35,7 +35,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 >   **append** by editing the `];` tail. Never read it whole.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
-> - the topic skills `database`, `rbac`, `auth`, `component-reuse` (see **Topic skills**).
+> - the topic skills `database`, `rbac`, `auth`, `component-reuse`, `legal-compliance` (see
+>   **Topic skills**). Legal register: `docs/legal-compliance.md`.
 > - `docs/agent-handbook/` — `ANTIGRAVITY.md` + `PROJECT_MEMORY.md` for the non-Claude implementer
 >   (read before Task 0 of every plan, D-420); `CONTROLLER.md` for the session that delegates to it.
 
@@ -202,12 +203,13 @@ runtime by the adapter).
 Rules for the four layers every change touches live in skills, not in this file. **Load the skill
 before the first edit in its area** — and when you delegate, name the skills in the brief.
 
-| Skill             | Load before touching                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| `database`        | `prisma/schema.prisma`, a migration, any Prisma query, transaction or script                                   |
-| `rbac`            | an API route, a guard, a role or ownership check, a webhook, cron, rate limit, or rendering of user-typed text |
-| `auth`            | sign-in/up/out, sessions, `User` fields, `src/proxy.ts`, `AuthGuard`, auth email                               |
-| `component-reuse` | any UI, anything under `src/components/`, any `@mui/material` import or style value                            |
+| Skill              | Load before touching                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `database`         | `prisma/schema.prisma`, a migration, any Prisma query, transaction or script                                       |
+| `rbac`             | an API route, a guard, a role or ownership check, a webhook, cron, rate limit, or rendering of user-typed text     |
+| `auth`             | sign-in/up/out, sessions, `User` fields, `src/proxy.ts`, `AuthGuard`, auth email                                   |
+| `component-reuse`  | any UI, anything under `src/components/`, any `@mui/material` import or style value                                |
+| `legal-compliance` | personal data (collect, show, export, log, delete), a third-party service, consent, minors, payments, user content |
 
 Also: `learning-platform` (product model), `entitlements` (tiers, billing), `icon-design`,
 `verify`. Each skill ends with an "existing debt is not precedent" list — code that already breaks
@@ -248,12 +250,12 @@ unanswerable there (D-392: 8240 green tests, player broken in production). The *
 files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
 
 1. Run `npm run test:layout` (real browser) before merge and **paste the measurements** into the
-   Decision Log. The player needs `LAYOUT_PLAYER_URL` pointing at a `?share=` link to the fixed
-   `qa-layout` course (`npm run seed:qa-layout`, idempotent) — keep the token out of the repo and
-   keep the gate off customer courses. (Admins see this private course in the catalog; that is
-   intended.)
-2. A `?share=` link opens the player without an account (D-233), so "needs login" is never a reason
-   to ship unmeasured (that is how D-392 slipped through D-390).
+   Decision Log. The player is measured on the fixed `qa-layout` course (`/courses/qa-layout/learn`,
+   override with `LAYOUT_PLAYER_URL`); keep the gate off customer courses. (Admins see this private
+   course in the catalog; that is intended.)
+2. The layout gate signs in as the test student enrolled in `qa-layout` (`npm run seed:qa-layout`
+   enrolls `STUDENT_EMAIL`), so "needs login" is never a reason to ship unmeasured (that is how
+   D-392 slipped through D-390).
 3. A red shell-shape test is an order to **audit**: list every surface relying on the old shape and
    re-measure each before touching the assertion. `[cầu chì]` tests pin CSS declarations at those
    seams — keep them and their thresholds.

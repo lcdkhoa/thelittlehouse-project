@@ -240,6 +240,7 @@ describe("POST /api/courses/[id]/enroll", () => {
       const res = await POST(makeReq("http://test/api/courses/c1/enroll?share=sai"), params);
 
       expect(res.status).toBe(404);
+      expect(mockedVerifyShareToken).toHaveBeenCalledWith("c1", "sai");
       expect(prismaMock.enrollment.upsert).not.toHaveBeenCalled();
     });
 

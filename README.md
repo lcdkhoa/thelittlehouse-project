@@ -37,7 +37,6 @@ Tài liệu kiến trúc: [`docs/learning-platform-redesign.md`](docs/learning-p
 | Lưu trữ   | **Cloudflare R2** (thân bài JSON) · **Cloudinary** (ảnh)                       |
 | Realtime  | **Supabase Realtime** (thông báo) — JWT mint từ Better Auth                    |
 | Email     | Adapter `src/lib/email/` — console (dev) / Resend (prod)                       |
-| Analytics | Google Analytics 4 (`react-ga4`) — tuỳ chọn                                    |
 | Deploy    | **Vercel**                                                                     |
 
 ---
@@ -48,7 +47,7 @@ Tài liệu kiến trúc: [`docs/learning-platform-redesign.md`](docs/learning-p
 - PostgreSQL (khuyến nghị Supabase)
 - **Bắt buộc để chạy app:** `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
 - **Bắt buộc để xem/soạn nội dung bài đọc:** biến Cloudflare R2
-- Tuỳ chọn: Cloudinary (upload ảnh), OAuth, Resend, Upstash, Supabase Realtime, GA4
+- Tuỳ chọn: Cloudinary (upload ảnh), OAuth, Resend, Upstash, Supabase Realtime
 
 ---
 
@@ -85,7 +84,7 @@ Luồng mặc định:
 
 | Nhóm       | Biến chính                                                          | Bắt buộc                          |
 | ---------- | ------------------------------------------------------------------- | --------------------------------- |
-| App        | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`              | ✅ APP_URL ở prod, GA ❌          |
+| App        | `NEXT_PUBLIC_APP_URL`                                               | ✅ ở prod                         |
 | Database   | `DATABASE_URL`, `DIRECT_URL`                                        | ✅                                |
 | Auth       | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL` (seed admin) | ✅\*                              |
 | OAuth      | `GOOGLE_*`, `MICROSOFT_*`, `NEXT_PUBLIC_AUTH_*`                     | ❌                                |

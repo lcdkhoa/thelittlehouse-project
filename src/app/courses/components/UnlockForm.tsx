@@ -37,12 +37,10 @@ export default function UnlockForm({
   scope,
   targetId,
   simulate = false,
-  shareToken,
 }: {
   scope: LockScope;
   targetId: string;
   simulate?: boolean;
-  shareToken?: string | null;
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
@@ -61,7 +59,6 @@ export default function UnlockForm({
     setPending(true);
     const qs = new URLSearchParams();
     if (simulate) qs.set("simulate", "1");
-    if (shareToken) qs.set("share", shareToken);
     const query = qs.toString() ? `?${qs.toString()}` : "";
     const result = await submit(() =>
       fetch(`${BASE[scope]}/${targetId}/unlock${query}`, {

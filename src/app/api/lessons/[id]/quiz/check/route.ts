@@ -1,10 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { getAuthContext } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
-import { enforceRateLimit } from "@/lib/rate-limit";
 import { gradeQuestion, isChoiceType } from "@/lib/quiz-grade";
 import { quizCheckSchema } from "@/lib/validation";
 
@@ -22,25 +20,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const ctx = await getAuthContext(req);
-    const user = ctx.user;
-    const shareToken = req.nextUrl?.searchParams?.get("share");
-    const anon = !user;
+    const user = await requireAuth(req);
 
-    if (anon) {
-      await enforceRateLimit("guest-quiz-check:" + clientIp(req), {
-        name: "quiz-check",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
-
-    const gate = await getLessonGate(id, user, {
-      guestToken: shareToken ?? undefined,
-    });
-    if (!gate) return jsonError(404, "Lesson not found");
-    if (!user && !gate.canView) return jsonError(401, "Authentication required");
-    if (!gate.canView) return jsonError(404, "Lesson not found");
+    const gate = await getLessonGate(id, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const { questionId, answers, groupAnswers } = quizCheckSchema.parse(await req.json());

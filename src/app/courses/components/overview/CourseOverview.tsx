@@ -31,17 +31,11 @@ export default function CourseOverview({
   data,
   isAuthenticated,
   viewerRole,
-  shareToken,
-  trialHref,
 }: {
   data: OverviewData;
   isAuthenticated: boolean;
   /** Session role — `teacher` gets a blocked-enroll notice (D-150). */
   viewerRole: string | null;
-  /** Token chia sẻ cho khách (D-443 Guest #9). */
-  shareToken?: string | null;
-  /** Link học thử bài đầu (D-444) */
-  trialHref?: string | null;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -331,8 +325,6 @@ export default function CourseOverview({
               isOwnerOrAdmin={data.isOwnerOrAdmin}
               progressPercent={data.progress?.percent ?? null}
               canUnenroll={data.canUnenroll}
-              shareToken={shareToken}
-              trialHref={trialHref}
             />
 
             {/* Bảng Cấp học / Ngôn ngữ / Chứng chỉ */}

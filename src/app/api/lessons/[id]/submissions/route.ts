@@ -10,8 +10,7 @@ import {
   sanitizeAnswer,
   stripQuestionHints,
 } from "@/lib/assignment-questions";
-import { assertLearner, AuthError, getAuthContext, requireAuth } from "@/lib/auth";
-import { clientIp } from "@/lib/client-ip";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
@@ -19,7 +18,6 @@ import { DomainError } from "@/lib/domain-error";
 import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   getSubmissionFileUrl,
   isSubmissionFileKey,
@@ -41,40 +39,15 @@ type Attachment = { key: string; name: string; size: number; mime: string };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const { user } = await getAuthContext(req);
-    const shareToken = req.nextUrl?.searchParams.get("share");
-    const anon = !user;
+    const user = await requireAuth(req);
 
-    if (anon) {
-      await enforceRateLimit("guest-submissions:" + clientIp(req), {
-        name: "submissions",
-        limit: 60,
-        windowSec: 60,
-      });
-    }
-
-    const gate = await getLessonGate(id, user, { guestToken: shareToken ?? undefined });
-    if (!gate) return jsonError(404, "Lesson not found");
-    if (!user && !gate.canView) throw new AuthError(401, "Authentication required");
-    if (!gate.canView) return jsonError(404, "Lesson not found");
+    const gate = await getLessonGate(id, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
     if (!assignment)
       return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
-
-    if (anon) {
-      // Nhánh khách (Guest #1, D-444): trả publicAssignment, submission: null, không ghi gì DB
-      const questions = parseQuestions(assignment.questions);
-      const publicAssignment = {
-        ...assignment,
-        dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
-        questions: stripQuestionHints(questions),
-      };
-      return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
-    }
-
-    if (!user) throw new AuthError(401, "Authentication required");
 
     if (gate.isOwnerOrAdmin) {
       // Đ9/§5.9 — free-learner submissions stay out of the grading queue. Without
@@ -187,10 +160,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Đ9/§5.9 — free learners may submit TEXT (self-check against sample answers)
     // but MUST NOT attach files: attachments cost the owner's storage and only
     // make sense when someone will grade them.
-    //
-    // NỢ CÓ Ý THỨC: đường UPLOAD lên R2 vẫn mở cho học viên tự do (hành vi hiện
-    // tại, không thuộc pha này) ⇒ họ vẫn tiêu được dung lượng của chủ khóa dù
-    // không đính kèm được. Chặn ở đây là chặn chỗ bài nộp NHẬN file.
     const isMember = await hasManagedMembership(user.id, gate.courseId);
     if (!isMember && (attachments?.length ?? 0) > 0) {
       throw new DomainError("FREE_LEARNER_NO_ATTACHMENTS", 403);

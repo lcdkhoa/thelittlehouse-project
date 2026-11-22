@@ -9,6 +9,9 @@ import { expect, type Page } from "@playwright/test";
  * này sinh ra để chặn.
  */
 
+/** Đường dẫn mặc định của trình học bài dùng cho đo layout và visual test. */
+export const DEFAULT_PLAYER_PATH = "/courses/qa-layout/learn";
+
 /** Rãnh cuộn của vỏ app (`ClientWrapper`). */
 export const APP_SCROLL = "[data-testid='app-scroll']";
 
@@ -83,46 +86,23 @@ export async function gotoAndConfirm(page: Page, url: string, expectPath: RegExp
 }
 
 /**
- * Token trong `LAYOUT_PLAYER_URL` còn hiệu lực không.
- *
- * Token bị xoay vòng / tắt / khoá bị xoá đều cho ra cùng một màn hình
- * `ShareLinkNotice` (D-391), và khi đó `lesson-scroll` KHÔNG BAO GIỜ xuất hiện.
- * Không bắt riêng ca này thì cổng chỉ báo timeout chung chung sau 25 giây, và
- * người đọc log ở đúng lúc deploy phải đi đoán xem hỏng vì code hay vì dữ liệu.
+ * Đăng nhập học sinh test để đo bất biến layout (D-433, D-393).
  */
-export async function assertShareLinkStillValid(page: Page) {
-  const notice = page.locator("[data-testid='share-link-notice']");
-  if (await notice.isVisible().catch(() => false)) {
-    const kind = await notice.getAttribute("data-kind");
-    throw new Error(
-      `LAYOUT_PLAYER_URL không còn dùng được (ShareLinkNotice kind="${kind}"). ` +
-        `Token đã bị xoay vòng/tắt, hoặc khoá đã bị xoá. ` +
-        `Chạy \`npm run seed:qa-layout\` rồi cập nhật secret LAYOUT_PLAYER_URL. ` +
-        `ĐÂY LÀ LỖI DỮ LIỆU, KHÔNG PHẢI LỖI LAYOUT.`,
-    );
-  }
-}
+export async function loginStudent(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  const emailInput = page.getByRole("textbox", { name: "Email" });
+  await emailInput.waitFor({ state: "visible" });
+  await expect(emailInput).toBeEditable();
+  await emailInput.fill(email);
 
-/**
- * Qua cổng khách của trình phát nếu nó hiện ra (link `?share=`, D-233).
- * Cổng có HAI bước: chọn đường "vào học với tư cách khách", rồi mới nhập tên.
- */
-export async function passGuestGateIfPresent(page: Page) {
-  const guestPath = page.getByText(/vào học với tư cách khách|continue as a guest/i).first();
-  // PHẢI chờ, không được hỏi "có hiện không" rồi bỏ qua: cổng do client dựng
-  // sau khi hydrate, nên hỏi sớm một nhịp là nhận `false` rồi đi tiếp — và mọi
-  // phép đo sau đó là đo LỚP PHỦ, không phải đo trình phát. Đã cắn: ảnh chụp
-  // lúc lỗi cho thấy cổng còn nguyên trên màn hình trong khi test tưởng đã qua.
-  try {
-    await guestPath.waitFor({ state: "visible", timeout: 20_000 });
-  } catch {
-    return; // Không có cổng khách: link không phải `?share=`, hoặc đã có phiên.
-  }
-  await guestPath.click();
-  const name = page.getByRole("textbox").first();
-  await name.waitFor({ state: "visible" });
-  await name.fill("Layout Guard");
-  await name.press("Enter");
-  // Cổng là lớp phủ toàn màn hình; đo khi nó còn đó là đo nhầm.
-  await guestPath.waitFor({ state: "hidden" });
+  const passwordInput = page.getByRole("textbox", { name: /mật khẩu|password/i });
+  await expect(passwordInput).toBeEditable();
+  await passwordInput.fill(password);
+
+  const submitButton = page.locator('button[type="submit"]');
+  await expect(submitButton).toBeEnabled();
+  await submitButton.click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await page.waitForLoadState("networkidle");
 }

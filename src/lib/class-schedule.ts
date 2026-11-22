@@ -20,7 +20,7 @@ export function viewerOverrideWhere(userId: string | null) {
   };
 }
 
-/** Staff and guests always see the course schedule (spec §4.2). */
+/** Staff and unenrolled viewers always see the course schedule (spec §4.2). */
 export async function loadViewerOverrides(
   userId: string | null,
   courseId: string,

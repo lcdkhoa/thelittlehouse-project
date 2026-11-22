@@ -129,6 +129,11 @@ export async function previewCourseBackupRestore(
   return diffCourseBackup(state.currentTree, backup);
 }
 
+export function clampSortOrder(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(9999, Math.trunc(n)));
+}
+
 /** Execute the diff-sync restore in one transaction, then reconcile R2. */
 export async function restoreCourseBackup(
   courseId: string,
@@ -188,7 +193,7 @@ export async function restoreCourseBackup(
         const moduleData = {
           title: mod.title,
           summary: mod.summary,
-          sortOrder: mod.sortOrder,
+          sortOrder: clampSortOrder(mod.sortOrder),
           passwordHash: mod.passwordHash,
           availableFrom: mod.availableFrom,
           availableUntil: mod.availableUntil,
@@ -209,7 +214,7 @@ export async function restoreCourseBackup(
         for (const section of mod.sections) {
           const data = {
             title: section.title,
-            sortOrder: section.sortOrder,
+            sortOrder: clampSortOrder(section.sortOrder),
             // Khoá truy cập (D-410). File cũ không có ⇒ null: restore đưa nhóm về đúng
             // trạng thái của bản sao, tức không khoá.
             passwordHash: section.passwordHash ?? null,
@@ -230,7 +235,7 @@ export async function restoreCourseBackup(
             sectionId: lesson.sectionId,
             title: lesson.title,
             type: lesson.type,
-            sortOrder: lesson.sortOrder,
+            sortOrder: clampSortOrder(lesson.sortOrder),
             optional: lesson.optional,
             estimatedMinutes: lesson.estimatedMinutes,
             videoUrl: lesson.videoUrl,

@@ -11,10 +11,54 @@ import QuizQuestionItem, {
   chartPartsFrom,
   unansweredKey,
   type Question,
+  type QResult,
 } from "./QuizQuestionItem";
+
+vi.mock("./ChoiceOptionCard", async () => {
+  const React = await import("react");
+  return {
+    default: ({
+      text,
+      checked,
+      state,
+      disabled,
+      onToggle,
+    }: {
+      text: string;
+      checked?: boolean;
+      state?: "correct" | "wrong";
+      disabled?: boolean;
+      onToggle?: () => void;
+    }) =>
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          disabled,
+          onClick: onToggle,
+          "data-checked": checked ? "true" : undefined,
+          "data-review-state": state,
+        },
+        text,
+      ),
+  };
+});
 
 const t = (key: string, values?: Record<string, string | number>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
+
+function reviewStateOf(text: string): string | null {
+  let node: HTMLElement | null = screen.getByText(text);
+  while (node) {
+    const state = node.getAttribute("data-review-state");
+    if (state === "correct" || state === "wrong") return state;
+    const cls = typeof node.className === "string" ? node.className : "";
+    if (cls.includes("correct")) return "correct";
+    if (cls.includes("wrong")) return "wrong";
+    node = node.parentElement;
+  }
+  return null;
+}
 
 function baseProps(q: Question, overrides: Partial<Parameters<typeof QuizQuestionItem>[0]> = {}) {
   return {
@@ -44,6 +88,19 @@ function choiceQuestion(type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE"): Question {
       { id: "o1", text: "Option A" },
       { id: "o2", text: "Option B" },
     ],
+  };
+}
+
+function keyHiddenResult(q: Question, overrides: Partial<QResult> = {}): QResult {
+  return {
+    questionId: q.id,
+    correct: true,
+    earned: 1,
+    points: 1,
+    correctOptionIds: [],
+    keyHidden: true,
+    explanation: null,
+    ...overrides,
   };
 }
 
@@ -468,5 +525,84 @@ describe("QuizQuestionItem — rendering per type", () => {
       />,
     );
     expect(screen.getByText("Because A is right")).toBeInTheDocument();
+  });
+
+  it("keyHidden result shows the per-question verdict chip", () => {
+    const q = choiceQuestion("SINGLE_CHOICE");
+    renderWithProviders(
+      <QuizQuestionItem
+        {...baseProps(q, {
+          selected: ["o1"],
+          r: keyHiddenResult(q, { earned: 1, points: 1 }),
+          result: { score: 100, passed: true, passingScore: 70, results: [] },
+        })}
+      />,
+    );
+    expect(screen.getByText(t("courses.quiz.correct"))).toBeInTheDocument();
+  });
+
+  it("keyHidden result does not paint the picked option wrong", () => {
+    const q = choiceQuestion("SINGLE_CHOICE");
+    renderWithProviders(
+      <QuizQuestionItem
+        {...baseProps(q, {
+          selected: ["o1"],
+          r: keyHiddenResult(q),
+          result: { score: 100, passed: true, passingScore: 70, results: [] },
+        })}
+      />,
+    );
+    expect(reviewStateOf("Option A")).not.toBe("wrong");
+  });
+
+  it("keyHidden result reveals no explanation", () => {
+    const q = choiceQuestion("SINGLE_CHOICE");
+    renderWithProviders(
+      <QuizQuestionItem
+        {...baseProps(q, {
+          selected: ["o1"],
+          r: keyHiddenResult(q, { explanation: "secret" }),
+          result: { score: 100, passed: true, passingScore: 70, results: [] },
+        })}
+      />,
+    );
+    expect(screen.queryByText("secret")).toBeNull();
+  });
+
+  it("full result still reveals the key", () => {
+    const q = choiceQuestion("SINGLE_CHOICE");
+    renderWithProviders(
+      <QuizQuestionItem
+        {...baseProps(q, {
+          selected: ["o1"],
+          r: {
+            questionId: q.id,
+            correct: false,
+            earned: 0,
+            points: 2,
+            correctOptionIds: ["o2"],
+            explanation: null,
+          },
+          result: { score: 0, passed: false, passingScore: 70, results: [] },
+        })}
+      />,
+    );
+    expect(reviewStateOf("Option B")).toBe("correct");
+  });
+
+  it("keyHidden TRUE_FALSE row is neutral", () => {
+    const q = trueFalseQuestion();
+    const { container } = renderWithProviders(
+      <QuizQuestionItem
+        {...baseProps(q, {
+          selected: ["o1"],
+          r: keyHiddenResult(q),
+          result: { score: 100, passed: true, passingScore: 70, results: [] },
+        })}
+      />,
+    );
+    expect(screen.queryByText(t("courses.quiz.accurate"))).toBeNull();
+    expect(screen.queryByText(t("courses.quiz.inaccurate"))).toBeNull();
+    expect(container.querySelector("[data-review-state]")).toBeNull();
   });
 });

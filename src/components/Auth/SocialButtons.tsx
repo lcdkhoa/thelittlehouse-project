@@ -33,28 +33,18 @@ export default function SocialButtons({
   disabled,
   label,
   beforeStart,
-  consentNotice = false,
 }: {
   disabled?: boolean;
   label?: string;
   /**
-   * Hiện dòng nhắc "tiếp tục nghĩa là bạn đồng ý với Điều khoản…" dưới nút
-   * (D-389). Trang /login bật nó: đăng nhập Google bằng một tài khoản Google
-   * chưa từng dùng ở đây sẽ **tạo tài khoản mới**, nên đường đó cũng phải cho
-   * người ta thấy điều khoản. Trang /signup KHÔNG bật — ở đó đã có ô tick, và
-   * hai câu nói cùng một việc cạnh nhau chỉ làm loãng.
-   */
-  consentNotice?: boolean;
-  /**
-   * Cổng chạy TRƯỚC khi chuyển hướng sang Google (D-389). Trả `false` ⇒ không đi
-   * đâu cả, và bên gọi tự lo hiện lỗi. Trang /signup dùng nó để bắt tick điều
-   * khoản: nếu không có cổng này thì nút Google là đường vòng qua ô tick — tạo
-   * được tài khoản mà chưa từng đồng ý gì.
+   * Cổng chạy TRƯỚC khi chuyển hướng sang Google. Trả `false` ⇒ không đi đâu
+   * cả, và bên gọi tự lo hiện lỗi.
    *
    * CỐ Ý không phải `disabled`: nút bị mờ không nói cho người ta biết vì sao
    * (D-317→324 — disable giấu mất chỗ sai). Nút vẫn bấm được, bấm thì thấy lỗi.
-   * Trang /login không truyền prop này, nên đường đăng nhập của người dùng cũ
-   * không đổi.
+   * Không bên gọi nào truyền prop này sau R-04 (tài khoản Google mới tick điều
+   * khoản ở /onboarding/role), nhưng nó vẫn giữ hình dạng chung cho bất kỳ cổng
+   * nào cần chặn trước khi rời trang.
    */
   beforeStart?: () => boolean;
 }) {
@@ -66,7 +56,7 @@ export default function SocialButtons({
   const handle = async () => {
     if (beforeStart && !beforeStart()) return;
     setPending(true);
-    // `?next=` do cổng auth đặt (GuestGate → /login?next=…, AuthGuard, proxy.ts).
+    // `?next=` do cổng auth đặt (AuthGuard, proxy.ts).
     // Đọc tại thời điểm BẤM chứ không lúc render — URL có thể vừa đổi.
     // `authCallbackNext` LUÔN trả một chuỗi hợp lệ: better-auth ném FORBIDDEN
     // INVALID_CALLBACK_URL nếu chuỗi không lọt regex của nó, và lúc đó nút này
@@ -115,15 +105,6 @@ export default function SocialButtons({
       >
         {pending ? t("auth.social.redirecting") : t("auth.social.continueGoogle")}
       </ModernButton>
-      {consentNotice ? (
-        <Typography
-          variant="caption"
-          component="p"
-          sx={{ mt: 1.25, color: "text.secondary", textAlign: "center" }}
-        >
-          {t("auth.social.continueConsent")}
-        </Typography>
-      ) : null}
       <Divider sx={{ my: 2.5 }}>
         <Typography variant="caption" color="text.secondary">
           {label ?? t("auth.social.or")}

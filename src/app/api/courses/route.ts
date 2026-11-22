@@ -34,6 +34,11 @@ export async function POST(req: NextRequest) {
     const ctx = await requirePermission(req, "create", "course");
     const data = courseCreateSchema.parse(await req.json());
 
+    // Global catalog order is admin-curated (H6 / D-464) — drop teacher-supplied sortOrder.
+    if (ctx.user!.role !== "admin") {
+      delete data.sortOrder;
+    }
+
     // A course may only be shelved into a series the creator owns (admin bypass)
     // — mirrors the owner-only check in PATCH so create can't be used to attach a
     // course to someone else's series (D-147 review S2).

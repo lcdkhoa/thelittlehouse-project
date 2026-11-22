@@ -16,9 +16,9 @@ import { defineConfig, devices } from "@playwright/test";
  *   npm run test:layout                                   # tự bật `next dev`
  *   PLAYWRIGHT_BASE_URL=https://ngoinhanho.com.vn npm run test:layout
  *
- * Trang học bài cần một link chia sẻ để vào được mà không cần tài khoản. Truyền
- * qua biến môi trường `LAYOUT_PLAYER_URL`; KHÔNG cắm cứng vào repo — token chia
- * sẻ mở quyền xem một khoá riêng tư, commit nó vào git là phát tán quyền đó.
+ * Trang học bài cần tài khoản học sinh đã ghi danh vào khoá (STUDENT_EMAIL / STUDENT_PASSWORD).
+ * Đường dẫn player truyền qua biến môi trường `LAYOUT_PLAYER_URL` (mặc định /courses/qa-layout/learn);
+ * KHÔNG cắm cứng secret vào repo.
  */
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";

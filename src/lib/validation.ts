@@ -81,6 +81,7 @@ export const updateThemeSchema = z
 // is never self-assignable (granted only via seed/admin promotion).
 export const selfRoleSchema = z.object({
   role: z.enum(["student", "teacher"]),
+  acceptTerms: z.boolean().optional(),
 });
 
 // Self-service profile update (PATCH /api/account/profile). All fields optional.
@@ -423,7 +424,7 @@ const accessLockShape = {
 const moduleCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   summary: z.string().trim().min(1).optional(),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
   ...accessLockShape,
 };
 // Reject an inverted schedule window (from > until): an owner bypasses module
@@ -448,7 +449,7 @@ export const moduleUpdateSchema = z
 // Section (sub-module). `moduleId` comes from the route. Khoá truy cập: D-410.
 const sectionCreateShape = {
   title: z.string().trim().min(1, "title is required"),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
   ...accessLockShape,
 };
 export const sectionCreateSchema = z
@@ -463,7 +464,7 @@ export const sectionUpdateSchema = z
 const lessonCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   type: z.enum(LESSON_TYPES).default("READING"),
-  sortOrder: z.number().int().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().nullable().optional(),
   videoUrl: httpUrl().nullable().optional(),
@@ -1041,7 +1042,6 @@ export function questionsUseChart(questions: { type?: string }[]): boolean {
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
   attemptId: z.string().min(1).optional(),
-  guestTicket: z.string().optional(),
   // Proctoring signals (D-182). Sent only when the course is proctored; the server
   // ignores them otherwise, and ALWAYS recomputes `risk` itself (the schema strips
   // any client-sent risk level).
@@ -1541,12 +1541,6 @@ export const notificationQuerySchema = z.object({
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   unreadOnly: z.coerce.boolean().optional(),
-});
-
-// ─── Device link (QR login) ───────────────────────────────────────────────────
-// The approving (phone) device sends the Better Auth one-time token it generated.
-export const deviceApproveSchema = z.object({
-  token: z.string().min(1, "token is required"),
 });
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
