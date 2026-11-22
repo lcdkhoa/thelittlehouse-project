@@ -404,7 +404,7 @@ describe("learn page — chế độ học thử (D-444)", () => {
     expect(mockTrial).not.toHaveBeenCalled();
     expect(mockPane).toHaveBeenCalledWith(
       expect.objectContaining({
-        trialEnrollHref: undefined,
+        courseSlug: "he-tieu-hoa",
       }),
     );
   });

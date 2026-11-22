@@ -2,19 +2,12 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
- * Phiên học EPHEMERAL — dùng chung cho hai chế độ (D-233 guest, D-349 mô phỏng).
+ * Phiên học EPHEMERAL — dành cho chế độ mô phỏng học sinh chặt (D-349).
  *
- * Cả hai đều "học thật nhưng không lưu gì": khách vào bằng link chia sẻ không có
- * dòng DB nào, còn giáo viên đang mô phỏng thì cố ý không được ghi. Nên tên,
- * tiến độ, điểm quiz, số lượt làm và số lượt nghe audio đều nằm ở localStorage,
- * tách theo từng khóa.
- *
- * **Namespace `guest-*` bị ĐÓNG BĂNG.** Khách đang học dở phải giữ nguyên tiến
- * độ khi bản này lên; nếu phải sửa assertion của test guest nghĩa là đã phá ràng
- * buộc đó. Chế độ mô phỏng dùng tiền tố `sim-` riêng để hai phiên không đè nhau.
+ * Giáo viên đang mô phỏng cố ý không ghi lên server. Nên tên, tiến độ, điểm quiz,
+ * số lượt làm và số lượt nghe audio đều nằm ở localStorage, dùng tiền tố sim-*.
  */
-
-export type SimulationMode = "guest" | "simulate" | "trial";
+export type SimulationMode = "simulate" | "trial" | "guest";
 
 export type GuestQuizScore = { score: number; total: number };
 
@@ -27,15 +20,14 @@ type Progress = {
   audioPlaysUsed: Record<string, number>;
 };
 
-export const prefix = (mode?: SimulationMode | null | boolean): string => {
+export const prefix = (mode?: SimulationMode | string | null | boolean): string => {
+  if (mode === "simulate") return "sim";
   if (typeof mode === "boolean") return mode ? "trial" : "guest";
   if (mode === "trial") return "trial";
-  if (mode === "simulate") return "sim";
-  return "guest";
+  return "sim";
 };
-const nameKey = (courseId: string, mode: SimulationMode) => `${prefix(mode)}-name:${courseId}`;
-const progressKey = (courseId: string, mode: SimulationMode) =>
-  `${prefix(mode)}-progress:${courseId}`;
+const nameKey = (courseId: string, _mode: SimulationMode) => `sim-name:${courseId}`;
+const progressKey = (courseId: string, _mode: SimulationMode) => `sim-progress:${courseId}`;
 
 const emptyProgress = (): Progress => ({
   completedLessonIds: [],
@@ -52,7 +44,6 @@ function readProgress(courseId: string, mode: SimulationMode): Progress {
     return {
       completedLessonIds: p.completedLessonIds ?? [],
       quizScores: p.quizScores ?? {},
-      // Hai trường dưới là mới (D-349): blob cũ của khách không có chúng.
       quizAttemptsUsed: p.quizAttemptsUsed ?? {},
       audioPlaysUsed: p.audioPlaysUsed ?? {},
     };
@@ -72,11 +63,8 @@ function writeProgress(courseId: string, mode: SimulationMode, next: Progress) {
 export function useSimulationSession(courseId: string, mode: SimulationMode) {
   const [name, setNameState] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress>(emptyProgress);
-  // False until the mount effect has read localStorage. The entry gate uses this
-  // to avoid flashing for a returning guest whose name isn't hydrated yet.
   const [hydrated, setHydrated] = useState(false);
 
-  // Hydrate from localStorage after mount (avoids SSR/hydration mismatch).
   useEffect(() => {
     setNameState(localStorage.getItem(nameKey(courseId, mode)));
     setProgress(readProgress(courseId, mode));
@@ -157,10 +145,6 @@ export function useSimulationSession(courseId: string, mode: SimulationMode) {
     [courseId, mode],
   );
 
-  /**
-   * "Bắt đầu lại" — xoá sạch tiến độ mô phỏng. Cố ý KHÔNG đụng tên: khách quay
-   * lại không phải khai báo tên hai lần.
-   */
   const reset = useCallback(() => {
     setProgress(emptyProgress());
     try {

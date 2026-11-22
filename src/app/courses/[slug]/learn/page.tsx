@@ -70,7 +70,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
 
   // Người ĐÃ ĐĂNG NHẬP cầm token hợp lệ nhưng chưa có quyền xem nội dung.
   let shareGranted = false;
-  if (user && shared) {
+  if (shared) {
     const access = await getCourseViewAccess(shared.courseId, user);
     const alreadyIn = Boolean(access?.isOwnerOrAdmin || access?.canViewContent);
     if (!alreadyIn) {
@@ -120,7 +120,6 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // Flatten lessons in display order to drive selection + prev/next nav.
   const flat: { lesson: PlayerLesson; module: PlayerModule }[] = [];
   data.modules.forEach((m) => m.lessons.forEach((lesson) => flat.push({ lesson, module: m })));
-  const requiredLessonIds = flat.filter((f) => !f.lesson.optional).map((f) => f.lesson.id);
 
   let index = -1;
   if (requestedLessonId) index = flat.findIndex((f) => f.lesson.id === requestedLessonId);
@@ -176,15 +175,12 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         courseSlug={slug}
         courseTitle={data.course.title}
         backHref={courseBackHref}
-        shareToken={undefined}
         accentKey={data.course.accentKey}
         shareTitle={data.course.title}
         sharePrivate={data.course.visibility !== "PUBLIC"}
         initialSettings={initialSettings}
         resetDefaults={resetDefaults}
         courseBg={normalizeCourseBackground(data.course)}
-        isGuest={false}
-        isTrial={false}
         simulate={simulate}
         progress={
           <GuestAwareProgressBar
@@ -205,9 +201,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             courseTitle={data.course.title}
             preview={preview}
             simulate={simulate}
-            guestShareToken={undefined}
             backHref={courseBackHref}
-            trial={null}
           />
         }
         pane={
@@ -229,18 +223,13 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
                 preview={preview}
                 simulate={simulate}
                 courseSlug={slug}
-                isGuest={false}
-                shareToken={null}
                 prevHref={prevHref}
                 nextHref={nextHref}
                 progressCompleted={data.progress.completed}
-                progressTotal={data.progress.total}
                 requiredCompleted={data.progress.requiredCompleted}
                 requiredTotal={data.progress.requiredTotal}
-                requiredLessonIds={requiredLessonIds}
                 courseAttachments={data.courseAttachments}
                 hasCertificate={data.hasCertificate}
-                trialEnrollHref={undefined}
               />
             </TrashedMediaProvider>
           )

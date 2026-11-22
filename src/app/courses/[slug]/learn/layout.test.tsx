@@ -28,10 +28,9 @@ function withPath(p: string) {
   mockHeaders.mockResolvedValue(new Map([["x-pathname", p]]) as never);
 }
 
-async function renderLayout(slug = "algebra") {
+async function renderLayout() {
   const ui = await LearnLayout({
     children: <div>PLAYER</div>,
-    params: Promise.resolve({ slug }),
   });
   render(ui);
 }

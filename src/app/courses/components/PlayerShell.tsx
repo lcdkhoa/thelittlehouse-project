@@ -13,7 +13,6 @@ import {
 } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import {
@@ -30,10 +29,7 @@ import ModernButton from "@/components/ModernButton";
 import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
-import {
-  SimulationSessionProvider,
-  useSimulationSessionContext,
-} from "@/contexts/SimulationSessionContext";
+import { SimulationSessionProvider } from "@/contexts/SimulationSessionContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
 import { usePlayerSideRail, PlayerSideRailProvider } from "@/contexts/PlayerSideRailContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -46,7 +42,6 @@ import {
   PLAYER_GUTTER,
 } from "@/lib/course-settings";
 import CourseSettingsDialog from "./CourseSettingsDialog";
-import GuestGate from "./GuestGate";
 
 /**
  * Course player chrome. Replaces the global header while in a course: a slim top
@@ -63,12 +58,9 @@ export default function PlayerShell({
   shareTitle,
   sharePrivate = false,
   backHref,
-  shareToken,
   initialSettings,
   resetDefaults,
   courseBg = DEFAULT_COURSE_BACKGROUND,
-  isGuest = false,
-  isTrial = false,
   simulate = false,
   progress,
   rail,
@@ -84,59 +76,27 @@ export default function PlayerShell({
   /** Course is not PUBLIC — remind the sharer that recipients need access. */
   sharePrivate?: boolean;
   backHref?: string;
-  shareToken?: string;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
   /** The course's content background, set by its owner (plan-gated, D-152). */
   courseBg?: CourseBackground;
-  /** Anonymous share-link guest (D-233/237) — hosts the entry gate + guest progress. */
-  isGuest?: boolean;
-  /** Khách học thử bài đầu (D-444) — dùng namespace trial- riêng để không chuyển tiến độ. */
-  isTrial?: boolean;
   /** Mô phỏng học sinh chặt (D-349) — cùng khung phiên ephemeral với khách. */
   simulate?: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
 }) {
-  const router = useRouter();
-  const isTrialGuest = isTrial;
-
-  // Khách truy cập vào URL không có ?lesson= (D-443 #14) ⇒ chuyển hướng về điểm tiếp tục cục bộ
-  useEffect(() => {
-    if (!isGuest || !shareToken) return;
-    if (typeof window === "undefined") return;
-    const search = new URLSearchParams(window.location.search);
-    if (search.get("lesson")) return;
-    try {
-      const resumeId = localStorage.getItem(`guest-resume:${courseId}`);
-      if (resumeId) {
-        router.replace(
-          `/courses/${courseSlug}/learn?lesson=${encodeURIComponent(resumeId)}&share=${encodeURIComponent(shareToken)}`,
-        );
-      }
-    } catch {
-      /* ignore */
-    }
-  }, [isGuest, shareToken, courseId, courseSlug, router]);
-
   return (
-    // Guest session sits OUTSIDE the settings/timer tree so the entry gate +
-    // localStorage progress live once for the whole player and survive lesson
-    // navigation (D-237 — the pane remounts per ?lesson=, this must not).
-    <SimulationSessionProvider
-      courseId={courseId}
-      mode={isTrialGuest ? "trial" : isGuest ? "guest" : simulate ? "simulate" : null}
-    >
+    <SimulationSessionProvider courseId={courseId} mode={simulate ? "simulate" : null}>
       <CourseSettingsProvider
         courseId={courseId}
         initial={initialSettings}
         resetDefaults={resetDefaults}
-        isGuest={isGuest}
-        isTrial={isTrialGuest}
+        isGuest={false}
+        isTrial={false}
       >
         <QuizTimerProvider>
-          <PlayerSideRailProvider defaultTab={isGuest ? "files" : "notes"}>
+          <PlayerSideRailProvider defaultTab="notes">
             <Chrome
               courseSlug={courseSlug}
               courseTitle={courseTitle}
@@ -144,8 +104,6 @@ export default function PlayerShell({
               shareTitle={shareTitle}
               sharePrivate={sharePrivate}
               backHref={backHref}
-              shareToken={shareToken}
-              isGuest={isGuest}
               courseBg={courseBg}
               progress={progress}
               rail={rail}
@@ -154,31 +112,7 @@ export default function PlayerShell({
           </PlayerSideRailProvider>
         </QuizTimerProvider>
       </CourseSettingsProvider>
-      {isGuest && !isTrialGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
     </SimulationSessionProvider>
-  );
-}
-
-/**
- * Renders the full-screen entry gate until the guest picks a path (D-237).
- * Reads the player-level guest session so the gate mounts once — not per lesson,
- * which is what made the old in-`LessonPane` dialog re-fire and freeze the page.
- */
-function GuestGateHost({ courseTitle }: { courseTitle: string }) {
-  const guest = useSimulationSessionContext();
-  // Hydrated with a name → the guest is already in; render nothing.
-  if (!guest || guest.name) return null;
-  const loginHref =
-    typeof window !== "undefined"
-      ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
-      : "/login";
-  return (
-    <GuestGate
-      hydrated={guest.hydrated}
-      courseTitle={courseTitle}
-      loginHref={loginHref}
-      onEnter={(name) => guest.setName(name)}
-    />
   );
 }
 
@@ -189,8 +123,6 @@ function Chrome({
   shareTitle,
   sharePrivate,
   backHref,
-  shareToken,
-  isGuest,
   courseBg,
   progress,
   rail,
@@ -202,8 +134,6 @@ function Chrome({
   shareTitle?: string;
   sharePrivate?: boolean;
   backHref?: string;
-  shareToken?: string;
-  isGuest?: boolean;
   courseBg: CourseBackground;
   progress: ReactNode;
   rail: ReactNode;
@@ -225,13 +155,7 @@ function Chrome({
   // The rail (mobile drawer) is hidden in focus mode just like on desktop.
   const showRail = !settings.focusMode;
 
-  const resolvedBackHref =
-    backHref ??
-    (courseSlug
-      ? isGuest && shareToken
-        ? `/courses/${courseSlug}?share=${shareToken}`
-        : `/courses/${courseSlug}`
-      : "/courses");
+  const resolvedBackHref = backHref ?? (courseSlug ? `/courses/${courseSlug}` : "/courses");
   const backLabel = courseTitle ?? shareTitle ?? t("courses.player.backToCourseHome");
 
   const handleShare = async () => {

@@ -51,12 +51,10 @@ export default function PlayerRail({
   courseTitle,
   preview = false,
   simulate = false,
-  guestShareToken,
   showNotes = false,
   notesActive = false,
   backHref = "/courses",
   backLabel,
-  trial,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
@@ -65,8 +63,6 @@ export default function PlayerRail({
   preview?: boolean;
   /** Mô phỏng học sinh chặt (D-349) — dính theo mọi liên kết bài, như preview. */
   simulate?: boolean;
-  /** Guest share token (D-233) — kept on every lesson link so nav stays authorized. */
-  guestShareToken?: string;
   /** Show the "My notes" entry (D-145 — authenticated, non-preview learners). */
   showNotes?: boolean;
   notesActive?: boolean;
@@ -74,17 +70,12 @@ export default function PlayerRail({
   backHref?: string;
   /** Label for the back arrow. Defaults to `courses.player.backToCourses`. */
   backLabel?: string;
-  /** Chế độ học thử bài đầu (D-444): bài khác bài học thử hiện khoá và trỏ enrollHref. */
-  trial?: { lessonId: string; enrollHref: string } | null;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
   // tracked as real progress.
   const previewSuffix = preview ? `&preview=1${simulate ? "&simulate=1" : ""}` : "";
-  // A guest keeps the share token on every lesson link so navigation stays
-  // authorized (the loader re-checks the token, D-233).
-  const shareSuffix = guestShareToken ? `&share=${guestShareToken}` : "";
-  const linkSuffix = `${previewSuffix}${shareSuffix}`;
+  const linkSuffix = previewSuffix;
 
   // Collapse state, keyed by module id. Initial: completed modules collapsed,
   // except the one holding the current lesson.
@@ -393,10 +384,7 @@ export default function PlayerRail({
                       {group.lessons.map((lesson) => {
                         const active = lesson.id === currentLessonId;
                         const lessonDone = lesson.status === "COMPLETED";
-                        const isTrialLocked = Boolean(trial && lesson.id !== trial.lessonId);
-                        const lessonHref = isTrialLocked
-                          ? trial!.enrollHref
-                          : `/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`;
+                        const lessonHref = `/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`;
                         return (
                           <Box
                             key={lesson.id}
@@ -426,24 +414,16 @@ export default function PlayerRail({
                                 alignItems: "center",
                                 justifyContent: "center",
                                 lineHeight: 1,
-                                color:
-                                  isTrialLocked || lesson.lock.locked
-                                    ? "text.disabled"
-                                    : lessonDone
-                                      ? "success.main"
-                                      : active
-                                        ? "primary.main"
-                                        : "text.disabled",
+                                color: lesson.lock.locked
+                                  ? "text.disabled"
+                                  : lessonDone
+                                    ? "success.main"
+                                    : active
+                                      ? "primary.main"
+                                      : "text.disabled",
                               }}
                             >
-                              {isTrialLocked ? (
-                                <>
-                                  <LockIcon size={16} sx={{ color: "text.disabled" }} />
-                                  <Box component="span" sx={visuallyHidden}>
-                                    {t("courses.player.trialLocked")}
-                                  </Box>
-                                </>
-                              ) : lesson.lock.locked ? (
+                              {lesson.lock.locked ? (
                                 <>
                                   <LockIcon size={16} sx={{ color: "text.disabled" }} />
                                   <Box component="span" sx={visuallyHidden}>

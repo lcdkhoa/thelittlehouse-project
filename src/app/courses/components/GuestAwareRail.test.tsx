@@ -47,21 +47,6 @@ const railProps = {
 beforeEach(() => localStorage.clear());
 
 describe("GuestAwareRail (D-237)", () => {
-  it("overlays the guest's localStorage completion onto the rail", async () => {
-    localStorage.setItem(
-      "guest-progress:c1",
-      JSON.stringify({ completedLessonIds: ["a"], quizScores: {} }),
-    );
-    render(
-      <SimulationSessionProvider courseId="c1" mode="guest">
-        <GuestAwareRail {...railProps} />
-      </SimulationSessionProvider>,
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId("rail")).toHaveTextContent("a:COMPLETED,b:NOT_STARTED"),
-    );
-  });
-
   it("passes the server data straight through for a real user", () => {
     render(
       <SimulationSessionProvider courseId="c1" mode={null}>

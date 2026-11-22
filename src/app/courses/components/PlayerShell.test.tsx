@@ -1,10 +1,11 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders as renderBase } from "../../../../test/render";
 import PlayerShell from "./PlayerShell";
 import { DeviceProvider } from "@/contexts/DeviceContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
+import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext";
 import { usePlayerSideRail } from "@/contexts/PlayerSideRailContext";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { useEffect, type ReactElement } from "react";
@@ -114,46 +115,14 @@ describe("PlayerShell", () => {
     expect(getComputedStyle(root).height).toBe("100%");
   });
 
-  // ── Guest entry gate (D-237) ──
-  describe("guest gate hosting", () => {
-    beforeEach(() => localStorage.clear());
-
-    it("never hosts the gate for a real (non-guest) user", () => {
-      renderWithProviders(<PlayerShell {...baseProps} />);
-      expect(screen.queryByText("guest-gate")).not.toBeInTheDocument();
-    });
-
-    it("hosts the gate for a guest who hasn't entered yet", () => {
-      renderWithProviders(<PlayerShell {...baseProps} isGuest />);
-      expect(screen.getByText("guest-gate")).toBeInTheDocument();
-      // The player is still mounted behind the gate (not remounted per lesson).
-      expect(screen.getByText("pane-slot")).toBeInTheDocument();
-    });
-
-    it("hides the gate once the guest has a stored name", async () => {
-      localStorage.setItem("guest-name:c1", "Minh Anh");
-      renderWithProviders(<PlayerShell {...baseProps} isGuest />);
-      // After hydration the name is read and the gate goes away.
-      await waitFor(() => expect(screen.queryByText("guest-gate")).not.toBeInTheDocument());
-      expect(screen.getByText("pane-slot")).toBeInTheDocument();
-    });
-
-    it("chuyển hướng khách về bài học đang dở nếu không có ?lesson= (D-443 #14)", () => {
-      routerMock.replace.mockClear();
-      localStorage.setItem("guest-resume:c1", "lesson-99");
-      renderWithProviders(
-        <PlayerShell
-          {...baseProps}
-          courseSlug="c1"
-          courseTitle="Course 1"
-          isGuest
-          shareToken="tok123"
-        />,
-      );
-      expect(routerMock.replace).toHaveBeenCalledWith(
-        "/courses/c1/learn?lesson=lesson-99&share=tok123",
-      );
-    });
+  it("PlayerShell simulate ⇒ provider mode simulate, không render cổng khách", () => {
+    function ModeConsumer() {
+      const session = useSimulationSessionContext();
+      return <div data-testid="sim-mode">{session?.mode ?? "null"}</div>;
+    }
+    renderWithProviders(<PlayerShell {...baseProps} simulate pane={<ModeConsumer />} />);
+    expect(screen.getByTestId("sim-mode")).toHaveTextContent("simulate");
+    expect(screen.queryByText("guest-gate")).not.toBeInTheDocument();
   });
 
   it("enters focus mode on click and hides the top bar; Escape exits it", async () => {
@@ -210,20 +179,6 @@ describe("PlayerShell", () => {
     renderWithProviders(<PlayerShell {...baseProps} />);
     // Không còn chip HH:MM hay widget đồng hồ
     expect(screen.queryByText(/:\d{2}/)).not.toBeInTheDocument();
-  });
-
-  it("nút về khoá mang share khi khách (guest #9, D-443)", () => {
-    renderWithProviders(
-      <PlayerShell
-        {...baseProps}
-        courseSlug="toan-9"
-        courseTitle="Toán 9"
-        isGuest={true}
-        shareToken="guest-tok-123"
-      />,
-    );
-    const link = screen.getByRole("link", { name: "Toán 9" });
-    expect(link).toHaveAttribute("href", "/courses/toan-9?share=guest-tok-123");
   });
 
   it("nút Ghi chú và Tệp ở thanh trên mở đúng tab trên context side rail (D-443)", async () => {
@@ -351,20 +306,5 @@ describe("PlayerShell — quiz countdown chip", () => {
     // hideWidgets removes the clock chip too, so any leftover m:ss text can only
     // be the countdown chip — and there must be none without an active timer.
     expect(screen.queryByText(/^\d+:\d{2}$/)).not.toBeInTheDocument();
-  });
-});
-
-describe("PlayerShell — guest gate host (D-444 F6)", () => {
-  it("khách share ⇒ vẫn thấy cổng link chia sẻ (guest-gate)", () => {
-    renderWithProviders(
-      <PlayerShell {...baseProps} isGuest={true} shareToken="valid-share-token" />,
-    );
-    expect(screen.getByText("guest-gate")).toBeInTheDocument();
-  });
-
-  it("khách học thử ⇒ không thấy cổng, thấy thẳng nội dung bài (pane-slot)", () => {
-    renderWithProviders(<PlayerShell {...baseProps} isGuest={true} isTrial={true} />);
-    expect(screen.queryByText("guest-gate")).not.toBeInTheDocument();
-    expect(screen.getByText("pane-slot")).toBeInTheDocument();
   });
 });

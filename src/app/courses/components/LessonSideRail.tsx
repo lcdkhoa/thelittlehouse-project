@@ -55,8 +55,6 @@ export default function LessonSideRail({
   hintsLessonId = null,
   lessonFiles = [],
   courseFiles = [],
-  isGuest = false,
-  shareToken,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -80,12 +78,6 @@ export default function LessonSideRail({
   lessonFiles?: PlayerAttachment[];
   /** Tệp cấp khoá học — hiện ở mọi bài. */
   courseFiles?: PlayerAttachment[];
-  /**
-   * Anonymous share-link guest (D-443 #6/#7/#10): mọi tab đều mở, tải tệp qua
-   * shareToken, ghi chú cục bộ.
-   */
-  isGuest?: boolean;
-  shareToken?: string | null;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
@@ -104,8 +96,7 @@ export default function LessonSideRail({
     let cancelled = false;
     (async () => {
       try {
-        const qs = isGuest && shareToken ? `?share=${encodeURIComponent(shareToken)}` : "";
-        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints${qs}`);
+        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints`);
         const json = await res.json();
         if (!cancelled && res.ok && json.success) setHints(json.data);
       } catch {
@@ -115,7 +106,7 @@ export default function LessonSideRail({
     return () => {
       cancelled = true;
     };
-  }, [hintsLessonId, isGuest, shareToken]);
+  }, [hintsLessonId]);
   // Closed by default (D-224): the rail starts as just the icon strip; clicking
   // a strip icon opens it, clicking the active icon (or the X) closes it again.
   const [localOpen, setLocalOpen] = useState(false);
@@ -357,8 +348,8 @@ export default function LessonSideRail({
               <AttachmentList
                 lessonFiles={lessonFiles}
                 courseFiles={courseFiles}
-                isGuest={isGuest}
-                shareToken={shareToken}
+                isGuest={false}
+                shareToken={undefined}
               />
             </>
           ) : (
