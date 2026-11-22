@@ -307,6 +307,13 @@ export const auth = betterAuth({
       // Only HTTP callers are blocked — in-process `auth.api.verifyEmail` calls
       // carry no `ctx.request` and must still pass.
       if (ctx.path === "/verify-email" && ctx.request) {
+        const token = ctx.query?.token;
+        if (typeof token === "string" && token.length > 0) {
+          // Emails sent before the confirm page shipped still link here; send them
+          // to the confirm page (it still asks for the password, so the link alone
+          // reopens nothing) instead of surfacing a raw JSON error.
+          throw ctx.redirect(`/verify-email/confirm?token=${encodeURIComponent(token)}`);
+        }
         throw new APIError("BAD_REQUEST", {
           code: "VERIFY_LINK_MOVED",
           message: "VERIFY_LINK_MOVED",

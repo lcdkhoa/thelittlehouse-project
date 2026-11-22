@@ -647,6 +647,7 @@ describe("POST /api/lessons/[id]/quiz/submit — keep best result (D-466)", () =
     const body = await res.json();
     expect(body.data.score).toBe(0);
     expect(body.data.passed).toBe(false);
+    expect(body.data.lessonCompleted).toBe(true);
     const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
     expect(upsert.update).toEqual({ status: "COMPLETED", score: 90, completedAt: D0 });
     // The attempt row still records THIS attempt's real score.
@@ -688,7 +689,9 @@ describe("POST /api/lessons/[id]/quiz/submit — keep best result (D-466)", () =
     prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
 
     const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
-    expect((await res.json()).data.score).toBe(0);
+    const body = await res.json();
+    expect(body.data.score).toBe(0);
+    expect(body.data.lessonCompleted).toBe(false);
     const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
     expect(upsert.update).toEqual({ status: "IN_PROGRESS", score: 0, completedAt: null });
     expect(upsert.create).toMatchObject({
@@ -794,6 +797,9 @@ describe("POST /api/lessons/[id]/quiz/submit — keep best result (D-466)", () =
 
     const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?preview=1"), params);
     expect(res.status).toBe(200);
+    const body = await res.json();
+    // The ephemeral preview must not carry the persisted-only flag.
+    expect(body.data).not.toHaveProperty("lessonCompleted");
     expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });

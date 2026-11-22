@@ -56,6 +56,10 @@ export async function recordImpersonationAudit(ctx: ImpersonationAuditContext): 
       const email = result.user?.email;
       if (typeof id !== "string" || typeof email !== "string") return;
 
+      // The stop result only carries the admin's own identity, so the target is
+      // INFERRED from the admin's latest `impersonate.start` row — it can be wrong
+      // with two browser tabs open or when a start write failed. `detail` records
+      // that this half of the pair is a best guess.
       const row = await prisma.adminAuditLog.findFirst({
         where: { actorId: id, action: "impersonate.start" },
         orderBy: { createdAt: "desc" },
@@ -68,6 +72,7 @@ export async function recordImpersonationAudit(ctx: ImpersonationAuditContext): 
         resource: "user",
         targetId: row?.targetId ?? null,
         targetLabel: row?.targetLabel ?? null,
+        detail: { targetInferred: true },
       });
     }
   } catch (err) {

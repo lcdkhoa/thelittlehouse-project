@@ -80,6 +80,7 @@ describe("recordImpersonationAudit", () => {
       resource: "user",
       targetId: "u1",
       targetLabel: "u1@x.com",
+      detail: { targetInferred: true },
     });
   });
 
@@ -102,6 +103,7 @@ describe("recordImpersonationAudit", () => {
       resource: "user",
       targetId: null,
       targetLabel: null,
+      detail: { targetInferred: true },
     });
   });
 

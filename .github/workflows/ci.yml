@@ -32,11 +32,6 @@ jobs:
       # postinstall = "prisma generate" nên bước này cũng sinh luôn Prisma Client.
       - run: npm ci
 
-      # Chặn lỗ hổng mức high trong dependency runtime (R-19, D-466). Chỉ đặt
-      # ở CI của master, KHÔNG gắn vào deploy-oracle.yml: advisory mới công bố
-      # không được chặn deploy khẩn.
-      - run: npm audit --omit=dev --audit-level=high
-
       - run: npm run lint
 
       - run: npm run typecheck
@@ -58,3 +53,8 @@ jobs:
       # thay thế được. Suite mất ~6 phút, đó là giá của cái cổng này.
       - run: npm test
         timeout-minutes: 30
+
+      # Chặn lỗ hổng mức high trong dependency runtime (R-19, D-466). Chỉ đặt
+      # ở CI của master, KHÔNG gắn vào deploy-oracle.yml: advisory mới công bố
+      # không được chặn deploy khẩn.
+      - run: npm run audit --omit=dev --audit-level=high

@@ -313,6 +313,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       totalPoints,
       results,
       durationSeconds: attemptDurationSeconds,
+      // The client keeps "Next lesson" and review available after a failed
+      // retake of an already completed lesson (D-466).
+      lessonCompleted: persistedStatus === "COMPLETED",
     });
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/submit", req);

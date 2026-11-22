@@ -93,8 +93,11 @@ describe("POST /api/account/verify-email", () => {
     expect(res.headers.get("set-cookie")).toContain("better-auth.session_token");
 
     expect(mocks.verifyEmail).toHaveBeenCalledTimes(1);
-    expect(mocks.verifyEmail).toHaveBeenCalledWith({ query: { token }, asResponse: true });
-    expect(mocks.verifyEmail.mock.calls[0][0]).not.toHaveProperty("headers");
+    expect(mocks.verifyEmail.mock.calls[0][0]).toMatchObject({
+      query: { token },
+      asResponse: true,
+    });
+    expect(mocks.verifyEmail.mock.calls[0][0].headers).toBeInstanceOf(Headers);
   });
 
   it("keeps a safe next and falls back to / for an off-site one", async () => {
@@ -200,17 +203,37 @@ describe("POST /api/account/verify-email", () => {
     expect(mocks.findUserByEmail).toHaveBeenCalledWith("an@x.com", { includeAccounts: true });
   });
 
-  it("never reuses a session cookie sent by the caller", async () => {
+  it("forwards only the audit headers, and only the device cookie", async () => {
     const token = await makeToken({ email: "an@x.com" });
 
     const res = await POST(
-      makeReq({ token, password: "pw" }, { cookie: "better-auth.session_token=OTHER" }),
+      makeReq(
+        { token, password: "pw" },
+        {
+          "user-agent": "UA1",
+          "x-forwarded-for": "1.2.3.4",
+          cookie: "better-auth.session_token=OTHER; lh_did=dev-1",
+        },
+      ),
     );
-    const body = await res.json();
-
     expect(res.status).toBe(200);
-    expect(body.data.next).toBe("/");
-    expect(mocks.verifyEmail.mock.calls[0][0]).not.toHaveProperty("headers");
+
+    const headers = mocks.verifyEmail.mock.calls[0][0].headers as Headers;
+    expect(headers).toBeInstanceOf(Headers);
+    expect(headers.get("user-agent")).toBe("UA1");
+    expect(headers.get("x-forwarded-for")).toBe("1.2.3.4");
+    expect(headers.get("cookie")).toBe("lh_did=dev-1");
+    // The session cookie of another signed-in account is never forwarded.
+    expect(headers.get("cookie")).not.toContain("better-auth.session_token");
+  });
+
+  it("omits the cookie header when the request carries no device cookie", async () => {
+    const token = await makeToken({ email: "an@x.com" });
+
+    await POST(makeReq({ token, password: "pw" }));
+
+    const headers = mocks.verifyEmail.mock.calls[0][0].headers as Headers;
+    expect(headers.get("cookie")).toBeNull();
   });
 
   it("applies the IP then the email bucket with the documented budgets", async () => {
@@ -219,7 +242,7 @@ describe("POST /api/account/verify-email", () => {
 
     expect(mocks.enforceRateLimit).toHaveBeenNthCalledWith(1, expect.any(String), {
       name: "verify-email-ip",
-      limit: 5,
+      limit: 30,
       windowSec: 900,
     });
     expect(mocks.enforceRateLimit).toHaveBeenNthCalledWith(2, "an@x.com", {

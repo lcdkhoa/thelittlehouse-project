@@ -318,19 +318,36 @@ describe("impersonation audit hook (R-13 / D-466)", () => {
 });
 
 describe("verify-email direct GET moved to the confirm page (S1b / D-466)", () => {
-  type HookCtx = { path?: string; body?: unknown; request?: Request };
+  type HookCtx = {
+    path?: string;
+    body?: unknown;
+    request?: Request;
+    query?: { token?: unknown };
+    redirect?: (url: string) => unknown;
+  };
 
   async function loadBeforeHook() {
     const options = await loadAuthOptions();
     return (options.hooks as { before: (ctx: HookCtx) => Promise<unknown> }).before;
   }
 
-  it("blocks an HTTP call to /verify-email with VERIFY_LINK_MOVED", async () => {
+  it("redirects an HTTP call carrying a token to the confirm page", async () => {
+    const before = await loadBeforeHook();
+    const ctx: HookCtx = {
+      path: "/verify-email",
+      request: new Request("https://app.test/api/auth/verify-email?token=x"),
+      query: { token: "x" },
+      redirect: (url) => ({ redirectTo: url }),
+    };
+    await expect(before(ctx)).rejects.toEqual({ redirectTo: "/verify-email/confirm?token=x" });
+  });
+
+  it("blocks an HTTP call without a token with VERIFY_LINK_MOVED", async () => {
     const before = await loadBeforeHook();
     await expect(
       before({
         path: "/verify-email",
-        request: new Request("https://app.test/api/auth/verify-email?token=x"),
+        request: new Request("https://app.test/api/auth/verify-email"),
       }),
     ).rejects.toMatchObject({
       status: "BAD_REQUEST",

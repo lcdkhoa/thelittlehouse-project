@@ -396,44 +396,48 @@ export function verificationEmail(
   brand: BrandConfig,
   opts: VerificationEmailOptions,
 ): EmailMessage {
-  const brandName = escapeHtml(brand.email.name);
-  const content = authTranslations(brandName)[locale].verification;
+  // `subject`/`text` are not HTML: the raw brand name must reach the reader,
+  // while every string interpolated into `layout` gets the escaped one.
+  const rawBrandName = brand.email.name;
+  const brandName = escapeHtml(rawBrandName);
+  const htmlContent = authTranslations(brandName)[locale].verification;
+  const plainContent = authTranslations(rawBrandName)[locale].verification;
   const safeEmail = escapeHtml(to);
   const safeOrigin = escapeHtml(opts.origin);
   const safeDevice = opts.device ? escapeHtml(opts.device) : null;
   const details = opts.requestedAt
     ? {
-        title: content.detailsTitle,
+        title: htmlContent.detailsTitle,
         rows: [
           {
-            label: content.timeLabel,
-            value: `${formatRequestedAt(opts.requestedAt)}${content.timeSuffix}`,
+            label: htmlContent.timeLabel,
+            value: `${formatRequestedAt(opts.requestedAt)}${htmlContent.timeSuffix}`,
           },
-          ...(safeDevice ? [{ label: content.deviceLabel, value: safeDevice }] : []),
+          ...(safeDevice ? [{ label: htmlContent.deviceLabel, value: safeDevice }] : []),
         ],
       }
     : undefined;
   const notice = {
-    title: content.noticeTitle,
-    paragraphs: content.noticeParagraphs(opts.unverifiedTtlHours),
+    title: htmlContent.noticeTitle,
+    paragraphs: htmlContent.noticeParagraphs(opts.unverifiedTtlHours),
   };
   const tips = {
-    title: content.tipsTitle,
-    items: content.tipsItems(safeOrigin),
+    title: htmlContent.tipsTitle,
+    items: htmlContent.tipsItems(safeOrigin),
   };
   return {
     to,
-    subject: content.subject,
+    subject: plainContent.subject,
     html: layout({
-      heading: content.heading,
-      intro: content.intro(safeEmail),
-      preheader: content.preheader,
+      heading: htmlContent.heading,
+      intro: htmlContent.intro(safeEmail),
+      preheader: htmlContent.preheader,
       details,
-      cta: { label: content.ctaLabel, url },
-      ctaHint: content.ctaHint(opts.expiresInHours),
+      cta: { label: htmlContent.ctaLabel, url },
+      ctaHint: htmlContent.ctaHint(opts.expiresInHours),
       outro: "",
       footnote: `© ${brandName}`,
-      fallbackLabel: content.fallbackLabel,
+      fallbackLabel: htmlContent.fallbackLabel,
       notice,
       noticeColors: {
         background: brand.ramps.premium[50],
@@ -443,11 +447,11 @@ export function verificationEmail(
         title: brand.ramps.premium[900],
       },
       tips,
-      reason: content.reason(safeEmail),
+      reason: htmlContent.reason(safeEmail),
       brandName,
       brandPrimary: brand.ramps.primary[600],
     }),
-    text: content.text(url, opts.expiresInHours, opts.unverifiedTtlHours, safeOrigin),
+    text: plainContent.text(url, opts.expiresInHours, opts.unverifiedTtlHours, safeOrigin),
   };
 }
 

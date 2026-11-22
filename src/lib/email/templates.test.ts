@@ -43,6 +43,13 @@ const HOC_VUI: BrandConfig = {
   },
 };
 
+// A brand whose name contains "&": the subject/plain-text copy must stay raw while
+// every HTML interpolation is escaped (no `&amp;` in the subject).
+const AMPERSAND_BRAND: BrandConfig = {
+  ...DEFAULT_BRAND,
+  email: { name: "A & B" },
+};
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -82,6 +89,15 @@ describe("verificationEmail", () => {
     expect(msg.html).toContain("was just used to create an account");
     expect(msg.text).toContain("Verify your email address");
     expect(msg.html).not.toContain("Xác minh email của bạn");
+  });
+
+  it("keeps a brand name with '&' raw in the subject/text but escaped in HTML", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", AMPERSAND_BRAND, baseOpts);
+    expect(msg.subject).toContain("A & B");
+    expect(msg.subject).not.toContain("&amp;");
+    expect(msg.text).toContain("A & B");
+    expect(msg.html).toContain("A &amp; B");
+    expect(msg.html).not.toContain("A & B");
   });
 
   it("uses a per-request brand's name and accent color", () => {
