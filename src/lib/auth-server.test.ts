@@ -43,11 +43,14 @@ vi.mock("./impersonation-audit", () => ({
   recordImpersonationAudit: mockRecordImpersonationAudit,
 }));
 
+const { mockVerificationEmail } = vi.hoisted(() => ({
+  mockVerificationEmail: vi.fn(() => ({ to: "x" })),
+}));
 vi.mock("./email/templates", () => ({
   accountExistsEmail: vi.fn((to: string) => ({ to })),
   magicLinkEmail: vi.fn(() => ({ to: "x" })),
   resetPasswordEmail: vi.fn(() => ({ to: "x" })),
-  verificationEmail: vi.fn(() => ({ to: "x" })),
+  verificationEmail: mockVerificationEmail,
 }));
 
 const { mockGetLocale } = vi.hoisted(() => ({ mockGetLocale: vi.fn().mockResolvedValue("vi") }));
@@ -311,6 +314,43 @@ describe("impersonation audit hook (R-13 / D-466)", () => {
     const ctx = { path: "/admin/impersonate-user", context: { returned: {} } };
     await after(ctx);
     expect(mockRecordImpersonationAudit).toHaveBeenCalledWith(ctx);
+  });
+});
+
+describe("verify-email direct GET moved to the confirm page (S1b / D-466)", () => {
+  type HookCtx = { path?: string; body?: unknown; request?: Request };
+
+  async function loadBeforeHook() {
+    const options = await loadAuthOptions();
+    return (options.hooks as { before: (ctx: HookCtx) => Promise<unknown> }).before;
+  }
+
+  it("blocks an HTTP call to /verify-email with VERIFY_LINK_MOVED", async () => {
+    const before = await loadBeforeHook();
+    await expect(
+      before({
+        path: "/verify-email",
+        request: new Request("https://app.test/api/auth/verify-email?token=x"),
+      }),
+    ).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      body: { code: "VERIFY_LINK_MOVED" },
+    });
+  });
+
+  it("lets an in-process verifyEmail call (no ctx.request) through", async () => {
+    const before = await loadBeforeHook();
+    await expect(before({ path: "/verify-email" })).resolves.toBeUndefined();
+  });
+
+  it("leaves the sign-up consent gate unchanged", async () => {
+    const before = await loadBeforeHook();
+    await expect(
+      before({ path: "/sign-up/email", body: { acceptTerms: true } }),
+    ).resolves.toBeUndefined();
+    await expect(before({ path: "/sign-up/email", body: {} })).rejects.toMatchObject({
+      body: { code: "TERMS_NOT_ACCEPTED" },
+    });
   });
 });
 
@@ -959,24 +999,124 @@ describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificatio
     expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
   });
 
-  it("sends the verification email using the caller's brand + locale", async () => {
-    const options = await loadAuthOptions();
-    const brand = BRANDS[DEFAULT_BRAND_ID];
-    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: null });
-    mockGetLocale.mockResolvedValue("vi");
+  type SendVerificationArgs = { user: { email: string }; url: string; token: string };
 
+  async function callSendVerification(args: SendVerificationArgs, request?: Request) {
+    const options = await loadAuthOptions();
     const sendVerificationEmail = (
       options.emailVerification as {
-        sendVerificationEmail: (args: { user: { email: string }; url: string }) => Promise<void>;
+        sendVerificationEmail: (args: SendVerificationArgs, request?: Request) => Promise<void>;
       }
     ).sendVerificationEmail;
+    return sendVerificationEmail(args, request);
+  }
 
-    await sendVerificationEmail({
+  function lastVerificationArgs(): unknown[] {
+    const calls = mockVerificationEmail.mock.calls as unknown as unknown[][];
+    return calls[calls.length - 1];
+  }
+
+  const CHROME_UA =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+
+  it("sends the sign-up verification link to the confirm page on the caller's brand origin", async () => {
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: "https://custom.brand.test" });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await callSendVerification(
+      {
+        user: { email: "a@test.dev" },
+        url: "https://app.test/api/auth/verify-email?token=tok&callbackURL=%2F",
+        token: "tok",
+      },
+      new Request("https://app.test/api/auth/sign-up/email", {
+        headers: { "user-agent": CHROME_UA },
+      }),
+    );
+
+    expect(mockVerificationEmail).toHaveBeenCalledWith(
+      "a@test.dev",
+      "https://custom.brand.test/verify-email/confirm?token=tok",
+      "vi",
+      brand,
+      expect.objectContaining({
+        requestedAt: expect.any(Date),
+        device: expect.stringContaining("Chrome"),
+        expiresInHours: 1,
+        unverifiedTtlHours: 72,
+        origin: "https://custom.brand.test",
+      }),
+    );
+    expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
+  });
+
+  it("sends a resend verification link with no request time or device data", async () => {
+    mockGetRequestBrandOrigin.mockResolvedValue({
+      brand: BRANDS[DEFAULT_BRAND_ID],
+      origin: "https://custom.brand.test",
+    });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await callSendVerification(
+      {
+        user: { email: "a@test.dev" },
+        url: "https://app.test/api/auth/verify-email?token=tok",
+        token: "tok",
+      },
+      new Request("https://app.test/api/auth/send-verification-email", {
+        headers: { "user-agent": CHROME_UA },
+      }),
+    );
+
+    const opts = lastVerificationArgs()[4] as Record<string, unknown>;
+    expect(opts).not.toHaveProperty("requestedAt");
+    expect(opts).not.toHaveProperty("device");
+  });
+
+  it("falls back to the app base URL and carries no details when there is no request", async () => {
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand: BRANDS[DEFAULT_BRAND_ID], origin: null });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await callSendVerification({
       user: { email: "a@test.dev" },
-      url: "https://app.test/verify?t=x",
+      url: "https://app.test/api/auth/verify-email?token=tok",
+      token: "tok",
     });
 
-    expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
+    const args = lastVerificationArgs();
+    expect(args[1]).toMatch(/\/verify-email\/confirm\?token=tok$/);
+    const opts = args[4] as Record<string, unknown>;
+    expect(opts).not.toHaveProperty("requestedAt");
+    expect(opts).not.toHaveProperty("device");
+  });
+
+  it("keeps a safe internal callbackURL as `next`", async () => {
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand: BRANDS[DEFAULT_BRAND_ID], origin: null });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await callSendVerification({
+      user: { email: "a@test.dev" },
+      url: "https://app.test/api/auth/verify-email?token=tok&callbackURL=%2Fcourses%2Fabc%2Flearn%3Fshare%3Dt",
+      token: "tok",
+    });
+
+    expect(lastVerificationArgs()[1]).toMatch(
+      /\/verify-email\/confirm\?token=tok&next=%2Fcourses%2Fabc%2Flearn%3Fshare%3Dt$/,
+    );
+  });
+
+  it("drops an off-site callbackURL", async () => {
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand: BRANDS[DEFAULT_BRAND_ID], origin: null });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await callSendVerification({
+      user: { email: "a@test.dev" },
+      url: "https://app.test/api/auth/verify-email?token=tok&callbackURL=https%3A%2F%2Fevil.com",
+      token: "tok",
+    });
+
+    expect(lastVerificationArgs()[1]).not.toContain("next=");
   });
 
   it("falls back to the default brand and a null origin when brand resolution throws (out-of-request-scope)", async () => {

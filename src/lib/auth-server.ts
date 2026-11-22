@@ -32,6 +32,8 @@ import { getLocale } from "../i18n/server";
 import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/registry";
 import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
 import { isHttpUrl } from "@/utils/http-url";
+import { safeNextPath } from "@/lib/safe-next";
+import { describeUserAgent } from "@/lib/user-agent";
 
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
@@ -300,6 +302,16 @@ export const auth = betterAuth({
   // exist, because duplicates never reach that hook (D-239).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // The direct GET link verified the address without proving the password
+      // (S1, D-466); the confirm page + `/api/account/verify-email` replace it.
+      // Only HTTP callers are blocked — in-process `auth.api.verifyEmail` calls
+      // carry no `ctx.request` and must still pass.
+      if (ctx.path === "/verify-email" && ctx.request) {
+        throw new APIError("BAD_REQUEST", {
+          code: "VERIFY_LINK_MOVED",
+          message: "VERIFY_LINK_MOVED",
+        });
+      }
       if (ctx.path !== "/sign-up/email") return;
       if ((ctx.body as { acceptTerms?: unknown } | undefined)?.acceptTerms !== true) {
         throw new APIError("BAD_REQUEST", {
@@ -526,14 +538,44 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     expiresIn: EMAIL_VERIFICATION_TTL_SEC,
-    sendVerificationEmail: async ({ user, url }) => {
+    sendVerificationEmail: async ({ user, url, token }, request) => {
       const locale = await getLocale();
       const { brand, origin } = await emailBrandContext();
+      const base = origin ?? appUrl;
+      // Better Auth's own `url` points at /api/auth/verify-email, which verifies
+      // the address without the password (S1, D-466); the confirm page replaces it.
+      // Only a safe, non-root `next` survives, so the link can't bounce off-site.
+      let next: string | null = null;
+      try {
+        const callbackURL = new URL(url).searchParams.get("callbackURL");
+        next = callbackURL ? safeNextPath(callbackURL) : null;
+      } catch {
+        next = null;
+      }
+      if (next === "/") next = null;
+      const link =
+        `${base}/verify-email/confirm?token=${encodeURIComponent(token)}` +
+        (next ? `&next=${encodeURIComponent(next)}` : "");
+      // Only the sign-up mail carries the request time and a coarse device
+      // label; a resend mail must not carry device data (legal-compliance).
+      let isSignUp = false;
+      if (request) {
+        try {
+          isSignUp = new URL(request.url).pathname.endsWith("/sign-up/email");
+        } catch {
+          isSignUp = false;
+        }
+      }
+      const ua = request?.headers.get("user-agent") ?? null;
+      const details = isSignUp
+        ? { requestedAt: new Date(), device: ua ? describeUserAgent(ua) : null }
+        : {};
       await sendEmail(
-        verificationEmail(user.email, withOrigin(url, origin), locale, brand, {
+        verificationEmail(user.email, link, locale, brand, {
+          ...details,
           expiresInHours: EMAIL_VERIFICATION_TTL_SEC / 3600,
           unverifiedTtlHours: UNVERIFIED_TTL_HOURS,
-          origin: origin ?? appUrl,
+          origin: base,
         }),
       );
     },
