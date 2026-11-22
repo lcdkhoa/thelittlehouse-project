@@ -1062,6 +1062,7 @@ export const vi = {
         feature_delete: "Xóa tính năng",
         feature_update: "Cập nhật tính năng",
         impersonate_start: "Bắt đầu đăng nhập thay",
+        impersonate_stop: "Thoát đăng nhập thay",
         media_asset_delete: "Xóa tệp media",
         media_asset_trash: "Chuyển tệp media vào thùng rác",
         order_activate: "Kích hoạt đơn hàng",

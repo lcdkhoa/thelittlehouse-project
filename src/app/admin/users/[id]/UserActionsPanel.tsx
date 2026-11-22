@@ -414,18 +414,12 @@ export default function UserActionsPanel({
     );
 
   // Impersonation must set the caller's session cookie, so it runs client-side.
-  // Record the audit entry first (while we're still the admin), then swap.
+  // The server-side Better Auth after-hook records the audit row, so a direct
+  // API call cannot skip it (R-13 / D-466).
   const impersonate = async () => {
     setBusyAction("impersonate");
     reset();
     try {
-      const auditResult = await submit(() =>
-        call("/api/admin/audit", "POST", {
-          targetUserId: user.id,
-          action: "impersonate.start",
-        }),
-      );
-      if (!auditResult.ok) return;
       const impersonationResult = await submit(async () => {
         const outcome = await authClient.admin.impersonateUser({ userId: user.id });
         const failure = outcome?.error;

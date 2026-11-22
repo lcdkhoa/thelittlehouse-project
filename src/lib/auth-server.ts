@@ -13,6 +13,7 @@ import { effectiveTier } from "./subscription-core";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { logEvent } from "./observability";
+import { recordImpersonationAudit } from "./impersonation-audit";
 import {
   DEVICE_COOKIE,
   loginMethodFromPath,
@@ -305,6 +306,11 @@ export const auth = betterAuth({
           message: "TERMS_NOT_ACCEPTED",
         });
       }
+    }),
+    // Impersonation audits are written on the server here, so an admin calling
+    // Better Auth's API directly cannot skip the audit row (R-13, D-466).
+    after: createAuthMiddleware(async (ctx) => {
+      await recordImpersonationAudit(ctx);
     }),
   },
 

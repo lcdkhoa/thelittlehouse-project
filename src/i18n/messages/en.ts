@@ -1057,6 +1057,7 @@ export const en: Messages = {
         feature_delete: "Delete feature",
         feature_update: "Update feature",
         impersonate_start: "Start impersonation",
+        impersonate_stop: "Stop impersonation",
         media_asset_delete: "Delete media file",
         media_asset_trash: "Move media file to trash",
         order_activate: "Activate order",

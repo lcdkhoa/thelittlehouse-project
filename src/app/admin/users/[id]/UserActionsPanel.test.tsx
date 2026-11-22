@@ -226,7 +226,7 @@ describe("UserActionsPanel", () => {
     expect(screen.getByText("admin@x.com")).toBeInTheDocument();
   });
 
-  it("impersonates the user after confirming, records audit, then navigates", async () => {
+  it("impersonates the user after confirming, then navigates (audit is server-side)", async () => {
     const u = userEvent.setup();
     renderPanel();
     await u.click(screen.getByRole("button", { name: "Impersonate" }));
@@ -234,10 +234,7 @@ describe("UserActionsPanel", () => {
     await u.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(impersonateUser).toHaveBeenCalledWith({ userId: "u1" }));
-    expect(fetch).toHaveBeenCalledWith(
-      "/api/admin/audit",
-      expect.objectContaining({ method: "POST" }),
-    );
+    expect(fetch).not.toHaveBeenCalledWith("/api/admin/audit", expect.anything());
     await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
   });
 
@@ -472,21 +469,6 @@ describe("UserActionsPanel", () => {
     expect(JSON.parse(call![1].body)).toEqual({});
   });
 
-  it("shows an error alert when impersonation fails with a message", async () => {
-    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      ok: false,
-      json: async () => ({ success: false, error: "Audit failed" }),
-    });
-    const u = userEvent.setup();
-    renderPanel();
-    await u.click(screen.getByRole("button", { name: "Impersonate" }));
-    expect(await screen.findByText("Impersonate this user?")).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Confirm" }));
-
-    expect(await screen.findByText("Audit failed")).toBeInTheDocument();
-    expect(impersonateUser).not.toHaveBeenCalled();
-  });
-
   it("shows a system error when impersonation rejects with a non-Error value", async () => {
     impersonateUser.mockRejectedValueOnce("boom");
     const u = userEvent.setup();
@@ -692,7 +674,13 @@ describe("UserActionsPanel", () => {
     it("spins the impersonate confirm button", async () => {
       renderPanel();
       await userEvent.click(screen.getByRole("button", { name: "Impersonate" }));
-      const release = hanging();
+      let release!: () => void;
+      impersonateUser.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ data: null, error: null });
+          }),
+      );
       await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
       await waitFor(() => expect(spins("Confirm")).toBe(true));

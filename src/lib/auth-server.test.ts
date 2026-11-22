@@ -36,6 +36,13 @@ vi.mock("./observability", () => ({
   reportError: mockReportError,
 }));
 
+const { mockRecordImpersonationAudit } = vi.hoisted(() => ({
+  mockRecordImpersonationAudit: vi.fn(),
+}));
+vi.mock("./impersonation-audit", () => ({
+  recordImpersonationAudit: mockRecordImpersonationAudit,
+}));
+
 vi.mock("./email/templates", () => ({
   accountExistsEmail: vi.fn((to: string) => ({ to })),
   magicLinkEmail: vi.fn(() => ({ to: "x" })),
@@ -285,6 +292,25 @@ describe("databaseHooks.user.create.before — role clamping + brand capture", (
       }
     ).additionalFields;
     expect(fields.roleChosenAt).toMatchObject({ type: "date", input: false });
+  });
+});
+
+describe("impersonation audit hook (R-13 / D-466)", () => {
+  async function loadAfterHook() {
+    const options = await loadAuthOptions();
+    return (
+      options.hooks as {
+        after: (ctx: { path?: string; context?: { returned?: unknown } }) => Promise<unknown>;
+      }
+    ).after;
+  }
+
+  it("records impersonation audits from the after hook", async () => {
+    const after = await loadAfterHook();
+    expect(typeof after).toBe("function");
+    const ctx = { path: "/admin/impersonate-user", context: { returned: {} } };
+    await after(ctx);
+    expect(mockRecordImpersonationAudit).toHaveBeenCalledWith(ctx);
   });
 });
 
