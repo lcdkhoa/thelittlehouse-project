@@ -35,6 +35,11 @@ import type { ProctorPolicy } from "@/lib/quiz-proctor";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import PledgeOverlay from "./PledgeOverlay";
 
+/** SubmitResult plus the D-466 flag the server echoes when the lesson stays
+ *  COMPLETED even though this attempt failed. Kept local rather than added to the
+ *  shared `SubmitResult` type: QuizQuestionItem never sees this field. */
+type QuizResult = SubmitResult & { lessonCompleted?: boolean };
+
 interface Quiz {
   passingScore: number;
   questions: Question[];
@@ -131,7 +136,7 @@ export default function QuizRunner({
     answersRef.current = answers;
   }, [answers]);
 
-  const [result, setResult] = useState<SubmitResult | null>(null);
+  const [result, setResult] = useState<QuizResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Completed-quiz review card (D-220). `reviewing` reveals the per-question review;
@@ -222,6 +227,7 @@ export default function QuizRunner({
         setResult({
           score: json.data.userProgress.score ?? 0,
           passed: true,
+          lessonCompleted: true,
           passingScore: json.data.passingScore,
           results: [],
         });
@@ -229,6 +235,7 @@ export default function QuizRunner({
         setResult({
           score: 100,
           passed: true,
+          lessonCompleted: true,
           passingScore: json.data.passingScore,
           results: [],
         });
@@ -453,6 +460,9 @@ export default function QuizRunner({
         setResult({
           score: la.score ?? 0,
           passed: !!la.passed,
+          // D-466: a completed lesson stays completed even when the latest
+          // attempt failed — opening its review must not revoke `canReview`.
+          lessonCompleted: quiz?.userProgress?.status === "COMPLETED" || !!result?.lessonCompleted,
           passingScore: quiz?.passingScore ?? 70,
           results: la.results,
         });
@@ -610,9 +620,11 @@ export default function QuizRunner({
   // Reviewing the answer key is only offered once the learner has PASSED — unless
   // the quiz is optional (no pass requirement), where review is always available
   // (D-228). A required quiz that was failed hides the review entirely so retries
-  // stay fair. `reviewing` is only ever set through this same gate, so an open
-  // review never outlives the permission.
-  const reviewAllowed = !!result?.passed || !!optional;
+  // stay fair — except on a lesson already COMPLETED: a failed retake never
+  // lowers the stored result, so the review stays available there (D-466).
+  // `reviewing` is only ever set through this same gate, so an open review never
+  // outlives the permission.
+  const reviewAllowed = !!result?.passed || !!result?.lessonCompleted || !!optional;
   const canReview =
     reviewAllowed && (reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt);
 
@@ -715,6 +727,7 @@ export default function QuizRunner({
             onToggleReview={toggleReview}
             onRetake={retake}
             nextHref={nextHref ?? null}
+            lessonCompleted={!!result.lessonCompleted}
             t={t}
           />
         </>
@@ -1177,9 +1190,11 @@ function CompletedCard({
   onToggleReview,
   onRetake,
   nextHref,
+  lessonCompleted,
   t,
 }: {
-  result: SubmitResult;
+  result: QuizResult;
+  lessonCompleted: boolean;
   bestScore: number | null;
   attemptsCount: number;
   durationSeconds: number | null;
@@ -1190,6 +1205,9 @@ function CompletedCard({
   nextHref: string | null;
   t: TFn;
 }) {
+  // The hero reflects THIS attempt (a failed retake still reads as a fail); the
+  // kept best result is the "Best score" fact. `lessonCompleted` only unlocks the
+  // post-result actions (D-466).
   const passed = result.passed;
   const tone: HeroTone = passed ? "success" : "warning";
 
@@ -1287,7 +1305,7 @@ function CompletedCard({
           <ModernButton buttonVariant="ghost" onClick={onRetake}>
             {t("courses.quiz.retake")}
           </ModernButton>
-          {passed && nextHref ? (
+          {(passed || lessonCompleted) && nextHref ? (
             <ModernButton component={Link} href={nextHref} withArrow sx={{ ml: { sm: "auto" } }}>
               {t("courses.quiz.nextLesson")}
             </ModernButton>

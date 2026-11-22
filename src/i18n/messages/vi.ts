@@ -328,6 +328,7 @@ export const vi = {
       missingToken:
         "Liên kết xác minh không đầy đủ. Hãy mở lại liên kết trong email hoặc gửi lại email xác minh.",
       emailLabel: "Email",
+      tooManyAttempts: "Bạn đã thử quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.",
       notYouPrefix: "Không phải bạn đặt mật khẩu này?",
       notYouLink: "Đặt mật khẩu mới",
     },

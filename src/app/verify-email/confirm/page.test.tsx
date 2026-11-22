@@ -3,21 +3,21 @@ import type { ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import VerifyEmailConfirmPage from "./page";
+import ConfirmVerifyForm from "./ConfirmVerifyForm";
 
 /**
- * Page where the learner types the sign-up password to finish verifying the
+ * Screen where the learner types the sign-up password to finish verifying the
  * email; the link is opened from the verification email by a signed-out user.
+ * The server decodes WHICH address is being verified from the signed token
+ * (spec §3.1.3) and hands it down as a prop — `?email=` is never trusted here.
  */
 const sendVerificationEmail = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth-client", () => ({ authClient: { sendVerificationEmail } }));
 
-const searchParams = vi.hoisted(() => ({ value: new URLSearchParams("token=t") }));
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace, refresh: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/verify-email/confirm",
-  useSearchParams: () => searchParams.value,
   useParams: () => ({}),
 }));
 
@@ -26,8 +26,12 @@ const fetchMock = vi.fn();
 const originalLocation = window.location;
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
-const render = () =>
-  renderWithProviders(withSnackbar(<VerifyEmailConfirmPage />), { locale: "en" });
+type FormProps = Partial<Parameters<typeof ConfirmVerifyForm>[0]>;
+const render = (props: FormProps = {}) =>
+  renderWithProviders(
+    withSnackbar(<ConfirmVerifyForm token="t" next={null} email={null} {...props} />),
+    { locale: "en" },
+  );
 
 const jsonResponse = (body: unknown, status = 200) =>
   Promise.resolve({
@@ -38,7 +42,6 @@ const jsonResponse = (body: unknown, status = 200) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  searchParams.value = new URLSearchParams("token=t");
   Object.defineProperty(window, "location", {
     configurable: true,
     writable: true,
@@ -66,8 +69,7 @@ describe("VerifyEmailConfirmPage", () => {
   });
 
   it("shows the missing-token alert instead of the form", () => {
-    searchParams.value = new URLSearchParams("");
-    render();
+    render({ token: null });
     expect(
       screen.getByText(
         "This verification link is incomplete. Open the link from the email again or resend the verification email.",
@@ -131,11 +133,10 @@ describe("VerifyEmailConfirmPage", () => {
   });
 
   it("posts the token, password and next path then navigates to the server-provided next", async () => {
-    searchParams.value = new URLSearchParams("token=t&next=%2Fcourses%2Fabc%2Flearn%3Fshare%3Dt");
     fetchMock.mockReturnValueOnce(
       jsonResponse({ success: true, data: { next: "/courses/abc/learn?share=t" } }),
     );
-    render();
+    render({ next: "/courses/abc/learn?share=t" });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
     await waitFor(() =>
@@ -160,6 +161,73 @@ describe("VerifyEmailConfirmPage", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
     expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+  });
+
+  it("shows a throttling message instead of a raw error when rate-limited", async () => {
+    fetchMock.mockReturnValueOnce(
+      jsonResponse({ success: false, error: "TOO_MANY_REQUESTS" }, 429),
+    );
+    render();
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
+    expect(
+      await screen.findByText("Too many attempts. Please wait a few minutes and try again."),
+    ).toBeInTheDocument();
+  });
+
+  it("carries the next path through when the link was already used", async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse({ success: false, error: "ALREADY_VERIFIED" }, 409));
+    render({ next: "/courses/abc/learn?share=t" });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/login?next=%2Fcourses%2Fabc%2Flearn%3Fshare%3Dt"),
+    );
+  });
+
+  it("renders the verified address as a read-only field", () => {
+    render({ email: "jane@example.com" });
+    const field = screen.getByLabelText("Email");
+    expect(field).toHaveAttribute("id", "verify-confirm-email-display");
+    expect(field).toHaveValue("jane@example.com");
+    expect(field).toHaveAttribute("readonly");
+    expect(field).toHaveAttribute("autocomplete", "username");
+  });
+
+  it("shows no address field when the token carried none", () => {
+    render({ email: null });
+    expect(document.getElementById("verify-confirm-email-display")).toBeNull();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("resends straight to the address decoded from the token when it is known", async () => {
+    fetchMock.mockReturnValueOnce(
+      jsonResponse({ success: false, error: "VERIFY_LINK_INVALID" }, 400),
+    );
+    sendVerificationEmail.mockResolvedValueOnce({ error: null });
+    render({ email: "jane@example.com", next: "/courses/abc/learn?share=t" });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
+    expect(
+      await screen.findByText(
+        "This verification link is invalid or has expired. Please resend the verification email.",
+      ),
+    ).toBeInTheDocument();
+    expect(document.getElementById("verify-confirm-email")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    await waitFor(() =>
+      expect(sendVerificationEmail).toHaveBeenCalledWith({
+        email: "jane@example.com",
+        callbackURL: "/courses/abc/learn?share=t",
+      }),
+    );
+  });
+
+  it("reveals the password behind a show/hide toggle", () => {
+    render();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+    fireEvent.click(screen.getByRole("button", { name: /password/i }));
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
   });
 
   it("links a learner who did not set the password to /forgot-password", () => {

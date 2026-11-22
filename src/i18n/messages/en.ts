@@ -322,6 +322,7 @@ export const en: Messages = {
       missingToken:
         "This verification link is incomplete. Open the link from the email again or resend the verification email.",
       emailLabel: "Email",
+      tooManyAttempts: "Too many attempts. Please wait a few minutes and try again.",
       notYouPrefix: "Didn't set this password?",
       notYouLink: "Set a new password",
     },
