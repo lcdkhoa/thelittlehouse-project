@@ -25,7 +25,10 @@ skill for that.
 Methods: email + password, Google OAuth, magic link (sign-in only — `disableSignUp`, D-464), QR device
 link (plugin `device-link-claim` mints a new session per device, D-464). Microsoft
 OAuth was removed in D-326 and usernames in D-313; do not add them back. Email verification is
-required, so sign-up creates **no** session.
+required, so sign-up creates **no** session. Verification must prove the sign-up password (D-466): the mail links to
+`/verify-email/confirm`, which posts `/api/account/verify-email`; a direct HTTP `GET
+/api/auth/verify-email` is blocked in `hooks.before` (302 to the confirm page with a token). Details:
+`docs/auth.md` §4.
 
 ## Rules
 
