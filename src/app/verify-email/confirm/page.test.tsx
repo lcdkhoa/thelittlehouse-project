@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import { HOME } from "@/configs/constants";
 import ConfirmVerifyForm from "./ConfirmVerifyForm";
 
 /**
@@ -29,7 +30,9 @@ const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProv
 type FormProps = Partial<Parameters<typeof ConfirmVerifyForm>[0]>;
 const render = (props: FormProps = {}) =>
   renderWithProviders(
-    withSnackbar(<ConfirmVerifyForm token="t" next={null} email={null} {...props} />),
+    withSnackbar(
+      <ConfirmVerifyForm token="t" next={null} email={null} linkStatus="valid" {...props} />,
+    ),
     { locale: "en" },
   );
 
@@ -235,6 +238,88 @@ describe("VerifyEmailConfirmPage", () => {
     expect(screen.getByText("Set a new password").closest("a")).toHaveAttribute(
       "href",
       "/forgot-password",
+    );
+  });
+
+  it("reports an expired link up front and resends to the known address", async () => {
+    sendVerificationEmail.mockResolvedValueOnce({ error: null });
+    render({ linkStatus: "expired", email: "jane@example.com" });
+    expect(
+      screen.getByText(
+        "This verification link is invalid or has expired. Please resend the verification email.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(document.getElementById("verify-confirm-email")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    await waitFor(() =>
+      expect(sendVerificationEmail).toHaveBeenCalledWith({
+        email: "jane@example.com",
+        callbackURL: "/",
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports an invalid link up front and asks for the address", async () => {
+    sendVerificationEmail.mockResolvedValueOnce({ error: null });
+    render({ linkStatus: "invalid", email: null });
+    expect(
+      screen.getByText(
+        "This verification link is invalid or has expired. Please resend the verification email.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    const email = screen.getByLabelText("Email");
+    expect(email).toHaveAttribute("id", "verify-confirm-email");
+    fireEvent.change(email, { target: { value: "jane@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    await waitFor(() =>
+      expect(sendVerificationEmail).toHaveBeenCalledWith({
+        email: "jane@example.com",
+        callbackURL: "/",
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a 5xx as a toast, not a banner, and keeps the password", async () => {
+    fetchMock.mockReturnValueOnce(jsonResponse({ success: false }, 500));
+    render();
+    const password = screen.getByLabelText("Password");
+    fireEvent.change(password, { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts.every((el) => el.closest(".MuiSnackbar-root"))).toBe(true);
+    expect(password).toHaveValue("secret123");
+  });
+
+  it("sanitises an unsafe next path when resending the verification email", async () => {
+    sendVerificationEmail.mockResolvedValueOnce({ error: null });
+    render({ linkStatus: "invalid", email: null, next: "//evil.com" });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jane@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    await waitFor(() =>
+      expect(sendVerificationEmail).toHaveBeenCalledWith({
+        email: "jane@example.com",
+        callbackURL: HOME,
+      }),
+    );
+  });
+
+  it("keeps a safe next path when resending the verification email", async () => {
+    sendVerificationEmail.mockResolvedValueOnce({ error: null });
+    render({ linkStatus: "invalid", email: null, next: "/courses/x" });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jane@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+    await waitFor(() =>
+      expect(sendVerificationEmail).toHaveBeenCalledWith({
+        email: "jane@example.com",
+        callbackURL: "/courses/x",
+      }),
     );
   });
 });

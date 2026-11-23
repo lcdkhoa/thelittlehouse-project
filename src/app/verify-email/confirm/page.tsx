@@ -1,4 +1,4 @@
-import { emailFromVerifyToken } from "@/lib/verify-token-email";
+import { inspectVerifyToken } from "@/lib/verify-token-email";
 import ConfirmVerifyForm from "./ConfirmVerifyForm";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,13 @@ export default async function Page({
   const params = await searchParams;
   const token = firstValue(params.token);
   const next = firstValue(params.next);
-  const email = await emailFromVerifyToken(token);
-  return <ConfirmVerifyForm token={token} next={next} email={email} />;
+  const link = token ? await inspectVerifyToken(token) : null;
+  return (
+    <ConfirmVerifyForm
+      token={token}
+      next={next}
+      email={link && link.status !== "invalid" ? link.email : null}
+      linkStatus={link?.status ?? "invalid"}
+    />
+  );
 }

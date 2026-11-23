@@ -198,6 +198,17 @@ describe("verificationEmail", () => {
     expect(msg.text).toContain("1 giờ");
     expect(msg.text).toContain("72 giờ");
   });
+
+  it("keeps the origin unescaped in the plain-text body", () => {
+    const origin = "https://a.example?x=1&y=2";
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, {
+      ...baseOpts,
+      origin,
+    });
+    expect(msg.text).toContain(origin);
+    expect(msg.text).not.toContain("&amp;");
+    expect(msg.html).toContain("https://a.example?x=1&amp;y=2");
+  });
 });
 
 describe("magicLinkEmail", () => {

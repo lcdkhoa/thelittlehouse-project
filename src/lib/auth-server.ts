@@ -33,7 +33,7 @@ import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/regis
 import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
 import { isHttpUrl } from "@/utils/http-url";
 import { safeNextPath } from "@/lib/safe-next";
-import { describeUserAgent } from "@/lib/user-agent";
+import { describeKnownUserAgent } from "@/lib/user-agent";
 
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
@@ -312,7 +312,10 @@ export const auth = betterAuth({
           // Emails sent before the confirm page shipped still link here; send them
           // to the confirm page (it still asks for the password, so the link alone
           // reopens nothing) instead of surfacing a raw JSON error.
-          throw ctx.redirect(`/verify-email/confirm?token=${encodeURIComponent(token)}`);
+          const callbackURL = ctx.query?.callbackURL;
+          const next = typeof callbackURL === "string" ? safeNextPath(callbackURL) : null;
+          const suffix = next && next !== "/" ? `&next=${encodeURIComponent(next)}` : "";
+          throw ctx.redirect(`/verify-email/confirm?token=${encodeURIComponent(token)}${suffix}`);
         }
         throw new APIError("BAD_REQUEST", {
           code: "VERIFY_LINK_MOVED",
@@ -575,7 +578,7 @@ export const auth = betterAuth({
       }
       const ua = request?.headers.get("user-agent") ?? null;
       const details = isSignUp
-        ? { requestedAt: new Date(), device: ua ? describeUserAgent(ua) : null }
+        ? { requestedAt: new Date(), device: describeKnownUserAgent(ua) }
         : {};
       await sendEmail(
         verificationEmail(user.email, link, locale, brand, {

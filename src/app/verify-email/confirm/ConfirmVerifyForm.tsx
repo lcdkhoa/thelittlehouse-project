@@ -9,16 +9,18 @@ import AuthTextField from "@/components/Auth/AuthTextField";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { KeyIcon, LogInIcon, SendIcon } from "@/components/icons";
-import { AUTH, HOME } from "@/configs/constants";
+import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
 import { resolveFieldError, serverErrorText } from "@/lib/resolve-field-error";
+import { authCallbackNext } from "@/lib/safe-next";
 
 export default function ConfirmVerifyForm({
   token,
   next,
   email,
+  linkStatus,
 }: {
   /** The signed token from the verification link. */
   token: string | null;
@@ -27,6 +29,8 @@ export default function ConfirmVerifyForm({
   /** WHICH address is being verified — decoded from the token on the server
    *  (spec §3.1.3). `?email=` is never trusted. */
   email: string | null;
+  /** Whether the link decoded on the server is still usable. */
+  linkStatus: "valid" | "expired" | "invalid";
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -60,6 +64,10 @@ export default function ConfirmVerifyForm({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, password, next: next ?? undefined }),
       });
+      if (response.status >= 500) {
+        snackbar.error(t("errors.generic"));
+        return;
+      }
       const json = await response.json();
       if (response.ok) {
         window.location.assign(json.data.next);
@@ -103,7 +111,7 @@ export default function ConfirmVerifyForm({
     try {
       const { error } = await authClient.sendVerificationEmail({
         email: address,
-        callbackURL: next ?? HOME,
+        callbackURL: authCallbackNext(next),
       });
       if (error) throw new Error(error.message ?? t("auth.verify.resendFailed"));
       snackbar.success(t("auth.verify.resent"));
@@ -113,6 +121,30 @@ export default function ConfirmVerifyForm({
       setResending(false);
     }
   };
+
+  const resendBlock = (
+    <Stack spacing={2}>
+      {email ? null : (
+        <AuthTextField
+          id="verify-confirm-email"
+          type="email"
+          label={t("auth.verifyConfirm.emailLabel")}
+          value={emailInput}
+          onChange={(event) => setEmailInput(event.target.value)}
+          autoComplete="email"
+        />
+      )}
+      <ModernButton
+        buttonVariant="secondary"
+        startIcon={<SendIcon />}
+        loading={resending}
+        onClick={resend}
+        fullWidth
+      >
+        {t("auth.verify.resend")}
+      </ModernButton>
+    </Stack>
+  );
 
   return (
     <AuthShell
@@ -132,6 +164,13 @@ export default function ConfirmVerifyForm({
             {t("auth.verify.resend")}
           </MuiLink>
         </Stack>
+      ) : linkStatus !== "valid" ? (
+        <Stack spacing={2}>
+          <ModernAlert severity="error">
+            {serverErrorText(t, "VERIFY_LINK_INVALID", t("errors.generic"))}
+          </ModernAlert>
+          {resendBlock}
+        </Stack>
       ) : (
         <>
           {formError ? (
@@ -141,25 +180,7 @@ export default function ConfirmVerifyForm({
           ) : null}
           {showResend ? (
             <Stack spacing={2} sx={{ mb: 2 }}>
-              {email ? null : (
-                <AuthTextField
-                  id="verify-confirm-email"
-                  type="email"
-                  label={t("auth.verifyConfirm.emailLabel")}
-                  value={emailInput}
-                  onChange={(event) => setEmailInput(event.target.value)}
-                  autoComplete="email"
-                />
-              )}
-              <ModernButton
-                buttonVariant="secondary"
-                startIcon={<SendIcon />}
-                loading={resending}
-                onClick={resend}
-                fullWidth
-              >
-                {t("auth.verify.resend")}
-              </ModernButton>
+              {resendBlock}
             </Stack>
           ) : null}
           <form noValidate onSubmit={submit}>

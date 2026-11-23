@@ -57,4 +57,4 @@ jobs:
       # Chặn lỗ hổng mức high trong dependency runtime (R-19, D-466). Chỉ đặt
       # ở CI của master, KHÔNG gắn vào deploy-oracle.yml: advisory mới công bố
       # không được chặn deploy khẩn.
-      - run: npm run audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high

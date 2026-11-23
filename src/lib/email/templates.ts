@@ -451,7 +451,7 @@ export function verificationEmail(
       brandName,
       brandPrimary: brand.ramps.primary[600],
     }),
-    text: plainContent.text(url, opts.expiresInHours, opts.unverifiedTtlHours, safeOrigin),
+    text: plainContent.text(url, opts.expiresInHours, opts.unverifiedTtlHours, opts.origin),
   };
 }
 

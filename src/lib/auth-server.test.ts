@@ -322,7 +322,7 @@ describe("verify-email direct GET moved to the confirm page (S1b / D-466)", () =
     path?: string;
     body?: unknown;
     request?: Request;
-    query?: { token?: unknown };
+    query?: { token?: unknown; callbackURL?: unknown };
     redirect?: (url: string) => unknown;
   };
 
@@ -340,6 +340,44 @@ describe("verify-email direct GET moved to the confirm page (S1b / D-466)", () =
       redirect: (url) => ({ redirectTo: url }),
     };
     await expect(before(ctx)).rejects.toEqual({ redirectTo: "/verify-email/confirm?token=x" });
+  });
+
+  it("carries a safe callbackURL as `next` to the confirm page", async () => {
+    const before = await loadBeforeHook();
+    await expect(
+      before({
+        path: "/verify-email",
+        request: new Request("https://app.test/api/auth/verify-email?token=x"),
+        query: { token: "x", callbackURL: "/courses/abc" },
+        redirect: (url) => ({ redirectTo: url }),
+      }),
+    ).rejects.toEqual({
+      redirectTo: "/verify-email/confirm?token=x&next=%2Fcourses%2Fabc",
+    });
+  });
+
+  it("drops an unsafe callbackURL", async () => {
+    const before = await loadBeforeHook();
+    await expect(
+      before({
+        path: "/verify-email",
+        request: new Request("https://app.test/api/auth/verify-email?token=x"),
+        query: { token: "x", callbackURL: "//evil.com" },
+        redirect: (url) => ({ redirectTo: url }),
+      }),
+    ).rejects.toEqual({ redirectTo: "/verify-email/confirm?token=x" });
+  });
+
+  it("drops a root callbackURL", async () => {
+    const before = await loadBeforeHook();
+    await expect(
+      before({
+        path: "/verify-email",
+        request: new Request("https://app.test/api/auth/verify-email?token=x"),
+        query: { token: "x", callbackURL: "/" },
+        redirect: (url) => ({ redirectTo: url }),
+      }),
+    ).rejects.toEqual({ redirectTo: "/verify-email/confirm?token=x" });
   });
 
   it("blocks an HTTP call without a token with VERIFY_LINK_MOVED", async () => {
@@ -1066,6 +1104,28 @@ describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificatio
       }),
     );
     expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
+  });
+
+  it("omits the device label for an unrecognised user agent on sign-up", async () => {
+    mockGetRequestBrandOrigin.mockResolvedValue({
+      brand: BRANDS[DEFAULT_BRAND_ID],
+      origin: "https://custom.brand.test",
+    });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await callSendVerification(
+      {
+        user: { email: "a@test.dev" },
+        url: "https://app.test/api/auth/verify-email?token=tok",
+        token: "tok",
+      },
+      new Request("https://app.test/api/auth/sign-up/email", {
+        headers: { "user-agent": "curl/8.5.0" },
+      }),
+    );
+
+    const opts = lastVerificationArgs()[4] as Record<string, unknown>;
+    expect(opts.device).toBeNull();
   });
 
   it("sends a resend verification link with no request time or device data", async () => {

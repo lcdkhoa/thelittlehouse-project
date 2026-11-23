@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SignJWT } from "jose";
-import { emailFromVerifyToken } from "@/lib/verify-token-email";
+import { inspectVerifyToken } from "@/lib/verify-token-email";
 
 // The real helper imports `server-only` (a Next.js marker) and better-auth's
 // server instance — both are stubbed for the unit test.
@@ -22,38 +22,59 @@ const sign = (
     .setExpirationTime(exp)
     .sign(new TextEncoder().encode(secret));
 
-describe("emailFromVerifyToken", () => {
+describe("inspectVerifyToken", () => {
   it("returns the address the token was issued for", async () => {
     const token = await sign({ email: "jane@example.com" });
-    expect(await emailFromVerifyToken(token)).toBe("jane@example.com");
+    expect(await inspectVerifyToken(token)).toEqual({
+      status: "valid",
+      email: "jane@example.com",
+    });
   });
 
-  it("returns null for an expired token", async () => {
+  it("reports an expired token together with its address", async () => {
     const token = await sign(
       { email: "jane@example.com" },
       { exp: Math.floor(Date.now() / 1000) - 60 },
     );
-    expect(await emailFromVerifyToken(token)).toBeNull();
+    expect(await inspectVerifyToken(token)).toEqual({
+      status: "expired",
+      email: "jane@example.com",
+    });
   });
 
-  it("returns null when the signature does not verify", async () => {
+  it("returns invalid when the signature does not verify", async () => {
     const token = await sign({ email: "jane@example.com" }, { secret: "other-secret-abcdef" });
-    expect(await emailFromVerifyToken(token)).toBeNull();
+    expect(await inspectVerifyToken(token)).toEqual({ status: "invalid" });
   });
 
-  it("returns null when the token verifies a NEW address (updateTo)", async () => {
+  it("returns invalid for an expired token signed with the wrong secret", async () => {
+    const token = await sign(
+      { email: "jane@example.com" },
+      { secret: "other-secret-abcdef", exp: Math.floor(Date.now() / 1000) - 60 },
+    );
+    expect(await inspectVerifyToken(token)).toEqual({ status: "invalid" });
+  });
+
+  it("returns invalid when the token verifies a NEW address (updateTo)", async () => {
     const token = await sign({ email: "old@example.com", updateTo: "new@example.com" });
-    expect(await emailFromVerifyToken(token)).toBeNull();
+    expect(await inspectVerifyToken(token)).toEqual({ status: "invalid" });
   });
 
-  it("returns null for a token without an address", async () => {
+  it("returns invalid for an expired token that verifies a NEW address", async () => {
+    const token = await sign(
+      { email: "old@example.com", updateTo: "new@example.com" },
+      { exp: Math.floor(Date.now() / 1000) - 60 },
+    );
+    expect(await inspectVerifyToken(token)).toEqual({ status: "invalid" });
+  });
+
+  it("returns invalid for a token without an address", async () => {
     const token = await sign({ sub: "user-1" });
-    expect(await emailFromVerifyToken(token)).toBeNull();
+    expect(await inspectVerifyToken(token)).toEqual({ status: "invalid" });
   });
 
-  it("returns null for missing or empty input", async () => {
-    expect(await emailFromVerifyToken(null)).toBeNull();
-    expect(await emailFromVerifyToken(undefined)).toBeNull();
-    expect(await emailFromVerifyToken("")).toBeNull();
+  it("returns invalid for an empty or malformed token", async () => {
+    expect(await inspectVerifyToken("")).toEqual({ status: "invalid" });
+    expect(await inspectVerifyToken("not-a-jwt")).toEqual({ status: "invalid" });
   });
 });
