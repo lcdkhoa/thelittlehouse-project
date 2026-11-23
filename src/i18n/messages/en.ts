@@ -3504,6 +3504,8 @@ export const en: Messages = {
         sheetDiscussion: "Structured-discussion",
         colPostedAt: "Posted at",
         colDiscussionLesson: "Section title",
+        colFreeText: "Free-text post (not split into fields)",
+        estimatedSuffix: "(estimated)",
       },
       empty: "No students are enrolled in this course yet.",
     },

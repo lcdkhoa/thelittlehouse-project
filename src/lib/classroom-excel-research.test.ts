@@ -17,6 +17,7 @@ vi.mock("./prisma", () => ({
     discussionMessage: { findMany: vi.fn() },
     videoWatch: { findMany: vi.fn() },
     checkpointFirstAnswer: { findMany: vi.fn() },
+    lessonProgress: { findMany: vi.fn() },
   },
 }));
 
@@ -32,6 +33,8 @@ type VideoLessonOptions = {
   moduleSortOrder?: number;
   sectionSortOrder?: number | null;
   checkpoints?: number;
+  completionRule?: string;
+  completionThreshold?: number | null;
 };
 
 function videoLesson(options: VideoLessonOptions) {
@@ -45,6 +48,8 @@ function videoLesson(options: VideoLessonOptions) {
     title: options.title,
     sortOrder: options.sortOrder,
     moduleId,
+    completionRule: options.completionRule ?? "MANUAL",
+    completionThreshold: options.completionThreshold ?? null,
     module: {
       title: options.moduleTitle ?? "Bài 1: Mở đầu",
       sortOrder: options.moduleSortOrder ?? 1,
@@ -132,6 +137,7 @@ describe("addVideoSheet", () => {
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.videoWatch.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.checkpointFirstAnswer.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([] as never);
   });
 
   it("em chưa xem vẫn có dòng: Chưa · 0 · '' · 0 · ''", async () => {
@@ -294,6 +300,7 @@ describe("addVideoSheet", () => {
     expect(sheet.rowCount).toBe(1);
     expect(prisma.videoWatch.findMany).not.toHaveBeenCalled();
     expect(prisma.checkpointFirstAnswer.findMany).not.toHaveBeenCalled();
+    expect(prisma.lessonProgress.findMany).not.toHaveBeenCalled();
   });
 
   it("tên bài bắt đầu bằng = bị chặn công thức", async () => {
@@ -302,6 +309,136 @@ describe("addVideoSheet", () => {
     ] as never);
     const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
     expect(sheet.getRow(2).getCell(12).value).toBe("'=SUM(A1:A2)");
+  });
+
+  it("em COMPLETED trước khi có VideoWatch (bài WATCH_END 90) ⇒ G/H/I ước tính, J trống", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      videoLesson({
+        id: "v1",
+        title: "Video 1",
+        sortOrder: 1,
+        completionRule: "WATCH_END",
+        completionThreshold: 90,
+      }),
+    ] as never);
+    vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        status: "COMPLETED",
+        completedAt: new Date("2026-12-03T13:02:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
+    const row = sheet.getRow(2);
+    expect(row.getCell(7).value).toBe("Có (ước tính)");
+    expect(row.getCell(8).value).toBe("≥90 (ước tính)");
+    expect(row.getCell(9).value).toBe("03/12/2026 20:02 (ước tính)");
+    expect(row.getCell(10).value).toBe("");
+  });
+
+  it("bài MANUAL đã COMPLETED ⇒ H trống, G và I ước tính", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      videoLesson({ id: "v1", title: "Video 1", sortOrder: 1, completionRule: "MANUAL" }),
+    ] as never);
+    vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        status: "COMPLETED",
+        completedAt: new Date("2026-12-03T13:02:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
+    const row = sheet.getRow(2);
+    expect(row.getCell(7).value).toBe("Có (ước tính)");
+    expect(row.getCell(8).value).toBe("");
+    expect(row.getCell(9).value).toBe("03/12/2026 20:02 (ước tính)");
+  });
+
+  it("có VideoWatch đã xem đủ ⇒ số thật, không hậu tố", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      videoLesson({ id: "v1", title: "Video 1", sortOrder: 1 }),
+    ] as never);
+    vi.mocked(prisma.videoWatch.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        durationSec: 600,
+        maxWatchedSec: 600,
+        fullWatchedAt: new Date("2026-12-03T13:02:00Z"),
+        rewatchCount: 2,
+      },
+    ] as never);
+    vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        status: "COMPLETED",
+        completedAt: new Date("2026-12-03T13:02:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
+    const row = sheet.getRow(2);
+    expect(row.getCell(7).value).toBe("Có");
+    expect(row.getCell(8).value).toBe(100);
+    expect(row.getCell(9).value).toBe("03/12/2026 20:02");
+    expect(row.getCell(10).value).toBe(2);
+  });
+
+  it("VideoWatch chưa đủ nhưng COMPLETED ⇒ G và I ước tính, H và J là số thật", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      videoLesson({ id: "v1", title: "Video 1", sortOrder: 1 }),
+    ] as never);
+    vi.mocked(prisma.videoWatch.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        durationSec: 600,
+        maxWatchedSec: 300,
+        fullWatchedAt: null,
+        rewatchCount: 1,
+      },
+    ] as never);
+    vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        status: "COMPLETED",
+        completedAt: new Date("2026-12-03T13:02:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
+    const row = sheet.getRow(2);
+    expect(row.getCell(7).value).toBe("Có (ước tính)");
+    expect(row.getCell(8).value).toBe(50);
+    expect(row.getCell(9).value).toBe("03/12/2026 20:02 (ước tính)");
+    expect(row.getCell(10).value).toBe(1);
+  });
+
+  it("LessonProgress IN_PROGRESS không có VideoWatch ⇒ Chưa, H/I/J trống", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      videoLesson({ id: "v1", title: "Video 1", sortOrder: 1 }),
+    ] as never);
+    vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "v1",
+        status: "IN_PROGRESS",
+        completedAt: null,
+      },
+    ] as never);
+
+    const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
+    const row = sheet.getRow(2);
+    expect(row.getCell(7).value).toBe("Chưa");
+    expect(row.getCell(8).value).toBe("");
+    expect(row.getCell(9).value).toBe("");
+    expect(row.getCell(10).value).toBe("");
   });
 });
 
@@ -345,7 +482,7 @@ describe("addDiscussionSheet", () => {
     expect(sheet.getRow(2).getCell(7).value).toBe("Lần một");
     expect(sheet.getRow(3).getCell(7).value).toBe("Lần hai");
   });
-  it("tin gốc chữ tự do (fields null) trong bài có ô bị bỏ qua", async () => {
+  it("tin gốc chữ tự do (fields null) trong bài có ô ⇒ cột ô trống, cột chữ tự do có body", async () => {
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([
       discussionLesson({
         id: "d1",
@@ -359,19 +496,24 @@ describe("addDiscussionSheet", () => {
         userId: "u1",
         lessonId: "d1",
         fields: null,
+        body: "Bài viết tự do",
         createdAt: new Date("2026-12-04T08:00:00Z"),
       },
       {
         userId: "u1",
         lessonId: "d1",
         fields: { f1: "Có" },
+        body: "",
         createdAt: new Date("2026-12-04T09:00:00Z"),
       },
     ] as never);
 
     const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
-    expect(sheet.rowCount).toBe(2);
-    expect(sheet.getRow(2).getCell(7).value).toBe("Có");
+    expect(sheet.rowCount).toBe(3);
+    expect(sheet.getRow(2).getCell(7).value).toBe("");
+    expect(sheet.getRow(2).getCell(8).value).toBe("Bài viết tự do");
+    expect(sheet.getRow(3).getCell(7).value).toBe("Có");
+    expect(sheet.getRow(3).getCell(8).value).toBe("");
   });
 
   it("dòng xếp theo Mã HS trước, rồi thời gian", async () => {
@@ -443,7 +585,7 @@ describe("addDiscussionSheet", () => {
     expect(call.where.lessonId).toEqual({ in: ["d1"] });
   });
 
-  it("bài thảo luận không có ô bị bỏ qua; không gọi discussionMessage.findMany khi không có bài có ô", async () => {
+  it("bài thảo luận không có ô vẫn vào sheet; truy vấn chỉ chạy khi có bài và có thành viên", async () => {
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([
       discussionLesson({ id: "d1", title: "Thường", sortOrder: 1, fields: [] }),
       discussionLesson({ id: "d2", title: "Rỗng", sortOrder: 2, fields: null }),
@@ -452,7 +594,16 @@ describe("addDiscussionSheet", () => {
     const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
     expect(sheet.rowCount).toBe(1);
     expect(sheet.getRow(1).getCell(6).value).toBe("Nộp lúc");
-    expect(sheet.getRow(1).getCell(7).value).toBe("Tên mục");
+    expect(sheet.getRow(1).getCell(7).value).toBe("Nội dung chữ tự do (chưa tách ô)");
+    expect(sheet.getRow(1).getCell(8).value).toBe("Tên mục");
+
+    const call = vi.mocked(prisma.discussionMessage.findMany).mock.calls[0][0] as {
+      where: { lessonId: unknown };
+    };
+    expect(call.where.lessonId).toEqual({ in: ["d1", "d2"] });
+
+    vi.mocked(prisma.discussionMessage.findMany).mockClear();
+    await buildDiscussion(context([], []));
     expect(prisma.discussionMessage.findMany).not.toHaveBeenCalled();
   });
 
@@ -541,17 +692,20 @@ describe("addDiscussionSheet", () => {
     expect(sheet.getRow(1).getCell(7).value).toBe("Quan điểm");
     expect(sheet.getRow(1).getCell(8).value).toBe("Dẫn chứng");
     expect(sheet.getRow(1).getCell(9).value).toBe("Phản biện");
-    expect(sheet.getRow(1).getCell(10).value).toBe("Tên mục");
+    expect(sheet.getRow(1).getCell(10).value).toBe("Nội dung chữ tự do (chưa tách ô)");
+    expect(sheet.getRow(1).getCell(11).value).toBe("Tên mục");
 
     expect(sheet.getRow(2).getCell(7).value).toBe("A1");
     expect(sheet.getRow(2).getCell(8).value).toBe("A2");
     expect(sheet.getRow(2).getCell(9).value).toBe("");
-    expect(sheet.getRow(2).getCell(10).value).toBe("Bài A");
+    expect(sheet.getRow(2).getCell(10).value).toBe("");
+    expect(sheet.getRow(2).getCell(11).value).toBe("Bài A");
 
     expect(sheet.getRow(3).getCell(7).value).toBe("B1");
     expect(sheet.getRow(3).getCell(8).value).toBe("");
     expect(sheet.getRow(3).getCell(9).value).toBe("B2");
-    expect(sheet.getRow(3).getCell(10).value).toBe("Bài B");
+    expect(sheet.getRow(3).getCell(10).value).toBe("");
+    expect(sheet.getRow(3).getCell(11).value).toBe("Bài B");
   });
 
   it("tiêu đề đúng thứ tự với nhãn tiếng Việt thật", async () => {
@@ -577,7 +731,8 @@ describe("addDiscussionSheet", () => {
     expect(header.getCell(1).value).toBe("Mã HS");
     expect(header.getCell(6).value).toBe("Nộp lúc");
     expect(header.getCell(7).value).toBe("Quan điểm");
-    expect(header.getCell(8).value).toBe("Tên mục");
+    expect(header.getCell(8).value).toBe("Nội dung chữ tự do (chưa tách ô)");
+    expect(header.getCell(9).value).toBe("Tên mục");
     expect(sheet.name).toBe(k("sheetDiscussion"));
   });
 
@@ -601,5 +756,78 @@ describe("addDiscussionSheet", () => {
 
     const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
     expect(sheet.getRow(2).getCell(6).value).toBe("04/12/2026 21:00");
+  });
+
+  it("bài thảo luận không có ô vẫn vào sheet; tin chữ tự do vào cột riêng, cột ô trống", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Có ô",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+      discussionLesson({ id: "d2", title: "Không ô", sortOrder: 2, fields: null }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d2",
+        fields: null,
+        body: "Bài viết tự do",
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.rowCount).toBe(2);
+    expect(sheet.getRow(1).getCell(7).value).toBe("Quan điểm");
+    expect(sheet.getRow(1).getCell(8).value).toBe("Nội dung chữ tự do (chưa tách ô)");
+    expect(sheet.getRow(1).getCell(9).value).toBe("Tên mục");
+    expect(sheet.getRow(2).getCell(7).value).toBe("");
+    expect(sheet.getRow(2).getCell(8).value).toBe("Bài viết tự do");
+    expect(sheet.getRow(2).getCell(9).value).toBe("Không ô");
+  });
+
+  it("tin có ô ⇒ cột chữ tự do trống", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Có" },
+        body: "",
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.getRow(2).getCell(7).value).toBe("Có");
+    expect(sheet.getRow(2).getCell(8).value).toBe("");
+    expect(sheet.getRow(2).getCell(9).value).toBe("Thảo luận");
+  });
+
+  it("body chữ tự do bắt đầu bằng = bị chặn công thức", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({ id: "d1", title: "Thảo luận", sortOrder: 1, fields: null }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: null,
+        body: "=SUM(A1:A2)",
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.getRow(2).getCell(7).value).toBe("'=SUM(A1:A2)");
   });
 });

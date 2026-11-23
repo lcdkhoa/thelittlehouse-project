@@ -7,6 +7,7 @@ import {
   type DiscussionField,
   type DiscussionFieldValues,
 } from "./discussion-fields";
+import { effectiveThreshold } from "./lesson-completion";
 import { checkpointColumn, watchedPct } from "./video-watch";
 
 export type ResearchSheetContext = {
@@ -32,6 +33,13 @@ type CheckpointAnswerRow = {
   lessonId: string;
   ordinal: number;
   correct: boolean;
+};
+
+type LessonProgressRow = {
+  userId: string;
+  lessonId: string;
+  status: string;
+  completedAt: Date | null;
 };
 
 const VI_COLLATOR = new Intl.Collator("vi", { numeric: true });
@@ -100,6 +108,8 @@ export async function addVideoSheet(
         title: true,
         sortOrder: true,
         moduleId: true,
+        completionRule: true,
+        completionThreshold: true,
         module: { select: { title: true, sortOrder: true } },
         section: { select: { sortOrder: true } },
         quiz: {
@@ -120,8 +130,9 @@ export async function addVideoSheet(
 
   let watches: VideoWatchRow[] = [];
   let answers: CheckpointAnswerRow[] = [];
+  let progress: LessonProgressRow[] = [];
   if (ctx.memberIds.length > 0 && lessonIds.length > 0) {
-    [watches, answers] = await Promise.all([
+    [watches, answers, progress] = await Promise.all([
       prisma.videoWatch.findMany({
         where: {
           userId: { in: ctx.memberIds },
@@ -143,6 +154,13 @@ export async function addVideoSheet(
         },
         select: { userId: true, lessonId: true, ordinal: true, correct: true },
       }),
+      prisma.lessonProgress.findMany({
+        where: {
+          userId: { in: ctx.memberIds },
+          lessonId: { in: lessonIds },
+        },
+        select: { userId: true, lessonId: true, status: true, completedAt: true },
+      }),
     ]);
   }
 
@@ -156,6 +174,9 @@ export async function addVideoSheet(
     list.push({ ordinal: answer.ordinal, correct: answer.correct });
     answersByKey.set(key, list);
   }
+
+  const progressByKey = new Map<string, LessonProgressRow>();
+  for (const row of progress) progressByKey.set(`${row.userId}:${row.lessonId}`, row);
 
   const sortedLessons = sortResearchLessons(lessons);
 
@@ -194,8 +215,29 @@ export async function addVideoSheet(
     for (const lesson of sortedLessons) {
       const key = `${user.id}:${lesson.id}`;
       const watch = watchByKey.get(key);
+      const lp = progressByKey.get(key);
+      const done = lp?.status === "COMPLETED";
+      const est = (value: string) => `${value} ${ctx.k("estimatedSuffix")}`;
       const totalCheckpoints = lesson.quiz?.questions.length ?? 0;
       const lessonAnswers = answersByKey.get(key) ?? [];
+      const watchedAll = watch?.fullWatchedAt
+        ? ctx.k("valueYes")
+        : done
+          ? est(ctx.k("valueYes"))
+          : ctx.k("valueNo");
+      const watchedPctValue = watch
+        ? watchedPct(watch.maxWatchedSec, watch.durationSec)
+        : done && lesson.completionRule === "WATCH_END"
+          ? est(`≥${effectiveThreshold("WATCH_END", lesson.completionThreshold)}`)
+          : lp
+            ? ""
+            : 0;
+      const watchedAt = watch?.fullWatchedAt
+        ? formatDateTime(watch.fullWatchedAt)
+        : done && lp?.completedAt
+          ? est(formatDateTime(lp.completedAt))
+          : "";
+      const rewatch = watch ? watch.rewatchCount : lp ? "" : 0;
       sheet.addRow([
         sanitizeExcelText(code),
         sanitizeExcelText(user.name),
@@ -203,10 +245,10 @@ export async function addVideoSheet(
         ctx.k("valueHS"),
         moduleLessonNumber(lesson.module.title, moduleIndexById.get(lesson.moduleId) ?? 0),
         segmentById.get(lesson.id) ?? 1,
-        watch?.fullWatchedAt ? ctx.k("valueYes") : ctx.k("valueNo"),
-        watch ? watchedPct(watch.maxWatchedSec, watch.durationSec) : 0,
-        watch?.fullWatchedAt ? formatDateTime(watch.fullWatchedAt) : "",
-        watch?.rewatchCount ?? 0,
+        watchedAll,
+        watchedPctValue,
+        watchedAt,
+        rewatch,
         checkpointColumn(totalCheckpoints, lessonAnswers) ?? "",
         sanitizeExcelText(lesson.title),
       ]);
@@ -215,7 +257,7 @@ export async function addVideoSheet(
   applySheetStyling(sheet);
 }
 
-/** One row per structured discussion post: top-level messages that carry field values. */
+/** One row per top-level discussion post: structured field values, or the free-text body. */
 export async function addDiscussionSheet(
   wb: ExcelJS.Workbook,
   ctx: ResearchSheetContext,
@@ -250,9 +292,8 @@ export async function addDiscussionSheet(
     if (fields.length > 0) fieldsByLesson.set(lesson.id, fields);
   }
 
-  const structuredLessons = sortResearchLessons(
-    lessons.filter((lesson) => fieldsByLesson.has(lesson.id)),
-  );
+  const sortedLessons = sortResearchLessons(lessons);
+  const structuredLessons = sortedLessons.filter((lesson) => fieldsByLesson.has(lesson.id));
 
   const labels: string[] = [];
   const seenLabels = new Set<string>();
@@ -264,8 +305,8 @@ export async function addDiscussionSheet(
     }
   }
 
-  const lessonById = new Map(structuredLessons.map((lesson) => [lesson.id, lesson]));
-  const lessonIds = structuredLessons.map((lesson) => lesson.id);
+  const lessonById = new Map(sortedLessons.map((lesson) => [lesson.id, lesson]));
+  const lessonIds = sortedLessons.map((lesson) => lesson.id);
 
   const messages =
     ctx.memberIds.length > 0 && lessonIds.length > 0
@@ -275,7 +316,7 @@ export async function addDiscussionSheet(
             parentId: null,
             userId: { in: ctx.memberIds },
           },
-          select: { userId: true, lessonId: true, fields: true, createdAt: true },
+          select: { userId: true, lessonId: true, fields: true, body: true, createdAt: true },
           orderBy: { createdAt: "asc" },
         })
       : [];
@@ -292,6 +333,7 @@ export async function addDiscussionSheet(
     ctx.k("colUnit"),
     ctx.k("colPostedAt"),
     ...labels.map((label) => sanitizeExcelText(label)),
+    ctx.k("colFreeText"),
     ctx.k("colDiscussionLesson"),
   ]);
 
@@ -302,8 +344,9 @@ export async function addDiscussionSheet(
 
   type DiscussionRow = {
     user: { id: string; name: string | null };
-    lesson: (typeof structuredLessons)[number];
-    values: DiscussionFieldValues;
+    lesson: (typeof sortedLessons)[number];
+    values: DiscussionFieldValues | null;
+    body: string;
     createdAt: Date;
   };
 
@@ -311,11 +354,15 @@ export async function addDiscussionSheet(
   for (const message of messages) {
     const user = message.userId ? userById.get(message.userId) : undefined;
     if (!user) continue;
-    const values = parseFieldValues(message.fields);
-    if (!values) continue;
     const lesson = lessonById.get(message.lessonId);
     if (!lesson) continue;
-    rows.push({ user, lesson, values, createdAt: message.createdAt });
+    rows.push({
+      user,
+      lesson,
+      values: parseFieldValues(message.fields),
+      body: message.body,
+      createdAt: message.createdAt,
+    });
   }
 
   rows.sort((a, b) => {
@@ -326,11 +373,13 @@ export async function addDiscussionSheet(
   });
 
   for (const row of rows) {
+    const values = row.values;
     const lessonFields = fieldsByLesson.get(row.lesson.id) ?? [];
     const fieldValues = labels.map((label) => {
+      if (!values) return "";
       const field = lessonFields.find((candidate) => candidate.label === label);
       if (!field) return "";
-      const value = row.values[field.id];
+      const value = values[field.id];
       if (value === undefined) return "";
       if (field.kind === "NUMBER" && typeof value === "number") return value;
       return sanitizeExcelText(String(value));
@@ -344,6 +393,7 @@ export async function addDiscussionSheet(
       moduleLessonNumber(row.lesson.module.title, moduleIndexById.get(row.lesson.moduleId) ?? 0),
       formatDateTime(row.createdAt),
       ...fieldValues,
+      values ? "" : sanitizeExcelText(row.body),
       sanitizeExcelText(row.lesson.title),
     ]);
   }

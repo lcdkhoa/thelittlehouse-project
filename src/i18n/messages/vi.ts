@@ -3500,6 +3500,8 @@ export const vi = {
         sheetDiscussion: "Thao-luan-co-o",
         colPostedAt: "Nộp lúc",
         colDiscussionLesson: "Tên mục",
+        colFreeText: "Nội dung chữ tự do (chưa tách ô)",
+        estimatedSuffix: "(ước tính)",
       },
       empty: "Chưa có học sinh nào ghi danh khoá học này.",
     },
