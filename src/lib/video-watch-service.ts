@@ -92,6 +92,20 @@ export async function recordWatchEvent(
   } catch (error) {
     // Hai beat cùng lúc có thể đua tạo dòng; thử lại đúng một lần, lần này dòng đã có.
     if (!isRetryableConflict(error)) throw error;
-    return await runOnce();
+    try {
+      return await runOnce();
+    } catch (retryError) {
+      // Va chạm lần hai (P2002/P2034) không phải lỗi 500: trả trạng thái đang lưu,
+      // beat kế tiếp sẽ tự đẩy mốc lên vì mốc chỉ tăng.
+      if (!isRetryableConflict(retryError)) throw retryError;
+      const row = await prisma.videoWatch.findUnique({
+        where: { userId_lessonId: { userId, lessonId } },
+        select: { maxWatchedSec: true, durationSec: true },
+      });
+      return {
+        maxWatchedSec: row?.maxWatchedSec ?? 0,
+        durationSec: row?.durationSec ?? 0,
+      };
+    }
   }
 }

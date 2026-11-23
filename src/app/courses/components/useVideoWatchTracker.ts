@@ -115,12 +115,20 @@ export function useVideoWatchTracker({
 
   const onEnded = useCallback(() => {
     endedFlagRef.current = true;
+    // Video ngắn có thể dừng ở ~98.9% vì mốc chỉ nhích theo nhịp ~400 ms và polling
+    // dừng ngay khi ENDED; nếu mốc còn cách cuối ≤ 2 giây thì chốt luôn mốc cuối.
+    const duration = lastDurationRef.current;
+    const marker = markerRef.current;
+    if (marker > 0 && duration > 0 && duration - marker <= CONTINUOUS_STEP_SEC) {
+      markerRef.current = duration;
+    }
     void sendEvent("ended");
   }, [sendEvent]);
 
   useEffect(() => {
     const sendKeepaliveBeat = () => {
-      if (enabledRef.current && markerRef.current > 0) {
+      const marker = markerRef.current;
+      if (enabledRef.current && marker > 0 && marker > lastSentMarkerRef.current) {
         void sendEvent("beat", { keepalive: true });
       }
     };

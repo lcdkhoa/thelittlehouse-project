@@ -42,7 +42,10 @@ export function applyWatchEvent(
   const prevDuration =
     prev && Number.isFinite(prev.durationSec) && prev.durationSec > 0 ? prev.durationSec : null;
   const eventDuration = Number.isFinite(ev.duration) && ev.duration > 0 ? ev.duration : null;
-  const durationSec = serverDuration ?? prevDuration ?? eventDuration ?? 0;
+  // Client có thể báo duration thấp ở sự kiện đầu; luôn lấy giá trị lớn nhất đã biết
+  // để một request tay `{duration: 1}` không chốt ngắn độ dài video.
+  const clientDurationSec = Math.max(prevDuration ?? 0, eventDuration ?? 0);
+  const durationSec = serverDuration ?? clientDurationSec;
 
   const position = Number.isFinite(ev.position) ? Math.max(0, ev.position) : 0;
 

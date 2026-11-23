@@ -15,6 +15,7 @@ const { prismaMock, txMock } = vi.hoisted(() => {
   const client = {
     lesson: { findUnique: vi.fn() },
     mediaAsset: { findUnique: vi.fn() },
+    videoWatch: { findUnique: vi.fn() },
     $transaction: vi.fn(async (fn: (tx: typeof tx) => Promise<unknown>, _opts?: unknown) => fn(tx)),
   };
   return { prismaMock: client, txMock: tx };
@@ -58,12 +59,14 @@ const beat: WatchEvent = {
 beforeEach(() => {
   prismaMock.lesson.findUnique.mockReset();
   prismaMock.mediaAsset.findUnique.mockReset();
+  prismaMock.videoWatch.findUnique.mockReset();
   txMock.videoWatch.findUnique.mockReset();
   txMock.videoWatch.upsert.mockReset();
   prismaMock.$transaction.mockReset();
   prismaMock.$transaction.mockImplementation(async (fn) => fn(txMock));
 
   prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: null });
+  prismaMock.videoWatch.findUnique.mockResolvedValue(null);
   txMock.videoWatch.findUnique.mockResolvedValue(null);
   txMock.videoWatch.upsert.mockResolvedValue(undefined);
 });
@@ -128,9 +131,9 @@ describe("recordWatchEvent", () => {
 
     const arg = upsertArg();
     expect(arg.update.maxWatchedSec).toBe(150);
-    expect(arg.update.durationSec).toBe(600);
+    expect(arg.update.durationSec).toBe(999);
     expect(arg.update.lastSessionId).toBe("sess-abcdefgh");
-    expect(result).toEqual({ maxWatchedSec: 150, durationSec: 600 });
+    expect(result).toEqual({ maxWatchedSec: 150, durationSec: 999 });
   });
 
   it("P2002 lần đầu ⇒ thử lại một lần và thành công", async () => {
@@ -142,12 +145,19 @@ describe("recordWatchEvent", () => {
     expect(result).toEqual({ maxWatchedSec: 5, durationSec: 100 });
   });
 
-  it("P2002 hai lần ⇒ ném lỗi", async () => {
+  it("P2002 hai lần ⇒ trả trạng thái đang lưu, không ném", async () => {
     prismaMock.$transaction.mockRejectedValueOnce(prismaCode("P2002"));
     prismaMock.$transaction.mockRejectedValueOnce(prismaCode("P2002"));
+    prismaMock.videoWatch.findUnique.mockResolvedValue({ maxWatchedSec: 300, durationSec: 600 });
 
-    await expect(recordWatchEvent("u1", "l1", beat)).rejects.toMatchObject({ code: "P2002" });
+    const result = await recordWatchEvent("u1", "l1", beat);
+
+    expect(result).toEqual({ maxWatchedSec: 300, durationSec: 600 });
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(2);
+    expect(prismaMock.videoWatch.findUnique).toHaveBeenCalledWith({
+      where: { userId_lessonId: { userId: "u1", lessonId: "l1" } },
+      select: { maxWatchedSec: true, durationSec: true },
+    });
   });
 
   it("lỗi khác ⇒ ném ngay, không thử lại", async () => {

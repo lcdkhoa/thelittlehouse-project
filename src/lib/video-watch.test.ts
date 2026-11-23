@@ -129,6 +129,30 @@ describe("applyWatchEvent", () => {
     expect(next.durationSec).toBe(300);
   });
 
+  it("duration client tăng dần ⇒ lấy lớn nhất", () => {
+    const prev = makeState({ durationSec: 300, maxWatchedSec: 0, lastBeatAt: t0 });
+    const next = applyWatchEvent(
+      prev,
+      makeEvent({ sessionId: "s1", position: 0, duration: 600 }),
+      at(1),
+      null,
+    );
+
+    expect(next.durationSec).toBe(600);
+  });
+
+  it("duration client nhỏ hơn giá trị đã lưu ⇒ giữ giá trị đã lưu", () => {
+    const prev = makeState({ durationSec: 600, maxWatchedSec: 0, lastBeatAt: t0 });
+    const next = applyWatchEvent(
+      prev,
+      makeEvent({ sessionId: "s1", position: 1, duration: 1 }),
+      at(1),
+      null,
+    );
+
+    expect(next.durationSec).toBe(600);
+  });
+
   it("đạt 99% ⇒ fullWatchedAt = now; lần sau không đổi", () => {
     const prev = makeState({ maxWatchedSec: 580, lastBeatAt: t0, durationSec: 600 });
     const first = applyWatchEvent(

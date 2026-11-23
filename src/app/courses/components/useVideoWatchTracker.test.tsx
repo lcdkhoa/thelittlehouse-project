@@ -191,6 +191,54 @@ describe("useVideoWatchTracker", () => {
     expect(beat.init.keepalive).toBe(true);
   });
 
+  it("ended khi mốc cách cuối ≤ 2s ⇒ gửi position = duration", () => {
+    const { result } = render();
+    act(() => {
+      result.current.onTick(0, 4);
+      result.current.onTick(1.6, 4);
+      result.current.onTick(2, 4);
+      result.current.onTick(2.4, 4);
+    });
+    act(() => result.current.onEnded());
+
+    const ended = last("ended");
+    expect(Number(ended?.body.position)).toBe(4);
+    expect(Number(ended?.body.duration)).toBe(4);
+  });
+
+  it("ended khi mốc còn xa cuối (tua tới) ⇒ không nhảy mốc", () => {
+    const { result } = render();
+    act(() => {
+      result.current.onTick(0, 100);
+      result.current.onTick(0.4, 100);
+      result.current.onTick(50, 100);
+    });
+    act(() => result.current.onEnded());
+
+    const ended = last("ended");
+    expect(Number(ended?.body.position)).toBeCloseTo(0.4);
+  });
+
+  it("ẩn tab hai lần liên tiếp không có tiến độ mới ⇒ chỉ gửi một lần", () => {
+    const { result } = render();
+    act(() => result.current.onTick(0.4, 600));
+
+    const hideTab = () => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    act(hideTab);
+    expect(calls("beat")).toHaveLength(1);
+    act(hideTab);
+    expect(calls("beat")).toHaveLength(1);
+
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+  });
+
   it("fetch reject hoặc 429 ⇒ không throw, không console.error", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockRejectedValue(new Error("boom"));
