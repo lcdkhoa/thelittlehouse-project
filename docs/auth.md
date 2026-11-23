@@ -140,6 +140,20 @@ So the route does one `prisma.user.update` (both `role` and `roleChosenAt`; admi
   - `POST /api/account/role` (auth required) lets a signed-in user switch student↔teacher later; it rejects anything but those two and won't demote an admin. It also **stamps `roleChosenAt`** — see the role-choice gate below.
 - **Sign in:** email+password / Google / magic link. (Microsoft OAuth was removed outright in D-326 — not disabled by env.)
 - **Magic link & verification & reset:** Better Auth generates token → our email adapter sends a localized (vi/en) message.
+- **Email verification proves the sign-up password (D-466, S1).** The link in the verification mail
+  opens `/verify-email/confirm?token=…[&next=…]`, never Better Auth's `GET /api/auth/verify-email`.
+  The page decodes the address from the signed token (`inspectVerifyToken`,
+  `src/lib/verify-token-email.ts`; `?email=` is never trusted): `valid` ⇒ email shown read-only +
+  password field; `expired` (signature checked, `exp` passed) ⇒ "link invalid" + resend to that
+  address; `invalid` ⇒ "link invalid" + an email box to resend. The form posts
+  `POST /api/account/verify-email` (rate limits: 30 / 15 min per IP — school NAT — and 5 / 15 min per
+  address), which checks the credential password, then calls `auth.api.verifyEmail` in-process with
+  only UA / IP / `lh_did` (never the caller's session cookie) so Better Auth creates the session.
+  A direct HTTP `GET /api/auth/verify-email` is stopped in `hooks.before`: with a token ⇒ 302 to the
+  confirm page (keeping a safe `callbackURL` as `next`); without ⇒ 400 `VERIFY_LINK_MOVED`. Someone
+  who did not set the password uses "Set a new password" (reset proves the mailbox and sets
+  `emailVerified`). The sign-up mail carries the request time + a coarse device label (omitted when
+  the UA is unrecognised); a resend mail carries neither. Known gap: R-24 (issue #5).
 - **Admin:** seeded via `db:seed` (env `ADMIN_EMAIL`); can promote/ban/impersonate (admin plugin). Not selectable at signup.
 - **Sessions:** httpOnly cookie. **Access model = login-only with a small public read surface (D-147):** signed-out routes are `/` (landing), the auth pages (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/link-device`, `/payment/result`), plus two regex-allowlisted read-only pages in `src/proxy.ts` — the course overview `^/courses/[^/]+$` and the instructor profile `^/instructor/[^/]+$` (row-level access is then enforced server-side: PRIVATE/DRAFT courses 404 to unauthorized viewers via `getCourseOverviewData`/`courseListWhere`). Everything else (`/courses` index, the player `/courses/[slug]/learn`, `/account`, `/teach/*`) requires a session — the regexes' `[^/]+` cannot span a `/`, so those stay gated.
   - **The public surface has grown since D-147.** The authority is `PUBLIC_PATHS` + `isPublicPath` in `src/proxy.ts`. As of 2026-11-16 it also includes `/pricing`, `/help` and `/help/[slug]`, `/terms`, `/privacy`, `/verify` and `/verify/[code]` (D-388), the catalog `/courses`, `/courses/category/[slug]`, `/courses/level/[level]` (D-443), the two landings `/teaching` and `/learning` (D-444), `sitemap.xml`, `robots.txt`. `/api/*` is outside the proxy matcher entirely.

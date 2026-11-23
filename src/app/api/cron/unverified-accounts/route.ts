@@ -3,11 +3,10 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { isCronAuthorized } from "@/lib/cron/cron-auth";
 import { withCronRun } from "@/lib/cron/with-cron-run";
 import { prisma } from "@/lib/prisma";
+import { UNVERIFIED_TTL_HOURS } from "@/configs/auth-ttl";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-export const UNVERIFIED_TTL_HOURS = 72;
 
 // ─── GET /api/cron/unverified-accounts ────────────────────────────────────────
 // H4 / D-464: anyone can register someone else's email; if the account is never

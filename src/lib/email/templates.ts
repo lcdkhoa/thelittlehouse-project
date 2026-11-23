@@ -50,9 +50,29 @@ function layout(opts: {
   heading: string;
   intro: string;
   cta?: { label: string; url: string };
+  /** Hidden preview text shown in the inbox list, right after <body>. */
+  preheader?: string;
+  /** Optional "request details" box rendered between the intro and the CTA. */
+  details?: { title: string; rows: Array<{ label: string; value: string }> };
+  /** Small centred line under the CTA button. May contain markup built by the caller. */
+  ctaHint?: string;
+  /** Optional warning box rendered after the fallback-link box. */
+  notice?: { title: string; paragraphs: string[] };
+  /** Optional safety-tips list rendered after the warning box. */
+  tips?: { title: string; items: string[] };
+  /** Footer lines ("why you received this") rendered before the footnote. */
+  reason?: string;
   outro: string;
   footnote: string;
   fallbackLabel?: string;
+  /** Notice-box colours (from the brand's premium ramp). */
+  noticeColors?: {
+    background: string;
+    border: string;
+    leftBorder: string;
+    text: string;
+    title: string;
+  };
   /** Brand accents (D-154): header wordmark + button/link color. Defaults to the owner brand. */
   brandName?: string;
   brandPrimary?: string;
@@ -60,6 +80,50 @@ function layout(opts: {
   const { heading, intro, cta, outro, footnote, fallbackLabel } = opts;
   const brandName = opts.brandName ?? BRAND;
   const primary = opts.brandPrimary ?? C.primary;
+  const noticeColors = opts.noticeColors ?? {
+    background: C.page,
+    border: C.border,
+    leftBorder: C.primary,
+    text: C.body,
+    title: C.heading,
+  };
+  const preheaderHtml = opts.preheader
+    ? `\n  <!-- Preheader: dòng xem trước trong hộp thư (ẩn khi mở email) -->\n  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: ${C.page};">${opts.preheader}</div>`
+    : "";
+  const detailsHtml = opts.details
+    ? `\n              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${C.page}; border: 1px solid ${C.borderFaint}; border-radius: 10px;">
+                <tr>
+                  <td style="padding: 14px 16px; font-size: 13px; line-height: 1.7; color: ${C.body};">
+                    <div style="font-weight: 600; color: ${C.strong}; margin-bottom: 4px;">${opts.details.title}</div>
+                    ${opts.details.rows.map((row) => `<div><span style="color: ${C.muted};">${row.label}:</span> ${row.value}</div>`).join("")}
+                  </td>
+                </tr>
+              </table>\n`
+    : "";
+  const ctaHintHtml = opts.ctaHint
+    ? `\n              <p style="font-size: 13px; line-height: 1.6; color: ${C.faint}; margin: 0 0 24px 0; text-align: center;">${opts.ctaHint}</p>\n`
+    : "";
+  const noticeHtml = opts.notice
+    ? `\n              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 24px; background-color: ${noticeColors.background}; border: 1px solid ${noticeColors.border}; border-left: 4px solid ${noticeColors.leftBorder}; border-radius: 10px;">
+                <tr>
+                  <td style="padding: 16px 18px; font-size: 14px; line-height: 1.6; color: ${noticeColors.text};">
+                    <div style="font-size: 15px; font-weight: 700; color: ${noticeColors.title}; margin-bottom: 8px;">${opts.notice.title}</div>
+                    ${opts.notice.paragraphs.map((paragraph, index, paragraphs) => `<div${index < paragraphs.length - 1 ? ' style="margin-bottom: 8px;"' : ""}>${paragraph}</div>`).join("")}
+                  </td>
+                </tr>
+              </table>\n`
+    : "";
+  const tipsHtml = opts.tips
+    ? `\n              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 24px; border-top: 1px solid ${C.borderFaint};">
+                <tr>
+                  <td style="padding-top: 20px; font-size: 13px; line-height: 1.6; color: ${C.faint};">
+                    <div style="font-weight: 600; color: ${C.strong}; margin-bottom: 6px;">${opts.tips.title}</div>
+                    ${opts.tips.items.map((item, index, items) => `<div${index < items.length - 1 ? ' style="margin-bottom: 4px;"' : ""}>• ${item}</div>`).join("")}
+                  </td>
+                </tr>
+              </table>\n`
+    : "";
+  const reasonHtml = opts.reason ? `${opts.reason}<br><br>` : "";
   return `<!doctype html>
 <html lang="vi">
 <head>
@@ -69,7 +133,7 @@ function layout(opts: {
   <meta name="supported-color-schemes" content="light">
   <title>${heading}</title>
 </head>
-<body style="margin: 0; padding: 0; width: 100%; background-color: ${C.page}; -webkit-font-smoothing: antialiased; -text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+<body style="margin: 0; padding: 0; width: 100%; background-color: ${C.page}; -webkit-font-smoothing: antialiased; -text-size-adjust: 100%; -ms-text-size-adjust: 100%;">${preheaderHtml}
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${C.page}; width: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <tr>
       <td align="center" style="padding: 40px 16px;">
@@ -95,7 +159,7 @@ function layout(opts: {
               
               <!-- Intro text -->
               <p style="font-size: 15px; line-height: 1.6; color: ${C.body}; margin: 0 0 24px 0;">${intro}</p>
-              
+${detailsHtml}              
               <!-- CTA Button Section -->
               ${
                 cta
@@ -115,7 +179,7 @@ function layout(opts: {
                   </td>
                 </tr>
               </table>
-              
+${ctaHintHtml}              
               <!-- Fallback Link Details -->
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 28px; background-color: ${C.page}; border: 1px solid ${C.borderFaint}; border-radius: 10px; table-layout: fixed; width: 100%;">
                 <tr>
@@ -128,9 +192,9 @@ function layout(opts: {
               `
                   : ""
               }
-              
+${noticeHtml}${tipsHtml}              
               <!-- Outro text -->
-              <p style="font-size: 13px; line-height: 1.6; color: ${C.muted}; margin: 24px 0 0 0; border-top: 1px solid ${C.borderFaint}; padding-top: 24px;">${outro}</p>
+              ${outro ? `<p style="font-size: 13px; line-height: 1.6; color: ${C.muted}; margin: 24px 0 0 0; border-top: 1px solid ${C.borderFaint}; padding-top: 24px;">${outro}</p>` : ""}
             </td>
           </tr>
         </table>
@@ -139,7 +203,7 @@ function layout(opts: {
         <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; margin-top: 24px;">
           <tr>
             <td align="center" style="font-size: 12px; color: ${C.faint};">
-              ${footnote}
+              ${reasonHtml}${footnote}
             </td>
           </tr>
         </table>
@@ -150,20 +214,59 @@ function layout(opts: {
 </html>`;
 }
 
+/**
+ * Format a moment in Vietnam time (`HH:mm, dd/MM/yyyy`) without relying on the
+ * runtime's locale ordering. Used in the verification "request details" box.
+ */
+function formatRequestedAt(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).formatToParts(date);
+  const get = (type: "hour" | "minute" | "day" | "month" | "year") =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("hour")}:${get("minute")}, ${get("day")}/${get("month")}/${get("year")}`;
+}
+
 function authTranslations(brandName: string) {
   return {
     vi: {
       verification: {
         subject: `${brandName} — Xác minh email`,
         heading: "Xác minh email của bạn",
-        intro: `Cảm ơn bạn đã đăng ký tài khoản tại ${brandName}. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.`,
+        intro: (email: string) =>
+          `Địa chỉ <strong>${email}</strong> vừa được dùng để tạo tài khoản tại ${brandName}. Nếu đó là bạn, hãy bấm nút bên dưới để xác minh email và kích hoạt tài khoản.`,
         ctaLabel: "Xác minh email",
-        outro:
-          "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
+        detailsTitle: "Chi tiết yêu cầu",
+        timeLabel: "Thời gian",
+        deviceLabel: "Thiết bị",
+        timeSuffix: " (giờ Việt Nam)",
+        ctaHint: (expiresInHours: number) =>
+          `Ở bước tiếp theo, bạn sẽ nhập mật khẩu đã đặt lúc đăng ký.<br>Liên kết hết hạn sau <strong>${expiresInHours} giờ</strong>.`,
+        noticeTitle: "⚠️ Không phải bạn đăng ký?",
+        noticeParagraphs: (unverifiedTtlHours: number) => [
+          `<strong>Đừng bấm nút xác minh.</strong> Bạn không cần làm gì thêm. Tài khoản chưa xác minh không đăng nhập được và sẽ tự động bị xoá sau ${unverifiedTtlHours} giờ.`,
+          `Nếu bạn muốn tự dùng email này, hãy vào trang đăng nhập và chọn <strong>“Quên mật khẩu”</strong> để đặt mật khẩu của riêng bạn. Mật khẩu do người khác đặt sẽ bị huỷ.`,
+        ],
+        tipsTitle: "🔒 Giữ tài khoản an toàn",
+        tipsItems: (origin: string) => [
+          `${brandName} <strong>không bao giờ</strong> hỏi mật khẩu hoặc mã xác minh qua email, tin nhắn hay điện thoại.`,
+          `Liên kết chính thức luôn bắt đầu bằng <strong>${origin}</strong>. Hãy kiểm tra trước khi bấm.`,
+          `Không chuyển tiếp email này cho người khác.`,
+        ],
+        reason: (email: string) =>
+          `Bạn nhận email này vì địa chỉ ${email} được dùng để đăng ký tại ${brandName}.<br>Đây là email tự động, vui lòng không trả lời.`,
+        preheader:
+          "Xác minh email để kích hoạt tài khoản. Không phải bạn đăng ký? Đừng bấm vào liên kết.",
         fallbackLabel:
           "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-        text: (url: string) =>
-          `Xác minh email của bạn:\n${url}\n\nLiên kết này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
+        text: (url: string, expiresInHours: number, unverifiedTtlHours: number, origin: string) =>
+          `Xác minh email của bạn:\n${url}\n\nLiên kết hết hạn sau ${expiresInHours} giờ.\n\nKhông phải bạn đăng ký? Đừng bấm nút xác minh. Tài khoản chưa xác minh không đăng nhập được và sẽ tự động bị xoá sau ${unverifiedTtlHours} giờ. Nếu bạn muốn tự dùng email này, hãy vào trang đăng nhập và chọn "Quên mật khẩu" để đặt mật khẩu của riêng bạn. Mật khẩu do người khác đặt sẽ bị huỷ.\n\n${brandName} không bao giờ hỏi mật khẩu hoặc mã xác minh qua email, tin nhắn hay điện thoại. Liên kết chính thức luôn bắt đầu bằng ${origin}.\n\nĐây là email tự động, vui lòng không trả lời.`,
       },
       magicLink: {
         subject: `${brandName} — Liên kết đăng nhập`,
@@ -208,14 +311,33 @@ function authTranslations(brandName: string) {
       verification: {
         subject: `${brandName} — Verify your email`,
         heading: "Verify your email address",
-        intro: `Thank you for signing up for ${brandName}. Please click the button below to verify your email address and activate your account.`,
+        intro: (email: string) =>
+          `The address <strong>${email}</strong> was just used to create an account at ${brandName}. If this was you, click the button below to verify your email and activate your account.`,
         ctaLabel: "Verify email",
-        outro:
-          "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
+        detailsTitle: "Request details",
+        timeLabel: "Time",
+        deviceLabel: "Device",
+        timeSuffix: " (Vietnam time)",
+        ctaHint: (expiresInHours: number) =>
+          `In the next step, you'll enter the password you set when signing up.<br>The link expires in <strong>${expiresInHours} ${expiresInHours === 1 ? "hour" : "hours"}</strong>.`,
+        noticeTitle: "⚠️ Not you?",
+        noticeParagraphs: (unverifiedTtlHours: number) => [
+          `<strong>Don't click the verify button.</strong> You don't need to do anything else. Unverified accounts cannot sign in and will be automatically deleted after ${unverifiedTtlHours} hours.`,
+          `If you want to use this email yourself, go to the sign-in page and choose <strong>“Forgot password”</strong> to set your own password. A password set by someone else will be cancelled.`,
+        ],
+        tipsTitle: "🔒 Keep your account safe",
+        tipsItems: (origin: string) => [
+          `${brandName} <strong>never</strong> asks for your password or verification code by email, message, or phone.`,
+          `Official links always start with <strong>${origin}</strong>. Check before you click.`,
+          `Do not forward this email to anyone.`,
+        ],
+        reason: (email: string) =>
+          `You received this email because the address ${email} was used to sign up at ${brandName}.<br>This is an automated email, please do not reply.`,
+        preheader: "Verify your email to activate your account. Not you? Don't click the link.",
         fallbackLabel:
           "If the button above doesn't work, you can copy and paste this link into your browser:",
-        text: (url: string) =>
-          `Verify your email address:\n${url}\n\nThis verification link will expire soon. If you didn't create an account, please ignore this email.`,
+        text: (url: string, expiresInHours: number, unverifiedTtlHours: number, origin: string) =>
+          `Verify your email address:\n${url}\n\nThis link expires in ${expiresInHours} ${expiresInHours === 1 ? "hour" : "hours"}.\n\nNot you? Don't click the verify button. Unverified accounts cannot sign in and will be automatically deleted after ${unverifiedTtlHours} hours. If you want to use this email yourself, go to the sign-in page and choose "Forgot password" to set your own password. A password set by someone else will be cancelled.\n\n${brandName} never asks for your password or verification code by email, message, or phone. Official links always start with ${origin}.\n\nThis is an automated email, please do not reply.`,
       },
       magicLink: {
         subject: `${brandName} — Your sign-in link`,
@@ -259,27 +381,77 @@ function authTranslations(brandName: string) {
   };
 }
 
+export interface VerificationEmailOptions {
+  requestedAt?: Date; // only for the sign-up send; absent ⇒ no details box
+  device?: string | null; // from describeUserAgent(); null/undefined ⇒ no "Thiết bị" row
+  expiresInHours: number;
+  unverifiedTtlHours: number;
+  origin: string; // e.g. "https://ngoinhanho.com.vn" — used in the tip "Liên kết chính thức luôn bắt đầu bằng …"
+}
+
 export function verificationEmail(
   to: string,
   url: string,
-  locale: "vi" | "en" = "vi",
-  brand: BrandConfig = getBrand(),
+  locale: "vi" | "en",
+  brand: BrandConfig,
+  opts: VerificationEmailOptions,
 ): EmailMessage {
-  const content = authTranslations(brand.email.name)[locale].verification;
+  // `subject`/`text` are not HTML: the raw brand name must reach the reader,
+  // while every string interpolated into `layout` gets the escaped one.
+  const rawBrandName = brand.email.name;
+  const brandName = escapeHtml(rawBrandName);
+  const htmlContent = authTranslations(brandName)[locale].verification;
+  const plainContent = authTranslations(rawBrandName)[locale].verification;
+  const safeEmail = escapeHtml(to);
+  const safeOrigin = escapeHtml(opts.origin);
+  const safeDevice = opts.device ? escapeHtml(opts.device) : null;
+  const details = opts.requestedAt
+    ? {
+        title: htmlContent.detailsTitle,
+        rows: [
+          {
+            label: htmlContent.timeLabel,
+            value: `${formatRequestedAt(opts.requestedAt)}${htmlContent.timeSuffix}`,
+          },
+          ...(safeDevice ? [{ label: htmlContent.deviceLabel, value: safeDevice }] : []),
+        ],
+      }
+    : undefined;
+  const notice = {
+    title: htmlContent.noticeTitle,
+    paragraphs: htmlContent.noticeParagraphs(opts.unverifiedTtlHours),
+  };
+  const tips = {
+    title: htmlContent.tipsTitle,
+    items: htmlContent.tipsItems(safeOrigin),
+  };
   return {
     to,
-    subject: content.subject,
+    subject: plainContent.subject,
     html: layout({
-      heading: content.heading,
-      intro: content.intro,
-      cta: { label: content.ctaLabel, url },
-      outro: content.outro,
-      footnote: `© ${brand.email.name}`,
-      fallbackLabel: content.fallbackLabel,
-      brandName: brand.email.name,
+      heading: htmlContent.heading,
+      intro: htmlContent.intro(safeEmail),
+      preheader: htmlContent.preheader,
+      details,
+      cta: { label: htmlContent.ctaLabel, url },
+      ctaHint: htmlContent.ctaHint(opts.expiresInHours),
+      outro: "",
+      footnote: `© ${brandName}`,
+      fallbackLabel: htmlContent.fallbackLabel,
+      notice,
+      noticeColors: {
+        background: brand.ramps.premium[50],
+        border: brand.ramps.premium[200],
+        leftBorder: brand.ramps.premium[600],
+        text: brand.ramps.premium[800],
+        title: brand.ramps.premium[900],
+      },
+      tips,
+      reason: htmlContent.reason(safeEmail),
+      brandName,
       brandPrimary: brand.ramps.primary[600],
     }),
-    text: content.text(url),
+    text: plainContent.text(url, opts.expiresInHours, opts.unverifiedTtlHours, opts.origin),
   };
 }
 

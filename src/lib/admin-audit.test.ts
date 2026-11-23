@@ -7,6 +7,15 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
+const { reportErrorMock } = vi.hoisted(() => ({
+  reportErrorMock: vi.fn(),
+}));
+
+vi.mock("@/lib/observability", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/observability")>();
+  return { ...actual, reportError: reportErrorMock };
+});
+
 import { logAdminAction } from "./admin-audit";
 
 beforeEach(() => {
@@ -55,8 +64,7 @@ describe("logAdminAction", () => {
     expect(data.detail).toEqual({ before: "x", after: "y" });
   });
 
-  it("swallows a write failure and logs to console.error instead of throwing", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("swallows a write failure and reports it via reportError instead of throwing", async () => {
     prismaMock.adminAuditLog.create.mockRejectedValue(new Error("db down"));
 
     await expect(
@@ -67,12 +75,15 @@ describe("logAdminAction", () => {
       }),
     ).resolves.toBeUndefined();
 
-    expect(consoleSpy).toHaveBeenCalledWith(
-      "[admin-audit] failed to record",
-      "user.ban",
+    expect(reportErrorMock).toHaveBeenCalledTimes(1);
+    expect(reportErrorMock).toHaveBeenCalledWith(
       expect.any(Error),
+      expect.objectContaining({
+        source: "admin",
+        fields: expect.objectContaining({ action: "user.ban" }),
+      }),
     );
-    consoleSpy.mockRestore();
+    expect((reportErrorMock.mock.calls[0][0] as Error).message).toBe("db down");
   });
 
   it("emits logEvent to app.log with action, resource, and targetId", async () => {

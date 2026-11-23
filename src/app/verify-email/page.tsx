@@ -54,6 +54,11 @@ function VerifyEmailInner() {
             {t("auth.verify.sentPrefix")} <b>{email}</b>. {t("auth.verify.sentSuffix")}
           </Typography>
         ) : null}
+        {email ? (
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            {t("auth.verify.passwordHint")}
+          </Typography>
+        ) : null}
         <SpamFolderNotice />
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {email ? (

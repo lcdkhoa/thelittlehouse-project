@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { logEvent } from "@/lib/observability";
+import { logEvent, reportError } from "@/lib/observability";
 import { prisma } from "./prisma";
 import type { AdminAuditAction, AdminAuditResource } from "@/configs/admin-audit-actions";
 
@@ -8,7 +8,8 @@ import type { AdminAuditAction, AdminAuditResource } from "@/configs/admin-audit
  * Append a row to the unified admin audit trail (Decision Log D-42, D-156).
  * Best-effort: the underlying mutation has already committed by the time we
  * log, so a logging failure must not turn a successful action into an error
- * response — we record it to the server console instead.
+ * response — we report it to the error log (`reportError`, surfaced on
+ * `/admin/health`) instead.
  *
  * `action`/`resource` are typed against `ADMIN_AUDIT_ACTIONS`/
  * `ADMIN_AUDIT_RESOURCES` (src/configs/admin-audit-actions.ts) so a new call
@@ -40,6 +41,9 @@ export async function logAdminAction(params: {
       },
     });
   } catch (err) {
-    console.error("[admin-audit] failed to record", params.action, err);
+    reportError(err, {
+      source: "admin",
+      fields: { action: params.action, resource: params.resource },
+    });
   }
 }

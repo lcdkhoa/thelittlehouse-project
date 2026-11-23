@@ -13,6 +13,7 @@ import { effectiveTier } from "./subscription-core";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { logEvent } from "./observability";
+import { recordImpersonationAudit } from "./impersonation-audit";
 import {
   DEVICE_COOKIE,
   loginMethodFromPath,
@@ -26,10 +27,13 @@ import {
   verificationEmail,
 } from "./email/templates";
 import { AUTH } from "@/configs/constants";
+import { EMAIL_VERIFICATION_TTL_SEC, UNVERIFIED_TTL_HOURS } from "@/configs/auth-ttl";
 import { getLocale } from "../i18n/server";
 import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/registry";
 import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
 import { isHttpUrl } from "@/utils/http-url";
+import { safeNextPath } from "@/lib/safe-next";
+import { describeKnownUserAgent } from "@/lib/user-agent";
 
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
@@ -298,6 +302,26 @@ export const auth = betterAuth({
   // exist, because duplicates never reach that hook (D-239).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // The direct GET link verified the address without proving the password
+      // (S1, D-466); the confirm page + `/api/account/verify-email` replace it.
+      // Only HTTP callers are blocked — in-process `auth.api.verifyEmail` calls
+      // carry no `ctx.request` and must still pass.
+      if (ctx.path === "/verify-email" && ctx.request) {
+        const token = ctx.query?.token;
+        if (typeof token === "string" && token.length > 0) {
+          // Emails sent before the confirm page shipped still link here; send them
+          // to the confirm page (it still asks for the password, so the link alone
+          // reopens nothing) instead of surfacing a raw JSON error.
+          const callbackURL = ctx.query?.callbackURL;
+          const next = typeof callbackURL === "string" ? safeNextPath(callbackURL) : null;
+          const suffix = next && next !== "/" ? `&next=${encodeURIComponent(next)}` : "";
+          throw ctx.redirect(`/verify-email/confirm?token=${encodeURIComponent(token)}${suffix}`);
+        }
+        throw new APIError("BAD_REQUEST", {
+          code: "VERIFY_LINK_MOVED",
+          message: "VERIFY_LINK_MOVED",
+        });
+      }
       if (ctx.path !== "/sign-up/email") return;
       if ((ctx.body as { acceptTerms?: unknown } | undefined)?.acceptTerms !== true) {
         throw new APIError("BAD_REQUEST", {
@@ -305,6 +329,11 @@ export const auth = betterAuth({
           message: "TERMS_NOT_ACCEPTED",
         });
       }
+    }),
+    // Impersonation audits are written on the server here, so an admin calling
+    // Better Auth's API directly cannot skip the audit row (R-13, D-466).
+    after: createAuthMiddleware(async (ctx) => {
+      await recordImpersonationAudit(ctx);
     }),
   },
 
@@ -392,9 +421,10 @@ export const auth = betterAuth({
     session: {
       create: {
         // Per-tier active-device limit: after a new session is created, evict the
-        // oldest sessions beyond the user's allowance (free=2, premium=5). Uses
-        // Better Auth's internal session store (NOT prisma.session directly) so it
-        // works whether sessions live in the DB or in Redis secondary storage.
+        // oldest sessions beyond the per-plan allowance from FEATURES.DEVICE_LIMIT
+        // (values live in the DB PlanFeature table). Uses Better Auth's internal
+        // session store (NOT prisma.session directly) so it works whether sessions
+        // live in the DB or in Redis secondary storage.
         after: async (session, ctx) => {
           // The hook receives the endpoint context; the session store lives at
           // ctx.context.internalAdapter. Storage-agnostic (DB or Redis secondary
@@ -412,8 +442,10 @@ export const auth = betterAuth({
             }
           )?.context?.internalAdapter;
           if (!ia) {
-            console.error(
-              "[auth-server] session.create.after without endpoint context — device limit and LoginEvent skipped",
+            logEvent(
+              "warn",
+              "auth",
+              "session.create.after without endpoint context — device limit and LoginEvent skipped",
             );
             return;
           }
@@ -515,10 +547,47 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
+    expiresIn: EMAIL_VERIFICATION_TTL_SEC,
+    sendVerificationEmail: async ({ user, url, token }, request) => {
       const locale = await getLocale();
       const { brand, origin } = await emailBrandContext();
-      await sendEmail(verificationEmail(user.email, withOrigin(url, origin), locale, brand));
+      const base = origin ?? appUrl;
+      // Better Auth's own `url` points at /api/auth/verify-email, which verifies
+      // the address without the password (S1, D-466); the confirm page replaces it.
+      // Only a safe, non-root `next` survives, so the link can't bounce off-site.
+      let next: string | null = null;
+      try {
+        const callbackURL = new URL(url).searchParams.get("callbackURL");
+        next = callbackURL ? safeNextPath(callbackURL) : null;
+      } catch {
+        next = null;
+      }
+      if (next === "/") next = null;
+      const link =
+        `${base}/verify-email/confirm?token=${encodeURIComponent(token)}` +
+        (next ? `&next=${encodeURIComponent(next)}` : "");
+      // Only the sign-up mail carries the request time and a coarse device
+      // label; a resend mail must not carry device data (legal-compliance).
+      let isSignUp = false;
+      if (request) {
+        try {
+          isSignUp = new URL(request.url).pathname.endsWith("/sign-up/email");
+        } catch {
+          isSignUp = false;
+        }
+      }
+      const ua = request?.headers.get("user-agent") ?? null;
+      const details = isSignUp
+        ? { requestedAt: new Date(), device: describeKnownUserAgent(ua) }
+        : {};
+      await sendEmail(
+        verificationEmail(user.email, link, locale, brand, {
+          ...details,
+          expiresInHours: EMAIL_VERIFICATION_TTL_SEC / 3600,
+          unverifiedTtlHours: UNVERIFIED_TTL_HOURS,
+          origin: base,
+        }),
+      );
     },
   },
 
