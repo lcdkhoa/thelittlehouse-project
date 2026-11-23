@@ -1,6 +1,12 @@
 import type ExcelJS from "exceljs";
 import { applySheetStyling, formatDateTime, sanitizeExcelText } from "./classroom-excel";
 import { prisma } from "./prisma";
+import {
+  parseDiscussionFields,
+  parseFieldValues,
+  type DiscussionField,
+  type DiscussionFieldValues,
+} from "./discussion-fields";
 import { checkpointColumn, watchedPct } from "./video-watch";
 
 export type ResearchSheetContext = {
@@ -38,6 +44,42 @@ export function moduleLessonNumber(moduleTitle: string, moduleIndex: number): nu
   if (!digits) return moduleIndex;
   const parsed = Number.parseInt(digits, 10);
   return Number.isFinite(parsed) ? parsed : moduleIndex;
+}
+
+type ResearchLessonOrder = {
+  sortOrder: number;
+  module: { sortOrder: number };
+  section: { sortOrder: number } | null;
+};
+
+/** Both research sheets order lessons module → section (`null` first) → sortOrder. */
+function sortResearchLessons<T extends ResearchLessonOrder>(lessons: T[]): T[] {
+  return [...lessons].sort((a, b) => {
+    const byModule = a.module.sortOrder - b.module.sortOrder;
+    if (byModule !== 0) return byModule;
+    const bySection = (a.section?.sortOrder ?? -1) - (b.section?.sortOrder ?? -1);
+    if (bySection !== 0) return bySection;
+    return a.sortOrder - b.sortOrder;
+  });
+}
+
+/** Coded students first (numeric-aware by code), then the rest by name. */
+function sortResearchUsers(ctx: ResearchSheetContext): { id: string; name: string | null }[] {
+  const memberIdSet = new Set(ctx.memberIds);
+  const codeEntries = ctx.users
+    .filter((user) => memberIdSet.has(user.id))
+    .map((user) => ({ user, code: ctx.codeByUser.get(user.id) ?? "" }));
+
+  return [
+    ...codeEntries
+      .filter((entry) => entry.code.length > 0)
+      .sort((a, b) => VI_COLLATOR.compare(a.code, b.code))
+      .map((entry) => entry.user),
+    ...codeEntries
+      .filter((entry) => entry.code.length === 0)
+      .sort((a, b) => VI_COLLATOR.compare(a.user.name ?? "", b.user.name ?? ""))
+      .map((entry) => entry.user),
+  ];
 }
 
 export async function addVideoSheet(
@@ -115,13 +157,7 @@ export async function addVideoSheet(
     answersByKey.set(key, list);
   }
 
-  const sortedLessons = [...lessons].sort((a, b) => {
-    const byModule = a.module.sortOrder - b.module.sortOrder;
-    if (byModule !== 0) return byModule;
-    const bySection = (a.section?.sortOrder ?? -1) - (b.section?.sortOrder ?? -1);
-    if (bySection !== 0) return bySection;
-    return a.sortOrder - b.sortOrder;
-  });
+  const sortedLessons = sortResearchLessons(lessons);
 
   const segmentById = new Map<string, number>();
   const segmentCountByModule = new Map<string, number>();
@@ -131,21 +167,7 @@ export async function addVideoSheet(
     segmentById.set(lesson.id, segment);
   }
 
-  const memberIdSet = new Set(ctx.memberIds);
-  const codeEntries = ctx.users
-    .filter((user) => memberIdSet.has(user.id))
-    .map((user) => ({ user, code: ctx.codeByUser.get(user.id) ?? "" }));
-
-  const sortedUsers = [
-    ...codeEntries
-      .filter((entry) => entry.code.length > 0)
-      .sort((a, b) => VI_COLLATOR.compare(a.code, b.code))
-      .map((entry) => entry.user),
-    ...codeEntries
-      .filter((entry) => entry.code.length === 0)
-      .sort((a, b) => VI_COLLATOR.compare(a.user.name ?? "", b.user.name ?? ""))
-      .map((entry) => entry.user),
-  ];
+  const sortedUsers = sortResearchUsers(ctx);
 
   const sheet = wb.addWorksheet(ctx.k("sheetVideo"), {
     views: [{ state: "frozen", ySplit: 1 }],
@@ -189,6 +211,141 @@ export async function addVideoSheet(
         sanitizeExcelText(lesson.title),
       ]);
     }
+  }
+  applySheetStyling(sheet);
+}
+
+/** One row per structured discussion post: top-level messages that carry field values. */
+export async function addDiscussionSheet(
+  wb: ExcelJS.Workbook,
+  ctx: ResearchSheetContext,
+): Promise<void> {
+  const [cls, modules, lessons] = await Promise.all([
+    prisma.class.findUnique({ where: { id: ctx.classId }, select: { title: true } }),
+    prisma.module.findMany({
+      where: { courseId: ctx.courseId },
+      select: { id: true, sortOrder: true },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.lesson.findMany({
+      where: { module: { courseId: ctx.courseId }, type: "DISCUSSION" },
+      select: {
+        id: true,
+        title: true,
+        sortOrder: true,
+        moduleId: true,
+        module: { select: { title: true, sortOrder: true } },
+        section: { select: { sortOrder: true } },
+        discussionFields: true,
+      },
+    }),
+  ]);
+
+  const moduleIndexById = new Map<string, number>();
+  modules.forEach((module, index) => moduleIndexById.set(module.id, index + 1));
+
+  const fieldsByLesson = new Map<string, DiscussionField[]>();
+  for (const lesson of lessons) {
+    const fields = parseDiscussionFields(lesson.discussionFields);
+    if (fields.length > 0) fieldsByLesson.set(lesson.id, fields);
+  }
+
+  const structuredLessons = sortResearchLessons(
+    lessons.filter((lesson) => fieldsByLesson.has(lesson.id)),
+  );
+
+  const labels: string[] = [];
+  const seenLabels = new Set<string>();
+  for (const lesson of structuredLessons) {
+    for (const field of fieldsByLesson.get(lesson.id) ?? []) {
+      if (seenLabels.has(field.label)) continue;
+      seenLabels.add(field.label);
+      labels.push(field.label);
+    }
+  }
+
+  const lessonById = new Map(structuredLessons.map((lesson) => [lesson.id, lesson]));
+  const lessonIds = structuredLessons.map((lesson) => lesson.id);
+
+  const messages =
+    ctx.memberIds.length > 0 && lessonIds.length > 0
+      ? await prisma.discussionMessage.findMany({
+          where: {
+            lessonId: { in: lessonIds },
+            parentId: null,
+            userId: { in: ctx.memberIds },
+          },
+          select: { userId: true, lessonId: true, fields: true, createdAt: true },
+          orderBy: { createdAt: "asc" },
+        })
+      : [];
+
+  const sheet = wb.addWorksheet(ctx.k("sheetDiscussion"), {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+
+  sheet.addRow([
+    ctx.k("colStudentCode"),
+    ctx.k("colHoTen"),
+    ctx.k("colClass"),
+    ctx.k("colAccountType"),
+    ctx.k("colUnit"),
+    ctx.k("colPostedAt"),
+    ...labels.map((label) => sanitizeExcelText(label)),
+    ctx.k("colDiscussionLesson"),
+  ]);
+
+  const classTitle = cls?.title ?? "";
+  const userById = new Map(ctx.users.map((user) => [user.id, user]));
+  const userOrder = new Map<string, number>();
+  sortResearchUsers(ctx).forEach((user, index) => userOrder.set(user.id, index));
+
+  type DiscussionRow = {
+    user: { id: string; name: string | null };
+    lesson: (typeof structuredLessons)[number];
+    values: DiscussionFieldValues;
+    createdAt: Date;
+  };
+
+  const rows: DiscussionRow[] = [];
+  for (const message of messages) {
+    const user = message.userId ? userById.get(message.userId) : undefined;
+    if (!user) continue;
+    const values = parseFieldValues(message.fields);
+    if (!values) continue;
+    const lesson = lessonById.get(message.lessonId);
+    if (!lesson) continue;
+    rows.push({ user, lesson, values, createdAt: message.createdAt });
+  }
+
+  rows.sort((a, b) => {
+    const orderA = userOrder.get(a.user.id) ?? Number.MAX_SAFE_INTEGER;
+    const orderB = userOrder.get(b.user.id) ?? Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.createdAt.getTime() - b.createdAt.getTime();
+  });
+
+  for (const row of rows) {
+    const lessonFields = fieldsByLesson.get(row.lesson.id) ?? [];
+    const fieldValues = labels.map((label) => {
+      const field = lessonFields.find((candidate) => candidate.label === label);
+      if (!field) return "";
+      const value = row.values[field.id];
+      if (value === undefined) return "";
+      if (field.kind === "NUMBER" && typeof value === "number") return value;
+      return sanitizeExcelText(String(value));
+    });
+
+    sheet.addRow([
+      sanitizeExcelText(ctx.codeByUser.get(row.user.id) ?? ""),
+      sanitizeExcelText(row.user.name),
+      sanitizeExcelText(classTitle),
+      ctx.k("valueHS"),
+      moduleLessonNumber(row.lesson.module.title, moduleIndexById.get(row.lesson.moduleId) ?? 0),
+      formatDateTime(row.createdAt),
+      ...fieldValues,
+      sanitizeExcelText(row.lesson.title),
+    ]);
   }
   applySheetStyling(sheet);
 }

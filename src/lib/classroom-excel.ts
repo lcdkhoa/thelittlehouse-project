@@ -1,7 +1,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import type { Translator } from "@/i18n";
-import { addVideoSheet } from "./classroom-excel-research";
+import { addDiscussionSheet, addVideoSheet } from "./classroom-excel-research";
 import { getClassMemberIds } from "./class-roster";
 import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
@@ -386,6 +386,9 @@ export async function buildClassroomWorkbook(
 
   // ── Sheet 4: Xem video (mẫu luận văn, spec 2026-11-23 §8) ───────────────
   await addVideoSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
+
+  // ── Sheet 5: Thảo luận có ô (mẫu luận văn, spec 2026-11-23 §8) ──────────
+  await addDiscussionSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
 
   return wb;
 }

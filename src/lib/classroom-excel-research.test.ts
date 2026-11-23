@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ExcelJS from "exceljs";
 import { createTranslator } from "@/i18n";
 import {
+  addDiscussionSheet,
   addVideoSheet,
   moduleLessonNumber,
   type ResearchSheetContext,
@@ -13,6 +14,7 @@ vi.mock("./prisma", () => ({
     class: { findUnique: vi.fn() },
     module: { findMany: vi.fn() },
     lesson: { findMany: vi.fn() },
+    discussionMessage: { findMany: vi.fn() },
     videoWatch: { findMany: vi.fn() },
     checkpointFirstAnswer: { findMany: vi.fn() },
   },
@@ -72,6 +74,44 @@ async function buildSheet(ctx: ResearchSheetContext) {
   await addVideoSheet(wb, ctx);
   const sheet = wb.getWorksheet(k("sheetVideo"));
   if (!sheet) throw new Error("Xem-video sheet not found");
+  return sheet;
+}
+
+type DiscussionFieldInput = { id: string; label: string; kind: "TEXT" | "NUMBER" };
+
+type DiscussionLessonOptions = {
+  id: string;
+  title: string;
+  sortOrder: number;
+  moduleId?: string;
+  moduleTitle?: string;
+  moduleSortOrder?: number;
+  sectionSortOrder?: number | null;
+  fields?: DiscussionFieldInput[] | null;
+};
+
+function discussionLesson(options: DiscussionLessonOptions) {
+  const moduleId = options.moduleId ?? "m1";
+
+  return {
+    id: options.id,
+    title: options.title,
+    sortOrder: options.sortOrder,
+    moduleId,
+    module: {
+      title: options.moduleTitle ?? "Bài 1: Mở đầu",
+      sortOrder: options.moduleSortOrder ?? 1,
+    },
+    section: options.sectionSortOrder == null ? null : { sortOrder: options.sectionSortOrder },
+    discussionFields: options.fields ?? null,
+  };
+}
+
+async function buildDiscussion(ctx: ResearchSheetContext) {
+  const wb = new ExcelJS.Workbook();
+  await addDiscussionSheet(wb, ctx);
+  const sheet = wb.getWorksheet(k("sheetDiscussion"));
+  if (!sheet) throw new Error("Thao-luan-co-o sheet not found");
   return sheet;
 }
 
@@ -262,5 +302,304 @@ describe("addVideoSheet", () => {
     ] as never);
     const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
     expect(sheet.getRow(2).getCell(12).value).toBe("'=SUM(A1:A2)");
+  });
+});
+
+describe("addDiscussionSheet", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.class.findUnique).mockResolvedValue({ title: "Lớp 12B2" } as never);
+    vi.mocked(prisma.module.findMany).mockResolvedValue([{ id: "m1", sortOrder: 1 }] as never);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([] as never);
+  });
+
+  it("một em đăng 2 lần ⇒ 2 dòng theo thời gian", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận 1",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Lần hai" },
+        createdAt: new Date("2026-12-04T09:00:00Z"),
+      },
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Lần một" },
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.rowCount).toBe(3);
+    expect(sheet.getRow(2).getCell(6).value).toBe("04/12/2026 15:00");
+    expect(sheet.getRow(3).getCell(6).value).toBe("04/12/2026 16:00");
+    expect(sheet.getRow(2).getCell(7).value).toBe("Lần một");
+    expect(sheet.getRow(3).getCell(7).value).toBe("Lần hai");
+  });
+  it("tin gốc chữ tự do (fields null) trong bài có ô bị bỏ qua", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: null,
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Có" },
+        createdAt: new Date("2026-12-04T09:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.rowCount).toBe(2);
+    expect(sheet.getRow(2).getCell(7).value).toBe("Có");
+  });
+
+  it("dòng xếp theo Mã HS trước, rồi thời gian", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Sớm" },
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+      {
+        userId: "u2",
+        lessonId: "d1",
+        fields: { f1: "Muộn" },
+        createdAt: new Date("2026-12-04T09:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(
+      context(
+        ["u1", "u2"],
+        [
+          { id: "u1", name: "An" },
+          { id: "u2", name: "Bình" },
+        ],
+        [
+          ["u1", "12B2-10"],
+          ["u2", "12B2-2"],
+        ],
+      ),
+    );
+    expect([2, 3].map((n) => sheet.getRow(n).getCell(1).value)).toEqual(["12B2-2", "12B2-10"]);
+    expect([2, 3].map((n) => sheet.getRow(n).getCell(7).value)).toEqual(["Muộn", "Sớm"]);
+  });
+
+  it("reply và tin của người ngoài lớp không có trong truy vấn", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Ý kiến", kind: "TEXT" }],
+      }),
+    ] as never);
+
+    await buildDiscussion(
+      context(
+        ["u1", "u2"],
+        [
+          { id: "u1", name: "An" },
+          { id: "u2", name: "Bình" },
+        ],
+      ),
+    );
+
+    const call = vi.mocked(prisma.discussionMessage.findMany).mock.calls[0][0] as {
+      where: { lessonId: unknown; parentId: unknown; userId: unknown };
+    };
+    expect(call.where.parentId).toBeNull();
+    expect(call.where.userId).toEqual({ in: ["u1", "u2"] });
+    expect(call.where.lessonId).toEqual({ in: ["d1"] });
+  });
+
+  it("bài thảo luận không có ô bị bỏ qua; không gọi discussionMessage.findMany khi không có bài có ô", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({ id: "d1", title: "Thường", sortOrder: 1, fields: [] }),
+      discussionLesson({ id: "d2", title: "Rỗng", sortOrder: 2, fields: null }),
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.rowCount).toBe(1);
+    expect(sheet.getRow(1).getCell(6).value).toBe("Nộp lúc");
+    expect(sheet.getRow(1).getCell(7).value).toBe("Tên mục");
+    expect(prisma.discussionMessage.findMany).not.toHaveBeenCalled();
+  });
+
+  it("giá trị bắt đầu bằng = bị chặn công thức", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Ý kiến", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "=SUM(A1:A2)" },
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.getRow(2).getCell(7).value).toBe("'=SUM(A1:A2)");
+  });
+
+  it("ô NUMBER ghi dạng số", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Số từ", kind: "NUMBER" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: 42 },
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.getRow(2).getCell(7).value).toBe(42);
+  });
+
+  it("hai bài cùng nhãn ⇒ chung một cột; nhãn khác ⇒ cột riêng theo thứ tự xuất hiện", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Bài A",
+        sortOrder: 1,
+        fields: [
+          { id: "a1", label: "Quan điểm", kind: "TEXT" },
+          { id: "a2", label: "Dẫn chứng", kind: "TEXT" },
+        ],
+      }),
+      discussionLesson({
+        id: "d2",
+        title: "Bài B",
+        sortOrder: 2,
+        fields: [
+          { id: "b1", label: "Quan điểm", kind: "TEXT" },
+          { id: "b2", label: "Phản biện", kind: "TEXT" },
+        ],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { a1: "A1", a2: "A2" },
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+      {
+        userId: "u1",
+        lessonId: "d2",
+        fields: { b1: "B1", b2: "B2" },
+        createdAt: new Date("2026-12-04T09:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+
+    expect(sheet.getRow(1).getCell(7).value).toBe("Quan điểm");
+    expect(sheet.getRow(1).getCell(8).value).toBe("Dẫn chứng");
+    expect(sheet.getRow(1).getCell(9).value).toBe("Phản biện");
+    expect(sheet.getRow(1).getCell(10).value).toBe("Tên mục");
+
+    expect(sheet.getRow(2).getCell(7).value).toBe("A1");
+    expect(sheet.getRow(2).getCell(8).value).toBe("A2");
+    expect(sheet.getRow(2).getCell(9).value).toBe("");
+    expect(sheet.getRow(2).getCell(10).value).toBe("Bài A");
+
+    expect(sheet.getRow(3).getCell(7).value).toBe("B1");
+    expect(sheet.getRow(3).getCell(8).value).toBe("");
+    expect(sheet.getRow(3).getCell(9).value).toBe("B2");
+    expect(sheet.getRow(3).getCell(10).value).toBe("Bài B");
+  });
+
+  it("tiêu đề đúng thứ tự với nhãn tiếng Việt thật", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Có" },
+        createdAt: new Date("2026-12-04T08:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    const header = sheet.getRow(1);
+    expect(header.getCell(1).value).toBe("Mã HS");
+    expect(header.getCell(6).value).toBe("Nộp lúc");
+    expect(header.getCell(7).value).toBe("Quan điểm");
+    expect(header.getCell(8).value).toBe("Tên mục");
+    expect(sheet.name).toBe(k("sheetDiscussion"));
+  });
+
+  it("Nộp lúc theo giờ Việt Nam", async () => {
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      discussionLesson({
+        id: "d1",
+        title: "Thảo luận",
+        sortOrder: 1,
+        fields: [{ id: "f1", label: "Quan điểm", kind: "TEXT" }],
+      }),
+    ] as never);
+    vi.mocked(prisma.discussionMessage.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "d1",
+        fields: { f1: "Có" },
+        createdAt: new Date("2026-12-04T14:00:00Z"),
+      },
+    ] as never);
+
+    const sheet = await buildDiscussion(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.getRow(2).getCell(6).value).toBe("04/12/2026 21:00");
   });
 });
