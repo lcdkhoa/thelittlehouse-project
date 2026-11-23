@@ -288,6 +288,35 @@ Lọc theo lớp: chỉ `userId ∈ getClassMemberIds(classId)` (luồng thảo 
 Phân quyền xuất: giữ nguyên route `GET /api/courses/[id]/gradebook/export` và cổng
 `requireFeatureForTier(ownerTier, GRADEBOOK_EXPORT)`.
 
+### 8.1 Điền bù từ dữ liệu cũ (owner chốt 2026-11-23)
+
+Một số bài đang dạy thật trước khi bản này lên production (đo 2026-11-23: khoá "BÀI 6…", lớp 12B4 —
+1 bài VIDEO luật MANUAL, 37 em COMPLETED; 4 bài DISCUSSION, 94 bài đăng gốc chữ tự do). Owner chốt:
+**điền thẳng vào file xuất chính**, ô nào là số ước tính thì ghi kèm hậu tố **"(ước tính)"** ngay trong
+ô (không ở tiêu đề cột — cùng một cột có em đo thật và em ước tính). Hậu tố là i18n
+(`teach.gradebook.excel.estimatedSuffix`).
+
+Sheet **Xem video** — chỉ điền ô mà dữ liệu đo thật (`VideoWatch`) chưa trả lời được, từ
+`LessonProgress` của (em, bài):
+
+| Cột | Điền bù khi | Giá trị |
+| --- | --- | --- |
+| G Đã xem hết | `VideoWatch.fullWatchedAt` trống **và** `LessonProgress.status = COMPLETED` | `Có (ước tính)` |
+| H Tỉ lệ đã xem | Không có `VideoWatch` **và** COMPLETED **và** bài luật `WATCH_END` | `≥X (ước tính)`, X = `effectiveThreshold` |
+| I Xem xong lúc | `VideoWatch.fullWatchedAt` trống **và** COMPLETED có `completedAt` | `dd/mm/yyyy hh:mm (ước tính)` |
+| J Số lần xem lại | Không có `VideoWatch` | **trống** (không có dữ liệu, không đoán) |
+| K Câu chèn đúng lần đầu | Không có `CheckpointFirstAnswer` | **trống** (`LessonProgress.score` là điểm CAO NHẤT, không phải lần đầu) |
+
+Bài luật MANUAL: H để trống (COMPLETED không chứng minh đã xem). Em không có cả `VideoWatch` lẫn
+`LessonProgress` ⇒ giữ như cũ `Chưa · 0 · '' · 0 · ''`.
+
+Sheet **Thảo luận có ô** — thêm cột **"Nội dung chữ tự do (chưa tách ô)"** ngay trước cột Tên mục.
+Sheet lấy MỌI bài DISCUSSION của khoá (không chỉ bài có ô); tin gốc của em trong lớp mà `fields`
+trống ⇒ một dòng, `body` (sanitize) vào cột này, các cột ô để trống. Đây là chữ nguyên văn, không gắn
+"(ước tính)".
+
+Không dùng `access.log` (mục đích vận hành, R-10).
+
 ## 9. Phân quyền (D-213 — kiểm đủ vai)
 
 | Vai                 | Bị ghi xem video / câu chèn | Khai ô thảo luận | Đăng bài có ô       | Xoá bài gốc có ô      | Thấy 2 sheet mới khi xuất |
