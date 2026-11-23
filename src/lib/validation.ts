@@ -1942,3 +1942,12 @@ export const commentTemplateCreateSchema = z.object({
 export const lessonReminderSchema = z.object({
   userIds: z.array(z.string().min(1)).optional(),
 });
+
+// Body of POST /api/lessons/[id]/video-watch (spec 2026-11-23 §6.2). Ghi nhận xem video, best-effort.
+export const videoWatchEventSchema = z.object({
+  sessionId: z.string().min(8).max(64),
+  event: z.enum(["play", "beat", "ended"]),
+  position: z.number().finite().min(0).max(86400),
+  duration: z.number().finite().min(0).max(86400),
+  fromEnded: z.boolean().optional(),
+});
