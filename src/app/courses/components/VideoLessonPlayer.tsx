@@ -8,8 +8,11 @@ import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import AudioControls, { type AbLoop } from "./AudioControls";
 import QualityMenu from "./QualityMenu";
+import { useVideoWatchTracker } from "./useVideoWatchTracker";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
 import { groupAnswerKey } from "@/lib/group-question";
+import { WATCH_THRESHOLD_TOLERANCE_PCT } from "@/lib/lesson-completion";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { apiFetch } from "@/lib/api-fetch";
@@ -23,10 +26,6 @@ import QuizQuestionItem, {
   type QResult,
 } from "./QuizQuestionItem";
 
-// Grace applied to the watch threshold so a "100%" target is actually reachable:
-// sampled player time lags the true duration by a few tenths of a second.
-const WATCH_THRESHOLD_TOLERANCE_PCT = 1;
-
 // ── Anti-seek (D-143) ──
 // Max believable advance between two ticks (poll = 400 ms; SDK events can be
 // sparser) — a larger jump is a seek, not playback, so it never advances the
@@ -37,9 +36,9 @@ const SEEK_FORWARD_GRACE_SEC = 2;
 // "Xem lại video" on a required checkpoint rewinds this far before the
 // question mark, so playback doesn't instantly re-trigger the same dialog.
 const CHECKPOINT_REWIND_SEC = 10;
-// localStorage key persisting the furthest watched position per lesson so a
-// refresh doesn't reset genuine progress (enforcement is client-only, D-143).
-const maxWatchedKey = (lessonId: string) => `lh:maxWatched:${lessonId}`;
+// Per-user key so a shared school computer does not hand one student's position to the next.
+const maxWatchedKey = (userId: string, lessonId: string) =>
+  "lh:maxWatched:" + userId + ":" + lessonId;
 
 // ── Source detection ──────────────────────────────────────────────────────────
 type VideoKind = "youtube" | "vimeo" | "direct" | "hls";
@@ -227,6 +226,13 @@ export default function VideoLessonPlayer({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const viewerId = user?.id ?? "anon";
+  const trackingEnabled = mediaTag === "video" && isAuthenticated && !preview && !simulate;
+  const tracking = useVideoWatchTracker({ lessonId, enabled: trackingEnabled });
+  const trackingRef = useRef(tracking);
+  trackingRef.current = tracking;
+
   // AUDIO lessons drive playback through a plain <audio> element, which exposes
   // the same native media API as the "direct" video branch — so the whole
   // checkpoint/anti-seek/notes engine below is reused unchanged (D-192).
@@ -274,8 +280,10 @@ export default function VideoLessonPlayer({
   // Removes the one-shot bandwidth-metering `play` listener (D-272) when the
   // media effect tears down before the user ever pressed play.
   const playMeterCleanupRef = useRef<(() => void) | null>(null);
+  const trackingPlayCleanupRef = useRef<(() => void) | null>(null);
   const quizPassedRef = useRef(quizPassed);
   const isExamRef = useRef(false);
+  const recordedCheckpointsRef = useRef(new Set<string>());
 
   // Anti-seek tracking (D-143): furthest continuously watched position, the
   // last sampled time (to tell playback from jumps), the last persisted mark,
@@ -313,12 +321,12 @@ export default function VideoLessonPlayer({
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(maxWatchedKey(lessonId));
+      const raw = localStorage.getItem(maxWatchedKey(viewerId, lessonId));
       if (raw) maxWatchedRef.current = Math.max(0, Number(raw) || 0);
     } catch {
       /* storage unavailable (private mode) → session-only tracking */
     }
-  }, [lessonId]);
+  }, [lessonId, viewerId]);
 
   useEffect(
     () => () => {
@@ -512,6 +520,7 @@ export default function VideoLessonPlayer({
   // Shared per-frame logic. Reads refs only, so it's safe in SDK callbacks.
   const tick = useCallback(
     (time: number, duration: number) => {
+      trackingRef.current.onTick(time, duration);
       const qs = questionsRef.current;
       // Questions gate completion only when the quiz is marked required.
       const gated = qs.length > 0 && requiredRef.current;
@@ -537,7 +546,7 @@ export default function VideoLessonPlayer({
             if (time - lastPersistRef.current > 3) {
               lastPersistRef.current = time;
               try {
-                localStorage.setItem(maxWatchedKey(lessonId), String(Math.floor(time)));
+                localStorage.setItem(maxWatchedKey(viewerId, lessonId), String(Math.floor(time)));
               } catch {
                 /* storage unavailable */
               }
@@ -597,10 +606,18 @@ export default function VideoLessonPlayer({
         }
       }
     },
-    [watchThresholdPct, onWatchedEnough, lessonId, notifySeekBlocked, exitFullscreenForCheckpoint],
+    [
+      watchThresholdPct,
+      onWatchedEnough,
+      lessonId,
+      viewerId,
+      notifySeekBlocked,
+      exitFullscreenForCheckpoint,
+    ],
   );
 
   const handleEnded = useCallback(() => {
+    trackingRef.current.onEnded();
     // Strict mode: reaching ENDED via a seek the poll didn't catch must not
     // count as watching — snap back to the furthest watched point instead.
     const dur = durationRef.current;
@@ -714,6 +731,9 @@ export default function VideoLessonPlayer({
             if (hls) hls.destroy();
           },
         };
+        const onPlayTracking = () => trackingRef.current.onPlay();
+        v.addEventListener("play", onPlayTracking);
+        trackingPlayCleanupRef.current = () => v.removeEventListener("play", onPlayTracking);
         // Bandwidth metering (D-272). Fires ONCE per mount, on the first real
         // `play`, and only for HLS — that is the Bunny-hosted case we actually
         // pay egress for; a YouTube/Vimeo embed costs us nothing. Fire-and-forget:
@@ -756,6 +776,7 @@ export default function VideoLessonPlayer({
                 startPolling();
               },
               onStateChange: (e: { data: number }) => {
+                if (w.YT && e.data === 1) trackingRef.current.onPlay();
                 if (w.YT && e.data === w.YT.PlayerState.ENDED) handleEndedRef.current();
               },
             },
@@ -788,6 +809,7 @@ export default function VideoLessonPlayer({
           dur = d.duration;
           tickRef.current(last, dur);
         });
+        player.on("play", () => trackingRef.current.onPlay());
         player.on("ended", () => handleEndedRef.current());
         controllerRef.current = {
           getTime: () => last,
@@ -809,6 +831,8 @@ export default function VideoLessonPlayer({
       if (interval) clearInterval(interval);
       playMeterCleanupRef.current?.();
       playMeterCleanupRef.current = null;
+      trackingPlayCleanupRef.current?.();
+      trackingPlayCleanupRef.current = null;
       controllerRef.current?.destroy();
       controllerRef.current = null;
       onControllerReadyRef.current?.(null);
@@ -921,6 +945,27 @@ export default function VideoLessonPlayer({
     }
 
     setDialogError(null);
+
+    // Câu chèn KHÔNG bắt buộc: chỉ ghi lần trả lời đầu cho báo cáo của giáo viên
+    // (spec 2026-11-23 §6.5). Fire-and-forget, không đổi UI.
+    if (
+      !requiredRef.current &&
+      trackingEnabled &&
+      activeQ.atSeconds != null &&
+      !recordedCheckpointsRef.current.has(activeQ.id)
+    ) {
+      recordedCheckpointsRef.current.add(activeQ.id);
+      void fetch(`/api/lessons/${lessonId}/quiz/check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          questionId: activeQ.id,
+          answers: answersFor(activeQ, answers),
+          ...(activeQ.type === "GROUP" ? { groupAnswers: groupAnswersFor(activeQ, answers) } : {}),
+          recordOnly: true,
+        }),
+      }).catch(() => {});
+    }
 
     // Required checkpoints are graded immediately (D-143): a wrong answer
     // keeps the video paused — retry (with reshuffled options) until correct.
