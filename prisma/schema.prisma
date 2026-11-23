@@ -98,6 +98,8 @@ model User {
   courses                Course[]
   enrollments            Enrollment[]
   progress               LessonProgress[]
+  videoWatches           VideoWatch[]
+  checkpointFirstAnswers CheckpointFirstAnswer[]
   quizAttempts           QuizAttempt[]
   quizAudioPlays         QuizAudioPlay[]
   submissions            Submission[]
@@ -788,12 +790,12 @@ model CertRevocationRequest {
 }
 
 model Module {
-  id             String         @id @default(cuid())
+  id             String                  @id @default(cuid())
   courseId       String
-  course         Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course         Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title          String
   summary        String?
-  sortOrder      Int            @default(0)
+  sortOrder      Int                     @default(0)
   // ── Gating config (server-enforced; null = open) ──
   passwordHash   String?
   availableFrom  DateTime?
@@ -802,8 +804,8 @@ model Module {
   lessons        Lesson[]
   unlocks        ModuleUnlock[]
   classOverrides ClassScheduleOverride[]
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
 
   @@index([courseId])
   @@map("modules")
@@ -811,31 +813,31 @@ model Module {
 }
 
 model Lesson {
-  id                  String              @id @default(cuid())
-  moduleId            String
-  module              Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  id                     String                  @id @default(cuid())
+  moduleId               String
+  module                 Module                  @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   // Optional sub-module (lesson group) within the module. null = ungrouped
   // (renders directly under the module). Deleting a section moves its lessons
   // back to ungrouped (SetNull), it does not delete them.
-  sectionId           String?
-  section             Section?            @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  title               String
-  type                LessonType          @default(READING)
-  sortOrder           Int                 @default(0)
-  optional            Boolean             @default(false)
-  estimatedMinutes    Int?
+  sectionId              String?
+  section                Section?                @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  title                  String
+  type                   LessonType              @default(READING)
+  sortOrder              Int                     @default(0)
+  optional               Boolean                 @default(false)
+  estimatedMinutes       Int?
   // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
-  videoUrl            String?
+  videoUrl               String?
   // VIDEO lessons uploaded to Bunny Stream: the Bunny video GUID. Used to poll
   // encoding status, delete the video on cleanup, and (future) request captions.
   // Null for YouTube/Vimeo/direct-file videos and non-VIDEO lessons (D-193).
-  bunnyVideoId        String?
+  bunnyVideoId           String?
   // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (.mp3…).
-  audioUrl            String?
+  audioUrl               String?
   // Per-lesson override of the audio asset's transcript (D-251). null = use the
   // asset's. Withheld exactly like audioUrl when the module is locked for a
   // non-owner — otherwise it becomes a way to read a locked lesson's content.
-  audioTranscript     String?
+  audioTranscript        String?
   // ── Completion criteria (configurable per lesson) ──
   // How the lesson is marked complete. Valid values depend on `type`:
   //   READING:    MANUAL | SCROLL_END | MIN_TIME
@@ -845,35 +847,39 @@ model Lesson {
   //   DISCUSSION: MANUAL
   //   ASSIGNMENT: SUBMIT_ASSIGNMENT (complete once a submission exists — grading
   //               does not gate completion in v1; see Phase 11 / D-135)
-  completionRule      String              @default("MANUAL")
+  completionRule         String                  @default("MANUAL")
   // Threshold for the rule: WATCH_END = percent of the video (1–100);
   // MIN_TIME = seconds of dwell time. null = use the per-rule default.
-  completionThreshold Int?
+  completionThreshold    Int?
   // true = required (bắt buộc): the learner can't mark complete until the rule
   // is met. false = soft target (tùy chọn): manual completion always allowed.
-  completionEnforced  Boolean             @default(true)
-  quiz                Quiz?
-  assignment          Assignment?
-  progress            LessonProgress[]
-  quizAttempts        QuizAttempt[]
-  quizAudioPlays      QuizAudioPlay[]
-  messages            DiscussionMessage[]
-  notes               LessonNote[]
-  attachments         LessonAttachment[]
-  bodyRefs            MediaBodyRef[]
+  completionEnforced     Boolean                 @default(true)
+  // Thảo luận có ô (spec 2026-11-23 §7): [{ id, label, kind: "TEXT"|"NUMBER" }]. null/[] = thảo luận thường.
+  discussionFields       Json?
+  quiz                   Quiz?
+  assignment             Assignment?
+  progress               LessonProgress[]
+  videoWatches           VideoWatch[]
+  checkpointFirstAnswers CheckpointFirstAnswer[]
+  quizAttempts           QuizAttempt[]
+  quizAudioPlays         QuizAudioPlay[]
+  messages               DiscussionMessage[]
+  notes                  LessonNote[]
+  attachments            LessonAttachment[]
+  bodyRefs               MediaBodyRef[]
   // Cầu chì của bất biến #5 (spec §3): null = CHƯA chứng minh được thân bài này
   // có bao nhiêu tham chiếu ⇒ không được phép nói "Chưa dùng". Bài học tạo mới
   // được đóng dấu NGAY: thân rỗng thì chắc chắn 0 ref. Thiếu điều đó, mỗi lần một
   // giáo viên tạo bài học là cầu chì mở lại và cả thư viện về "Không xác định".
-  bodyIndexedAt       DateTime?
+  bodyIndexedAt          DateTime?
   // ── Gating config (D-410; null = open). Cùng nghĩa với Module — xem module-gating.ts.
-  passwordHash        String?
-  availableFrom       DateTime?
-  availableUntil      DateTime?
-  unlocks             LessonUnlock[]
-  classOverrides      ClassScheduleOverride[]
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  passwordHash           String?
+  availableFrom          DateTime?
+  availableUntil         DateTime?
+  unlocks                LessonUnlock[]
+  classOverrides         ClassScheduleOverride[]
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 
   @@index([moduleId])
   @@index([sectionId])
@@ -1083,11 +1089,11 @@ model MediaBodyRef {
 // sections, e.g. "Welcome to the Course" / "[Optional] …"). Optional — a module
 // may have lessons directly (no sections). See Decision Log D-39.
 model Section {
-  id             String          @id @default(cuid())
+  id             String                  @id @default(cuid())
   moduleId       String
-  module         Module          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module         Module                  @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   title          String
-  sortOrder      Int             @default(0)
+  sortOrder      Int                     @default(0)
   lessons        Lesson[]
   // ── Gating config (D-410; null = open). Cùng nghĩa với Module — xem module-gating.ts.
   passwordHash   String?
@@ -1095,8 +1101,8 @@ model Section {
   availableUntil DateTime?
   unlocks        SectionUnlock[]
   classOverrides ClassScheduleOverride[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
 
   @@index([moduleId])
   @@map("sections")
@@ -1314,32 +1320,32 @@ model CommentTemplate {
 /// (học tự do, không tốn ghế, sinh tự động) và 0..n lớp MANAGED do giáo viên
 /// tạo. Xem docs/superpowers/specs/2026-07-29-class-cohort-management-design.md
 model Class {
-  id            String         @id @default(cuid())
-  courseId      String
-  course        Course         @relation("CourseClasses", fields: [courseId], references: [id], onDelete: Cascade)
-  kind          ClassKind      @default(MANAGED)
-  status        ClassStatus    @default(ACTIVE)
+  id                String                  @id @default(cuid())
+  courseId          String
+  course            Course                  @relation("CourseClasses", fields: [courseId], references: [id], onDelete: Cascade)
+  kind              ClassKind               @default(MANAGED)
+  status            ClassStatus             @default(ACTIVE)
   // null = lớp OPEN. UI render nhãn i18n cho lớp OPEN, không lưu chuỗi vào DB
   // (luật i18n của dự án: mọi chữ người dùng thấy phải có vi + en).
-  title         String?
-  note          String?
+  title             String?
+  note              String?
   // null cho lớp OPEN. Bắt buộc (chặn ở zod, pha 3) khi anchor = CLASS_START
   // và khóa có module lịch tương đối.
-  startsAt      DateTime?
-  endsAt        DateTime?
-  anchor        ScheduleAnchor @default(CLASS_START)
-  createdById   String?
-  enrollments   Enrollment[]
-  invites       ClassInvite[]
-  notifications Notification[]
-  liveSessions  LiveSession[]
+  startsAt          DateTime?
+  endsAt            DateTime?
+  anchor            ScheduleAnchor          @default(CLASS_START)
+  createdById       String?
+  enrollments       Enrollment[]
+  invites           ClassInvite[]
+  notifications     Notification[]
+  liveSessions      LiveSession[]
   scheduleOverrides ClassScheduleOverride[]
-  studentCodes  ClassStudentCode[]
+  studentCodes      ClassStudentCode[]
   // Mặt còn lại của Course.openClassId — cột @unique bên Course là thứ đảm bảo
   // "đúng một lớp OPEN mỗi khóa" ở mức DB.
-  openForCourse Course?        @relation("CourseOpenClass")
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  openForCourse     Course?                 @relation("CourseOpenClass")
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
 
   @@index([courseId, status])
   @@map("classes")
@@ -1501,45 +1507,87 @@ model LessonProgress {
   @@schema("littlehouse")
 }
 
+/// Ghi nhận xem một bài VIDEO của một học sinh (tổng hợp, KHÔNG log sự kiện — spec 2026-11-23 Q5).
+model VideoWatch {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId      String
+  lesson        Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  durationSec   Float     @default(0)
+  maxWatchedSec Float     @default(0)
+  fullWatchedAt DateTime?
+  rewatchCount  Int       @default(0)
+  lastSessionId String?
+  lastBeatAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+  @@map("video_watches")
+  @@schema("littlehouse")
+}
+
+/// Lần trả lời ĐẦU TIÊN của một học sinh với câu chèn THỨ n của một bài video. Ghi một lần, không ghi đè.
+/// KHÔNG có FK tới Question: PUT quiz xoá-tạo lại mọi câu mỗi lần lưu (spec §5).
+model CheckpointFirstAnswer {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  ordinal    Int
+  questionId String
+  atSeconds  Int
+  correct    Boolean
+  answeredAt DateTime @default(now())
+
+  @@unique([userId, lessonId, ordinal])
+  @@index([lessonId])
+  @@map("checkpoint_first_answers")
+  @@schema("littlehouse")
+}
+
 model QuizAttempt {
-  id              String    @id @default(cuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lessonId        String
-  lesson          Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId              String
+  lesson                Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   // null while an exam attempt is in progress (created at `start`, finalized at
   // `submit`). Legacy single-shot attempts set both on submit. 0–100.
-  score           Int?
-  passed          Boolean?
+  score                 Int?
+  passed                Boolean?
   // The learner's submitted answer map, `{ [questionKey]: string[] }` — the same
   // shape the player posts (top-level question id, plus composite `<qid>::<childId>`
   // for GROUP children and serialized CHART/CLASSIFICATION parts). Persisted so a
   // completed QUIZ lesson can be reopened for review: re-grading these against the
   // live questions reproduces the per-question answer key (D-220). null for legacy
   // rows and for in-progress exam attempts (set at finalize).
-  answers         Json?
+  answers               Json?
   // ── Exam attempt snapshot (Phase 12, D-137) ──
   // Question set drawn at attempt start (ordered ids + per-question option order
   // when shuffled): [{ questionId, optionIds? }]. Grading uses THIS, not the live
   // question list, so a timed/pooled/shuffled attempt is reproducible. null for
   // legacy single-shot attempts. `startedAt` stamps the countdown origin.
-  servedQuestions Json?
-  startedAt       DateTime?
+  servedQuestions       Json?
+  startedAt             DateTime?
   // ── Proctoring (D-182) ──
   // null when the course was not proctored at submit time. `integrity` is a
   // ProctorReport (src/lib/quiz-proctor.ts) — client-collected, server-validated,
   // with `risk` ALWAYS recomputed server-side. `questionTimes` is { questionId: ms }.
-  integrity       Json?
+  integrity             Json?
   // Giáo viên đã xem cảnh báo liêm chính của lượt này (D-441). null = chưa xem.
   integrityReviewedAt   DateTime?
   integrityReviewedById String?
-  questionTimes   Json?
+  questionTimes         Json?
   // Wall-clock seconds the learner spent on this attempt (start → submit). For
   // exam attempts the server computes it from `startedAt`; for legacy single-shot
   // attempts the client measures and sends it. Shown on the completed-quiz card
   // (D-225). Additive + nullable — legacy rows read null and the card hides it.
-  durationSeconds Int?
-  createdAt       DateTime  @default(now())
+  durationSeconds       Int?
+  createdAt             DateTime  @default(now())
 
   @@index([userId, lessonId])
   @@index([lessonId]) // FK (D-455 F9)
@@ -1590,6 +1638,8 @@ model DiscussionMessage {
   body      String
   // Optional single chat-light image attachment (Cloudinary URL). See D-89/A5.
   imageUrl  String?
+  // Giá trị từng ô khi bài thảo luận có ô: { [fieldId]: string | number }. Chỉ tin gốc.
+  fields    Json?
   parentId  String?
   parent    DiscussionMessage?  @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   DiscussionMessage[] @relation("MessageReplies")
@@ -2015,4 +2065,3 @@ model LoginEvent {
   @@map("login_events")
   @@schema("littlehouse")
 }
-

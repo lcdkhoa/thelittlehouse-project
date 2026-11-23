@@ -76,6 +76,7 @@ const dbMessage = {
   createdAt: new Date("2026-01-01"),
   userId: "u-student",
   user: { id: "u-student", name: "Stu", image: null, role: "student" },
+  fields: null,
 };
 
 beforeEach(() => {
@@ -108,7 +109,8 @@ describe("GET /api/lessons/[id]/discussion", () => {
 
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
-    expect(body.data[0]).toMatchObject({
+    expect(body.data.fields).toEqual([]);
+    expect(body.data.messages[0]).toMatchObject({
       id: "m1",
       body: "hi",
       author: { name: "Stu", role: "student" },
@@ -161,8 +163,8 @@ describe("GET /api/lessons/[id]/discussion", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body.data[0].author).toBeNull();
-    expect(body.data[0].userId).toBeNull();
+    expect(body.data.messages[0].author).toBeNull();
+    expect(body.data.messages[0].userId).toBeNull();
   });
 });
 
@@ -287,5 +289,139 @@ describe("POST /api/lessons/[id]/discussion", () => {
 
     const res = await POST(makeReq({ body: "hi" }), params);
     expect(res.status).toBe(401);
+  });
+});
+
+describe("POST /api/lessons/[id]/discussion — bài có ô (§7)", () => {
+  const declared = [
+    { id: "f1", label: "Tên", kind: "TEXT" },
+    { id: "f2", label: "Tuổi", kind: "NUMBER" },
+  ];
+
+  it("học sinh thiếu ô ⇒ 400, field = id ô", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: declared });
+
+    const res = await POST(makeReq({ body: "", fields: { f2: "abc" } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("f1");
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("học sinh đủ ô ⇒ 201, body ghép nhãn + giá trị, NUMBER là số", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: declared });
+    prismaMock.discussionMessage.create.mockResolvedValue({
+      ...dbMessage,
+      body: "Tên: An\nTuổi: 20",
+      fields: { f1: "An", f2: 20 },
+    });
+
+    const res = await POST(makeReq({ body: "", fields: { f1: " An ", f2: "20" } }), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.discussionMessage.create.mock.calls[0][0].data).toMatchObject({
+      body: "Tên: An\nTuổi: 20",
+      fields: { f1: "An", f2: 20 },
+      parentId: null,
+    });
+  });
+
+  it("reply trong bài có ô ⇒ chữ tự do, không lưu fields", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findUnique.mockResolvedValue({ lessonId: "l1", parentId: null });
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: declared });
+    prismaMock.discussionMessage.create.mockResolvedValue({
+      ...dbMessage,
+      id: "m2",
+      parentId: "m1",
+    });
+
+    const res = await POST(
+      makeReq({ body: "trả lời", parentId: "m1", fields: { f1: "x" } }),
+      params,
+    );
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.discussionMessage.create.mock.calls[0][0].data).not.toHaveProperty("fields");
+  });
+
+  it("chủ khoá / co-teacher (isOwnerOrAdmin) đăng gốc chữ tự do ⇒ 201, fields bỏ qua", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: declared });
+    prismaMock.discussionMessage.create.mockResolvedValue({ ...dbMessage, userId: "u-owner" });
+
+    const res = await POST(makeReq({ body: "Thông báo", fields: { f1: "x" } }), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.discussionMessage.create.mock.calls[0][0].data).not.toHaveProperty("fields");
+  });
+
+  it("admin đăng gốc chữ tự do ⇒ 201", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-admin", role: "admin" } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: declared });
+    prismaMock.discussionMessage.create.mockResolvedValue(dbMessage);
+
+    const res = await POST(makeReq({ body: "Ghim", fields: { f1: "x" } }), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.discussionMessage.create.mock.calls[0][0].data).not.toHaveProperty("fields");
+  });
+
+  it("bài thường gửi kèm fields ⇒ fields bị bỏ qua", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: null });
+    prismaMock.discussionMessage.create.mockResolvedValue(dbMessage);
+
+    const res = await POST(makeReq({ body: "hi", fields: { f1: "x" } }), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.discussionMessage.create.mock.calls[0][0].data).not.toHaveProperty("fields");
+  });
+
+  it("bài thường: body rỗng chỉ kèm fields ⇒ 400, không tạo tin", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({ discussionFields: null });
+    prismaMock.discussionMessage.create.mockResolvedValue(dbMessage);
+
+    const res = await POST(makeReq({ fields: { a: "x" } }), params);
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/lessons/[id]/discussion — bài có ô (§7)", () => {
+  it("GET trả { messages, fields } và mỗi tin có fields", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findMany.mockResolvedValue([
+      { ...dbMessage, id: "m2", body: "Tên: An", fields: { f1: "An", f2: 20 } },
+    ]);
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      discussionFields: [
+        { id: "f1", label: "Tên", kind: "TEXT" },
+        { id: "f2", label: "Tuổi", kind: "NUMBER" },
+      ],
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.fields).toEqual([
+      { id: "f1", label: "Tên", kind: "TEXT" },
+      { id: "f2", label: "Tuổi", kind: "NUMBER" },
+    ]);
+    expect(body.data.messages[0].fields).toEqual({ f1: "An", f2: 20 });
   });
 });

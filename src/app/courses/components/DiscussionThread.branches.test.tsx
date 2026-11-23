@@ -52,7 +52,7 @@ function installFetch(
       return { ok: true, json: async () => ({ success: true, data: { id: "m2" } }) };
     }
     if (u.endsWith("/discussion")) {
-      return { ok: true, json: async () => ({ success: true, data: messages }) };
+      return { ok: true, json: async () => ({ success: true, data: { messages, fields: [] } }) };
     }
     if (u.includes("/discussion/") && method === "DELETE") {
       return opts.deleteOk === false
@@ -153,7 +153,10 @@ describe("DiscussionThread — image attachment", () => {
         if (String(url).includes("/discussion/upload-image")) {
           return { ok: false, json: async () => ({ success: false }) };
         }
-        return { ok: true, json: async () => ({ success: true, data: [] }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { messages: [], fields: [] } }),
+        };
       }),
     );
     const { container } = renderThread(thread());
@@ -172,7 +175,10 @@ describe("DiscussionThread — image attachment", () => {
         if (String(url).includes("/discussion/upload-image")) {
           throw "upload-network-string";
         }
-        return { ok: true, json: async () => ({ success: true, data: [] }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { messages: [], fields: [] } }),
+        };
       }),
     );
     const { container } = renderThread(thread());
@@ -249,7 +255,10 @@ describe("DiscussionThread — role chips, lightbox & moderation", () => {
         return { ok: false, json: async () => ({ success: false, error: "post blew up" }) };
       }
       if (u.endsWith("/discussion")) {
-        return { ok: true, json: async () => ({ success: true, data: [] }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { messages: [], fields: [] } }),
+        };
       }
       return { ok: true, json: async () => ({ success: true, data: {} }) };
     });
@@ -272,7 +281,10 @@ describe("DiscussionThread — role chips, lightbox & moderation", () => {
         throw "boom-string";
       }
       if (u.endsWith("/discussion")) {
-        return { ok: true, json: async () => ({ success: true, data: [] }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: { messages: [], fields: [] } }),
+        };
       }
       return { ok: true, json: async () => ({ success: true, data: {} }) };
     });
@@ -394,7 +406,10 @@ describe("DiscussionThread — post() early-return / error-message branches", ()
           return { ok: false, json: async () => ({ success: false }) };
         }
         if (u.endsWith("/discussion")) {
-          return { ok: true, json: async () => ({ success: true, data: [] }) };
+          return {
+            ok: true,
+            json: async () => ({ success: true, data: { messages: [], fields: [] } }),
+          };
         }
         return { ok: true, json: async () => ({ success: true, data: {} }) };
       }),

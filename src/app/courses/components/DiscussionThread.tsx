@@ -9,6 +9,8 @@ import {
   Stack,
   Tooltip,
   Typography,
+  type SxProps,
+  type Theme,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import { format } from "date-fns";
@@ -22,8 +24,14 @@ import ModernEmptyState from "@/components/ModernEmptyState";
 import { ArrowIcon, ChatIcon, ImageIcon, SendIcon, TrashIcon, XIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { resolveFieldError, serverErrorMessage } from "@/lib/resolve-field-error";
 import { safeRandomUUID } from "@/utils/safe-uuid";
+import {
+  parseDiscussionFields,
+  validateFieldValues,
+  buildBodyFromFields,
+  type DiscussionField,
+} from "@/lib/discussion-fields";
 
 interface Message {
   id: string;
@@ -33,6 +41,119 @@ interface Message {
   createdAt: string;
   userId: string | null;
   author: { name: string; image: string | null; role: string | null } | null;
+  fields?: Record<string, string | number> | null;
+}
+
+function useDiscussionImageAttachment() {
+  const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const pickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/discussion/upload-image", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok || !json.success)
+        throw new Error(json.error ?? t("courses.discussion.imageUploadError"));
+      setImageUrl(json.data.url);
+    } catch (err) {
+      snackbar.error(serverErrorMessage(t, err, t("courses.discussion.imageUploadError")));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = () => setImageUrl(null);
+
+  return {
+    imageUrl,
+    setImageUrl,
+    uploading,
+    fileRef,
+    pickImage,
+    removeImage,
+  };
+}
+
+function DiscussionImageAttachButton({
+  fileRef,
+  uploading,
+  disabled,
+  size,
+  sx,
+  onPick,
+}: {
+  fileRef: React.RefObject<HTMLInputElement | null>;
+  uploading: boolean;
+  disabled: boolean;
+  size?: "small" | "medium";
+  sx?: SxProps<Theme>;
+  onPick: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Tooltip title={t("courses.discussion.attachImage")}>
+        <span>
+          <IconButton
+            size={size}
+            onClick={() => fileRef.current?.click()}
+            disabled={disabled}
+            sx={sx}
+          >
+            {uploading ? <CircularProgress size={20} /> : <ImageIcon size={20} />}
+          </IconButton>
+        </span>
+      </Tooltip>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        hidden
+        onChange={onPick}
+      />
+    </>
+  );
+}
+
+function DiscussionImagePreview({
+  imageUrl,
+  onRemove,
+}: {
+  imageUrl: string;
+  onRemove: () => void;
+}) {
+  return (
+    <Box sx={{ position: "relative", width: "fit-content" }}>
+      <Box
+        component="img"
+        src={imageUrl}
+        alt=""
+        sx={{ maxHeight: 120, maxWidth: 220, borderRadius: 1, display: "block" }}
+      />
+      <IconButton
+        size="small"
+        onClick={onRemove}
+        sx={{
+          position: "absolute",
+          top: 2,
+          right: 2,
+          bgcolor: "background.paper",
+          "&:hover": { bgcolor: "background.paper" },
+        }}
+      >
+        <XIcon size={16} />
+      </IconButton>
+    </Box>
+  );
 }
 
 /**
@@ -55,35 +176,13 @@ const Composer = memo(function Composer({
   size?: "small" | "medium";
 }) {
   const { t } = useTranslation();
-  const snackbar = useSnackbar();
   const [value, setValue] = useState("");
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const { imageUrl, setImageUrl, uploading, fileRef, pickImage, removeImage } =
+    useDiscussionImageAttachment();
   // LOCAL to this composer on purpose (D-347/D5): the thread's `busy` is shared by
   // the root composer, every open reply composer and the delete confirm, so keying
   // the spinner off it would spin Send buttons nobody clicked.
   const [submitting, setSubmitting] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const pickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-selecting the same file
-    if (!file) return;
-    setUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/discussion/upload-image", { method: "POST", body: fd });
-      const json = await res.json();
-      if (!res.ok || !json.success)
-        throw new Error(json.error ?? t("courses.discussion.imageUploadError"));
-      setImageUrl(json.data.url);
-    } catch (err) {
-      snackbar.error(serverErrorMessage(t, err, t("courses.discussion.imageUploadError")));
-    } finally {
-      setUploading(false);
-    }
-  };
 
   const submit = async () => {
     /* v8 ignore next -- Send is disabled whenever both text and image are
@@ -119,17 +218,14 @@ const Composer = memo(function Composer({
           kind="textarea"
           minRows={minRows}
         />
-        <Tooltip title={t("courses.discussion.attachImage")}>
-          <span>
-            <IconButton
-              onClick={() => fileRef.current?.click()}
-              disabled={busy || uploading || !!imageUrl}
-              sx={{ mt: 0.5 }}
-            >
-              {uploading ? <CircularProgress size={20} /> : <ImageIcon size={20} />}
-            </IconButton>
-          </span>
-        </Tooltip>
+        <DiscussionImageAttachButton
+          fileRef={fileRef}
+          uploading={uploading}
+          disabled={busy || uploading || Boolean(imageUrl)}
+          size={size}
+          sx={{ mt: 0.5 }}
+          onPick={pickImage}
+        />
         <ModernButton
           startIcon={<SendIcon size={18} />}
           disabled={busy || uploading || (!value.trim() && !imageUrl)}
@@ -139,37 +235,121 @@ const Composer = memo(function Composer({
         >
           {t("courses.discussion.send")}
         </ModernButton>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          hidden
-          onChange={pickImage}
-        />
       </Stack>
-      {imageUrl ? (
-        <Box sx={{ position: "relative", width: "fit-content" }}>
-          <Box
-            component="img"
-            src={imageUrl}
-            alt=""
-            sx={{ maxHeight: 120, maxWidth: 220, borderRadius: 1, display: "block" }}
+      {imageUrl ? <DiscussionImagePreview imageUrl={imageUrl} onRemove={removeImage} /> : null}
+    </Stack>
+  );
+});
+
+// Bong bóng nội dung tin nhắn — dùng chung cho tin chữ tự do và tin có ô. Giữ đúng 14px như
+// trước (D-379: owner chốt giữ nguyên mọi bo góc); một hằng để số literal không tăng.
+const MESSAGE_BUBBLE_SX = {
+  mt: 0.75,
+  px: 1.5,
+  py: 1,
+  bgcolor: "background.default",
+  border: "1px solid",
+  borderColor: "divider",
+  borderRadius: "14px",
+} as const;
+
+const StructuredComposer = memo(function StructuredComposer({
+  fields,
+  busy,
+  onSubmit,
+}: {
+  fields: DiscussionField[];
+  busy: boolean;
+  onSubmit: (
+    values: Record<string, string | number>,
+    imageUrl: string | null,
+  ) => Promise<{ ok: boolean; fieldId?: string; error?: string }>;
+}) {
+  const { t } = useTranslation();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { imageUrl, setImageUrl, uploading, fileRef, pickImage, removeImage } =
+    useDiscussionImageAttachment();
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async () => {
+    setSubmitting(true);
+    try {
+      const res = await onSubmit(values, imageUrl);
+      if (res.ok) {
+        setValues({});
+        setImageUrl(null);
+        setFieldErrors({});
+      } else if (res.fieldId) {
+        setFieldErrors({ [res.fieldId]: res.error ?? t("errors.validation") });
+        requestAnimationFrame(() => {
+          const el = document.getElementById(`discussion-input-${res.fieldId}`);
+          el?.focus?.();
+          el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleChange = (fieldId: string, val: string) => {
+    setValues((prev) => ({ ...prev, [fieldId]: val }));
+    if (fieldErrors[fieldId]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[fieldId];
+        return next;
+      });
+    }
+  };
+
+  return (
+    <Stack spacing={2} sx={{ width: "100%" }}>
+      <Stack spacing={1.5}>
+        {fields.map((field) => (
+          <ModernTextField
+            key={field.id}
+            id={`discussion-input-${field.id}`}
+            label={field.label}
+            labelPlacement="above"
+            multiline={field.kind === "TEXT"}
+            minRows={field.kind === "TEXT" ? 2 : undefined}
+            type={field.kind === "NUMBER" ? "number" : undefined}
+            fullWidth
+            value={values[field.id] ?? ""}
+            error={Boolean(fieldErrors[field.id])}
+            helperText={fieldErrors[field.id]}
+            onChange={(e) => handleChange(field.id, e.target.value)}
           />
-          <IconButton
-            size="small"
-            onClick={() => setImageUrl(null)}
-            sx={{
-              position: "absolute",
-              top: 2,
-              right: 2,
-              bgcolor: "background.paper",
-              "&:hover": { bgcolor: "background.paper" },
-            }}
-          >
-            <XIcon size={16} />
-          </IconButton>
-        </Box>
-      ) : null}
+        ))}
+      </Stack>
+
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", justifyContent: "space-between" }}
+      >
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <DiscussionImageAttachButton
+            fileRef={fileRef}
+            uploading={uploading}
+            disabled={busy || uploading || Boolean(imageUrl)}
+            onPick={pickImage}
+          />
+        </Stack>
+
+        <ModernButton
+          startIcon={<SendIcon size={18} />}
+          disabled={busy || uploading}
+          loading={submitting}
+          onClick={submit}
+        >
+          {t("courses.discussion.send")}
+        </ModernButton>
+      </Stack>
+
+      {imageUrl ? <DiscussionImagePreview imageUrl={imageUrl} onRemove={removeImage} /> : null}
     </Stack>
   );
 });
@@ -181,6 +361,7 @@ const Composer = memo(function Composer({
  */
 const MessageItem = memo(function MessageItem({
   m,
+  fields,
   isReply,
   isAuthenticated,
   canDelete,
@@ -192,6 +373,7 @@ const MessageItem = memo(function MessageItem({
   onOpenImage,
 }: {
   m: Message;
+  fields: DiscussionField[];
   isReply?: boolean;
   isAuthenticated: boolean;
   canDelete: boolean;
@@ -245,18 +427,40 @@ const MessageItem = memo(function MessageItem({
             {format(new Date(m.createdAt), "HH:mm dd/MM/yyyy")}
           </Typography>
         </Stack>
-        {m.body ? (
-          <Box
-            sx={{
-              mt: 0.75,
-              px: 1.5,
-              py: 1,
-              bgcolor: "background.default",
-              border: "1px solid",
-              borderColor: "divider",
-              borderRadius: "14px",
-            }}
-          >
+        {m.fields && Object.keys(m.fields).length > 0 ? (
+          <Box sx={MESSAGE_BUBBLE_SX}>
+            <Stack spacing={1}>
+              {fields.map((f) => {
+                if (m.fields && f.id in m.fields) {
+                  return (
+                    <Box key={f.id}>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        {f.label}
+                      </Typography>
+                      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                        {String(m.fields[f.id])}
+                      </Typography>
+                    </Box>
+                  );
+                }
+                return null;
+              })}
+              {Object.entries(m.fields)
+                .filter(([id]) => !fields.some((f) => f.id === id))
+                .map(([id, val]) => (
+                  <Box key={id}>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                      {t("courses.discussion.removedField")}
+                    </Typography>
+                    <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                      {String(val)}
+                    </Typography>
+                  </Box>
+                ))}
+            </Stack>
+          </Box>
+        ) : m.body ? (
+          <Box sx={MESSAGE_BUBBLE_SX}>
             <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
               {m.body}
             </Typography>
@@ -328,6 +532,7 @@ export default function DiscussionThread({
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [fields, setFields] = useState<DiscussionField[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
@@ -341,7 +546,14 @@ export default function DiscussionThread({
       const json = await res.json();
       if (!res.ok || !json.success)
         throw new Error(json.error ?? t("courses.discussion.loadError"));
-      setMessages(json.data);
+      const payload = json.data;
+      if (Array.isArray(payload)) {
+        setMessages(payload);
+        setFields([]);
+      } else if (payload && typeof payload === "object") {
+        setMessages(Array.isArray(payload.messages) ? payload.messages : []);
+        setFields(parseDiscussionFields(payload.fields));
+      }
     } catch (e) {
       setError(serverErrorMessage(t, e, t("courses.discussion.loadErrorShort")));
     } finally {
@@ -445,6 +657,65 @@ export default function DiscussionThread({
     (text: string, imageUrl: string | null) => post(text, null, imageUrl),
     [post],
   );
+  const handleStructuredPost = useCallback(
+    async (
+      values: Record<string, string | number>,
+      imageUrl: string | null,
+    ): Promise<{ ok: boolean; fieldId?: string; error?: string }> => {
+      if (preview) {
+        const r = validateFieldValues(fields, values);
+        if (!r.ok) {
+          return { ok: false, fieldId: r.fieldId, error: resolveFieldError(t, r.error) };
+        }
+        const local: Message = {
+          id: `preview-${safeRandomUUID()}`,
+          body: buildBodyFromFields(fields, r.values),
+          imageUrl,
+          parentId: null,
+          createdAt: new Date().toISOString(),
+          userId: currentUserId,
+          author: null,
+          fields: r.values,
+        };
+        setMessages((prev) => [...prev, local]);
+        snackbar.success(t("courses.discussion.posted"));
+        return { ok: true };
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/lessons/${lessonId}/discussion`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fields: values,
+            imageUrl: imageUrl ?? undefined,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          if (json.field) {
+            return {
+              ok: false,
+              fieldId: json.field,
+              error: resolveFieldError(t, json.error ?? "errors.validation"),
+            };
+          }
+          throw new Error(json.error ?? t("courses.discussion.postError"));
+        }
+        await load();
+        snackbar.success(t("courses.discussion.posted"));
+        return { ok: true };
+      } catch (e) {
+        setError(serverErrorMessage(t, e, t("courses.discussion.postErrorShort")));
+        return { ok: false };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [preview, fields, currentUserId, lessonId, load, snackbar, t],
+  );
+
   const handleOpenImage = useCallback((url: string) => setLightbox(url), []);
 
   if (loading) {
@@ -457,7 +728,17 @@ export default function DiscussionThread({
 
   const topLevel = messages.filter((m) => !m.parentId);
   const repliesOf = (id: string) => messages.filter((m) => m.parentId === id);
-  const canDelete = (m: Message) => isAuthenticated && (m.userId === currentUserId || canModerate);
+  const canDelete = (m: Message) => {
+    if (!isAuthenticated) return false;
+    if (canModerate) return true;
+    const isStructuredTopLevel =
+      !m.parentId && m.fields != null && Object.keys(m.fields).length > 0;
+    if (isStructuredTopLevel) return false;
+    return m.userId === currentUserId;
+  };
+
+  const isTeachingTeam = canModerate && !preview;
+  const showStructuredComposer = fields.length > 0 && !isTeachingTeam;
 
   return (
     <Stack spacing={2}>
@@ -467,12 +748,16 @@ export default function DiscussionThread({
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       {isAuthenticated ? (
-        <Composer
-          placeholder={t("courses.discussion.composePlaceholder")}
-          busy={busy}
-          onSubmit={handlePost}
-          minRows={2}
-        />
+        showStructuredComposer ? (
+          <StructuredComposer fields={fields} busy={busy} onSubmit={handleStructuredPost} />
+        ) : (
+          <Composer
+            placeholder={t("courses.discussion.composePlaceholder")}
+            busy={busy}
+            onSubmit={handlePost}
+            minRows={2}
+          />
+        )
       ) : (
         <ModernAlert severity="info">{t("courses.discussion.signInToJoin")}</ModernAlert>
       )}
@@ -488,6 +773,7 @@ export default function DiscussionThread({
             <Box key={m.id}>
               <MessageItem
                 m={m}
+                fields={fields}
                 isAuthenticated={isAuthenticated}
                 canDelete={canDelete(m)}
                 replyOpen={replyTo === m.id}
@@ -501,6 +787,7 @@ export default function DiscussionThread({
                 <MessageItem
                   key={r.id}
                   m={r}
+                  fields={fields}
                   isReply
                   isAuthenticated={isAuthenticated}
                   canDelete={canDelete(r)}
