@@ -58,7 +58,7 @@
 
 **Files:**
 - Create: `src/lib/video-watch.ts` (thuần, không `server-only`), `src/lib/video-watch.test.ts`
-- Modify: `src/lib/lesson-completion.ts` — export `WATCH_THRESHOLD_TOLERANCE_PCT = 1`; `VideoLessonPlayer.tsx:28` import nó thay cho hằng cục bộ.
+- Modify: `src/lib/lesson-completion.ts` — export `WATCH_THRESHOLD_TOLERANCE_PCT = 1` (việc `VideoLessonPlayer.tsx:28` import hằng này thay hằng cục bộ làm ở Task 5, cùng lượt sửa file đó).
 
 **Interfaces — Produces:**
 ```ts
