@@ -4,13 +4,14 @@ import { createTranslator } from "@/i18n";
 import {
   addDiscussionSheet,
   addVideoSheet,
-  moduleLessonNumber,
+  unitNumber,
   type ResearchSheetContext,
 } from "./classroom-excel-research";
 import { prisma } from "./prisma";
 
 vi.mock("./prisma", () => ({
   prisma: {
+    course: { findUnique: vi.fn() },
     class: { findUnique: vi.fn() },
     module: { findMany: vi.fn() },
     lesson: { findMany: vi.fn() },
@@ -120,18 +121,32 @@ async function buildDiscussion(ctx: ResearchSheetContext) {
   return sheet;
 }
 
-describe("moduleLessonNumber", () => {
-  it("lấy số bài từ tiêu đề module hoặc fallback thứ tự module", () => {
-    expect(moduleLessonNumber("Bài 7: X", 1)).toBe(7);
-    expect(moduleLessonNumber("bài 10", 1)).toBe(10);
-    expect(moduleLessonNumber("7. X", 1)).toBe(7);
-    expect(moduleLessonNumber("Chương một", 3)).toBe(3);
+describe("unitNumber", () => {
+  it("ưu tiên module ghi rõ Bài N, rồi khoá, rồi số đầu module, rồi thứ tự", () => {
+    expect(unitNumber("Bài 7: X", "Khoá A", 1)).toBe(7);
+    expect(unitNumber("bài 10", "Khoá A", 1)).toBe(10);
+    expect(unitNumber("7. X", "Khoá A", 1)).toBe(7);
+    expect(unitNumber("Chương một", "Khoá A", 4)).toBe(4);
+  });
+
+  it("khoá ghi Bài N khi module không ghi số", () => {
+    expect(unitNumber("NỘI DUNG BÀI GIẢNG", "BÀI 6: TRÁCH NHIỆM XÃ HỘI", 3)).toBe(6);
+  });
+
+  it("module ghi Bài N thắng khoá", () => {
+    expect(unitNumber("BÀI 33. MÁU", "SINH HỌC CƠ THỂ NGƯỜI", 1)).toBe(33);
+    expect(unitNumber("Bài 7: Tài chính", "BÀI 6: X", 1)).toBe(7);
+  });
+
+  it("số đầu module thắng thứ tự module", () => {
+    expect(unitNumber("7. Tài chính", "Khoá A", 2)).toBe(7);
   });
 });
 
 describe("addVideoSheet", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.course.findUnique).mockResolvedValue({ title: "" } as never);
     vi.mocked(prisma.class.findUnique).mockResolvedValue({ title: "Lớp 12B2" } as never);
     vi.mocked(prisma.module.findMany).mockResolvedValue([{ id: "m1", sortOrder: 1 }] as never);
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([] as never);
@@ -237,6 +252,16 @@ describe("addVideoSheet", () => {
 
     const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
     expect([2, 3].map((n) => sheet.getRow(n).getCell(5).value)).toEqual([7, 2]);
+  });
+
+  it("cột E lấy số Bài từ khoá khi module không ghi số", async () => {
+    vi.mocked(prisma.course.findUnique).mockResolvedValue({ title: "BÀI 6: X" } as never);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+      videoLesson({ id: "v1", title: "Video 1", sortOrder: 1, moduleTitle: "NỘI DUNG" }),
+    ] as never);
+
+    const sheet = await buildSheet(context(["u1"], [{ id: "u1", name: "An" }]));
+    expect(sheet.getRow(2).getCell(5).value).toBe(6);
   });
 
   it("cột K: có câu sai lần đầu ⇒ 0; đủ đúng ⇒ 1", async () => {
@@ -480,6 +505,7 @@ describe("addVideoSheet", () => {
 describe("addDiscussionSheet", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.course.findUnique).mockResolvedValue({ title: "" } as never);
     vi.mocked(prisma.class.findUnique).mockResolvedValue({ title: "Lớp 12B2" } as never);
     vi.mocked(prisma.module.findMany).mockResolvedValue([{ id: "m1", sortOrder: 1 }] as never);
     vi.mocked(prisma.lesson.findMany).mockResolvedValue([] as never);

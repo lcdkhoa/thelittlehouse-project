@@ -46,14 +46,23 @@ type LessonProgressRow = {
 
 const VI_COLLATOR = new Intl.Collator("vi", { numeric: true });
 
-/** "Bài 7: Tài chính" → 7; "7. Tài chính" → 7; "Tài chính" → moduleIndex (1-based). */
-export function moduleLessonNumber(moduleTitle: string, moduleIndex: number): number {
-  const match = /^\s*(?:bài\s*)?(\d+)/i.exec(moduleTitle ?? "");
-  if (!match) return moduleIndex;
-  const digits = match[1];
-  if (!digits) return moduleIndex;
-  const parsed = Number.parseInt(digits, 10);
-  return Number.isFinite(parsed) ? parsed : moduleIndex;
+/**
+ * Số "Bài" cho cột E. Ưu tiên: module ghi rõ "Bài N" → khoá ghi "Bài N" (mỗi bài một khoá)
+ * → module bắt đầu bằng số ("7. …") → thứ tự module (1-based).
+ */
+export function unitNumber(moduleTitle: string, courseTitle: string, moduleIndex: number): number {
+  const moduleText = (moduleTitle ?? "").toLocaleLowerCase("vi");
+  const explicitModule = /^\s*bài\s*(\d+)/.exec(moduleText);
+  if (explicitModule?.[1]) return Number.parseInt(explicitModule[1], 10);
+
+  const courseText = (courseTitle ?? "").toLocaleLowerCase("vi");
+  const explicitCourse = /^\s*bài\s*(\d+)/.exec(courseText);
+  if (explicitCourse?.[1]) return Number.parseInt(explicitCourse[1], 10);
+
+  const leadingNumber = /^\s*(\d+)/.exec(moduleTitle ?? "");
+  if (leadingNumber?.[1]) return Number.parseInt(leadingNumber[1], 10);
+
+  return moduleIndex;
 }
 
 type ResearchLessonOrder = {
@@ -96,8 +105,9 @@ export async function addVideoSheet(
   wb: ExcelJS.Workbook,
   ctx: ResearchSheetContext,
 ): Promise<void> {
-  const [cls, modules, lessons] = await Promise.all([
+  const [cls, course, modules, lessons] = await Promise.all([
     prisma.class.findUnique({ where: { id: ctx.classId }, select: { title: true } }),
+    prisma.course.findUnique({ where: { id: ctx.courseId }, select: { title: true } }),
     prisma.module.findMany({
       where: { courseId: ctx.courseId },
       select: { id: true, sortOrder: true },
@@ -213,6 +223,7 @@ export async function addVideoSheet(
   ]);
 
   const classTitle = cls?.title ?? "";
+  const courseTitle = course?.title ?? "";
   for (const user of sortedUsers) {
     const code = ctx.codeByUser.get(user.id) ?? "";
     for (const lesson of sortedLessons) {
@@ -253,7 +264,7 @@ export async function addVideoSheet(
         sanitizeExcelText(user.name),
         sanitizeExcelText(classTitle),
         ctx.k("valueHS"),
-        moduleLessonNumber(lesson.module.title, moduleIndexById.get(lesson.moduleId) ?? 0),
+        unitNumber(lesson.module.title, courseTitle, moduleIndexById.get(lesson.moduleId) ?? 0),
         segmentById.get(lesson.id) ?? 1,
         watchedAll,
         watchedPctValue,
@@ -272,8 +283,9 @@ export async function addDiscussionSheet(
   wb: ExcelJS.Workbook,
   ctx: ResearchSheetContext,
 ): Promise<void> {
-  const [cls, modules, lessons] = await Promise.all([
+  const [cls, course, modules, lessons] = await Promise.all([
     prisma.class.findUnique({ where: { id: ctx.classId }, select: { title: true } }),
+    prisma.course.findUnique({ where: { id: ctx.courseId }, select: { title: true } }),
     prisma.module.findMany({
       where: { courseId: ctx.courseId },
       select: { id: true, sortOrder: true },
@@ -348,6 +360,7 @@ export async function addDiscussionSheet(
   ]);
 
   const classTitle = cls?.title ?? "";
+  const courseTitle = course?.title ?? "";
   const userById = new Map(ctx.users.map((user) => [user.id, user]));
   const userOrder = new Map<string, number>();
   sortResearchUsers(ctx).forEach((user, index) => userOrder.set(user.id, index));
@@ -400,7 +413,11 @@ export async function addDiscussionSheet(
       sanitizeExcelText(row.user.name),
       sanitizeExcelText(classTitle),
       ctx.k("valueHS"),
-      moduleLessonNumber(row.lesson.module.title, moduleIndexById.get(row.lesson.moduleId) ?? 0),
+      unitNumber(
+        row.lesson.module.title,
+        courseTitle,
+        moduleIndexById.get(row.lesson.moduleId) ?? 0,
+      ),
       formatDateTime(row.createdAt),
       ...fieldValues,
       values ? "" : sanitizeExcelText(row.body),
