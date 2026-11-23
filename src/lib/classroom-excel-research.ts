@@ -51,11 +51,11 @@ const VI_COLLATOR = new Intl.Collator("vi", { numeric: true });
  * → module bắt đầu bằng số ("7. …") → thứ tự module (1-based).
  */
 export function unitNumber(moduleTitle: string, courseTitle: string, moduleIndex: number): number {
-  const moduleText = (moduleTitle ?? "").toLocaleLowerCase("vi");
+  const moduleText = (moduleTitle ?? "").normalize("NFC").toLocaleLowerCase("vi");
   const explicitModule = /^\s*bài\s*(\d+)/.exec(moduleText);
   if (explicitModule?.[1]) return Number.parseInt(explicitModule[1], 10);
 
-  const courseText = (courseTitle ?? "").toLocaleLowerCase("vi");
+  const courseText = (courseTitle ?? "").normalize("NFC").toLocaleLowerCase("vi");
   const explicitCourse = /^\s*bài\s*(\d+)/.exec(courseText);
   if (explicitCourse?.[1]) return Number.parseInt(explicitCourse[1], 10);
 
@@ -143,38 +143,58 @@ export async function addVideoSheet(
   let watches: VideoWatchRow[] = [];
   let answers: CheckpointAnswerRow[] = [];
   let progress: LessonProgressRow[] = [];
-  if (ctx.memberIds.length > 0 && lessonIds.length > 0) {
-    [watches, answers, progress] = await Promise.all([
-      prisma.videoWatch.findMany({
-        where: {
-          userId: { in: ctx.memberIds },
-          lessonId: { in: lessonIds },
-        },
-        select: {
-          userId: true,
-          lessonId: true,
-          durationSec: true,
-          maxWatchedSec: true,
-          fullWatchedAt: true,
-          createdAt: true,
-          rewatchCount: true,
-        },
-      }),
-      prisma.checkpointFirstAnswer.findMany({
-        where: {
-          userId: { in: ctx.memberIds },
-          lessonId: { in: lessonIds },
-        },
-        select: { userId: true, lessonId: true, ordinal: true, correct: true },
-      }),
-      prisma.lessonProgress.findMany({
-        where: {
-          userId: { in: ctx.memberIds },
-          lessonId: { in: lessonIds },
-        },
-        select: { userId: true, lessonId: true, status: true, completedAt: true },
+  const trackingStartByLesson = new Map<string, Date>();
+  const hasMembers = ctx.memberIds.length > 0;
+  if (lessonIds.length > 0) {
+    const [watchRows, answerRows, progressRows, trackingStarts] = await Promise.all([
+      hasMembers
+        ? prisma.videoWatch.findMany({
+            where: {
+              userId: { in: ctx.memberIds },
+              lessonId: { in: lessonIds },
+            },
+            select: {
+              userId: true,
+              lessonId: true,
+              durationSec: true,
+              maxWatchedSec: true,
+              fullWatchedAt: true,
+              createdAt: true,
+              rewatchCount: true,
+            },
+          })
+        : Promise.resolve([] as VideoWatchRow[]),
+      hasMembers
+        ? prisma.checkpointFirstAnswer.findMany({
+            where: {
+              userId: { in: ctx.memberIds },
+              lessonId: { in: lessonIds },
+            },
+            select: { userId: true, lessonId: true, ordinal: true, correct: true },
+          })
+        : Promise.resolve([] as CheckpointAnswerRow[]),
+      hasMembers
+        ? prisma.lessonProgress.findMany({
+            where: {
+              userId: { in: ctx.memberIds },
+              lessonId: { in: lessonIds },
+            },
+            select: { userId: true, lessonId: true, status: true, completedAt: true },
+          })
+        : Promise.resolve([] as LessonProgressRow[]),
+      prisma.videoWatch.groupBy({
+        by: ["lessonId"],
+        where: { lessonId: { in: lessonIds } },
+        _min: { createdAt: true },
       }),
     ]);
+    watches = watchRows;
+    answers = answerRows;
+    progress = progressRows;
+    for (const row of trackingStarts) {
+      const createdAt = row._min.createdAt;
+      if (createdAt) trackingStartByLesson.set(row.lessonId, createdAt);
+    }
   }
 
   const watchByKey = new Map<string, VideoWatchRow>();
@@ -236,10 +256,10 @@ export async function addVideoSheet(
       const lessonAnswers = answersByKey.get(key) ?? [];
       // A VideoWatch row is measured data: the LessonProgress back-fill applies only
       // when the lesson was completed before measurement started.
-      const completedAt = done && lp?.completedAt ? lp.completedAt : null;
+      const measuredSince = watch?.createdAt ?? trackingStartByLesson.get(lesson.id) ?? null;
       const backfillAt =
-        completedAt && (!watch || completedAt.getTime() < watch.createdAt.getTime())
-          ? completedAt
+        done && lp?.completedAt && (measuredSince === null || lp.completedAt < measuredSince)
+          ? lp.completedAt
           : null;
       const watchedAll = watch?.fullWatchedAt
         ? ctx.k("valueYes")
@@ -248,7 +268,7 @@ export async function addVideoSheet(
           : ctx.k("valueNo");
       const watchedPctValue = watch
         ? watchedPct(watch.maxWatchedSec, watch.durationSec)
-        : done && lesson.completionRule === "WATCH_END"
+        : !watch && backfillAt && lesson.completionRule === "WATCH_END"
           ? est(`≥${effectiveThreshold("WATCH_END", lesson.completionThreshold)}`)
           : lp
             ? ""
