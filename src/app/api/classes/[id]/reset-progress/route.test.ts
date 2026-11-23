@@ -35,6 +35,7 @@ beforeEach(() => {
     progress: 2,
     attempts: 1,
     unlocks: 0,
+    videoWatches: 9,
   });
   prismaMock.user.findUnique.mockResolvedValue({ email: "s@x.com" });
   // Default: learner belongs to the course (enrollment present).
@@ -46,7 +47,12 @@ describe("POST /api/classes/[id]/reset-progress — 4 vai (D-213)", () => {
   it("CHỦ KHÓA đặt lại được + ghi audit đúng action/resource", async () => {
     const res = await POST(req({ userId: "u1" }), params);
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ progress: 2, attempts: 1, unlocks: 0 });
+    expect((await res.json()).data).toEqual({
+      progress: 2,
+      attempts: 1,
+      unlocks: 0,
+      videoWatches: 9,
+    });
     expect(resetLearnerProgress).toHaveBeenCalledWith({ courseId: "c1", userId: "u1" });
     expect(logAdminAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -54,7 +60,7 @@ describe("POST /api/classes/[id]/reset-progress — 4 vai (D-213)", () => {
         resource: "class",
         targetId: "u1",
         targetLabel: "s@x.com",
-        detail: expect.objectContaining({ courseId: "c1", classId: "cls1" }),
+        detail: expect.objectContaining({ courseId: "c1", classId: "cls1", videoWatches: 9 }),
       }),
     );
   });

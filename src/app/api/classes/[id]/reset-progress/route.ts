@@ -14,8 +14,9 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/classes/[id]/reset-progress ────────────────────────────────────
 // "Đặt lại tiến độ" cho một học viên (Đ11) — công tắc TÁCH RIÊNG khỏi "đặt lại mốc
-// lịch". Xoá LessonProgress + QuizAttempt + ModuleUnlock + bỏ dấu tốt nghiệp;
-// GIỮ Submission (hồ sơ) + LessonNote + Certificate. Audited: nó phá dữ liệu học tập.
+// lịch". Xoá LessonProgress + QuizAttempt + mở khoá mật khẩu ba tầng (Module/Section/
+// LessonUnlock — D-410) + VideoWatch + CheckpointFirstAnswer (D-468) + bỏ dấu tốt
+// nghiệp; GIỮ Submission (hồ sơ) + LessonNote + Certificate. Audited: nó phá dữ liệu học tập.
 //
 // Khác `POST /api/admin/courses/[id]/reset-progress` (admin-only, chỉ xoá
 // LessonProgress, có scope theo lessonId) — đó là công cụ hẹp hơn, giữ nguyên.

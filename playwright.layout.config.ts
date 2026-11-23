@@ -17,7 +17,7 @@ import { defineConfig, devices } from "@playwright/test";
  *   PLAYWRIGHT_BASE_URL=https://ngoinhanho.com.vn npm run test:layout
  *
  * Trang học bài cần tài khoản học sinh đã ghi danh vào khoá (STUDENT_EMAIL / STUDENT_PASSWORD).
- * Đường dẫn player truyền qua biến môi trường `LAYOUT_PLAYER_URL` (mặc định /courses/qa-layout/learn);
+ * Đường dẫn player truyền qua biến môi trường `LAYOUT_PLAYER_URL` (mặc định `DEFAULT_PLAYER_PATH` ở e2e/layout/measure.ts, ghim `?lesson=` — D-468);
  * KHÔNG cắm cứng secret vào repo.
  */
 
