@@ -3887,6 +3887,8 @@ export const en: Messages = {
       resetWillKeep: "WILL KEEP",
       resetDeleteLessonProgress: "Lesson progress",
       resetDeleteQuizAttempts: "Quiz attempts",
+      resetDeleteVideoWatches:
+        "Video viewing data (furthest point, rewatch count) and first answers to in-video questions",
       resetDeleteModuleUnlocks: "Password-unlocked modules, sections and lessons",
       resetDeleteGraduation: "Course completion mark",
       resetKeepSubmissions: "Submitted work and graded scores",

@@ -331,6 +331,8 @@ describe("resetLearnerProgress (§5.7 — phạm vi phải CHÍNH XÁC)", () => 
     // Mở khoá cấp nhóm / bài (D-410) cũng là tiến độ của người học.
     prismaMock.sectionUnlock.deleteMany.mockResolvedValue({ count: 2 });
     prismaMock.lessonUnlock.deleteMany.mockResolvedValue({ count: 3 });
+    prismaMock.videoWatch.deleteMany.mockResolvedValue({ count: 5 });
+    prismaMock.checkpointFirstAnswer.deleteMany.mockResolvedValue({ count: 7 });
     prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
   });
 
@@ -346,11 +348,24 @@ describe("resetLearnerProgress (§5.7 — phạm vi phải CHÍNH XÁC)", () => 
     });
   });
 
+  it("D-468: xoá VideoWatch + CheckpointFirstAnswer trong phạm vi khoá; videoWatches là TỔNG hai bảng", async () => {
+    expect(await resetLearnerProgress({ courseId: "c1", userId: "u1" })).toMatchObject({
+      videoWatches: 12,
+    });
+    expect(prismaMock.videoWatch.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u1", lesson: { module: { courseId: "c1" } } },
+    });
+    expect(prismaMock.checkpointFirstAnswer.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u1", lesson: { module: { courseId: "c1" } } },
+    });
+  });
+
   it("xoá LessonProgress + QuizAttempt + ModuleUnlock trong phạm vi khóa", async () => {
     expect(await resetLearnerProgress({ courseId: "c1", userId: "u1" })).toEqual({
       progress: 12,
       attempts: 4,
       unlocks: 6,
+      videoWatches: 12,
     });
 
     expect(prismaMock.lessonProgress.deleteMany).toHaveBeenCalledWith({

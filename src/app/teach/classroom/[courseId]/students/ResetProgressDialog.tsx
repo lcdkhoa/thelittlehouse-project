@@ -106,6 +106,7 @@ export default function ResetProgressDialog({
           <Typography variant="body2" component="ul" sx={{ pl: 2, m: 0 }}>
             <li>{t("teach.class.resetDeleteLessonProgress")}</li>
             <li>{t("teach.class.resetDeleteQuizAttempts")}</li>
+            <li>{t("teach.class.resetDeleteVideoWatches")}</li>
             <li>{t("teach.class.resetDeleteModuleUnlocks")}</li>
             <li>{t("teach.class.resetDeleteGraduation")}</li>
           </Typography>

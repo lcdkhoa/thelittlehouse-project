@@ -434,6 +434,7 @@ export async function removeFromClass(input: {
  *
  *   ✅ `LessonProgress`  ✅ `QuizAttempt`  ✅ `ModuleUnlock` / `SectionUnlock` / `LessonUnlock`
  *      (mở khoá mật khẩu ở cả ba tầng — D-410)  ✅ `Enrollment.completedAt` → null
+ *   ✅ `VideoWatch` / `CheckpointFirstAnswer` (lượt xem video + lần trả lời đầu ở câu chèn — D-468)
  *   ❌ `Submission` (bài đã nộp + điểm giáo viên đã chấm là HỒ SƠ, không phải tiến độ)
  *   ❌ `LessonNote` (ghi chú/highlight của học viên)
  *   ❌ `Certificate` (đã cấp thì không thu hồi)
@@ -452,7 +453,7 @@ export async function removeFromClass(input: {
 export async function resetLearnerProgress(input: {
   courseId: string;
   userId: string;
-}): Promise<{ progress: number; attempts: number; unlocks: number }> {
+}): Promise<{ progress: number; attempts: number; unlocks: number; videoWatches: number }> {
   return prisma.$transaction(async (tx) => {
     const progress = await tx.lessonProgress.deleteMany({
       where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
@@ -469,6 +470,12 @@ export async function resetLearnerProgress(input: {
     const lessonUnlocks = await tx.lessonUnlock.deleteMany({
       where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
     });
+    const videoWatches = await tx.videoWatch.deleteMany({
+      where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
+    });
+    const checkpointFirstAnswers = await tx.checkpointFirstAnswer.deleteMany({
+      where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
+    });
     await tx.enrollment.updateMany({
       where: { userId: input.userId, courseId: input.courseId },
       data: { completedAt: null },
@@ -478,6 +485,8 @@ export async function resetLearnerProgress(input: {
       attempts: attempts.count,
       // Tổng ba bảng unlock (chương + nhóm + bài).
       unlocks: unlocks.count + sectionUnlocks.count + lessonUnlocks.count,
+      // Tổng hai bảng xem video (lượt xem + câu chèn — D-468).
+      videoWatches: videoWatches.count + checkpointFirstAnswers.count,
     };
   });
 }

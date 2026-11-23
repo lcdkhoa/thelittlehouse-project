@@ -20,7 +20,7 @@ import {
  *   STUDENT_EMAIL / STUDENT_PASSWORD
  * Thiếu biến môi trường => THROW (test đỏ), tuyệt đối KHÔNG skip (D-393).
  *
- * Cần `LAYOUT_PLAYER_URL` — đường dẫn trình phát (mặc định /courses/qa-layout/learn).
+ * `LAYOUT_PLAYER_URL` ghi đè đường dẫn trình phát (mặc định `DEFAULT_PLAYER_PATH` trong measure.ts — ghim `?lesson=`, D-468).
  */
 const PLAYER_URL = process.env.LAYOUT_PLAYER_URL ?? DEFAULT_PLAYER_PATH;
 

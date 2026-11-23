@@ -58,6 +58,11 @@ describe("ResetProgressDialog", () => {
       { locale: "en" },
     );
     expect(screen.getByText(/WILL DELETE/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Video viewing data (furthest point, rewatch count) and first answers to in-video questions",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText(/WILL KEEP/i)).toBeInTheDocument();
     const confirm = screen.getByRole("button", { name: /^Reset progress$/i });
     expect(confirm).toBeDisabled();
