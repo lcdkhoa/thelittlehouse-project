@@ -1067,6 +1067,8 @@ export const quizCheckSchema = z.object({
   questionId: z.string().min(1, "questionId is required"),
   answers: z.array(z.string()).max(50),
   groupAnswers: z.record(z.string(), z.array(z.string()).max(50)).optional(),
+  // true = câu chèn KHÔNG bắt buộc: chỉ ghi lần trả lời đầu, không trả đúng/sai (spec 2026-11-23 §6.5).
+  recordOnly: z.boolean().optional(),
 });
 
 // Body of POST /api/lessons/[id]/quiz/audio-play — claim one play of a question's
