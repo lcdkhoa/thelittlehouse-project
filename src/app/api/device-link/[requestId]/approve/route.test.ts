@@ -64,7 +64,7 @@ describe("POST /api/device-link/[requestId]/approve", () => {
     const body = await res.json();
 
     expect(res.status).toBe(403);
-    expect(body.error).toBe("Không thể phê duyệt liên kết thiết bị từ phiên mạo danh.");
+    expect(body.error).toBe("DEVICE_LINK_IMPERSONATION_FORBIDDEN");
     expect(prismaMock.deviceLoginRequest.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.deviceLoginRequest.updateMany).not.toHaveBeenCalled();
   });
@@ -106,7 +106,7 @@ describe("POST /api/device-link/[requestId]/approve", () => {
     const body = await res.json();
 
     expect(res.status).toBe(400);
-    expect(body.error).toBe("Yêu cầu đã được xử lý.");
+    expect(body.error).toBe("DEVICE_LINK_ALREADY_HANDLED");
   });
 
   it("expired request ⇒ 400", async () => {
@@ -115,7 +115,22 @@ describe("POST /api/device-link/[requestId]/approve", () => {
       expiresAt: new Date("2000-01-01"),
     });
     const res = await POST(makeReq({}), params);
+    const body = await res.json();
     expect(res.status).toBe(400);
+    expect(body.error).toBe("DEVICE_LINK_EXPIRED");
+  });
+
+  it("a request that is no longer PENDING ⇒ 400 DEVICE_LINK_ALREADY_HANDLED", async () => {
+    prismaMock.deviceLoginRequest.findUnique.mockResolvedValue({
+      status: "APPROVED",
+      expiresAt: new Date("2999-01-01"),
+    });
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("DEVICE_LINK_ALREADY_HANDLED");
+    expect(prismaMock.deviceLoginRequest.updateMany).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the request is unknown", async () => {

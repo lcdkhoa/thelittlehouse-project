@@ -54,13 +54,18 @@ function browserLabel(browser: Browser | null): string | null {
   return browser.major ? `${browser.name} ${browser.major}` : browser.name;
 }
 
-/** Trả về "<Browser> <major> · <OS>"; thiếu phần nào thì bỏ phần đó. */
-export function describeUserAgent(ua: string | null | undefined): string {
-  if (!ua || ua.trim() === "") return UNKNOWN;
+/** Like describeUserAgent, but null when nothing was recognised (no "—" placeholder). */
+export function describeKnownUserAgent(ua: string | null | undefined): string | null {
+  if (!ua || ua.trim() === "") return null;
 
   const browser = browserLabel(detectBrowser(ua));
   const system = detectSystem(ua);
 
   if (browser && system) return `${browser} · ${system}`;
-  return browser ?? system ?? UNKNOWN;
+  return browser ?? system ?? null;
+}
+
+/** Trả về "<Browser> <major> · <OS>"; thiếu phần nào thì bỏ phần đó. */
+export function describeUserAgent(ua: string | null | undefined): string {
+  return describeKnownUserAgent(ua) ?? UNKNOWN;
 }

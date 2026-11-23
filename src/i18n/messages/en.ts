@@ -165,6 +165,16 @@ export const en: Messages = {
      * `teach.*.transfer.errors.*`).
      */
     domain: {
+      VERIFY_PASSWORD_WRONG:
+        "Incorrect password. If you didn't set this password, choose “Set a new password”.",
+      VERIFY_LINK_INVALID:
+        "This verification link is invalid or has expired. Please resend the verification email.",
+      ALREADY_VERIFIED: "This email is already verified. Please sign in.",
+      VERIFY_LINK_MOVED: "This link is outdated. Please resend the verification email.",
+      DEVICE_LINK_IMPERSONATION_FORBIDDEN:
+        "Device linking can't be approved from an impersonation session.",
+      DEVICE_LINK_ALREADY_HANDLED: "This request has already been handled.",
+      DEVICE_LINK_EXPIRED: "This request has expired.",
       COMMENT_TEMPLATE_LIMIT_REACHED:
         "You have reached the limit of 50 comment templates. Please delete some before adding new ones.",
       UNLOCK_PASSWORD_INCORRECT: "Incorrect password. Check it with your teacher.",
@@ -301,6 +311,20 @@ export const en: Messages = {
       resend: "Resend verification email",
       resent: "Verification email resent.",
       resendFailed: "Could not resend the email.",
+      passwordHint: "When you open the link, you'll need the password you just set.",
+    },
+    verifyConfirm: {
+      title: "Verify your email",
+      subtitle: "Enter the password you chose when signing up to finish verifying.",
+      passwordLabel: "Password",
+      passwordRequired: "Please enter your password.",
+      submit: "Verify and sign in",
+      missingToken:
+        "This verification link is incomplete. Open the link from the email again or resend the verification email.",
+      emailLabel: "Email",
+      tooManyAttempts: "Too many attempts. Please wait a few minutes and try again.",
+      notYouPrefix: "Didn't set this password?",
+      notYouLink: "Set a new password",
     },
     // Junk-folder reminder — shared by every screen that sends an email
     // (verification, password reset, magic sign-in link).
@@ -1053,6 +1077,7 @@ export const en: Messages = {
         feature_delete: "Delete feature",
         feature_update: "Update feature",
         impersonate_start: "Start impersonation",
+        impersonate_stop: "Stop impersonation",
         media_asset_delete: "Delete media file",
         media_asset_trash: "Move media file to trash",
         order_activate: "Activate order",

@@ -37,6 +37,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "feature.delete",
   "feature.update",
   "impersonate.start",
+  "impersonate.stop",
   // "delete" = xoá vĩnh viễn (?permanent=1); "trash" = admin dùng ?force=1 để
   // bỏ vào thùng rác một tệp đang được dùng. Hai việc khác nhau về hậu quả nên
   // phải lọc được riêng trên /admin/audits.

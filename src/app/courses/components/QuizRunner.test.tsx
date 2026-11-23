@@ -89,6 +89,61 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("keeps progress after a failed retake (D-466)", () => {
+  // A failed retake never lowers the stored result (owner, D-466): the lesson
+  // stays COMPLETED, so the CTA and the answer review must stay available even
+  // though THIS attempt failed.
+  const attemptResult = {
+    questionId: "q1",
+    correct: false,
+    earned: 0,
+    points: 1,
+    correctOptionIds: ["o1"],
+    explanation: null,
+  };
+
+  async function submitFailedRetake(lessonCompleted: boolean) {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: {
+          score: 40,
+          passed: false,
+          passingScore: 70,
+          durationSeconds: 12,
+          results: [attemptResult],
+          lessonCompleted,
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    renderRunner({ nextHref: "/courses/x/learn?lesson=next" });
+
+    // Walk the real learner flow: start gate → answer → submit.
+    await user.click(await screen.findByRole("button", { name: /start/i }));
+    await user.click(await screen.findByText("Option A"));
+    await user.click(screen.getByRole("button", { name: /submit/i }));
+    // The result card shows THIS attempt's score.
+    await screen.findByText("40%");
+  }
+
+  it("keeps the next-lesson CTA and the answer review on a completed lesson", async () => {
+    await submitFailedRetake(true);
+    expect(screen.getByRole("link", { name: /Next lesson/ })).toHaveAttribute(
+      "href",
+      "/courses/x/learn?lesson=next",
+    );
+    expect(screen.getByRole("button", { name: "Review your answers" })).toBeInTheDocument();
+  });
+
+  it("hides both when the lesson was NOT completed", async () => {
+    await submitFailedRetake(false);
+    expect(screen.queryByRole("link", { name: /Next lesson/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review your answers" })).toBeNull();
+  });
+});
+
 describe("QuizRunner", () => {
   // Every quiz now opens on a Coursera-style start gate (D-225): the questions
   // stay hidden until the learner clicks "Start Quiz".

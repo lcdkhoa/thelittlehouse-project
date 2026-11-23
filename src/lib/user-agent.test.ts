@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeUserAgent } from "./user-agent";
+import { describeKnownUserAgent, describeUserAgent } from "./user-agent";
 
 const CHROME_ANDROID =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -58,5 +58,24 @@ describe("describeUserAgent", () => {
 
   it("trả về dấu gạch ngang với chuỗi rỗng", () => {
     expect(describeUserAgent("")).toBe("—");
+  });
+});
+
+describe("describeKnownUserAgent", () => {
+  it("trả về null khi không nhận diện được", () => {
+    expect(describeKnownUserAgent("curl/8.5.0")).toBeNull();
+  });
+
+  it("trả về null với chuỗi rỗng", () => {
+    expect(describeKnownUserAgent("")).toBeNull();
+  });
+
+  it("trả về null với null", () => {
+    expect(describeKnownUserAgent(null)).toBeNull();
+  });
+
+  it("trả về cùng nhãn với describeUserAgent khi nhận diện được", () => {
+    expect(describeKnownUserAgent(CHROME_ANDROID)).toBe(describeUserAgent(CHROME_ANDROID));
+    expect(describeKnownUserAgent(CHROME_ANDROID)).toBe("Chrome 142 · Android");
   });
 });

@@ -612,6 +612,199 @@ describe("POST /api/lessons/[id]/quiz/submit — gate & persistence branches", (
   });
 });
 
+describe("POST /api/lessons/[id]/quiz/submit — keep best result (D-466)", () => {
+  const D0 = new Date("2026-05-01T00:00:00.000Z");
+
+  beforeEach(() => {
+    mockedRequireWithin.mockResolvedValue(undefined);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedGetLimit.mockResolvedValue(5);
+  });
+
+  function armStudent(gateOver: Record<string, unknown> = {}) {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, ...gateOver } as never);
+  }
+
+  function armQuizSubmit() {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a-1" });
+  }
+
+  it("keeps a COMPLETED score and status when a retake scores lower", async () => {
+    armQuizSubmit();
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 90,
+      completedAt: D0,
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.score).toBe(0);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.lessonCompleted).toBe(true);
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "COMPLETED", score: 90, completedAt: D0 });
+    // The attempt row still records THIS attempt's real score.
+    expect(prismaMock.quizAttempt.create.mock.calls[0][0].data.score).toBe(0);
+  });
+
+  it("raises the stored score but keeps the original completedAt", async () => {
+    armQuizSubmit();
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 80,
+      completedAt: D0,
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const body = await res.json();
+    expect(body.data.score).toBe(100);
+    expect(body.data.passed).toBe(true);
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "COMPLETED", score: 100, completedAt: D0 });
+  });
+
+  it("does not lower an IN_PROGRESS score or complete a failing retake", async () => {
+    armQuizSubmit();
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "IN_PROGRESS",
+      score: 40,
+      completedAt: null,
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    expect((await res.json()).data.score).toBe(0);
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "IN_PROGRESS", score: 40, completedAt: null });
+  });
+
+  it("uses the attempt's own score when no progress row exists", async () => {
+    armQuizSubmit();
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    const body = await res.json();
+    expect(body.data.score).toBe(0);
+    expect(body.data.lessonCompleted).toBe(false);
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "IN_PROGRESS", score: 0, completedAt: null });
+    expect(upsert.create).toMatchObject({
+      userId: "u-stu",
+      lessonId: "l1",
+      status: "IN_PROGRESS",
+      score: 0,
+      completedAt: null,
+    });
+  });
+
+  it("keeps a VIDEO checkpoint's best score and completion", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, lesson: { type: "VIDEO" } });
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 100,
+      completedAt: D0,
+    });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    expect(res.status).toBe(200);
+    // VIDEO: not a QUIZ → no attempt row.
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "COMPLETED", score: 100, completedAt: D0 });
+  });
+
+  it("does not complete a VIDEO lesson when its checkpoint passes", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, lesson: { type: "VIDEO" } });
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.passed).toBe(true);
+    // VIDEO completion comes from watching (/progress), not from the checkpoint,
+    // so passing it must leave the lesson IN_PROGRESS (D-466).
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "IN_PROGRESS", score: 100, completedAt: null });
+    expect(upsert.create).toMatchObject({ status: "IN_PROGRESS", score: 100, completedAt: null });
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("raises a VIDEO checkpoint's stored score but never completes the lesson", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, lesson: { type: "VIDEO" } });
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "IN_PROGRESS",
+      score: 30,
+      completedAt: null,
+    });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    expect(res.status).toBe(200);
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update).toEqual({ status: "IN_PROGRESS", score: 100, completedAt: null });
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("reads existing progress on the transaction client", async () => {
+    armQuizSubmit();
+    const txStub = {
+      enrollment: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      lessonProgress: {
+        findUnique: vi.fn().mockResolvedValue({
+          status: "IN_PROGRESS",
+          score: 40,
+          completedAt: null,
+        }),
+        upsert: vi.fn().mockResolvedValue({}),
+      },
+      quizAttempt: {
+        count: vi.fn().mockResolvedValue(0),
+        create: vi.fn().mockResolvedValue({ id: "a-1" }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+    prismaMock.$transaction.mockImplementationOnce(async (cb: (tx: never) => unknown) =>
+      cb(txStub as never),
+    );
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    expect(res.status).toBe(200);
+    expect(txStub.lessonProgress.findUnique).toHaveBeenCalledOnce();
+    expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
+    expect(txStub.lessonProgress.upsert).toHaveBeenCalledOnce();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not read or write progress for an owner preview (ephemeral)", async () => {
+    asUser({ id: "u-owner", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?preview=1"), params);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    // The ephemeral preview must not carry the persisted-only flag.
+    expect(body.data).not.toHaveProperty("lessonCompleted");
+    expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+});
+
 // ─── Exam (timed/pooled/shuffled) submission branches ─────────────────────────
 describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
   const examQuiz = {

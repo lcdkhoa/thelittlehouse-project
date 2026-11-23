@@ -569,3 +569,14 @@ describe("proxy middleware", () => {
     });
   });
 });
+
+it("does not redirect a signed-out visitor opening the verification link", () => {
+  mockedGetSessionCookie.mockReturnValue(null);
+  const req = {
+    nextUrl: new URL("http://localhost/verify-email/confirm?token=x"),
+    headers: new Headers(),
+    cookies: { get: () => undefined, has: () => false },
+  } as unknown as NextRequest;
+  const res = proxy(req) as unknown as { kind: string };
+  expect(res.kind).toBe("next");
+});

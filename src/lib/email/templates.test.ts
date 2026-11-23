@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getBrand } from "@/brands/registry";
 import type { BrandConfig } from "@/brands/types";
@@ -41,15 +43,23 @@ const HOC_VUI: BrandConfig = {
   },
 };
 
+// A brand whose name contains "&": the subject/plain-text copy must stay raw while
+// every HTML interpolation is escaped (no `&amp;` in the subject).
+const AMPERSAND_BRAND: BrandConfig = {
+  ...DEFAULT_BRAND,
+  email: { name: "A & B" },
+};
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
 describe("verificationEmail", () => {
   const url = "https://app.example.com/verify?token=abc123";
+  const baseOpts = { expiresInHours: 1, unverifiedTtlHours: 72, origin: "https://example.com" };
 
   it("defaults to Vietnamese copy and the owner brand", () => {
-    const msg = verificationEmail("user@example.com", url);
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, baseOpts);
     expect(msg.to).toBe("user@example.com");
     expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Xác minh email`);
     expect(msg.subject).toContain("Xác minh email");
@@ -62,27 +72,142 @@ describe("verificationEmail", () => {
     // Fallback link block + a rendered CTA button (anchor href).
     expect(msg.html).toContain("sao chép và dán liên kết");
     expect(msg.html).toContain(`href="${url}"`);
-    // Plain-text fallback includes the raw url.
+    // The new sign-up context and safety boxes are present.
+    expect(msg.html).toContain("Không phải bạn đăng ký?");
+    expect(msg.html).toContain("Giữ tài khoản an toàn");
+    // Plain-text fallback includes the raw url and expiry.
     expect(msg.text).toContain(url);
     expect(msg.text).toContain("Xác minh email của bạn");
+    expect(msg.text).toContain("1 giờ");
   });
 
   it("renders English copy when locale is 'en'", () => {
-    const msg = verificationEmail("user@example.com", url, "en");
+    const msg = verificationEmail("user@example.com", url, "en", DEFAULT_BRAND, baseOpts);
     expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Verify your email`);
     expect(msg.html).toContain("Verify your email address");
     expect(msg.html).toContain("Verify email"); // CTA label
-    expect(msg.html).toContain("Thank you for signing up");
+    expect(msg.html).toContain("was just used to create an account");
     expect(msg.text).toContain("Verify your email address");
     expect(msg.html).not.toContain("Xác minh email của bạn");
   });
 
+  it("keeps a brand name with '&' raw in the subject/text but escaped in HTML", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", AMPERSAND_BRAND, baseOpts);
+    expect(msg.subject).toContain("A & B");
+    expect(msg.subject).not.toContain("&amp;");
+    expect(msg.text).toContain("A & B");
+    expect(msg.html).toContain("A &amp; B");
+    expect(msg.html).not.toContain("A & B");
+  });
+
   it("uses a per-request brand's name and accent color", () => {
-    const msg = verificationEmail("user@example.com", url, "vi", HOC_VUI);
+    const msg = verificationEmail("user@example.com", url, "vi", HOC_VUI, baseOpts);
     expect(msg.subject).toContain(HOC_VUI.email.name);
     expect(msg.html).toContain(HOC_VUI.email.name);
     expect(msg.html).toContain(HOC_VUI.ramps.primary[600]);
     expect(msg.html).toContain(`© ${HOC_VUI.email.name}`);
+  });
+
+  it("keeps the other auth emails unchanged", () => {
+    const readFixture = (name: string) =>
+      readFileSync(join(__dirname, "__fixtures__", name), "utf8").replace(/\r\n/g, "\n");
+    const normalize = (html: string) => html.replace(/\r\n/g, "\n");
+
+    expect(
+      normalize(
+        magicLinkEmail("user@example.com", "https://example.com/x?token=abc", "vi", getBrand())
+          .html,
+      ),
+    ).toBe(readFixture("magic-link.vi.html"));
+    expect(
+      normalize(
+        resetPasswordEmail("user@example.com", "https://example.com/x?token=abc", "vi", getBrand())
+          .html,
+      ),
+    ).toBe(readFixture("reset-password.vi.html"));
+    expect(
+      normalize(
+        accountExistsEmail("user@example.com", "https://example.com/x?token=abc", "en", getBrand())
+          .html,
+      ),
+    ).toBe(readFixture("account-exists.en.html"));
+  });
+
+  it("renders request details (Vietnam time + device) when requestedAt is provided", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, {
+      ...baseOpts,
+      requestedAt: new Date("2026-11-22T03:42:00Z"),
+      device: "Chrome trên Windows",
+    });
+    expect(msg.html).toContain("Chi tiết yêu cầu");
+    expect(msg.html).toContain("10:42, 22/11/2026");
+    expect(msg.html).toContain("Chrome trên Windows");
+  });
+
+  it("omits the details box when requestedAt is absent but keeps the warning and tips", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, baseOpts);
+    expect(msg.html).not.toContain("Chi tiết yêu cầu");
+    expect(msg.html).toContain("Không phải bạn đăng ký?");
+    expect(msg.html).toContain("Giữ tài khoản an toàn");
+  });
+
+  it("omits the device row when device is null", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, {
+      ...baseOpts,
+      requestedAt: new Date("2026-11-22T03:42:00Z"),
+      device: null,
+    });
+    expect(msg.html).not.toContain("Thiết bị:");
+  });
+
+  it("uses the TTL numbers from options (and not a hardcoded 72)", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, {
+      ...baseOpts,
+      expiresInHours: 2,
+      unverifiedTtlHours: 48,
+    });
+    expect(msg.html).toContain("2 giờ");
+    expect(msg.html).toContain("48 giờ");
+    expect(msg.html).not.toContain("72 giờ");
+  });
+
+  it("escapes the recipient and device values", () => {
+    const msg = verificationEmail('a"<b>@x.com', url, "vi", DEFAULT_BRAND, {
+      ...baseOpts,
+      requestedAt: new Date("2026-11-22T03:42:00Z"),
+      device: "<script>alert(1)</script>",
+    });
+    expect(msg.html).toContain("&lt;script&gt;");
+    expect(msg.html).not.toContain("<script>alert");
+    expect(msg.html).toContain("a&quot;&lt;b&gt;@x.com");
+  });
+
+  it("renders English warning, request details and origin tip", () => {
+    const msg = verificationEmail("user@example.com", url, "en", DEFAULT_BRAND, {
+      ...baseOpts,
+      requestedAt: new Date("2026-11-22T03:42:00Z"),
+    });
+    expect(msg.html).toContain("Not you?");
+    expect(msg.html).toContain("Request details");
+    expect(msg.html).toContain("https://example.com");
+  });
+
+  it("includes the link and TTLs in the plain-text body", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, baseOpts);
+    expect(msg.text).toContain(url);
+    expect(msg.text).toContain("1 giờ");
+    expect(msg.text).toContain("72 giờ");
+  });
+
+  it("keeps the origin unescaped in the plain-text body", () => {
+    const origin = "https://a.example?x=1&y=2";
+    const msg = verificationEmail("user@example.com", url, "vi", DEFAULT_BRAND, {
+      ...baseOpts,
+      origin,
+    });
+    expect(msg.text).toContain(origin);
+    expect(msg.text).not.toContain("&amp;");
+    expect(msg.html).toContain("https://a.example?x=1&amp;y=2");
   });
 });
 
