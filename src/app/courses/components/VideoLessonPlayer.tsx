@@ -228,7 +228,8 @@ export default function VideoLessonPlayer({
   const { t } = useTranslation();
   const { user } = useAuth();
   const viewerId = user?.id ?? "anon";
-  const trackingEnabled = mediaTag === "video" && isAuthenticated && !preview && !simulate;
+  const trackingEnabled =
+    mediaTag === "video" && isAuthenticated && !preview && !simulate && user?.role === "student";
   const tracking = useVideoWatchTracker({ lessonId, enabled: trackingEnabled });
   const trackingRef = useRef(tracking);
   trackingRef.current = tracking;

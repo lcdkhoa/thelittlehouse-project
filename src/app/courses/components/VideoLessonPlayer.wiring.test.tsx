@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 import { renderWithProviders } from "../../../../test/render";
 import VideoLessonPlayer from "./VideoLessonPlayer";
 import { useVideoWatchTracker } from "./useVideoWatchTracker";
+import { useAuth } from "@/contexts/AuthContext";
 
 vi.mock("./useVideoWatchTracker", () => ({ useVideoWatchTracker: vi.fn() }));
 
@@ -31,7 +32,7 @@ vi.mock("hls.js", () => {
 
 vi.mock("@/contexts/AuthContext", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/contexts/AuthContext")>();
-  return { ...actual, useAuth: () => ({ user: { id: "u1" } }) };
+  return { ...actual, useAuth: vi.fn() };
 });
 
 const LESSON_ID = "l1";
@@ -97,6 +98,9 @@ function latestHookArg() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(useAuth).mockReturnValue({
+    user: { id: "u1", role: "student" },
+  } as unknown as ReturnType<typeof useAuth>);
   localStorage.clear();
   tracker = {
     onTick: vi.fn(),
@@ -226,5 +230,35 @@ describe("VideoLessonPlayer — tracker wiring", () => {
       expect(arg?.enabled).toBe(expected);
       unmount();
     }
+  });
+
+  it("giáo viên không ở chế độ xem thử ⇒ hook nhận enabled=false", () => {
+    mockFetch({ questions: [] });
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: "t1", role: "teacher" },
+    } as unknown as ReturnType<typeof useAuth>);
+    const { unmount } = renderPlayer();
+    expect(latestHookArg()?.enabled).toBe(false);
+    unmount();
+  });
+
+  it("admin ⇒ hook nhận enabled=false", () => {
+    mockFetch({ questions: [] });
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: "a1", role: "admin" },
+    } as unknown as ReturnType<typeof useAuth>);
+    const { unmount } = renderPlayer();
+    expect(latestHookArg()?.enabled).toBe(false);
+    unmount();
+  });
+
+  it("học sinh ⇒ hook nhận enabled=true", () => {
+    mockFetch({ questions: [] });
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: "s1", role: "student" },
+    } as unknown as ReturnType<typeof useAuth>);
+    const { unmount } = renderPlayer();
+    expect(latestHookArg()?.enabled).toBe(true);
+    unmount();
   });
 });

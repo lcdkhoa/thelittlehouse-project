@@ -28,7 +28,7 @@ vi.mock("hls.js", () => {
 
 vi.mock("@/contexts/AuthContext", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/contexts/AuthContext")>();
-  return { ...actual, useAuth: () => ({ user: { id: "u1" } }) };
+  return { ...actual, useAuth: () => ({ user: { id: "u1", role: "student" } }) };
 });
 
 const LESSON_ID = "l1";
