@@ -9,8 +9,18 @@ import { expect, type Page } from "@playwright/test";
  * này sinh ra để chặn.
  */
 
-/** Đường dẫn mặc định của trình học bài dùng cho đo layout và visual test. */
-export const DEFAULT_PLAYER_PATH = "/courses/qa-layout/learn";
+/**
+ * Đường dẫn mặc định của trình học bài, dùng cho cổng layout và visual test.
+ *
+ * Đường dẫn ghim `?lesson=` vì nếu thiếu, trình học sẽ mở theo
+ * `Enrollment.lastLessonId`: ngày 2026-11-23, một lần kiểm tra tay bằng tài khoản
+ * STUDENT_* trên một bài video ngắn đã khiến 4 test player ĐỎ oan
+ * ("không dài hơn khung đọc") (D-468).
+ *
+ * `LAYOUT_PLAYER_URL` vẫn ghi đè được đường dẫn này; nếu khoá qa-layout bị tạo
+ * lại từ đầu thì phải cập nhật id (seed sẽ in ra đường dẫn player mới).
+ */
+export const DEFAULT_PLAYER_PATH = "/courses/qa-layout/learn?lesson=cmsvy3rc70003d8kdudgljno7";
 
 /** Rãnh cuộn của vỏ app (`ClientWrapper`). */
 export const APP_SCROLL = "[data-testid='app-scroll']";
