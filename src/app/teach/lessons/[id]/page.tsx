@@ -132,6 +132,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
           moduleTitle: lesson.module.title,
           courseId: lesson.module.course.id,
           courseSlug: lesson.module.course.slug,
+          discussionFields: lesson.discussionFields,
         }}
         // Playback-only URL for the preview. Kept separate from `lesson.videoUrl`
         // (the canonical value the editor saves back) because a Bunny URL is signed

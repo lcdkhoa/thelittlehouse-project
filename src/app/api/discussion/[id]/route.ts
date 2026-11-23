@@ -20,6 +20,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       where: { id },
       select: {
         userId: true,
+        parentId: true,
+        fields: true,
         lesson: {
           select: { module: { select: { course: { select: { id: true } } } } },
         },
@@ -34,6 +36,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       user.role === "admin" || (await isCourseTeacher(user.id, message.lesson.module.course.id));
     if (!isAuthor && !canModerate) {
       return jsonError(403, "You cannot delete this message");
+    }
+    // A structured (field-based) top-level post carries lesson data, not just the
+    // author's words — only the teaching team may remove it (spec 2026-11-23 §7).
+    if (!canModerate && isAuthor && message.parentId === null && message.fields !== null) {
+      return jsonError(403, "Structured posts cannot be deleted by their author");
     }
 
     await prisma.discussionMessage.delete({ where: { id } });

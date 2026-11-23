@@ -1,8 +1,15 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { requireAuth, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { DomainError } from "@/lib/domain-error";
+import {
+  parseDiscussionFields,
+  parseFieldValues,
+  removedFieldIdsWithAnswers,
+} from "@/lib/discussion-fields";
 import { assertSectionInModule } from "@/lib/section-belongs";
 import { prisma } from "@/lib/prisma";
 import { lessonUpdateSchema } from "@/lib/validation";
@@ -60,9 +67,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
-    const { password, availableFrom, availableUntil, ...data } = lessonUpdateSchema.parse(
-      await req.json(),
-    );
+    const { password, availableFrom, availableUntil, discussionFields, ...data } =
+      lessonUpdateSchema.parse(await req.json());
     if (data.sectionId !== undefined) {
       await assertSectionInModule(data.sectionId, ctx.moduleId);
     }
@@ -79,6 +85,41 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           }),
       },
     );
+
+    // Trường tuỳ biến của bài THẢO LUẬN (spec 2026-11-23 §7): giáo viên khai báo
+    // danh sách ô; chỉ bài DISCUSSION mới nhận, và không được xoá ô đã có câu trả lời.
+    let fieldsData: { discussionFields?: Prisma.InputJsonValue | typeof Prisma.JsonNull } = {};
+    if (discussionFields !== undefined) {
+      const current = await prisma.lesson.findUnique({
+        where: { id },
+        select: { type: true, discussionFields: true },
+      });
+      const effectiveType = data.type ?? current?.type;
+      if (effectiveType !== "DISCUSSION") {
+        throw new DomainError("errors.discussionFields.wrongType", 400, "discussionFields");
+      }
+      const next = discussionFields ?? [];
+      const answeredRows = await prisma.discussionMessage.findMany({
+        where: { lessonId: id, parentId: null, fields: { not: Prisma.AnyNull } },
+        select: { fields: true },
+      });
+      const answered = new Set<string>();
+      for (const row of answeredRows) {
+        for (const key of Object.keys(parseFieldValues(row.fields) ?? {})) answered.add(key);
+      }
+      const removed = removedFieldIdsWithAnswers(
+        parseDiscussionFields(current?.discussionFields),
+        next,
+        answered,
+      );
+      if (removed.length > 0) {
+        throw new DomainError("errors.discussionFields.answered", 409, "discussionFields");
+      }
+      fieldsData = {
+        discussionFields:
+          next.length > 0 ? (next as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+      };
+    }
 
     // A required quiz forces completionEnforced=true (D-143): refuse to lower
     // it here while the quiz stays required, mirroring the quiz PUT clamp.
@@ -105,7 +146,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
         : null;
 
-    const updated = await prisma.lesson.update({ where: { id }, data: { ...data, ...lockData } });
+    const updated = await prisma.lesson.update({
+      where: { id },
+      data: { ...data, ...lockData, ...fieldsData },
+    });
 
     // A lesson that becomes an ASSIGNMENT needs its config row, or the player
     // hides the submit form silently (D-255). Read the type off the updated row

@@ -170,7 +170,7 @@ describe("VideoLessonPlayer — strict anti-seek (D-143)", () => {
     // Continuous playback (delta <= 2s) advances the marker and persists past 3s.
     clock.tick(2);
     clock.tick(4);
-    expect(localStorage.getItem("lh:maxWatched:l1")).toBe("4");
+    expect(localStorage.getItem("lh:maxWatched:anon:l1")).toBe("4");
 
     // A big forward jump past the marker+grace snaps back and warns.
     clock.seeks.length = 0;
@@ -180,7 +180,7 @@ describe("VideoLessonPlayer — strict anti-seek (D-143)", () => {
   });
 
   it("restores the furthest-watched marker from localStorage", async () => {
-    localStorage.setItem("lh:maxWatched:l1", "270");
+    localStorage.setItem("lh:maxWatched:anon:l1", "270");
     const onWatched = vi.fn();
     mockQuiz({ questions: [] });
     const { container } = render({ watchEnforced: true, onWatchedEnough: onWatched });

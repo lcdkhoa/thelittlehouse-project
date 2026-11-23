@@ -10,6 +10,8 @@ export type CompletionRule = (typeof COMPLETION_RULES)[number];
 
 export const WATCH_END_DEFAULT_PCT = 90;
 export const MIN_TIME_DEFAULT_SEC = 30;
+/** Dung sai (điểm %) khi so vị trí xem với ngưỡng — thời gian lấy mẫu trễ vài phần mười giây so với thời lượng thật. */
+export const WATCH_THRESHOLD_TOLERANCE_PCT = 1;
 
 /**
  * Rules a teacher may pick for a given lesson type (order = display order).

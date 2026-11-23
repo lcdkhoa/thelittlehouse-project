@@ -663,17 +663,17 @@ describe("VideoLessonPlayer — tick() edge branches", () => {
     clock.tick(2);
     clock.tick(3);
     clock.tick(4); // maxWatched=4, 4-0>3 → persists "4"
-    expect(localStorage.getItem("lh:maxWatched:l1")).toBe("4");
+    expect(localStorage.getItem("lh:maxWatched:anon:l1")).toBe("4");
     clock.tick(5);
     clock.tick(6);
     clock.tick(7);
     clock.tick(8); // maxWatched=8, 8-4>3 → persists "8"
-    expect(localStorage.getItem("lh:maxWatched:l1")).toBe("8");
+    expect(localStorage.getItem("lh:maxWatched:anon:l1")).toBe("8");
 
     clock.tick(6); // rewind
     clock.tick(7); // small forward step, but still <= historical max(8)
 
-    expect(localStorage.getItem("lh:maxWatched:l1")).toBe("8"); // unchanged
+    expect(localStorage.getItem("lh:maxWatched:anon:l1")).toBe("8"); // unchanged
   });
 
   it("restores from localStorage even when getItem throws (private-mode fallback)", async () => {
@@ -1303,7 +1303,7 @@ describe("VideoLessonPlayer — quiz fetch sort with adjacent nulls", () => {
 // ── localStorage restore: garbage (non-numeric) value ──
 describe("VideoLessonPlayer — localStorage restore edge cases", () => {
   it("falls back to 0 when the stored maxWatched value isn't numeric", async () => {
-    localStorage.setItem("lh:maxWatched:l1", "not-a-number");
+    localStorage.setItem("lh:maxWatched:anon:l1", "not-a-number");
     mockQuiz({ questions: [] });
     const { container } = render({ watchEnforced: true });
     const video = container.querySelector("video") as HTMLVideoElement;
