@@ -256,7 +256,7 @@ export async function addVideoSheet(
       const lessonAnswers = answersByKey.get(key) ?? [];
       // A VideoWatch row is measured data: the LessonProgress back-fill applies only
       // when the lesson was completed before measurement started.
-      const measuredSince = watch?.createdAt ?? trackingStartByLesson.get(lesson.id) ?? null;
+      const measuredSince = trackingStartByLesson.get(lesson.id) ?? watch?.createdAt ?? null;
       const backfillAt =
         done && lp?.completedAt && (measuredSince === null || lp.completedAt < measuredSince)
           ? lp.completedAt
@@ -268,7 +268,7 @@ export async function addVideoSheet(
           : ctx.k("valueNo");
       const watchedPctValue = watch
         ? watchedPct(watch.maxWatchedSec, watch.durationSec)
-        : !watch && backfillAt && lesson.completionRule === "WATCH_END"
+        : backfillAt && lesson.completionRule === "WATCH_END"
           ? est(`≥${effectiveThreshold("WATCH_END", lesson.completionThreshold)}`)
           : lp
             ? ""
