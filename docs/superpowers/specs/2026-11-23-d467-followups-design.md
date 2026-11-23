@@ -93,8 +93,10 @@ Mọi ô chữ qua `sanitizeExcelText`; `applySheetStyling`; sheet tên `9_D_Muc
    Dòng còn lại nối bằng `\n`, `trim`.
 3. `summary` = mục 1. `question` = trong mục 2, phần từ dòng chứa `Câu hỏi` (không phân biệt hoa thường)
    tới hết mục nếu có; nếu không thì cả mục 2. `journal` = mục 5.
-4. `minutes` = số nguyên đầu tiên đứng trước `phút` (`(\d+)\s*phút`) trong `journal`; không có ⇒ tìm
-   trong cả bài; không có ⇒ ô trống. Có khoảng (`60–90 phút`) ⇒ lấy số đứng sát `phút`.
+4. `minutes` (sửa theo review v1/v2): tìm trong `journal`; **chỉ khi không có mục 5** mới tìm trong cả
+   bài (đã bỏ dòng `Yêu cầu:`); có mục 5 mà không có số ⇒ ô trống. Số đứng trước `phút`; khoảng
+   (`60–90 phút`) ⇒ số sát `phút`. "N tiếng/giờ (M phút)" ⇒ N×60+M, trừ giờ đồng hồ (sau
+   `lúc/từ/đến/tới/vào`, trước `sáng/trưa/chiều/tối/đêm`) và "tiếng Anh/Việt". Kết quả > 300 ⇒ ô trống.
 5. `status` (cột "Tách ô"): `"tự động"` khi có ít nhất mục 1 và mục 5; `"một phần"` khi chỉ có vài mục;
    `"không tách được"` khi không có mục đánh số nào (4 ô trống, chữ nằm ở "Chữ tự do").
 

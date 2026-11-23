@@ -86,16 +86,23 @@ export function tiptapToText(doc: unknown): string {
 }
 
 function findMinutes(text: string): number | null {
-  const hours = /(?<!lúc\s{1,3})\b(\d+(?:[.,]\d+)?)\s*(?:tiếng|giờ)(?:\s*(\d+)\s*phút)?/i.exec(
-    text,
-  );
+  const hoursRe =
+    /(?<!(?:lúc|từ|đến|tới|vào)\s{1,3})\b(\d+(?:[.,]\d+)?)\s*(?:tiếng(?!\s*(?:Anh|Việt))|giờ)(?!\s*(?:sáng|trưa|chiều|tối|đêm))(?:\s*(\d+)\s*phút)?/giu;
+  let hours: RegExpExecArray | null = null;
+  for (let match = hoursRe.exec(text); match; match = hoursRe.exec(text)) {
+    hours = match;
+    break;
+  }
   const minutes = /(\d+)\s*phút/i.exec(text);
+  let result: number | null;
   if (hours && (!minutes || hours.index < minutes.index)) {
     const value = Number.parseFloat(hours[1].replace(",", "."));
     const extra = hours[2] ? Number.parseInt(hours[2], 10) : 0;
-    return Math.round(value * 60) + extra;
+    result = Math.round(value * 60) + extra;
+  } else {
+    result = minutes ? Number.parseInt(minutes[1], 10) : null;
   }
-  return minutes ? Number.parseInt(minutes[1], 10) : null;
+  return result !== null && result > 300 ? null : result;
 }
 
 function stripHeadingBold(text: string): string {

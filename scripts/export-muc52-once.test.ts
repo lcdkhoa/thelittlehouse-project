@@ -164,6 +164,19 @@ describe("splitMuc52", () => {
     expect(splitMuc52([...base, "bắt đầu lúc 20 giờ, học 45 phút."].join("\n")).minutes).toBe(45);
   });
 
+  it("số phút: mốc thời gian không phải thời lượng", () => {
+    const base = ["1. Tóm tắt bài học", "A", "5. Nhật ký một dòng"];
+    expect(splitMuc52([...base, "Em học từ 19 giờ đến 20 giờ 30."].join("\n")).minutes).toBeNull();
+    expect(splitMuc52([...base, "Khoảng 8 giờ tối em học 45 phút."].join("\n")).minutes).toBe(45);
+    expect(splitMuc52([...base, "Vào 20 giờ em học 30 phút"].join("\n")).minutes).toBe(30);
+    expect(splitMuc52([...base, "3 tiếng Anh"].join("\n")).minutes).toBeNull();
+  });
+
+  it("số phút: quá 300 bị bỏ", () => {
+    const base = ["1. Tóm tắt bài học", "A", "5. Nhật ký một dòng"];
+    expect(splitMuc52([...base, "Học 400 phút."].join("\n")).minutes).toBeNull();
+  });
+
   it("không tách được: dòng Yêu cầu có ví dụ phút không bị tính", () => {
     const split = splitMuc52(
       ["những doanh nghiệp tại việt nam", "Yêu cầu: ghi số phút (ví dụ 30 phút)"].join("\n"),
