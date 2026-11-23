@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
@@ -538,5 +539,157 @@ describe("PATCH /api/lessons/[id] — section phải thuộc chính module đó 
 
     expect(prismaMock.section.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.lesson.update).toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/lessons/[id] — trường tuỳ biến bài thảo luận (§7)", () => {
+  const fields = [
+    { id: "f1", label: "Câu 1", kind: "TEXT" },
+    { id: "f2", label: "Điểm", kind: "NUMBER" },
+  ];
+
+  it("đặt discussionFields cho bài DISCUSSION ⇒ lưu mảng", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "DISCUSSION", discussionFields: null });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([]);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "DISCUSSION" });
+
+    const res = await PATCH(makeReq({ discussionFields: fields }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lesson.update.mock.calls[0][0].data).toEqual({ discussionFields: fields });
+  });
+
+  it("PATCH đổi type sang DISCUSSION cùng lúc khai ô ⇒ 200 và lưu discussionFields", async () => {
+    const summaryFields = [{ id: "a", label: "Tóm tắt", kind: "TEXT" }];
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "READING", discussionFields: null });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([]);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "DISCUSSION" });
+
+    const res = await PATCH(
+      makeReq({ type: "DISCUSSION", discussionFields: summaryFields }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lesson.update.mock.calls[0][0].data).toMatchObject({
+      type: "DISCUSSION",
+      discussionFields: summaryFields,
+    });
+  });
+
+  it("PATCH đổi type sang VIDEO kèm discussionFields trên bài đang là DISCUSSION ⇒ 400 field discussionFields", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      type: "DISCUSSION",
+      discussionFields: fields,
+    });
+
+    const res = await PATCH(makeReq({ type: "VIDEO", discussionFields: fields }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("discussionFields");
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("[] hoặc null ⇒ lưu Prisma.JsonNull", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      type: "DISCUSSION",
+      discussionFields: fields,
+    });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([]);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "DISCUSSION" });
+
+    const res = await PATCH(makeReq({ discussionFields: [] }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lesson.update.mock.calls[0][0].data.discussionFields).toBe(Prisma.JsonNull);
+  });
+
+  it("bài VIDEO ⇒ 400 field discussionFields", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "VIDEO", discussionFields: null });
+
+    const res = await PATCH(makeReq({ discussionFields: fields }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("discussionFields");
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("xoá ô đã có câu trả lời ⇒ 409, không gọi update", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      type: "DISCUSSION",
+      discussionFields: fields,
+    });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([{ fields: { f2: 8 } }]);
+
+    const res = await PATCH(makeReq({ discussionFields: [fields[0]] }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.field).toBe("discussionFields");
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("đổi nhãn (cùng id) ⇒ 200", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      type: "DISCUSSION",
+      discussionFields: fields,
+    });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([{ fields: { f1: "An" } }]);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "DISCUSSION" });
+
+    const res = await PATCH(
+      makeReq({
+        discussionFields: [
+          { id: "f1", label: "Câu 1 (mới)", kind: "TEXT" },
+          { id: "f2", label: "Điểm", kind: "NUMBER" },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it("xoá ô chưa ai trả lời ⇒ 200", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      type: "DISCUSSION",
+      discussionFields: fields,
+    });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([{ fields: { f1: "An" } }]);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "DISCUSSION" });
+
+    const res = await PATCH(makeReq({ discussionFields: [fields[0]] }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
+  });
+
+  it("PATCH không có discussionFields ⇒ không đọc discussionMessage", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", title: "New" });
+
+    await PATCH(makeReq({ title: "New" }), params);
+
+    expect(prismaMock.discussionMessage.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.findUnique).not.toHaveBeenCalled();
   });
 });

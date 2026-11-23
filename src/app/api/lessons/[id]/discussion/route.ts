@@ -1,7 +1,15 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { DomainError } from "@/lib/domain-error";
+import {
+  buildBodyFromFields,
+  parseDiscussionFields,
+  parseFieldValues,
+  validateFieldValues,
+} from "@/lib/discussion-fields";
 import { prisma } from "@/lib/prisma";
 import { discussionMessageSchema } from "@/lib/validation";
 
@@ -15,6 +23,7 @@ const AUTHOR_SELECT = { select: { id: true, name: true, image: true, role: true 
 function shape(m: {
   id: string;
   body: string;
+  fields: unknown;
   imageUrl: string | null;
   parentId: string | null;
   createdAt: Date;
@@ -24,6 +33,7 @@ function shape(m: {
   return {
     id: m.id,
     body: m.body,
+    fields: parseFieldValues(m.fields),
     imageUrl: m.imageUrl,
     parentId: m.parentId,
     createdAt: m.createdAt,
@@ -49,7 +59,14 @@ export async function GET(req: NextRequest, { params }: Params) {
       orderBy: { createdAt: "asc" },
       include: { user: AUTHOR_SELECT },
     });
-    return jsonOk(messages.map(shape));
+    const lesson = await prisma.lesson.findUnique({
+      where: { id },
+      select: { discussionFields: true },
+    });
+    return jsonOk({
+      messages: messages.map((m) => shape(m)),
+      fields: parseDiscussionFields(lesson?.discussionFields),
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/discussion", req);
   }
@@ -66,7 +83,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const { body, imageUrl, parentId } = discussionMessageSchema.parse(await req.json());
+    const { body, imageUrl, parentId, fields } = discussionMessageSchema.parse(await req.json());
     // A reply must point at a top-level message in the same lesson.
     if (parentId) {
       const parent = await prisma.discussionMessage.findUnique({
@@ -77,6 +94,35 @@ export async function POST(req: NextRequest, { params }: Params) {
         return jsonError(400, "Invalid parent message");
     }
 
+    // Trường tuỳ biến của bài THẢO LUẬN (spec 2026-11-23 §7): chỉ tin gốc của học
+    // sinh mới phải điền ô; giáo viên/admin và reply luôn là chữ tự do.
+    const lesson = await prisma.lesson.findUnique({
+      where: { id },
+      select: { discussionFields: true },
+    });
+    const declared = parseDiscussionFields(lesson?.discussionFields);
+    const structured =
+      declared.length > 0 && !parentId && !gate.isOwnerOrAdmin && user.role !== "admin";
+
+    if (structured) {
+      const r = validateFieldValues(declared, fields);
+      if (!r.ok) throw new DomainError(r.error, 400, r.fieldId);
+      const message = await prisma.discussionMessage.create({
+        data: {
+          lessonId: id,
+          userId: user.id,
+          body: buildBodyFromFields(declared, r.values),
+          fields: r.values as Prisma.InputJsonValue,
+          imageUrl: imageUrl ?? null,
+          parentId: null,
+        },
+        include: { user: AUTHOR_SELECT },
+      });
+      return jsonOk(shape(message), 201);
+    }
+
+    // Chữ tự do: `fields` từ body bị bỏ qua, không bao giờ lưu.
+    if (!body && !imageUrl) return jsonError(400, "message or image is required");
     const message = await prisma.discussionMessage.create({
       data: {
         lessonId: id,
