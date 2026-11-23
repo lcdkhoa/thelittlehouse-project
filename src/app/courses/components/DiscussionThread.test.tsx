@@ -57,7 +57,7 @@ describe("DiscussionThread", () => {
 
   it("loads and renders messages", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      jsonResponse({ success: true, data: [MSG] }),
+      jsonResponse({ success: true, data: { messages: [MSG], fields: [] } }),
     );
     renderThread(
       <DiscussionThread
@@ -74,7 +74,7 @@ describe("DiscussionThread", () => {
 
   it("shows an empty state when there are no messages", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      jsonResponse({ success: true, data: [] }),
+      jsonResponse({ success: true, data: { messages: [], fields: [] } }),
     );
     renderThread(
       <DiscussionThread
@@ -106,7 +106,7 @@ describe("DiscussionThread", () => {
 
   it("shows a sign-in prompt instead of the composer for guests", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      jsonResponse({ success: true, data: [] }),
+      jsonResponse({ success: true, data: { messages: [], fields: [] } }),
     );
     renderThread(
       <DiscussionThread
@@ -124,9 +124,11 @@ describe("DiscussionThread", () => {
   it("posts a new top-level comment and clears the composer", async () => {
     const user = userEvent.setup();
     (fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [] })) // initial load
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [], fields: [] } })) // initial load
       .mockResolvedValueOnce(jsonResponse({ success: true, data: { id: "m2" } })) // POST
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })); // reload after post
+      .mockResolvedValueOnce(
+        jsonResponse({ success: true, data: { messages: [MSG], fields: [] } }),
+      ); // reload after post
 
     renderThread(
       <DiscussionThread
@@ -157,7 +159,7 @@ describe("DiscussionThread", () => {
     const user = userEvent.setup();
     let release!: () => void;
     (fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [MSG], fields: [] } })) // initial load
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
@@ -220,7 +222,7 @@ describe("DiscussionThread", () => {
     const user = userEvent.setup();
     let release!: () => void;
     (fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [MSG], fields: [] } })) // initial load
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
@@ -264,7 +266,7 @@ describe("DiscussionThread", () => {
   it("reports a rejected delete instead of claiming success", async () => {
     const user = userEvent.setup();
     (fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [MSG], fields: [] } })) // initial load
       .mockResolvedValueOnce(jsonResponse({ success: false, error: "errors.forbidden" }, false));
 
     renderThread(
@@ -293,7 +295,7 @@ describe("DiscussionThread", () => {
   it("toggles a reply composer for a top-level message", async () => {
     const user = userEvent.setup();
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
-      jsonResponse({ success: true, data: [MSG] }),
+      jsonResponse({ success: true, data: { messages: [MSG], fields: [] } }),
     );
     renderThread(
       <DiscussionThread
@@ -314,9 +316,9 @@ describe("DiscussionThread", () => {
   it("deletes a comment through the confirm dialog when the owner can delete", async () => {
     const user = userEvent.setup();
     (fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [MSG] })) // initial load
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [MSG], fields: [] } })) // initial load
       .mockResolvedValueOnce(jsonResponse({}, true)) // DELETE
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: [] })); // reload
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [], fields: [] } })); // reload
 
     renderThread(
       <DiscussionThread

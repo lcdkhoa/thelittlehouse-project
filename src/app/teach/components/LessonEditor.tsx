@@ -82,10 +82,12 @@ import { LESSON_TYPES } from "@/lib/validation";
 import { resolveFieldError, serverErrorMessage } from "@/lib/resolve-field-error";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import AttachmentManager from "./AttachmentManager";
+import DiscussionFieldsEditor from "./DiscussionFieldsEditor";
 import QuizEditor from "./QuizEditor";
 import LessonOutline from "./author/LessonOutline";
 import PrevNextLessons from "./author/PrevNextLessons";
 import { outlineNeighbors, type OutlineChapter } from "./author/outline";
+import { parseDiscussionFields, type DiscussionField } from "@/lib/discussion-fields";
 
 // Lesson types whose duration can be auto-derived (reading time, video/audio
 // length) vs. teacher-timed (QUIZ) or open-ended (DISCUSSION, ASSIGNMENT).
@@ -119,6 +121,7 @@ interface LessonData {
   moduleTitle: string;
   courseId: string;
   courseSlug: string;
+  discussionFields?: unknown;
 }
 
 /** Preset attempt counts offered in the max-attempts dropdown (D-226). Anything
@@ -179,6 +182,9 @@ export default function LessonEditor({
   const [error, setError] = useState<string | null>(null);
   const [errorTick, setErrorTick] = useState(0);
   const [metaFieldErrors, setMetaFieldErrors] = useState<Record<string, string>>({});
+  const [discussionFields, setDiscussionFields] = useState<DiscussionField[]>(() =>
+    parseDiscussionFields(lesson.discussionFields),
+  );
   const [outlineOpen, setOutlineOpen] = useState<boolean>(true);
   useEffect(() => {
     try {
@@ -638,6 +644,13 @@ export default function LessonEditor({
       if (savedTranscript !== (lesson.audioTranscript ?? null)) changes.push("audioTranscript");
     }
 
+    if (type === "DISCUSSION") {
+      const initialFields = parseDiscussionFields(lesson.discussionFields);
+      if (JSON.stringify(discussionFields) !== JSON.stringify(initialFields)) {
+        changes.push("discussionFields");
+      }
+    }
+
     if (!optional) {
       // NOTE: a QUIZ lesson's passing score is deliberately absent here — it is
       // saved by QuizEditor's own Save (which rebases its baseline), and it is
@@ -686,6 +699,7 @@ export default function LessonEditor({
     setLockValue(initialAccessLock(lesson));
     setLockTried(false);
     setUserTouchedMeta(false);
+    setDiscussionFields(parseDiscussionFields(lesson.discussionFields));
     setError(null);
     setMetaFieldErrors({});
   };
@@ -740,6 +754,17 @@ export default function LessonEditor({
       focusAccessLockWindowError("lesson-access");
       return;
     }
+    if (type === "DISCUSSION" && discussionFields.some((f) => !f.label.trim())) {
+      setMetaFieldErrors((prev) => ({
+        ...prev,
+        discussionFields: t("teach.discussionFields.emptyLabel"),
+      }));
+      requestAnimationFrame(() => {
+        const el = document.getElementById("discussion-fields-group");
+        el?.scrollIntoView?.({ block: "center" });
+      });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -766,6 +791,9 @@ export default function LessonEditor({
       if (type === "AUDIO") {
         body.audioUrl = audioUrl || null;
         body.audioTranscript = audioTranscript.trim() || null;
+      }
+      if (type === "DISCUSSION") {
+        body.discussionFields = discussionFields;
       }
       // Chỉ lần LƯU CẤU HÌNH này gửi trường khoá; hai PATCH media (video/audio) thì không.
       Object.assign(body, accessLockBody(lockValue));
@@ -799,7 +827,7 @@ export default function LessonEditor({
               });
             }
             const unmapped = Object.entries(resolved)
-              .filter(([k]) => k !== "title")
+              .filter(([k]) => k !== "title" && k !== "discussionFields")
               .map(([, msg]) => msg);
             if (unmapped.length > 0) {
               setError(unmapped.join(" · "));
@@ -1759,25 +1787,41 @@ export default function LessonEditor({
           />
         </>
       ) : type === "DISCUSSION" ? (
-        <>
-          <Typography variant="h5" sx={{ mb: 0.5 }}>
-            {t("teach.lesson.discussionContent")}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            {t("teach.lesson.discussionInfo")}
-          </Typography>
-          <BlockEditor
-            lessonId={lesson.id}
-            onDirtyChange={handleDirtyChange}
-            onStats={handleStats}
-            autosaveEnabled={autosaveOn}
-            autosaveIntervalSec={autosave.intervalSec}
-            hideSaveBar
-            toolbarContainer={toolbarEl}
-            onSaveStateChange={setMainBlockState}
-            saveRef={mainBlockSaveRef}
+        <Stack spacing={4}>
+          <Box>
+            <Typography variant="h5" sx={{ mb: 0.5 }}>
+              {t("teach.lesson.discussionContent")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              {t("teach.lesson.discussionInfo")}
+            </Typography>
+            <BlockEditor
+              lessonId={lesson.id}
+              onDirtyChange={handleDirtyChange}
+              onStats={handleStats}
+              autosaveEnabled={autosaveOn}
+              autosaveIntervalSec={autosave.intervalSec}
+              hideSaveBar
+              toolbarContainer={toolbarEl}
+              onSaveStateChange={setMainBlockState}
+              saveRef={mainBlockSaveRef}
+            />
+          </Box>
+          <DiscussionFieldsEditor
+            value={discussionFields}
+            onChange={(next) => {
+              setUserTouchedMeta(true);
+              setDiscussionFields(next);
+              setMetaFieldErrors((prev) => {
+                if (!prev.discussionFields) return prev;
+                const copy = { ...prev };
+                delete copy.discussionFields;
+                return copy;
+              });
+            }}
+            error={metaFieldErrors.discussionFields}
           />
-        </>
+        </Stack>
       ) : /* v8 ignore start -- lesson.type is always one of the six LESSON_TYPES
              (zod-validated at the API boundary); ASSIGNMENT is the last of them,
              so the trailing `: null` fallback for an unknown 7th type is
