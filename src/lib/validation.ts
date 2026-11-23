@@ -495,7 +495,11 @@ export const discussionFieldsSchema = z
   .max(8)
   .refine((fs) => new Set(fs.map((f) => f.id)).size === fs.length, {
     message: "duplicate field id",
-  });
+  })
+  .refine(
+    (fs) => new Set(fs.map((f) => f.label.trim().toLocaleLowerCase("vi"))).size === fs.length,
+    { message: "errors.discussionFields.duplicateLabel" },
+  );
 export const lessonUpdateSchema = z
   .object({
     ...withoutDefaults(lessonCreateShape),

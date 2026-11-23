@@ -88,6 +88,7 @@ export const en: Messages = {
     discussionFields: {
       answered: "A field that students already answered can't be removed. You can still rename it.",
       wrongType: "Only discussion lessons can have fields.",
+      duplicateLabel: "Two fields can't have the same name.",
     },
     rubric: {
       unknownCriterion: "This criterion is not in the rubric.",

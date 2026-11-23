@@ -88,6 +88,7 @@ export const vi = {
     discussionFields: {
       answered: "Không xoá được ô đã có học sinh trả lời. Bạn vẫn đổi được tên ô.",
       wrongType: "Chỉ bài thảo luận mới khai được ô.",
+      duplicateLabel: "Hai ô không được trùng tên.",
     },
     rubric: {
       unknownCriterion: "Tiêu chí không có trong rubric.",

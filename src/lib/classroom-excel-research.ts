@@ -1,3 +1,4 @@
+import "server-only";
 import type ExcelJS from "exceljs";
 import { applySheetStyling, formatDateTime, sanitizeExcelText } from "./classroom-excel";
 import { prisma } from "./prisma";
@@ -25,6 +26,7 @@ type VideoWatchRow = {
   durationSec: number;
   maxWatchedSec: number;
   fullWatchedAt: Date | null;
+  createdAt: Date;
   rewatchCount: number;
 };
 
@@ -144,6 +146,7 @@ export async function addVideoSheet(
           durationSec: true,
           maxWatchedSec: true,
           fullWatchedAt: true,
+          createdAt: true,
           rewatchCount: true,
         },
       }),
@@ -220,9 +223,16 @@ export async function addVideoSheet(
       const est = (value: string) => `${value} ${ctx.k("estimatedSuffix")}`;
       const totalCheckpoints = lesson.quiz?.questions.length ?? 0;
       const lessonAnswers = answersByKey.get(key) ?? [];
+      // A VideoWatch row is measured data: the LessonProgress back-fill applies only
+      // when the lesson was completed before measurement started.
+      const completedAt = done && lp?.completedAt ? lp.completedAt : null;
+      const backfillAt =
+        completedAt && (!watch || completedAt.getTime() < watch.createdAt.getTime())
+          ? completedAt
+          : null;
       const watchedAll = watch?.fullWatchedAt
         ? ctx.k("valueYes")
-        : done
+        : backfillAt
           ? est(ctx.k("valueYes"))
           : ctx.k("valueNo");
       const watchedPctValue = watch
@@ -234,8 +244,8 @@ export async function addVideoSheet(
             : 0;
       const watchedAt = watch?.fullWatchedAt
         ? formatDateTime(watch.fullWatchedAt)
-        : done && lp?.completedAt
-          ? est(formatDateTime(lp.completedAt))
+        : backfillAt
+          ? est(formatDateTime(backfillAt))
           : "";
       const rewatch = watch ? watch.rewatchCount : lp ? "" : 0;
       sheet.addRow([

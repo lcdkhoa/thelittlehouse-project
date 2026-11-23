@@ -107,6 +107,20 @@ describe("validateFieldValues", () => {
     expect(validateFieldValues(fields, { n: 9999 })).toEqual({ ok: true, values: { n: 9999 } });
   });
 
+  it("NUMBER dạng chuỗi chỉ nhận chữ số thuần", () => {
+    const fields = [numberField("n")];
+
+    for (const rawValue of ["0x10", "1e3", "+5", "5.0", "abc"]) {
+      expect(validateFieldValues(fields, { n: rawValue })).toEqual({
+        ok: false,
+        fieldId: "n",
+        error: "errors.discussionField.notInteger",
+      });
+    }
+    expect(validateFieldValues(fields, { n: "32" })).toEqual({ ok: true, values: { n: 32 } });
+    expect(validateFieldValues(fields, { n: " 32 " })).toEqual({ ok: true, values: { n: 32 } });
+  });
+
   it('ô số để trống ("" hoặc "   ") ⇒ required, không thành 0', () => {
     const fields = [numberField("n")];
 
@@ -211,6 +225,20 @@ describe("zod schemas", () => {
         { id: "a", label: "B", kind: "TEXT" },
       ]).success,
     ).toBe(false);
+  });
+
+  it("nhãn trùng (khác hoa thường / khoảng trắng) ⇒ lỗi errors.discussionFields.duplicateLabel", () => {
+    const result = discussionFieldsSchema.safeParse([
+      { id: "a", label: "Quan điểm", kind: "TEXT" },
+      { id: "b", label: "  quan điểm ", kind: "TEXT" },
+    ]);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.message)).toContain(
+        "errors.discussionFields.duplicateLabel",
+      );
+    }
   });
 
   it("discussionMessageSchema nhận fields với body rỗng", () => {

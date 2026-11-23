@@ -79,6 +79,10 @@ export function validateFieldValues(
     if (typeof rawValue === "string" && rawValue.trim().length === 0) {
       return { ok: false, fieldId: field.id, error: "errors.discussionField.required" };
     }
+    // Plain digits only: "0x10", "1e3", "+5" and "5.0" are not integers.
+    if (typeof rawValue === "string" && !/^\d+$/.test(rawValue.trim())) {
+      return { ok: false, fieldId: field.id, error: "errors.discussionField.notInteger" };
+    }
     const numeric =
       typeof rawValue === "number"
         ? rawValue
