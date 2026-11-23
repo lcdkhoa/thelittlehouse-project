@@ -37,9 +37,15 @@
 - **Không đổi** đường admin `POST /api/admin/courses/[id]/reset-progress` (nó chỉ xoá
   `LessonProgress`, có phạm vi theo bài — thiết kế khác, owner không hỏi tới).
 
-**Hệ quả nghiên cứu (ghi vào Decision Log):** sau khi đặt lại, sheet `Xem-video` của em đó trống
-cho tới lượt xem mới; điền bù ước tính (§8.1 D-467) có thể chạy lại cho em đó vì không còn dòng
-`VideoWatch`. Đó là ý owner.
+**Hệ quả nghiên cứu (ghi vào Decision Log; sửa theo review v1):**
+
+- Sheet `Xem-video` của em bị đặt lại trống cho tới lượt xem mới. Điền bù ước tính (§8.1 D-467)
+  KHÔNG chạy cho em đó, vì `LessonProgress` của em cũng bị xoá.
+- Mốc "bài bắt đầu ghi nhận" = `min(VideoWatch.createdAt)` của **mọi** học sinh xem bài đó
+  (`classroom-excel-research.ts`, `groupBy lessonId`). Em bị đặt lại là người xem sớm nhất ⇒ mốc dịch
+  về sau (người xem duy nhất ⇒ mốc `null`). Học sinh khác đã hoàn thành sau mốc thật nhưng không có
+  dòng `VideoWatch` khi đó đổi từ "Không" sang "Có (ước tính)". Lưu mốc ở cấp bài để tránh ca này là
+  việc ngoài phạm vi — chờ owner xác nhận.
 
 ## 3. Q4 — ghim bài đo cho cổng layout
 

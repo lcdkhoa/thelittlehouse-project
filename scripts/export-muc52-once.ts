@@ -10,7 +10,10 @@
  * commit nhầm vào lịch sử git.
  */
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { config as loadEnv } from "dotenv";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export type Muc52Status = "tự động" | "một phần" | "không tách được";
 
@@ -27,14 +30,14 @@ const USAGE =
 
 const HEADING_RE = /^[\s#*_>.]*([1-5])\s*\\?[.)](?!\d)[*_]*\s*(.*)$/;
 const TITLE_RE =
-  /^(?:tóm tắt bài học|(?:điều\s+)?chưa hiểu\s*(?:&|và)\s*câu hỏi(?:\s*gửi\s*lớp)?|nhật k[ýí]\s*một\s*dòng|xem lại\s*(?:&|và)\s*điều chỉnh)(?:\s*\([^)]*\))?\s*(?::\s*)?/iu;
+  /^(?:tóm tắt bài học|(?:những\s+)?(?:điều\s+)?chưa hiểu\s*(?:&|và)\s*câu hỏi(?:\s*gửi\s*lớp)?|nhật k[ýí]\s*một\s*dòng|xem lại\s*(?:&|và)\s*điều chỉnh)(?:\s*\([^)]*\))?\s*(?::\s*)?/iu;
 
 const INVISIBLE_RE = /[\u200B-\u200D\uFEFF]/g;
 
 const BLOCK_TYPES = new Set(["paragraph", "heading", "listItem", "blockquote", "codeBlock"]);
 
 export function tiptapToText(doc: unknown): string {
-  const walk = (node: unknown): string => {
+  const walk = (node: unknown, insideListItem: boolean): string => {
     if (node === null || typeof node !== "object") return "";
     const n = node as {
       type?: unknown;
@@ -44,36 +47,62 @@ export function tiptapToText(doc: unknown): string {
     };
     if (typeof n.text === "string") return n.text;
     if (n.type === "hardBreak") return "\n";
-    const children = Array.isArray(n.content) ? n.content : [];
-    let out = "";
-    if (n.type === "orderedList") {
+    if (n.type === "mathInline" || n.type === "mathBlock") {
       const attrs =
         n.attrs && typeof n.attrs === "object" ? (n.attrs as Record<string, unknown>) : {};
-      const start = typeof attrs.start === "number" ? attrs.start : 1;
+      const latex = typeof attrs.latex === "string" ? attrs.latex : "";
+      return n.type === "mathBlock" ? `$$${latex}$$` + "\n" : `$${latex}$`;
+    }
+    const children = Array.isArray(n.content) ? n.content : [];
+    let out = "";
+    if (n.type === "orderedList" || n.type === "bulletList") {
+      const numbered = n.type === "orderedList" && !insideListItem;
+      let start = 1;
+      if (numbered) {
+        const attrs =
+          n.attrs && typeof n.attrs === "object" ? (n.attrs as Record<string, unknown>) : {};
+        start = typeof attrs.start === "number" ? attrs.start : 1;
+      }
       children.forEach((child, i) => {
         const c = child as { type?: unknown } | null;
         if (c && typeof c === "object" && c.type === "listItem") {
-          out += `${start + i}. ${walk(child)}`;
+          const prefix = numbered ? `${start + i}. ` : "- ";
+          out += prefix + walk(child, true);
         } else {
-          out += walk(child);
+          out += walk(child, insideListItem);
         }
       });
     } else {
-      for (const child of children) out += walk(child);
+      for (const child of children) out += walk(child, insideListItem);
     }
     if (typeof n.type === "string" && BLOCK_TYPES.has(n.type)) {
       if (!out.endsWith("\n")) out += "\n";
     }
     return out;
   };
-  return walk(doc)
+  return walk(doc, false)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
 function findMinutes(text: string): number | null {
-  const match = /(\d+)\s*phút/i.exec(text);
-  return match ? Number.parseInt(match[1], 10) : null;
+  const hours = /(?<!lúc\s{1,3})\b(\d+(?:[.,]\d+)?)\s*(?:tiếng|giờ)(?:\s*(\d+)\s*phút)?/i.exec(
+    text,
+  );
+  const minutes = /(\d+)\s*phút/i.exec(text);
+  if (hours && (!minutes || hours.index < minutes.index)) {
+    const value = Number.parseFloat(hours[1].replace(",", "."));
+    const extra = hours[2] ? Number.parseInt(hours[2], 10) : 0;
+    return Math.round(value * 60) + extra;
+  }
+  return minutes ? Number.parseInt(minutes[1], 10) : null;
+}
+
+function stripHeadingBold(text: string): string {
+  let out = text.trim();
+  while (out.startsWith("**") || out.startsWith("__")) out = out.slice(2).trimStart();
+  while (out.endsWith("**") || out.endsWith("__")) out = out.slice(0, -2).trimEnd();
+  return out;
 }
 
 function stripTitlePrefix(text: string): string {
@@ -95,18 +124,23 @@ function stripLeadingTitleLine(lines: string[]): string[] {
   return out;
 }
 
-function cleanSection(lines: string[]): string {
+function cleanLines(lines: string[]): string[] {
   const kept: string[] = [];
   for (const line of lines) {
     const trimmed = line.trim();
-    if (/^yêu cầu:/i.test(trimmed)) continue;
+    if (/^[•\-*\s]*yêu cầu\s*:/i.test(trimmed)) continue;
+    if (/^[•\-*]+$/.test(trimmed)) continue;
     const lower = trimmed.toLowerCase();
     if (lower === "gợi ý:" || lower === "gợi ý") continue;
     const stripped = line.replace(/^[•\-*\s]*gợi ý\s*:\s*/iu, "");
     if (stripped === "" && line !== stripped) continue;
     kept.push(stripped);
   }
-  return kept
+  return kept;
+}
+
+function cleanSection(lines: string[]): string {
+  return cleanLines(lines)
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -128,20 +162,24 @@ export function splitMuc52(text: string): Muc52Split {
   const normalized = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(INVISIBLE_RE, "");
   const sections = new Map<number, string[]>();
   let current: number | null = null;
+  let highestOpened = 0;
+  let outOfOrder = false;
 
   for (const line of normalized.split("\n")) {
     const heading = HEADING_RE.exec(line);
     if (heading) {
       const number = Number.parseInt(heading[1], 10);
-      if (!sections.has(number)) {
+      if (number > highestOpened) {
+        highestOpened = number;
         current = number;
-        const rest = heading[2].trim();
+        const rest = stripHeadingBold(heading[2].trim());
         const restContent = stripTitlePrefix(rest);
         const initial: string[] = [];
         if (restContent) initial.push(restContent);
         sections.set(number, initial);
         continue;
       }
+      outOfOrder = true;
     }
     if (current !== null) {
       sections.get(current)!.push(line);
@@ -150,12 +188,14 @@ export function splitMuc52(text: string): Muc52Split {
 
   const summary = cleanSection(stripLeadingTitleLine(sections.get(1) ?? []));
   const question = extractQuestion(cleanSection(stripLeadingTitleLine(sections.get(2) ?? [])));
-  const journal = cleanSection(stripLeadingTitleLine(sections.get(5) ?? []));
-  const minutes = findMinutes(journal) ?? findMinutes(normalized);
+  const journalLines = sections.get(5);
+  const journal = cleanSection(stripLeadingTitleLine(journalLines ?? []));
+  const wholeText = cleanSection(normalized.split("\n"));
+  const minutes = findMinutes(journalLines === undefined ? wholeText : journal);
   let status: Muc52Status;
   if (sections.size === 0) {
     status = "không tách được";
-  } else if (summary !== "" && journal !== "") {
+  } else if (summary !== "" && journal !== "" && !outOfOrder) {
     status = "tự động";
   } else {
     status = "một phần";
@@ -207,7 +247,7 @@ export function parseArgs(argv: string[]): {
 }
 
 async function main() {
-  loadEnv({ path: ".env.local" });
+  loadEnv({ path: path.join(REPO_ROOT, ".env.local") });
   loadEnv();
 
   const { prisma } = await import("../src/lib/prisma");
@@ -222,7 +262,7 @@ async function main() {
     const { default: ExcelJS } = await import("exceljs");
 
     const args = parseArgs(process.argv.slice(2));
-    const out = assertOutOutsideRepo(args.out, process.cwd());
+    const out = assertOutOutsideRepo(args.out, REPO_ROOT);
 
     const assignment = await prisma.assignment.findUnique({
       where: { id: args.assignmentId },
@@ -328,7 +368,7 @@ async function main() {
       "Câu hỏi gửi lớp",
       "Nhật ký",
       "Số phút tự học",
-      "Chữ tự do",
+      "Chữ tự do (toàn bài)",
       "Tách ô",
       "Tên bài",
     ]);

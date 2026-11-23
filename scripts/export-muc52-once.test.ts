@@ -127,7 +127,7 @@ describe("splitMuc52", () => {
     expect(split.summary).toBe("Tóm tắt thật.");
     expect(split.journal).toBe("Học 20 phút.\n1. Ý thứ nhất trong nhật ký");
     expect(split.minutes).toBe(20);
-    expect(split.status).toBe("tự động");
+    expect(split.status).toBe("một phần");
   });
 
   it("số phút: chỉ ngoài nhật ký vẫn lấy được", () => {
@@ -136,10 +136,40 @@ describe("splitMuc52", () => {
       "Tóm tắt.",
       "4. Xem lại và điều chỉnh",
       "em học 45 phút",
+    ].join("\n");
+    expect(splitMuc52(text).minutes).toBe(45);
+  });
+
+  it("số phút: mục 5 không có số thì không lấy từ mục khác", () => {
+    const text = [
+      "1. Tóm tắt bài học",
+      "Tóm tắt.",
+      "4. Xem lại và điều chỉnh",
+      "Xem lại video 10 phút đầu.",
       "5. Nhật ký một dòng",
       "Học đúng lịch.",
     ].join("\n");
-    expect(splitMuc52(text).minutes).toBe(45);
+    expect(splitMuc52(text).minutes).toBeNull();
+  });
+
+  it("số phút: đọc được giờ và tiếng", () => {
+    const base = ["1. Tóm tắt bài học", "A", "5. Nhật ký một dòng"];
+    expect(splitMuc52([...base, "Học 1 tiếng 30 phút."].join("\n")).minutes).toBe(90);
+    expect(splitMuc52([...base, "Học 1,5 giờ."].join("\n")).minutes).toBe(90);
+    expect(splitMuc52([...base, "Học 2 giờ."].join("\n")).minutes).toBe(120);
+  });
+
+  it("số phút: giờ bắt đầu không phải thời lượng", () => {
+    const base = ["1. Tóm tắt bài học", "A", "5. Nhật ký một dòng"];
+    expect(splitMuc52([...base, "bắt đầu lúc 20 giờ, học 45 phút."].join("\n")).minutes).toBe(45);
+  });
+
+  it("không tách được: dòng Yêu cầu có ví dụ phút không bị tính", () => {
+    const split = splitMuc52(
+      ["những doanh nghiệp tại việt nam", "Yêu cầu: ghi số phút (ví dụ 30 phút)"].join("\n"),
+    );
+    expect(split.minutes).toBeNull();
+    expect(split.status).toBe("không tách được");
   });
 
   it("số phút: khoảng 60–90 lấy số cạnh chữ phút", () => {
@@ -272,6 +302,66 @@ describe("splitMuc52", () => {
     expect(splitMuc52(second).question).toBe("Làm sao?");
   });
 
+  it("bỏ tiêu đề Những điều chưa hiểu và câu hỏi", () => {
+    const text = [
+      "1. Tóm tắt bài học",
+      "A",
+      "2. Những điều chưa hiểu và câu hỏi",
+      "Câu hỏi: X",
+    ].join("\n");
+    expect(splitMuc52(text).question).toBe("X");
+  });
+
+  it("bỏ dòng Yêu cầu có khoảng trắng trước dấu hai chấm", () => {
+    const text = [
+      "1. Tóm tắt bài học",
+      "Yêu cầu : ghi ngắn gọn",
+      "Nội dung tóm tắt.",
+      "5. Nhật ký một dòng",
+      "Học 20 phút.",
+    ].join("\n");
+    expect(splitMuc52(text).summary).toBe("Nội dung tóm tắt.");
+  });
+
+  it("bỏ Yêu cầu trong bullet và dòng chỉ có bullet", () => {
+    const text = [
+      "1. Tóm tắt bài học",
+      "A",
+      "5. Nhật ký một dòng",
+      "- Yêu cầu: Gộp gọn các ý: … bao nhiêu phút.",
+      "-",
+    ].join("\n");
+    const split = splitMuc52(text);
+    expect(split.journal).toBe("");
+    expect(split.status).toBe("một phần");
+  });
+
+  it("giữ bullet có nội dung trong nhật ký", () => {
+    const text = ["1. Tóm tắt bài học", "A", "5. Nhật ký một dòng", "- Em học 30 phút"].join("\n");
+    expect(splitMuc52(text).journal).toBe("- Em học 30 phút");
+  });
+
+  it("bỏ markdown bold quanh phần còn lại của tiêu đề", () => {
+    const text = ["1. **Bài học giúp em hiểu**", "5. Nhật ký một dòng", "Học 20 phút."].join("\n");
+    expect(splitMuc52(text).summary).toBe("Bài học giúp em hiểu");
+  });
+
+  it("số mục đi ngược thì hạ xuống một phần", () => {
+    const text = [
+      "1. Tóm tắt bài học",
+      "Tóm tắt.",
+      "3. Trách nhiệm xã hội",
+      "Nội dung 3.",
+      "2. Chưa hiểu & Câu hỏi",
+      "Câu hỏi: Vì sao?",
+      "5. Nhật ký một dòng",
+      "Học 20 phút.",
+    ].join("\n");
+    const split = splitMuc52(text);
+    expect(split.status).toBe("một phần");
+    expect(split.question).toBe("");
+  });
+
   it("số phút: khoảng 30 – 45 lấy 45", () => {
     const text = ["1. Tóm tắt bài học", "A", "5. Nhật ký một dòng", "Khoảng 30 – 45 phút."].join(
       "\n",
@@ -353,6 +443,70 @@ describe("tiptapToText", () => {
     expect(split.summary).toBe("Tóm tắt");
     expect(split.question).toBe("Chưa hiểu");
     expect(split.status).toBe("một phần");
+  });
+
+  it("orderedList lồng nhau: chỉ mục con dùng gạch ngang", () => {
+    const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const item = (...content: unknown[]) => ({ type: "listItem", content });
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: { start: 1 },
+          content: [
+            item(paragraph("Tóm tắt"), {
+              type: "orderedList",
+              attrs: { start: 1 },
+              content: [item(paragraph("Ý một")), item(paragraph("Ý hai"))],
+            }),
+            item(paragraph("Chưa hiểu"), paragraph("Câu hỏi: Vì sao?")),
+            item(paragraph("Trách nhiệm")),
+            item(paragraph("Xem lại")),
+            item(paragraph("Nhật ký")),
+          ],
+        },
+      ],
+    };
+    const text = tiptapToText(doc);
+    const split = splitMuc52(text);
+    expect(split.summary).toContain("- Ý một");
+    expect(split.summary).toContain("- Ý hai");
+    expect(split.question).toBe("Vì sao?");
+    expect(split.status).toBe("tự động");
+  });
+
+  it("bulletList dùng dấu gạch ngang", () => {
+    const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const item = (...content: unknown[]) => ({ type: "listItem", content });
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [item(paragraph("Một")), item(paragraph("Hai"))],
+        },
+      ],
+    };
+    expect(tiptapToText(doc)).toBe("- Một\n- Hai");
+  });
+
+  it("mathInline và mathBlock xuất công thức LaTeX", () => {
+    expect(
+      tiptapToText({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Ta có " },
+              { type: "mathInline", attrs: { latex: "a^2+b^2=c^2" } },
+            ],
+          },
+          { type: "mathBlock", attrs: { latex: "\\frac{1}{2}" } },
+        ],
+      }),
+    ).toBe("Ta có $a^2+b^2=c^2$\n$$\\frac{1}{2}$$");
   });
 
   it("null trả về chuỗi rỗng", () => {

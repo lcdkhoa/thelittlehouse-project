@@ -55,3 +55,6 @@ next-env.d.ts
 
 # Board thiết kế tải từ canvas — riêng tư, không được phục vụ công khai qua public/
 /public/artifacts/
+
+# Tệp Excel xuất ra có dữ liệu học sinh thật (D-468) — không bao giờ commit
+*.xlsx
