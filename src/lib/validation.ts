@@ -483,8 +483,25 @@ export const lessonCreateSchema = z.object(lessonCreateShape);
 // PATCH: `type`/`optional` carry create defaults — see `withoutDefaults`. Left
 // in, a title-only PATCH rewrote `type` to READING and turned a VIDEO lesson
 // into a reading one. Khoá truy cập chỉ có ở PATCH (form tạo bài không có ô này).
+// Ô của bài thảo luận có ô (spec 2026-11-23 §7). Tối đa 8; id duy nhất.
+export const discussionFieldsSchema = z
+  .array(
+    z.object({
+      id: z.string().trim().min(1).max(40),
+      label: z.string().trim().min(1).max(100),
+      kind: z.enum(["TEXT", "NUMBER"]),
+    }),
+  )
+  .max(8)
+  .refine((fs) => new Set(fs.map((f) => f.id)).size === fs.length, {
+    message: "duplicate field id",
+  });
 export const lessonUpdateSchema = z
-  .object({ ...withoutDefaults(lessonCreateShape), ...accessLockShape })
+  .object({
+    ...withoutDefaults(lessonCreateShape),
+    ...accessLockShape,
+    discussionFields: discussionFieldsSchema.nullable().optional(),
+  })
   .partial()
   .refine(moduleWindowRefine, moduleWindowRefineOpts);
 
@@ -1379,8 +1396,10 @@ export const discussionMessageSchema = z
     body: z.string().trim().max(5000).optional().default(""),
     imageUrl: httpUrl().max(2048).optional(),
     parentId: z.string().min(1).optional(),
+    // Values of a structured post; checked against the lesson's fields in the route.
+    fields: z.record(z.string().max(40), z.union([z.string().max(2000), z.number()])).optional(),
   })
-  .refine((v) => v.body.trim().length > 0 || !!v.imageUrl, {
+  .refine((v) => v.body.trim().length > 0 || !!v.imageUrl || !!v.fields, {
     message: "message or image is required",
     path: ["body"],
   });

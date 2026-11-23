@@ -79,6 +79,16 @@ export const en: Messages = {
     notFound: "Content not found.",
     network: "Network error. Please try again.",
     conflict: "This already exists.",
+    discussionField: {
+      required: "This field is empty.",
+      tooLong: "Too long (max 2000 characters).",
+      notInteger: "Enter a whole number.",
+      outOfRange: "The number must be between 0 and 9999.",
+    },
+    discussionFields: {
+      answered: "A field that students already answered can't be removed. You can still rename it.",
+      wrongType: "Only discussion lessons can have fields.",
+    },
     rubric: {
       unknownCriterion: "This criterion is not in the rubric.",
       scoreTooHigh: "The score is above the criterion's maximum.",

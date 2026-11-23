@@ -79,6 +79,16 @@ export const vi = {
     notFound: "Không tìm thấy nội dung.",
     network: "Lỗi kết nối. Vui lòng thử lại.",
     conflict: "Dữ liệu này đã tồn tại.",
+    discussionField: {
+      required: "Ô này chưa được điền.",
+      tooLong: "Nội dung quá dài (tối đa 2000 ký tự).",
+      notInteger: "Hãy nhập một số nguyên.",
+      outOfRange: "Số phải từ 0 đến 9999.",
+    },
+    discussionFields: {
+      answered: "Không xoá được ô đã có học sinh trả lời. Bạn vẫn đổi được tên ô.",
+      wrongType: "Chỉ bài thảo luận mới khai được ô.",
+    },
     rubric: {
       unknownCriterion: "Tiêu chí không có trong rubric.",
       scoreTooHigh: "Điểm vượt quá điểm tối đa của tiêu chí.",
