@@ -1,6 +1,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import type { Translator } from "@/i18n";
+import { addVideoSheet } from "./classroom-excel-research";
 import { getClassMemberIds } from "./class-roster";
 import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
@@ -91,7 +92,7 @@ export function slugifyFilePart(text: string | null | undefined, fallback: strin
   return slug || fallback;
 }
 
-function applySheetStyling(sheet: ExcelJS.Worksheet) {
+export function applySheetStyling(sheet: ExcelJS.Worksheet) {
   const headerRow = sheet.getRow(1);
   headerRow.font = { name: "Arial", size: 11, bold: true, color: { argb: "FF0F172A" } };
   headerRow.fill = {
@@ -382,6 +383,9 @@ export async function buildClassroomWorkbook(
     for (const c of [1, 6, 7, 8, 9, 10, 11]) row.getCell(c).alignment = { horizontal: "center" };
   }
   applySheetStyling(sheet3);
+
+  // ── Sheet 4: Xem video (mẫu luận văn, spec 2026-11-23 §8) ───────────────
+  await addVideoSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
 
   return wb;
 }

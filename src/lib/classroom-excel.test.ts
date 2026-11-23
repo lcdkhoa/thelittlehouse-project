@@ -13,11 +13,13 @@ import { getCourseProgress } from "./course-progress";
 import { getClassMemberIds } from "./class-roster";
 import { prisma } from "./prisma";
 import { getCodeMap } from "./student-code-service";
+import { addVideoSheet } from "./classroom-excel-research";
 
 vi.mock("./gradebook", () => ({ buildGradebook: vi.fn() }));
 vi.mock("./course-progress", () => ({ getCourseProgress: vi.fn() }));
 vi.mock("./class-roster", () => ({ getClassMemberIds: vi.fn() }));
 vi.mock("./student-code-service", () => ({ getCodeMap: vi.fn() }));
+vi.mock("./classroom-excel-research", () => ({ addVideoSheet: vi.fn() }));
 vi.mock("./prisma", () => ({
   prisma: {
     user: { findMany: vi.fn() },
@@ -124,6 +126,41 @@ describe("buildClassroomWorkbook", () => {
     expect(attemptSheet.getRow(1).values).toContain("Lần thi");
     expect(attemptSheet.getRow(2).values).toContain("Lần 1");
     expect(attemptSheet.getRow(2).values).toContain("Đạt");
+  });
+
+  it("gọi addVideoSheet với memberIds, users và mã HS của lớp", async () => {
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: "u1", name: "Nguyen Van A", email: "a@example.com" } as never,
+    ]);
+    vi.mocked(buildGradebook).mockResolvedValue({
+      items: [],
+      students: [],
+      totalStudents: 0,
+    });
+    vi.mocked(getCourseProgress).mockResolvedValue({
+      totalLessons: 0,
+      lessonIds: [],
+      totalStudents: 0,
+      byUser: new Map(),
+      byModule: [],
+    });
+    vi.mocked(prisma.classMembership.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([]);
+    vi.mocked(getCodeMap).mockResolvedValue(new Map([["u1", "12B2-07"]]));
+
+    await buildClassroomWorkbook("course-1", "class-1", OPTS);
+
+    expect(addVideoSheet).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(addVideoSheet).mock.calls[0];
+    expect(call[1].courseId).toBe("course-1");
+    expect(call[1].classId).toBe("class-1");
+    expect(call[1].memberIds).toEqual(["u1"]);
+    expect(call[1].users).toEqual([{ id: "u1", name: "Nguyen Van A", email: "a@example.com" }]);
+    expect(call[1].codeByUser).toBeInstanceOf(Map);
+    expect(call[1].codeByUser.get("u1")).toBe("12B2-07");
   });
 
   it("handles empty member roster gracefully", async () => {
