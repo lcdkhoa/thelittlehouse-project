@@ -1156,3 +1156,128 @@ describe("POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral 
     expect(body.data.results[0].explanation).toBe("math");
   });
 });
+
+// ─── Per-question snapshot + retake reflection (spec 2026-11-24 §6.4) ─────────
+describe("POST /api/lessons/[id]/quiz/submit — questionResults & retakeReflection", () => {
+  const SNAPSHOT = [
+    {
+      questionId: "que1",
+      order: "1",
+      type: "SINGLE_CHOICE",
+      chosen: "A",
+      correct: "A",
+      isCorrect: true,
+    },
+  ];
+
+  beforeEach(() => {
+    mockedRequireWithin.mockResolvedValue(undefined);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedGetLimit.mockResolvedValue(5);
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("lưu questionResults lên lượt (bài thường)", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+
+    const data = prismaMock.quizAttempt.create.mock.calls[0][0].data;
+    expect(data.questionResults).toEqual(SNAPSHOT);
+  });
+
+  it("lưu questionResults lên lượt bài thi (updateMany)", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, timeLimitSeconds: 600 });
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date(Date.now() - 60_000),
+      servedQuestions: [{ questionId: "que1", optionIds: ["o1", "o2"] }],
+    });
+
+    await POST(makeReq({ answers: { que1: ["o1"] }, attemptId: "a1" }), params);
+
+    const data = prismaMock.quizAttempt.updateMany.mock.calls[0][0].data;
+    expect(data.questionResults).toEqual(SNAPSHOT);
+  });
+
+  it("preview không lưu gì", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?preview=1"), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("retakeReflection lưu khi cờ bật và đã có lượt chấm trước", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, askRetakeReflection: true });
+    prismaMock.quizAttempt.count.mockResolvedValue(1);
+
+    await POST(
+      makeReq({ answers: { que1: ["o1"] }, retakeReflection: "  Hay quá, đọc kỹ hơn nhé  " }),
+      params,
+    );
+
+    const data = prismaMock.quizAttempt.create.mock.calls[0][0].data;
+    expect(data.retakeReflection).toBe("Hay quá, đọc kỹ hơn nhé");
+  });
+
+  it("bỏ retakeReflection ở lượt đầu", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, askRetakeReflection: true });
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+
+    await POST(makeReq({ answers: { que1: ["o1"] }, retakeReflection: "lượt đầu" }), params);
+
+    expect(prismaMock.quizAttempt.create.mock.calls[0][0].data.retakeReflection).toBeNull();
+  });
+
+  it("bỏ khi cờ tắt", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, askRetakeReflection: false });
+    prismaMock.quizAttempt.count.mockResolvedValue(1);
+
+    await POST(makeReq({ answers: { que1: ["o1"] }, retakeReflection: "vẫn gửi" }), params);
+
+    expect(prismaMock.quizAttempt.create.mock.calls[0][0].data.retakeReflection).toBeNull();
+  });
+
+  it("trim + rỗng ⇒ null", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, askRetakeReflection: true });
+    prismaMock.quizAttempt.count.mockResolvedValue(1);
+
+    await POST(makeReq({ answers: { que1: ["o1"] }, retakeReflection: "   " }), params);
+
+    expect(prismaMock.quizAttempt.create.mock.calls[0][0].data.retakeReflection).toBeNull();
+  });
+
+  it("response không chứa questionResults", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, askRetakeReflection: true });
+    prismaMock.quizAttempt.count.mockResolvedValue(1);
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, retakeReflection: "ghi chú" }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(body.data).not.toHaveProperty("questionResults");
+    expect(body.data).not.toHaveProperty("retakeReflection");
+  });
+
+  it("retakeReflection 2001 ký tự ⇒ 400", async () => {
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, retakeReflection: "a".repeat(2001) }),
+      params,
+    );
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
+  });
+});
