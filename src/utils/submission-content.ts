@@ -159,10 +159,15 @@ export async function uploadSubmissionFile(
   );
 }
 
-/** Presigned download URL for a submission attachment (1h). null when missing. */
+/**
+ * Presigned download URL for a submission attachment. `expiresIn` (seconds)
+ * lets the per-version file route sign a SHORT-LIVED link; the default keeps
+ * today's 1h behaviour. null when the object is missing. spec 2026-11-24 §7.3
+ */
 export async function getSubmissionFileUrl(
   key: string,
   downloadName: string,
+  expiresIn = 3600,
 ): Promise<string | null> {
   try {
     const command = new GetObjectCommand({
@@ -170,7 +175,7 @@ export async function getSubmissionFileUrl(
       Key: key,
       ResponseContentDisposition: `attachment; filename="${downloadName}"`,
     });
-    return await getSignedUrl(getR2Client(), command, { expiresIn: 3600 });
+    return await getSignedUrl(getR2Client(), command, { expiresIn });
   } catch (err) {
     if (err instanceof Error && err.name === "NoSuchKey") return null;
     throw err;
