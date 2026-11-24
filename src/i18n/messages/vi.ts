@@ -3877,6 +3877,7 @@ export const vi = {
       resetDeleteQuizAttempts: "Lượt làm bài kiểm tra",
       resetDeleteVideoWatches:
         "Dữ liệu xem video (mốc đã xem, số lần xem lại) và lần trả lời đầu ở câu hỏi chèn trong video",
+      resetDeleteLessonActivity: "Thời gian làm bài và số lần vào từng bài",
       resetDeleteModuleUnlocks: "Chương, nhóm và bài đã mở bằng mật khẩu",
       resetDeleteGraduation: "Dấu tốt nghiệp khoá",
       resetKeepSubmissions: "Bài đã nộp và điểm đã chấm",

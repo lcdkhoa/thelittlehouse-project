@@ -36,6 +36,7 @@ beforeEach(() => {
     attempts: 1,
     unlocks: 0,
     videoWatches: 9,
+    activities: 8,
   });
   prismaMock.user.findUnique.mockResolvedValue({ email: "s@x.com" });
   // Default: learner belongs to the course (enrollment present).
@@ -52,6 +53,7 @@ describe("POST /api/classes/[id]/reset-progress — 4 vai (D-213)", () => {
       attempts: 1,
       unlocks: 0,
       videoWatches: 9,
+      activities: 8,
     });
     expect(resetLearnerProgress).toHaveBeenCalledWith({ courseId: "c1", userId: "u1" });
     expect(logAdminAction).toHaveBeenCalledWith(
