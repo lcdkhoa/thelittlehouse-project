@@ -6,6 +6,7 @@ import {
   commonCells,
   finishSheet,
   mapLimit,
+  quizSubmittedAt,
   splitItemCode,
   textCell,
   timeCell,
@@ -71,6 +72,29 @@ describe("timeCell", () => {
 
   it("ngày hợp lệ ⇒ giờ Việt Nam", () => {
     expect(timeCell(new Date("2026-09-01T10:00:00Z"))).toBe("01/09/2026 17:00");
+  });
+});
+
+describe("quizSubmittedAt", () => {
+  it("lượt thi: startedAt + durationSeconds", () => {
+    const startedAt = new Date("2026-09-01T10:00:00Z");
+    const createdAt = new Date("2026-09-01T12:00:00Z");
+    expect(quizSubmittedAt({ startedAt, durationSeconds: 3600, createdAt })).toEqual(
+      new Date(startedAt.getTime() + 3_600_000),
+    );
+  });
+
+  it("lượt thường (không có startedAt) ⇒ createdAt", () => {
+    const createdAt = new Date("2026-09-01T12:00:00Z");
+    expect(quizSubmittedAt({ startedAt: null, durationSeconds: 600, createdAt })).toEqual(
+      createdAt,
+    );
+  });
+
+  it("thiếu durationSeconds ⇒ createdAt", () => {
+    const startedAt = new Date("2026-09-01T10:00:00Z");
+    const createdAt = new Date("2026-09-01T12:00:00Z");
+    expect(quizSubmittedAt({ startedAt, durationSeconds: null, createdAt })).toEqual(createdAt);
   });
 });
 

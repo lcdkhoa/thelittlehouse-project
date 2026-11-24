@@ -11,6 +11,7 @@ import {
   addResearchSheet,
   commonCells,
   finishSheet,
+  quizSubmittedAt,
   textCell,
   timeCell,
 } from "./research-export-common";
@@ -123,42 +124,36 @@ export function resultsForAttempt(
   const keys = Object.keys(answers);
   if (keys.length === 0) return null;
 
-  let ordered = sortEditorOrder(current);
-  let positionalCount = ordered.length;
-  let idsDoNotMatch = false;
+  const ordered = sortEditorOrder(current);
 
   // A pooled attempt records only the questions actually served. Re-grade those
-  // alone; a missing id means the bank changed, so ids no longer match.
+  // alone; a missing id means the bank changed underneath the attempt, so no
+  // positional match against the whole bank can be trusted.
   const servedIds = servedQuestionIds(attempt.servedQuestions);
+  let graded = ordered;
   if (servedIds) {
     const currentIds = new Set(current.map((question) => question.id));
-    if (servedIds.every((id) => currentIds.has(id))) {
-      const served = new Set(servedIds);
-      ordered = ordered.filter((question) => served.has(question.id));
-      positionalCount = ordered.length;
-    } else {
-      idsDoNotMatch = true;
-      positionalCount = servedIds.length;
-    }
+    if (!servedIds.every((id) => currentIds.has(id))) return null;
+    const served = new Set(servedIds);
+    graded = ordered.filter((question) => served.has(question.id));
   }
 
-  const ids = new Set(ordered.map((question) => question.id));
-  const byId = !idsDoNotMatch && keys.every((key) => ids.has(questionIdOf(key)));
-  if (byId) return { results: buildQuestionResults(ordered, answers), estimated: false };
+  const ids = new Set(graded.map((question) => question.id));
+  const byId = keys.every((key) => ids.has(questionIdOf(key)));
+  if (byId) return { results: buildQuestionResults(graded, answers), estimated: false };
 
   // Bản lưu mới của quiz tạo lại câu hỏi với id MỚI. Chỉ câu FILL_BLANK mới an toàn
   // để ghép theo vị trí (đáp án là chữ em gõ, không phải id phương án).
-  if (!allFillBlank(ordered)) return null;
-  if (keys.length !== positionalCount) return null;
+  if (!allFillBlank(graded)) return null;
+  if (keys.length !== graded.length) return null;
 
-  const mappedQuestions = ordered.slice(0, positionalCount);
   const rekeyed: AnswersMap = {};
-  mappedQuestions.forEach((question, index) => {
+  graded.forEach((question, index) => {
     const key = keys[index];
     if (key === undefined) return;
     rekeyed[question.id] = answers[key] ?? [];
   });
-  return { results: buildQuestionResults(mappedQuestions, rekeyed), estimated: true };
+  return { results: buildQuestionResults(graded, rekeyed), estimated: true };
 }
 
 /** Attempts of one student × lesson, oldest first. */
@@ -182,10 +177,7 @@ function startedCell(ctx: ResearchExportContext, attempt: QuizAttemptRow): strin
 }
 
 function submittedCell(attempt: QuizAttemptRow): string {
-  if (attempt.startedAt && attempt.durationSeconds != null) {
-    return timeCell(new Date(attempt.startedAt.getTime() + attempt.durationSeconds * 1000));
-  }
-  return timeCell(attempt.createdAt);
+  return timeCell(quizSubmittedAt(attempt));
 }
 
 /** Question rows the loader maps into `SnapshotQuestion` (options in authored order). */

@@ -29,6 +29,18 @@ export function timeCell(date: Date | null | undefined): string {
   return date ? formatDateTime(date) : "";
 }
 
+/** Exam attempts carry `startedAt`: submit time = startedAt + durationSeconds; else createdAt. */
+export function quizSubmittedAt(attempt: {
+  startedAt: Date | null;
+  durationSeconds: number | null;
+  createdAt: Date;
+}): Date {
+  if (attempt.startedAt && attempt.durationSeconds != null) {
+    return new Date(attempt.startedAt.getTime() + attempt.durationSeconds * 1000);
+  }
+  return attempt.createdAt;
+}
+
 /** Columns A–E shared by every research sheet (spec 2026-11-24 §7). */
 export function commonCells(
   ctx: ResearchExportContext,

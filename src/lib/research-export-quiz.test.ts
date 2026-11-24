@@ -249,13 +249,32 @@ describe("resultsForAttempt", () => {
     expect(outcome?.results.map((entry) => entry.questionId)).toEqual(["n1", "n2"]);
   });
 
-  it("served id không còn trong current ⇒ theo quy tắc vị trí của FILL_BLANK", () => {
+  it("served id không còn trong current ⇒ null", () => {
     const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
     const outcome = resultsForAttempt(
       {
         answers: { old1: ["old1-yes"], old2: ["old2-no"] },
         questionResults: null,
         servedQuestions: [{ questionId: "n1" }, { questionId: "missing" }],
+      },
+      current,
+    );
+    expect(outcome).toBeNull();
+  });
+
+  it("pooled FILL_BLANK với served id đã mất ⇒ null (không ghép vị trí)", () => {
+    const current = [
+      fillQuestion("n1", 0),
+      fillQuestion("n2", 1),
+      fillQuestion("n3", 2),
+      fillQuestion("n4", 3),
+      fillQuestion("n5", 4),
+    ];
+    const outcome = resultsForAttempt(
+      {
+        answers: { old1: ["bốn"], old2: ["5"] },
+        questionResults: null,
+        servedQuestions: [{ questionId: "old1" }, { questionId: "old2" }],
       },
       current,
     );

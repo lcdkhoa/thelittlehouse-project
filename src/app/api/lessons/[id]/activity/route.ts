@@ -20,7 +20,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: lessonId } = await params;
     const user = await requireAuth(req);
-    await enforceRateLimit(user.id, { name: "lesson-activity", limit: 12, windowSec: 60 });
+    // Hai giới hạn: theo user+bài (12/phút) để mở nhiều bài trong một phút vẫn ghi
+    // được, và mức thô theo user (60/phút) để chặn spam. Máy chủ tự giới hạn giây.
+    await enforceRateLimit(`${user.id}:${lessonId}`, {
+      name: "lesson-activity",
+      limit: 12,
+      windowSec: 60,
+    });
+    await enforceRateLimit(user.id, { name: "lesson-activity-user", limit: 60, windowSec: 60 });
     // Học sinh học, giáo viên dạy (D-150). Admin đi qua assertLearner nhưng chỉ
     // để xem trước — không ai trong nhóm dạy được ghi nhận.
     assertLearner(user);

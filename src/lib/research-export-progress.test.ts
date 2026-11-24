@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ExcelJS from "exceljs";
 import { createTranslator } from "@/i18n";
+import { formatDateTime } from "./classroom-excel";
 import { prisma } from "./prisma";
 import { addItemProgressSheet } from "./research-export-progress";
 import type { ResearchExportContext, ResearchLesson } from "./research-export-context";
@@ -108,9 +109,24 @@ describe("addItemProgressSheet", () => {
 
   it("quiz có 3 lượt: ba dòng Lượt 1..3, đều hoàn thành", async () => {
     vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
-      { userId: "u1", lessonId: "q1", createdAt: new Date("2026-12-03T13:00:00Z") },
-      { userId: "u1", lessonId: "q1", createdAt: new Date("2026-12-04T13:00:00Z") },
-      { userId: "u1", lessonId: "q1", createdAt: new Date("2026-12-05T13:00:00Z") },
+      {
+        userId: "u1",
+        lessonId: "q1",
+        createdAt: new Date("2026-12-03T13:00:00Z"),
+        passed: true,
+      },
+      {
+        userId: "u1",
+        lessonId: "q1",
+        createdAt: new Date("2026-12-04T13:00:00Z"),
+        passed: true,
+      },
+      {
+        userId: "u1",
+        lessonId: "q1",
+        createdAt: new Date("2026-12-05T13:00:00Z"),
+        passed: true,
+      },
     ] as never);
     const sheet = await buildSheet(context([lesson({ id: "q1", type: "QUIZ", quiz: quiz() })]));
 
@@ -121,6 +137,46 @@ describe("addItemProgressSheet", () => {
       k("itemStatusCompleted"),
       k("itemStatusCompleted"),
     ]);
+  });
+
+  it("lượt thi: Done at = startedAt + durationSeconds (không phải createdAt)", async () => {
+    const startedAt = new Date("2026-12-03T13:00:00Z");
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "q1",
+        createdAt: new Date("2026-12-03T15:00:00Z"),
+        startedAt,
+        durationSeconds: 3600,
+        passed: true,
+      },
+    ] as never);
+    const sheet = await buildSheet(context([lesson({ id: "q1", type: "QUIZ", quiz: quiz() })]));
+
+    const doneAt = sheet.getRow(2).getCell(11).value;
+    expect(doneAt).toBe(formatDateTime(new Date(startedAt.getTime() + 3_600_000)));
+    expect(doneAt).not.toBe(formatDateTime(new Date("2026-12-03T15:00:00Z")));
+  });
+
+  it("lượt rớt ⇒ Đã chấm; lượt đậu ⇒ Hoàn thành", async () => {
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "q1",
+        createdAt: new Date("2026-12-03T13:00:00Z"),
+        passed: false,
+      },
+      {
+        userId: "u1",
+        lessonId: "q1",
+        createdAt: new Date("2026-12-04T13:00:00Z"),
+        passed: true,
+      },
+    ] as never);
+    const sheet = await buildSheet(context([lesson({ id: "q1", type: "QUIZ", quiz: quiz() })]));
+
+    expect(sheet.getRow(2).getCell(13).value).toBe(k("itemStatusGraded"));
+    expect(sheet.getRow(3).getCell(13).value).toBe(k("itemStatusCompleted"));
   });
 
   it("assignment có 2 phiên bản: đã nộp và đã chấm", async () => {

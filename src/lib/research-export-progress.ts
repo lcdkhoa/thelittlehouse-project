@@ -4,6 +4,7 @@ import {
   addResearchSheet,
   commonCells,
   finishSheet,
+  quizSubmittedAt,
   textCell,
   timeCell,
 } from "./research-export-common";
@@ -37,6 +38,9 @@ type QuizAttemptRow = {
   userId: string;
   lessonId: string;
   createdAt: Date;
+  startedAt: Date | null;
+  durationSeconds: number | null;
+  passed: boolean | null;
 };
 
 type SubmissionRow = {
@@ -137,7 +141,14 @@ export async function addItemProgressSheet(
           lessonId: { in: lessonIds },
           score: { not: null },
         },
-        select: { userId: true, lessonId: true, createdAt: true },
+        select: {
+          userId: true,
+          lessonId: true,
+          createdAt: true,
+          startedAt: true,
+          durationSeconds: true,
+          passed: true,
+        },
         orderBy: { createdAt: "asc" },
       }),
       assignmentIds.length > 0
@@ -234,8 +245,8 @@ export async function addItemProgressSheet(
               user,
               lesson,
               attemptNo: index + 1,
-              doneAt: attempt.createdAt,
-              statusKey: "itemStatusCompleted",
+              doneAt: quizSubmittedAt(attempt),
+              statusKey: attempt.passed === true ? "itemStatusCompleted" : "itemStatusGraded",
             });
           });
         }

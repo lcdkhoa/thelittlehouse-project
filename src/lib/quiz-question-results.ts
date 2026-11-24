@@ -10,12 +10,7 @@
  * Pure module: no "server-only", no Prisma.
  */
 
-import {
-  groupAnswerKey,
-  type GroupChild,
-  type GroupData,
-  type LeafResult,
-} from "@/lib/group-question";
+import { groupAnswerKey, type GroupChild, type GroupData } from "@/lib/group-question";
 import {
   gradeQuestion,
   isChoiceType,

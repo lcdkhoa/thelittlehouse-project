@@ -102,9 +102,15 @@ describe("POST /api/lessons/[id]/activity", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("u-student", {
+    expect(mockedEnforceRateLimit).toHaveBeenCalledTimes(2);
+    expect(mockedEnforceRateLimit).toHaveBeenNthCalledWith(1, "u-student:l1", {
       name: "lesson-activity",
       limit: 12,
+      windowSec: 60,
+    });
+    expect(mockedEnforceRateLimit).toHaveBeenNthCalledWith(2, "u-student", {
+      name: "lesson-activity-user",
+      limit: 60,
       windowSec: 60,
     });
     expect(mockedRecordLessonActivity).toHaveBeenCalledWith("u-student", "l1", "beat");
@@ -194,13 +200,24 @@ describe("POST /api/lessons/[id]/activity", () => {
     expect(mockedRecordLessonActivity).not.toHaveBeenCalled();
   });
 
-  it("rate limit 429", async () => {
+  it("rate limit 429 (theo học sinh × bài)", async () => {
     mockedEnforceRateLimit.mockRejectedValueOnce(new RateLimitError());
 
     const res = await POST(makeReq(validBody), params);
 
     expect(res.status).toBe(429);
     expect(mockedAssertLearner).not.toHaveBeenCalled();
+    expect(mockedRecordLessonActivity).not.toHaveBeenCalled();
+  });
+
+  it("rate limit 429 (mức thô theo học sinh)", async () => {
+    mockedEnforceRateLimit
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new RateLimitError());
+
+    const res = await POST(makeReq(validBody), params);
+
+    expect(res.status).toBe(429);
     expect(mockedRecordLessonActivity).not.toHaveBeenCalled();
   });
 
