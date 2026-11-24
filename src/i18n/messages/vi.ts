@@ -102,6 +102,7 @@ export const vi = {
       classRequired: "Vui lòng chọn một lớp học để xuất sổ điểm.",
       classNotFound: "Không tìm thấy lớp học này trong khoá.",
       openClass: "Chỉ lớp học được quản lý (MANAGED) mới có sổ điểm để xuất dữ liệu.",
+      noSheets: "Hãy chọn ít nhất một trang tính để xuất.",
     },
     studentCodes: {
       openClass: "Lớp tự học không có mã học sinh.",

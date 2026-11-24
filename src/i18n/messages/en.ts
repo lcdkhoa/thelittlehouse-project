@@ -102,6 +102,7 @@ export const en: Messages = {
       classRequired: "Choose a class to export its gradebook.",
       classNotFound: "This class was not found in the course.",
       openClass: "Only managed (MANAGED) classes have a gradebook to export.",
+      noSheets: "Choose at least one sheet to export.",
     },
     studentCodes: {
       openClass: "Self-paced classes have no student codes.",

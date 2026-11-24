@@ -14,6 +14,7 @@ import { getClassMemberIds } from "./class-roster";
 import { prisma } from "./prisma";
 import { getCodeMap } from "./student-code-service";
 import { addDiscussionSheet, addVideoSheet } from "./classroom-excel-research";
+import { addResearchExportSheets } from "./research-export";
 
 vi.mock("./gradebook", () => ({ buildGradebook: vi.fn() }));
 vi.mock("./course-progress", () => ({ getCourseProgress: vi.fn() }));
@@ -23,6 +24,7 @@ vi.mock("./classroom-excel-research", () => ({
   addVideoSheet: vi.fn(),
   addDiscussionSheet: vi.fn(),
 }));
+vi.mock("./research-export", () => ({ addResearchExportSheets: vi.fn() }));
 vi.mock("./prisma", () => ({
   prisma: {
     user: { findMany: vi.fn() },
@@ -666,5 +668,74 @@ describe("file-name helpers", () => {
   it("formatDateTime returns '—' for invalid input and accepts ISO strings", () => {
     expect(formatDateTime("not-a-date")).toBe("—");
     expect(formatDateTime("2026-09-01T10:00:00Z")).toBe("01/09/2026 17:00");
+  });
+});
+
+describe("chọn trang tính (spec 2026-11-24 §7)", () => {
+  const K = (key: string) => OPTS.t(`teach.gradebook.excel.${key}`);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: "u1", name: "Nguyen Van A", email: "a@example.com" } as never,
+    ]);
+    vi.mocked(buildGradebook).mockResolvedValue({ items: [], students: [], totalStudents: 0 });
+    vi.mocked(getCourseProgress).mockResolvedValue({
+      totalLessons: 0,
+      lessonIds: [],
+      totalStudents: 0,
+      byUser: new Map(),
+      byModule: [],
+    });
+    vi.mocked(prisma.classMembership.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.enrollment.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.lesson.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.quizAttempt.findMany).mockResolvedValue([]);
+    vi.mocked(getCodeMap).mockResolvedValue(new Map());
+    // The research sheet builders are mocked in this file: let them add a
+    // worksheet so the ORDER of `wb.worksheets` is observable.
+    vi.mocked(addVideoSheet).mockImplementation(async (wb, ctx) => {
+      wb.addWorksheet(ctx.k("sheetVideo"));
+    });
+    vi.mocked(addDiscussionSheet).mockImplementation(async (wb, ctx) => {
+      wb.addWorksheet(ctx.k("sheetDiscussion"));
+    });
+    vi.mocked(addResearchExportSheets).mockResolvedValue(undefined);
+  });
+
+  it("không truyền sheets ⇒ đúng 5 sheet, đúng tên và thứ tự như trước", async () => {
+    const wb = await buildClassroomWorkbook("course-1", "class-1", OPTS);
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      K("sheetGradebook"),
+      K("sheetProgress"),
+      K("sheetAttempts"),
+      K("sheetVideo"),
+      K("sheetDiscussion"),
+    ]);
+    expect(addResearchExportSheets).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ courseId: "course-1", classId: "class-1" }),
+      ["gradebook", "progress", "attempts", "video", "discussion"],
+    );
+  });
+
+  it('sheets=["video"] ⇒ chỉ 1 sheet', async () => {
+    const wb = await buildClassroomWorkbook("course-1", "class-1", {
+      ...OPTS,
+      sheets: ["video"],
+    });
+    expect(wb.worksheets.map((w) => w.name)).toEqual([K("sheetVideo")]);
+    expect(addDiscussionSheet).not.toHaveBeenCalled();
+  });
+
+  it('sheets=["gradebook","attempts"] ⇒ 2 sheet đúng thứ tự', async () => {
+    const wb = await buildClassroomWorkbook("course-1", "class-1", {
+      ...OPTS,
+      sheets: ["gradebook", "attempts"],
+    });
+    expect(wb.worksheets.map((w) => w.name)).toEqual([K("sheetGradebook"), K("sheetAttempts")]);
+    expect(addVideoSheet).not.toHaveBeenCalled();
+    expect(addDiscussionSheet).not.toHaveBeenCalled();
   });
 });

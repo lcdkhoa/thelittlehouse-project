@@ -4,8 +4,10 @@ import type { Translator } from "@/i18n";
 import { addDiscussionSheet, addVideoSheet } from "./classroom-excel-research";
 import { getClassMemberIds } from "./class-roster";
 import { getCourseProgress } from "./course-progress";
+import { DEFAULT_EXPORT_SHEETS, type ExportSheetId } from "./export-sheets";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
+import { addResearchExportSheets } from "./research-export";
 import { getCodeMap } from "./student-code-service";
 
 /**
@@ -120,19 +122,24 @@ export type ClassroomWorkbookOptions = {
   t: Translator;
   /** Workbook author metadata — the brand serving the request. */
   creator: string;
+  /** Sheets to write, in `EXPORT_SHEET_IDS` order. Defaults to `DEFAULT_EXPORT_SHEETS`. */
+  sheets?: readonly ExportSheetId[];
 };
 
 /**
- * Build a 3-sheet Excel workbook for a managed class:
+ * Build the class gradebook workbook. The default selection is the five sheets
+ * teachers already had (spec 2026-11-24 §7):
  * 1. Gradebook matrix (students × graded items)
  * 2. Roster & course completion progress
  * 3. Detailed quiz attempts with durations and retry counts
+ * + the video and discussion research sheets.
  */
 export async function buildClassroomWorkbook(
   courseId: string,
   classId: string,
-  { t, creator }: ClassroomWorkbookOptions,
+  { t, creator, sheets }: ClassroomWorkbookOptions,
 ): Promise<ExcelJS.Workbook> {
+  const selected = sheets ?? DEFAULT_EXPORT_SHEETS;
   const memberIds = await getClassMemberIds(classId);
   const k = (key: string) => t(`teach.gradebook.excel.${key}`);
 
@@ -230,165 +237,189 @@ export async function buildClassroomWorkbook(
   wb.creator = creator;
   wb.created = new Date();
 
+  // spec 2026-11-24 §7: sheets are written in `EXPORT_SHEET_IDS` order.
   // ── Sheet 1: Gradebook ───────────────────────────────────────────────────
-  const sheet1 = wb.addWorksheet(k("sheetGradebook"), {
-    views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
-  });
-
-  const gbHeaders = [
-    k("colIndex"),
-    k("colStudentCode"),
-    k("colName"),
-    k("colEmail"),
-    ...gb.items.map((i) => `${sanitizeExcelText(i.title)} (/${i.max})`),
-    k("colAverage"),
-  ];
-  sheet1.addRow(gbHeaders);
-  const avgCol = 4 + gb.items.length + 1;
-
-  gb.students.forEach((s, idx) => {
-    const pcts = gb.items
-      .map((i) => {
-        const c = s.cells[i.lessonId];
-        return c?.score != null && i.max > 0 ? (c.score / i.max) * 100 : null;
-      })
-      .filter((v): v is number => v != null);
-
-    // A number (not "85%") so the teacher can sort and compute on it.
-    const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
-    const scores = gb.items.map((i) => {
-      const cell = s.cells[i.lessonId];
-      return cell?.score != null ? cell.score : "";
+  if (selected.includes("gradebook")) {
+    const sheet1 = wb.addWorksheet(k("sheetGradebook"), {
+      views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
     });
 
-    const row = sheet1.addRow([
-      idx + 1,
-      sanitizeExcelText(codeByUser.get(s.user.id) ?? ""),
-      sanitizeExcelText(s.user.name),
-      sanitizeExcelText(s.user.email),
-      ...scores,
-      avg ?? "—",
-    ]);
+    const gbHeaders = [
+      k("colIndex"),
+      k("colStudentCode"),
+      k("colName"),
+      k("colEmail"),
+      ...gb.items.map((i) => `${sanitizeExcelText(i.title)} (/${i.max})`),
+      k("colAverage"),
+    ];
+    sheet1.addRow(gbHeaders);
+    const avgCol = 4 + gb.items.length + 1;
 
-    row.getCell(1).alignment = { horizontal: "center" };
-    for (let colIdx = 5; colIdx <= avgCol; colIdx++) {
-      row.getCell(colIdx).alignment = { horizontal: "center" };
-    }
-    row.getCell(avgCol).font = { bold: true };
-  });
-  applySheetStyling(sheet1);
+    gb.students.forEach((s, idx) => {
+      const pcts = gb.items
+        .map((i) => {
+          const c = s.cells[i.lessonId];
+          return c?.score != null && i.max > 0 ? (c.score / i.max) * 100 : null;
+        })
+        .filter((v): v is number => v != null);
+
+      // A number (not "85%") so the teacher can sort and compute on it.
+      const avg = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
+      const scores = gb.items.map((i) => {
+        const cell = s.cells[i.lessonId];
+        return cell?.score != null ? cell.score : "";
+      });
+
+      const row = sheet1.addRow([
+        idx + 1,
+        sanitizeExcelText(codeByUser.get(s.user.id) ?? ""),
+        sanitizeExcelText(s.user.name),
+        sanitizeExcelText(s.user.email),
+        ...scores,
+        avg ?? "—",
+      ]);
+
+      row.getCell(1).alignment = { horizontal: "center" };
+      for (let colIdx = 5; colIdx <= avgCol; colIdx++) {
+        row.getCell(colIdx).alignment = { horizontal: "center" };
+      }
+      row.getCell(avgCol).font = { bold: true };
+    });
+    applySheetStyling(sheet1);
+  }
 
   // ── Sheet 2: Roster & Progress ─────────────────────────────────────────────
-  const sheet2 = wb.addWorksheet(k("sheetProgress"), {
-    views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
-  });
+  if (selected.includes("progress")) {
+    const sheet2 = wb.addWorksheet(k("sheetProgress"), {
+      views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
+    });
 
-  sheet2.addRow([
-    k("colIndex"),
-    k("colStudentCode"),
-    k("colName"),
-    k("colEmail"),
-    k("colJoinedAt"),
-    k("colLastLesson"),
-    k("colCompleted"),
-    k("colTotalLessons"),
-    k("colProgress"),
-    k("colStatus"),
-  ]);
-
-  users.forEach((u, idx) => {
-    const joined = joinedAtByUser.get(u.id);
-    const enr = enrollmentByUser.get(u.id);
-    const completed = progress.byUser.get(u.id)?.completed ?? 0;
-    const total = progress.totalLessons;
-    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-    const lastLessonTitle = enr?.lastLessonId ? lessonTitleById.get(enr.lastLessonId) || "—" : "—";
-    const isCompleted = (completed === total && total > 0) || Boolean(enr?.completedAt);
-    const statusText = isCompleted
-      ? k("statusCompleted")
-      : completed === 0
-        ? k("statusNotStarted")
-        : k("statusInProgress");
-
-    const row = sheet2.addRow([
-      idx + 1,
-      sanitizeExcelText(codeByUser.get(u.id) ?? ""),
-      sanitizeExcelText(u.name),
-      sanitizeExcelText(u.email),
-      formatDateTime(joined),
-      sanitizeExcelText(lastLessonTitle),
-      completed,
-      total,
-      percent,
-      statusText,
+    sheet2.addRow([
+      k("colIndex"),
+      k("colStudentCode"),
+      k("colName"),
+      k("colEmail"),
+      k("colJoinedAt"),
+      k("colLastLesson"),
+      k("colCompleted"),
+      k("colTotalLessons"),
+      k("colProgress"),
+      k("colStatus"),
     ]);
 
-    for (const c of [1, 5, 7, 8, 9, 10]) row.getCell(c).alignment = { horizontal: "center" };
-  });
-  applySheetStyling(sheet2);
+    users.forEach((u, idx) => {
+      const joined = joinedAtByUser.get(u.id);
+      const enr = enrollmentByUser.get(u.id);
+      const completed = progress.byUser.get(u.id)?.completed ?? 0;
+      const total = progress.totalLessons;
+      const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+      const lastLessonTitle = enr?.lastLessonId
+        ? lessonTitleById.get(enr.lastLessonId) || "—"
+        : "—";
+      const isCompleted = (completed === total && total > 0) || Boolean(enr?.completedAt);
+      const statusText = isCompleted
+        ? k("statusCompleted")
+        : completed === 0
+          ? k("statusNotStarted")
+          : k("statusInProgress");
+
+      const row = sheet2.addRow([
+        idx + 1,
+        sanitizeExcelText(codeByUser.get(u.id) ?? ""),
+        sanitizeExcelText(u.name),
+        sanitizeExcelText(u.email),
+        formatDateTime(joined),
+        sanitizeExcelText(lastLessonTitle),
+        completed,
+        total,
+        percent,
+        statusText,
+      ]);
+
+      for (const c of [1, 5, 7, 8, 9, 10]) {
+        row.getCell(c).alignment = { horizontal: "center" };
+      }
+    });
+    applySheetStyling(sheet2);
+  }
 
   // ── Sheet 3: Quiz Attempts ─────────────────────────────────────────────────
-  const sheet3 = wb.addWorksheet(k("sheetAttempts"), {
-    views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
-  });
+  if (selected.includes("attempts")) {
+    const sheet3 = wb.addWorksheet(k("sheetAttempts"), {
+      views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
+    });
 
-  sheet3.addRow([
-    k("colIndex"),
-    k("colStudentCode"),
-    k("colName"),
-    k("colEmail"),
-    k("colQuiz"),
-    k("colAttempt"),
-    k("colStartedAt"),
-    k("colSubmittedAt"),
-    k("colDuration"),
-    k("colScore"),
-    k("colResult"),
-  ]);
-
-  const attemptCounter = new Map<string, number>();
-  let attemptRowIdx = 1;
-
-  for (const att of quizAttempts) {
-    const u = userById.get(att.userId);
-    const q = quizLessonMap.get(att.lessonId);
-    if (!u || !q) continue;
-
-    const groupKey = `${att.userId}:${att.lessonId}`;
-    const count = (attemptCounter.get(groupKey) ?? 0) + 1;
-    attemptCounter.set(groupKey, count);
-
-    const isPassed =
-      att.passed != null ? att.passed : att.score != null ? att.score >= q.passingScore : false;
-    // Exam attempts are created at START, so createdAt is not the submit time.
-    const submittedAt =
-      att.startedAt && att.durationSeconds != null
-        ? new Date(att.startedAt.getTime() + att.durationSeconds * 1000)
-        : att.createdAt;
-
-    const row = sheet3.addRow([
-      attemptRowIdx++,
-      sanitizeExcelText(codeByUser.get(att.userId) ?? ""),
-      sanitizeExcelText(u.name),
-      sanitizeExcelText(u.email),
-      sanitizeExcelText(q.title),
-      t("teach.gradebook.excel.attemptN", { n: count }),
-      formatDateTime(att.startedAt, true),
-      formatDateTime(submittedAt, true),
-      formatDuration(att.durationSeconds),
-      att.score ?? "—",
-      isPassed ? k("resultPassed") : k("resultFailed"),
+    sheet3.addRow([
+      k("colIndex"),
+      k("colStudentCode"),
+      k("colName"),
+      k("colEmail"),
+      k("colQuiz"),
+      k("colAttempt"),
+      k("colStartedAt"),
+      k("colSubmittedAt"),
+      k("colDuration"),
+      k("colScore"),
+      k("colResult"),
     ]);
 
-    for (const c of [1, 6, 7, 8, 9, 10, 11]) row.getCell(c).alignment = { horizontal: "center" };
+    const attemptCounter = new Map<string, number>();
+    let attemptRowIdx = 1;
+
+    for (const att of quizAttempts) {
+      const u = userById.get(att.userId);
+      const q = quizLessonMap.get(att.lessonId);
+      if (!u || !q) continue;
+
+      const groupKey = `${att.userId}:${att.lessonId}`;
+      const count = (attemptCounter.get(groupKey) ?? 0) + 1;
+      attemptCounter.set(groupKey, count);
+
+      const isPassed =
+        att.passed != null ? att.passed : att.score != null ? att.score >= q.passingScore : false;
+      // Exam attempts are created at START, so createdAt is not the submit time.
+      const submittedAt =
+        att.startedAt && att.durationSeconds != null
+          ? new Date(att.startedAt.getTime() + att.durationSeconds * 1000)
+          : att.createdAt;
+
+      const row = sheet3.addRow([
+        attemptRowIdx++,
+        sanitizeExcelText(codeByUser.get(att.userId) ?? ""),
+        sanitizeExcelText(u.name),
+        sanitizeExcelText(u.email),
+        sanitizeExcelText(q.title),
+        t("teach.gradebook.excel.attemptN", { n: count }),
+        formatDateTime(att.startedAt, true),
+        formatDateTime(submittedAt, true),
+        formatDuration(att.durationSeconds),
+        att.score ?? "—",
+        isPassed ? k("resultPassed") : k("resultFailed"),
+      ]);
+
+      for (const c of [1, 6, 7, 8, 9, 10, 11]) {
+        row.getCell(c).alignment = { horizontal: "center" };
+      }
+    }
+    applySheetStyling(sheet3);
   }
-  applySheetStyling(sheet3);
 
   // ── Sheet 4: Xem video (mẫu luận văn, spec 2026-11-23 §8) ───────────────
-  await addVideoSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
+  if (selected.includes("video")) {
+    await addVideoSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
+  }
 
   // ── Sheet 5: Thảo luận có ô (mẫu luận văn, spec 2026-11-23 §8) ──────────
-  await addDiscussionSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
+  if (selected.includes("discussion")) {
+    await addDiscussionSheet(wb, { courseId, classId, memberIds, users, codeByUser, k });
+  }
+
+  // ── Sheet 6+: research sheets (spec 2026-11-24 §7) ─────────────────────
+  await addResearchExportSheets(
+    wb,
+    { courseId, classId, memberIds, users, codeByUser, k },
+    selected,
+  );
 
   return wb;
 }

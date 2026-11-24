@@ -5,6 +5,7 @@ import { resolveClassForCourse } from "@/lib/class-roster";
 import { getCourseViewAccess, getCourseOwner } from "@/lib/course-access";
 import { contentDispositionAttachment } from "@/lib/attachment-mime";
 import { buildClassroomWorkbook, formatDateStamp, slugifyFilePart } from "@/lib/classroom-excel";
+import { parseSheetSelection } from "@/lib/export-sheets";
 import { buildGradebook, gradebookToCsv } from "@/lib/gradebook";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
@@ -46,12 +47,20 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     if (cls.kind === "OPEN") return jsonError(400, "errors.gradebookExport.openClass");
 
     if (req.nextUrl.searchParams.get("format") === "xlsx") {
+      // spec 2026-11-24 §7: `sheets` picks the worksheets; none known ⇒ 400.
+      const sheets = parseSheetSelection(req.nextUrl.searchParams.get("sheets"));
+      if (!sheets) return jsonError(400, "errors.gradebookExport.noSheets");
+
       const t = getRequestT(req);
       const [course, brand] = await Promise.all([
         prisma.course.findUnique({ where: { id: courseId }, select: { slug: true } }),
         getRequestBrand(),
       ]);
-      const wb = await buildClassroomWorkbook(courseId, cls.id, { t, creator: brand.siteName });
+      const wb = await buildClassroomWorkbook(courseId, cls.id, {
+        t,
+        creator: brand.siteName,
+        sheets,
+      });
       const buffer = await wb.xlsx.writeBuffer();
       // so-diem-[slug]-[className]-[YYYYMMDD].xlsx (spec §2.4.6).
       const filename = [

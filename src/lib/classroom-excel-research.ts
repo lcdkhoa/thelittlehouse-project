@@ -72,7 +72,7 @@ type ResearchLessonOrder = {
 };
 
 /** Both research sheets order lessons module → section (`null` first) → sortOrder. */
-function sortResearchLessons<T extends ResearchLessonOrder>(lessons: T[]): T[] {
+export function sortResearchLessons<T extends ResearchLessonOrder>(lessons: T[]): T[] {
   return [...lessons].sort((a, b) => {
     const byModule = a.module.sortOrder - b.module.sortOrder;
     if (byModule !== 0) return byModule;
@@ -83,7 +83,9 @@ function sortResearchLessons<T extends ResearchLessonOrder>(lessons: T[]): T[] {
 }
 
 /** Coded students first (numeric-aware by code), then the rest by name. */
-function sortResearchUsers(ctx: ResearchSheetContext): { id: string; name: string | null }[] {
+export function sortResearchUsers(
+  ctx: ResearchSheetContext,
+): { id: string; name: string | null }[] {
   const memberIdSet = new Set(ctx.memberIds);
   const codeEntries = ctx.users
     .filter((user) => memberIdSet.has(user.id))
