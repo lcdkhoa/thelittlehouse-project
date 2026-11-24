@@ -79,6 +79,7 @@ export const en: Messages = {
     notFound: "Content not found.",
     network: "Network error. Please try again.",
     conflict: "This already exists.",
+    reflection: { tooLong: "Too long (max 2000 characters)." },
     discussionField: {
       required: "This field is empty.",
       tooLong: "Too long (max 2000 characters).",

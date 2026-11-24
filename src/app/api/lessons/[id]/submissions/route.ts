@@ -18,10 +18,13 @@ import { DomainError } from "@/lib/domain-error";
 import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/lib/class-roster";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { preserveCurrentVersion, recordSubmissionVersion } from "@/lib/submission-versions";
 import {
   getSubmissionFileUrl,
   isSubmissionFileKey,
+  putSubmissionObject,
   readSubmissionContent,
+  submissionVersionKey,
   writeSubmissionContent,
 } from "@/utils/submission-content";
 import { submissionCreateSchema } from "@/lib/validation";
@@ -81,6 +84,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     const questions = parseQuestions(assignment.questions);
     const publicAssignment = {
       ...assignment,
+      // Cờ "hỏi lý do chỉnh sửa" — giáo viên bật cho bài này (spec 2026-11-24 §6.3).
+      askRevisionReason: assignment.askRevisionReason,
       dueAt: resolveDueAt(assignment.dueAt, gate.lessonOverride),
       questions: stripQuestionHints(questions),
     };
@@ -89,12 +94,17 @@ export async function GET(req: NextRequest, { params }: Params) {
     const submission = await prisma.submission.findUnique({
       where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
     });
+    // Số bản đã nộp (lịch sử) — 0 khi chưa có bài. spec 2026-11-24 §6.3
+    const versionCount = submission
+      ? await prisma.submissionVersion.count({ where: { submissionId: submission.id } })
+      : 0;
     if (!submission)
       return jsonOk({
         role: "student",
         assignment: publicAssignment,
         submission: null,
         selfCheckOnly,
+        versionCount,
       });
 
     const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
@@ -118,6 +128,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         orphanAnswers: orphanAnswerIds(questions, answers),
         attachments,
       },
+      versionCount,
       selfCheckOnly,
     });
   } catch (error) {
@@ -206,11 +217,32 @@ export async function POST(req: NextRequest, { params }: Params) {
     // A graded submission is locked — the teacher must "return for revision" first.
     const existing = await prisma.submission.findUnique({
       where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
-      select: { status: true },
+      select: { id: true, status: true },
     });
     if (existing?.status === "GRADED") {
       return jsonError(409, "This submission has already been graded");
     }
+
+    // Lý do chỉnh sửa chỉ giữ khi giáo viên bật cờ VÀ đây là lần nộp thứ 2 trở đi
+    // (spec 2026-11-24 §6.3). Trim; rỗng ⇒ null.
+    const revisionReason =
+      assignment.askRevisionReason && existing ? data.revisionReason?.trim() || null : null;
+
+    // Bảo toàn nội dung HIỆN TẠI vào một khoá bất biến TRƯỚC khi khoá legacy bị
+    // ghi đè — chạy ngoài transaction chính (idempotent). spec 2026-11-24 §6.3
+    await preserveCurrentVersion({
+      courseId: gate.courseId,
+      assignmentId: assignment.id,
+      userId: user.id,
+    });
+
+    // Sinh id BẢN NỘP trước khi ghi object — id này là một phần của khoá R2.
+    const versionObjectId = crypto.randomUUID();
+    const versionContentKey = hasText
+      ? submissionVersionKey(gate.courseId, assignment.id, user.id, versionObjectId)
+      : null;
+    // Body của mỗi bản nằm ở khoá riêng — bản cũ không bao giờ bị ghi đè.
+    if (versionContentKey) await putSubmissionObject(versionContentKey, body);
 
     // Persist the text body in R2 (source of truth for existence = the DB row).
     await writeSubmissionContent(gate.courseId, assignment.id, user.id, body);
@@ -218,42 +250,64 @@ export async function POST(req: NextRequest, { params }: Params) {
     const attachmentsJson =
       attachments.length > 0 ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
 
-    await prisma.$transaction(async (tx) => {
-      // Submitting requires an EXISTING enrollment (D-151): auto-creating one
-      // here used to bypass the capacity cap and re-enroll after unenroll.
-      const { count } = await tx.enrollment.updateMany({
-        where: { userId: user.id, courseId: gate.courseId },
-        data: { lastLessonId: id },
-      });
-      if (count === 0) throw new AuthError(403, "Enroll in this course to submit");
-      await tx.submission.upsert({
-        where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
-        update: {
-          status: "SUBMITTED",
+    // Một mốc thời gian dùng chung cho Submission và bản version (spec 2026-11-24 §6.3).
+    const submittedAt = new Date();
+    const runSubmitTx = () =>
+      prisma.$transaction(async (tx) => {
+        // Submitting requires an EXISTING enrollment (D-151): auto-creating one
+        // here used to bypass the capacity cap and re-enroll after unenroll.
+        const { count } = await tx.enrollment.updateMany({
+          where: { userId: user.id, courseId: gate.courseId },
+          data: { lastLessonId: id },
+        });
+        if (count === 0) throw new AuthError(403, "Enroll in this course to submit");
+        const { id: submissionId } = await tx.submission.upsert({
+          where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+          update: {
+            status: "SUBMITTED",
+            attachments: attachmentsJson,
+            // Resubmitting after a RETURN clears the prior grade/feedback.
+            grade: null,
+            rubricScores: Prisma.JsonNull,
+            feedback: null,
+            gradedById: null,
+            gradedAt: null,
+            submittedAt,
+          },
+          create: {
+            assignmentId: assignment.id,
+            userId: user.id,
+            status: "SUBMITTED",
+            attachments: attachmentsJson,
+            submittedAt,
+          },
+          select: { id: true },
+        });
+        // Mỗi lần nộp là một bản riêng — body ở khoá bất biến. spec 2026-11-24 §6.3
+        await recordSubmissionVersion(tx, {
+          submissionId,
+          submittedAt,
+          contentKey: versionContentKey,
           attachments: attachmentsJson,
-          // Resubmitting after a RETURN clears the prior grade/feedback.
-          grade: null,
-          rubricScores: Prisma.JsonNull,
-          feedback: null,
-          gradedById: null,
-          gradedAt: null,
-          submittedAt: new Date(),
-        },
-        create: {
-          assignmentId: assignment.id,
-          userId: user.id,
-          status: "SUBMITTED",
-          attachments: attachmentsJson,
-        },
+          revisionReason,
+        });
+        // SUBMIT_ASSIGNMENT completion: the lesson is complete once a submission
+        // exists (mirrors quiz submit).
+        await tx.lessonProgress.upsert({
+          where: { userId_lessonId: { userId: user.id, lessonId: id } },
+          update: { status: "COMPLETED", completedAt: new Date() },
+          create: { userId: user.id, lessonId: id, status: "COMPLETED", completedAt: new Date() },
+        });
       });
-      // SUBMIT_ASSIGNMENT completion: the lesson is complete once a submission
-      // exists (mirrors quiz submit).
-      await tx.lessonProgress.upsert({
-        where: { userId_lessonId: { userId: user.id, lessonId: id } },
-        update: { status: "COMPLETED", completedAt: new Date() },
-        create: { userId: user.id, lessonId: id, status: "COMPLETED", completedAt: new Date() },
-      });
-    });
+
+    try {
+      await runSubmitTx();
+    } catch (error) {
+      // Hai lần nộp song song ⇒ P2002 trên @@unique([submissionId, versionNo]):
+      // chạy lại transaction ĐÚNG MỘT lần. spec 2026-11-24 §6.3
+      if (!isVersionNoConflict(error)) throw error;
+      await runSubmitTx();
+    }
 
     await checkAndIssueCert(user.id, gate.courseId);
 
@@ -303,6 +357,19 @@ function isEmptyContent(content: unknown): boolean {
   return doc.content.every(
     (n) => (!n.content || n.content.length === 0) && !(typeof n.text === "string" && n.text.trim()),
   );
+}
+
+/**
+ * P2002 trên @@unique([submissionId, versionNo]) ⇒ hai lần nộp chạy song song.
+ * spec 2026-11-24 §6.3
+ */
+function isVersionNoConflict(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code !== "P2002") return false;
+  const target = error.meta?.target;
+  if (target == null) return true;
+  const names = Array.isArray(target) ? target.join(",") : String(target);
+  return names.includes("versionNo") || names.includes("submissionId_versionNo");
 }
 
 /** Resolve presigned download URLs for a submission's attachment descriptors. */

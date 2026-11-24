@@ -20,6 +20,72 @@ export function submissionContentKey(
   return `courses/${courseId}/submissions/${assignmentId}/${userId}.json`;
 }
 
+/**
+ * Khoá R2 "hiện hành" (legacy) của một bài nộp — giữ nguyên tên cũ để mọi
+ * reader (player, chấm bài, gradebook) không phải đổi. spec 2026-11-24 §6.3
+ */
+export function submissionLegacyKey(
+  courseId: string,
+  assignmentId: string,
+  userId: string,
+): string {
+  return submissionContentKey(courseId, assignmentId, userId);
+}
+
+/**
+ * Khoá R2 BẤT BIẾN của từng bản nộp: mỗi lần nộp ghi vào một object riêng nên
+ * nội dung bản cũ không bao giờ bị ghi đè. spec 2026-11-24 §6.3
+ */
+export function submissionVersionKey(
+  courseId: string,
+  assignmentId: string,
+  userId: string,
+  versionId: string,
+): string {
+  return `courses/${courseId}/submissions/${assignmentId}/${userId}/versions/${versionId}.json`;
+}
+
+/** Ghi body JSON vào MỘT khoá R2 tuỳ ý (object bất biến của bản nộp). */
+export async function putSubmissionObject(key: string, content: unknown): Promise<void> {
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: getR2Bucket(),
+      Key: key,
+      Body: JSON.stringify(content ?? null),
+      ContentType: "application/json",
+    }),
+  );
+}
+
+/**
+ * Chép nguyên văn một object sang khoá khác. Nguồn không tồn tại ⇒ false và
+ * KHÔNG ghi gì (tránh tạo object rỗng cho một bản nộp không có body).
+ */
+export async function copySubmissionObject(fromKey: string, toKey: string): Promise<boolean> {
+  const raw = await getObjectText(fromKey);
+  if (raw == null) return false;
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: getR2Bucket(),
+      Key: toKey,
+      Body: raw,
+      ContentType: "application/json",
+    }),
+  );
+  return true;
+}
+
+/** Đọc + parse JSON tại một khoá R2; object thiếu ⇒ null. */
+export async function readSubmissionObject(key: string): Promise<unknown> {
+  const raw = await getObjectText(key);
+  if (raw == null) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function readSubmissionContent(
   courseId: string,
   assignmentId: string,

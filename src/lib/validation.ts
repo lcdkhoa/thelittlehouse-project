@@ -1359,6 +1359,8 @@ export const submissionCreateSchema = z.object({
   // union has to stay open here or a valid short answer 400s for no visible reason.
   answers: z.record(z.string().trim().min(1).max(64), z.unknown()).optional(),
   attachments: z.array(attachmentSchema).default([]),
+  // Lý do chỉnh sửa của lần nộp ≥ 2 — tuỳ chọn (spec 2026-11-24 §6.3).
+  revisionReason: z.string().trim().max(2000, "errors.reflection.tooLong").optional(),
 });
 
 // GET /api/courses/[id]/gradebook — teacher view paginates enrolled students.

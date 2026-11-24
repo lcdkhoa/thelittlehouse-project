@@ -79,6 +79,7 @@ export const vi = {
     notFound: "Không tìm thấy nội dung.",
     network: "Lỗi kết nối. Vui lòng thử lại.",
     conflict: "Dữ liệu này đã tồn tại.",
+    reflection: { tooLong: "Nội dung quá dài (tối đa 2000 ký tự)." },
     discussionField: {
       required: "Ô này chưa được điền.",
       tooLong: "Nội dung quá dài (tối đa 2000 ký tự).",
