@@ -5,6 +5,12 @@ import type { ExportSheetId } from "./export-sheets";
 import { loadResearchExportContext } from "./research-export-context";
 import { addCatalogSheet } from "./research-export-catalog";
 import { addItemProgressSheet } from "./research-export-progress";
+import {
+  addQuizAttemptsSheet,
+  addQuizQuestionsSheet,
+  loadQuizExportData,
+  type QuizExportData,
+} from "./research-export-quiz";
 
 /** The six NEW research sheets (spec 2026-11-24 §7). */
 const RESEARCH_SHEET_IDS = [
@@ -31,6 +37,14 @@ export async function addResearchExportSheets(
 
   const ctx = await loadResearchExportContext(base);
 
+  // Hai sheet quiz dùng chung một lần nạp (spec 2026-11-24 §7.3): chỉ nạp khi
+  // người dùng chọn "Kiểm tra từng lần" hoặc "Từng câu".
+  let quizDataPromise: Promise<QuizExportData> | null = null;
+  const quizData = (): Promise<QuizExportData> => {
+    quizDataPromise ??= loadQuizExportData(ctx);
+    return quizDataPromise;
+  };
+
   for (const id of selected) {
     switch (id) {
       case "catalog": // Task 10
@@ -40,8 +54,10 @@ export async function addResearchExportSheets(
         await addItemProgressSheet(wb, ctx);
         break;
       case "quizAttempts": // Task 12
+        addQuizAttemptsSheet(wb, ctx, await quizData());
         break;
       case "quizQuestions": // Task 13
+        addQuizQuestionsSheet(wb, ctx, await quizData());
         break;
       case "submissions": // Task 14
         break;
