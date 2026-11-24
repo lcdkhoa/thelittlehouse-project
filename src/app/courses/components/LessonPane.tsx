@@ -50,6 +50,7 @@ import LessonSideRail from "./LessonSideRail";
 import SimulationToggle from "./SimulationToggle";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
 import { useLessonNotes } from "./notes/useLessonNotes";
+import { useLessonActivity } from "./useLessonActivity";
 import QuizRunner from "./QuizRunner";
 import UnlockForm from "./UnlockForm";
 import VideoLessonPlayer, { type PlayerControls } from "./VideoLessonPlayer";
@@ -143,6 +144,19 @@ export default function LessonPane({
   useEffect(() => {
     setPreviewCompleted(false);
   }, [lesson?.id]);
+  // Nhịp thời gian trong bài (spec 2026-11-24 §6.2) — chỉ học sinh thật; server tự chặn admin.
+  useLessonActivity({
+    lessonId: lesson?.id ?? null,
+    enabled: Boolean(
+      lesson?.id &&
+      isAuthenticated &&
+      enrolled &&
+      !isTeacher &&
+      !preview &&
+      !simulate &&
+      !lesson?.lock.locked,
+    ),
+  });
 
   // ── Notes & highlights (D-145) ──
   // One notes store per lesson, shared by the reading annotator, the video
