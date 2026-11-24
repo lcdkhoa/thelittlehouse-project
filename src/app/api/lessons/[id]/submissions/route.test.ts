@@ -69,7 +69,6 @@ import {
   getSubmissionFileUrl,
   putSubmissionObject,
   readSubmissionContent,
-  submissionVersionKey,
   writeSubmissionContent,
 } from "@/utils/submission-content";
 
