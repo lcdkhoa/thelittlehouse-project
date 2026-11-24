@@ -1,11 +1,5 @@
 import type ExcelJS from "exceljs";
-import {
-  addResearchSheet,
-  commonCells,
-  finishSheet,
-  textCell,
-  timeCell,
-} from "./research-export-common";
+import { addResearchSheet, finishSheet, textCell, timeCell } from "./research-export-common";
 import type { ResearchExportContext, ResearchLesson } from "./research-export-context";
 
 const ITEM_TYPE_KEY: Record<string, string> = {
@@ -50,10 +44,6 @@ function questionCount(lesson: ResearchLesson): number | string {
 /** "Danh mục mục": one row per course item (spec 2026-11-24 §7.3). */
 export function addCatalogSheet(wb: ExcelJS.Workbook, ctx: ResearchExportContext): void {
   const sheet = addResearchSheet(wb, ctx.k("sheetCatalog"), [
-    ctx.k("colStudentCode"),
-    ctx.k("colHoTen"),
-    ctx.k("colClass"),
-    ctx.k("colAccountType"),
     ctx.k("colUnit"),
     ctx.k("colItemCode"),
     ctx.k("colItemName"),
@@ -67,7 +57,7 @@ export function addCatalogSheet(wb: ExcelJS.Workbook, ctx: ResearchExportContext
 
   for (const lesson of ctx.lessons) {
     sheet.addRow([
-      ...commonCells(ctx, "", lesson.unit),
+      lesson.unit,
       textCell(lesson.code),
       textCell(lesson.name),
       isOptional(lesson) ? ctx.k("valOptional") : ctx.k("valRequired"),

@@ -69,13 +69,9 @@ function values(row: ExcelJS.Row, count: number): unknown[] {
 }
 
 describe("addCatalogSheet", () => {
-  it("ghi đúng thứ tự tiêu đề 13 cột", () => {
-    const sheet = buildSheet(context([]));
-    expect(values(sheet.getRow(1), 13)).toEqual([
-      k("colStudentCode"),
-      k("colHoTen"),
-      k("colClass"),
-      k("colAccountType"),
+  it("ghi đúng thứ tự tiêu đề 9 cột và ô đầu tiên là số bài", () => {
+    const sheet = buildSheet(context([lesson({ id: "l1", type: "READING", unit: 7 })]));
+    expect(values(sheet.getRow(1), 9)).toEqual([
       k("colUnit"),
       k("colItemCode"),
       k("colItemName"),
@@ -86,6 +82,7 @@ describe("addCatalogSheet", () => {
       k("colDueAt"),
       k("colQuestionCount"),
     ]);
+    expect(sheet.getRow(2).getCell(1).value).toBe(7);
   });
 
   it("Bắt buộc / Tự chọn theo mục và quiz.required", () => {
@@ -105,7 +102,7 @@ describe("addCatalogSheet", () => {
         }),
       ]),
     );
-    expect([2, 3, 4, 5].map((rowNo) => sheet.getRow(rowNo).getCell(8).value)).toEqual([
+    expect([2, 3, 4, 5].map((rowNo) => sheet.getRow(rowNo).getCell(4).value)).toEqual([
       k("valRequired"),
       k("valOptional"),
       k("valOptional"),
@@ -141,7 +138,7 @@ describe("addCatalogSheet", () => {
       ]),
     );
     expect(
-      [2, 3, 4, 5, 6, 7, 8, 9, 10].map((rowNo) => sheet.getRow(rowNo).getCell(9).value),
+      [2, 3, 4, 5, 6, 7, 8, 9, 10].map((rowNo) => sheet.getRow(rowNo).getCell(5).value),
     ).toEqual([
       k("itemTypeReading"),
       k("itemTypeVideo"),
@@ -176,7 +173,7 @@ describe("addCatalogSheet", () => {
         lesson({ id: "r", type: "READING" }),
       ]),
     );
-    expect([2, 3, 4].map((rowNo) => sheet.getRow(rowNo).getCell(10).value)).toEqual([
+    expect([2, 3, 4].map((rowNo) => sheet.getRow(rowNo).getCell(6).value)).toEqual([
       k("valUnlimited"),
       k("valUnlimited"),
       "",
@@ -198,7 +195,7 @@ describe("addCatalogSheet", () => {
         }),
       ]),
     );
-    expect([2, 3].map((rowNo) => sheet.getRow(rowNo).getCell(13).value)).toEqual([10, 5]);
+    expect([2, 3].map((rowNo) => sheet.getRow(rowNo).getCell(9).value)).toEqual([10, 5]);
   });
 
   it("khoá rỗng chỉ có dòng tiêu đề", () => {
