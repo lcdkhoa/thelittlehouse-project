@@ -1976,3 +1976,8 @@ export const videoWatchEventSchema = z.object({
   duration: z.number().finite().min(0).max(86400),
   fromEnded: z.boolean().optional(),
 });
+
+// Body of POST /api/lessons/[id]/activity (spec 2026-11-24 §6.2). Nhịp thời gian trong bài, best-effort.
+export const lessonActivitySchema = z.object({
+  kind: z.enum(["open", "beat"]),
+});
