@@ -2371,6 +2371,8 @@ function QuizEditor({
   onPassingScoreChange,
   maxAttempts = null,
   onMaxAttemptsChange,
+  askRetakeReflection: askRetakeReflectionProp,
+  onAskRetakeReflectionChange,
   timeLimitMin: timeLimitMinProp,
   onTimeLimitMinChange,
   poolSize: poolSizeProp,
@@ -2411,6 +2413,8 @@ function QuizEditor({
    */
   maxAttempts?: number | null;
   onMaxAttemptsChange?: (v: number | null) => void;
+  askRetakeReflection?: boolean;
+  onAskRetakeReflectionChange?: (v: boolean) => void;
   /**
    * Exam settings (D-259), owned by the parent lesson-config drawer for QUIZ
    * lessons. QuizEditor loads them, seeds the parent, validates + persists on
@@ -2513,6 +2517,15 @@ function QuizEditor({
   const [internalPoolSize, setInternalPoolSize] = useState("");
   const [internalShuffleQuestions, setInternalShuffleQuestions] = useState(false);
   const [internalShuffleOptions, setInternalShuffleOptions] = useState(false);
+  const [internalAskRetakeReflection, setInternalAskRetakeReflection] = useState(false);
+  const retakeControlled = onAskRetakeReflectionChange != null;
+  const askRetakeReflection = retakeControlled
+    ? (askRetakeReflectionProp ?? false)
+    : internalAskRetakeReflection;
+  const setAskRetakeReflection = (v: boolean) => {
+    if (onAskRetakeReflectionChange) onAskRetakeReflectionChange(v);
+    else setInternalAskRetakeReflection(v);
+  };
   const examControlled = onTimeLimitMinChange != null;
   const timeLimitMin = examControlled ? (timeLimitMinProp ?? "") : internalTimeLimitMin;
   const poolSize = examControlled ? (poolSizeProp ?? "") : internalPoolSize;
@@ -2561,6 +2574,7 @@ function QuizEditor({
     shuffleQuestions: boolean;
     shuffleOptions: boolean;
     maxAttempts: number | null;
+    askRetakeReflection: boolean;
   } | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
@@ -2657,6 +2671,7 @@ function QuizEditor({
           let loadedShuffleQ = false;
           let loadedShuffleO = false;
           let loadedMaxAttempts: number | null = null;
+          let loadedAskRetake = false;
 
           if (json.data) {
             loadedScore = json.data.passingScore ?? 70;
@@ -2668,6 +2683,7 @@ function QuizEditor({
             loadedShuffleQ = !!json.data.shuffleQuestions;
             loadedShuffleO = !!json.data.shuffleOptions;
             loadedMaxAttempts = json.data.maxAttempts ?? null;
+            loadedAskRetake = !!json.data.askRetakeReflection;
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
             loadedQuestions = (json.data.questions as WireQuestion[]).map(mapWireQuestion);
             hasSavedQuestions = loadedQuestions.length > 0;
@@ -2684,6 +2700,8 @@ function QuizEditor({
           setPoolSize(loadedPool);
           setShuffleQuestions(loadedShuffleQ);
           setShuffleOptions(loadedShuffleO);
+          setAskRetakeReflection(loadedAskRetake);
+          onAskRetakeReflectionChange?.(loadedAskRetake);
           // Seed the parent-owned attempt cap once from the loaded quiz (D-226).
           onMaxAttemptsChange?.(loadedMaxAttempts);
           // Seed parent-owned exam settings (D-259) — setters above already
@@ -2698,6 +2716,7 @@ function QuizEditor({
             shuffleQuestions: loadedShuffleQ,
             shuffleOptions: loadedShuffleO,
             maxAttempts: loadedMaxAttempts,
+            askRetakeReflection: loadedAskRetake,
           });
         }
       } catch (e) {
@@ -2733,6 +2752,7 @@ function QuizEditor({
       if (shuffleQuestions !== initialData.shuffleQuestions) return true;
       if (shuffleOptions !== initialData.shuffleOptions) return true;
       if ((maxAttempts ?? null) !== (initialData.maxAttempts ?? null)) return true;
+      if (askRetakeReflection !== (initialData.askRetakeReflection ?? false)) return true;
     }
 
     if (questions.length !== initialData.questions.length) return true;
@@ -3085,6 +3105,7 @@ function QuizEditor({
           shuffleQuestions,
           shuffleOptions,
           maxAttempts: maxAttempts ?? null,
+          askRetakeReflection,
         });
         setSavedAt(new Date().toLocaleTimeString());
         return;
@@ -3177,6 +3198,7 @@ function QuizEditor({
           // Teacher-set attempt cap (D-226); null = unlimited. Video checkpoint
           // quizzes have no retry cap, so never send one for them.
           maxAttempts: !videoMode ? (maxAttempts ?? null) : null,
+          askRetakeReflection: !videoMode ? askRetakeReflection : false,
           questions: questions.map((q) => ({
             prompt: q.prompt,
             type: q.type,
@@ -3217,6 +3239,7 @@ function QuizEditor({
         shuffleQuestions,
         shuffleOptions,
         maxAttempts: maxAttempts ?? null,
+        askRetakeReflection,
       });
       setSavedAt(new Date().toLocaleTimeString());
     } catch (e) {
@@ -3493,6 +3516,21 @@ function QuizEditor({
                   onChange={(e) => setShuffleOptions(e.target.checked)}
                   label={t("teach.quiz.exam.shuffleOptions")}
                 />
+                <Box>
+                  <ModernToggle
+                    id="quiz-ask-retake-reflection"
+                    checked={askRetakeReflection}
+                    onChange={(e) => setAskRetakeReflection(e.target.checked)}
+                    label={t("teach.quiz.askRetakeReflection")}
+                  />
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ mt: 0.5, display: "block" }}
+                  >
+                    {t("teach.quiz.askRetakeReflectionHelp")}
+                  </Typography>
+                </Box>
                 {!canRandomPool ? (
                   <ModernButton
                     buttonVariant="ghost"

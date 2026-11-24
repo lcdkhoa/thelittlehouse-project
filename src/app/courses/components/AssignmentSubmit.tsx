@@ -19,6 +19,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDropzone from "@/components/ModernDropzone";
 import ModernField from "@/components/ModernField";
+import ModernTextField from "@/components/ModernTextField";
 import {
   CheckCircleIcon,
   DownloadIcon,
@@ -57,6 +58,7 @@ interface AssignmentConfig {
   maxPoints: number;
   dueAt: string | null;
   allowLate: boolean;
+  askRevisionReason?: boolean;
   submissionTypes: ("TEXT" | "FILE")[];
   maxFileSizeMB: number;
   maxFiles: number;
@@ -114,6 +116,8 @@ export default function AssignmentSubmit({
   const [role, setRole] = useState<"teacher" | "student" | null>(null);
   const [assignment, setAssignment] = useState<AssignmentConfig | null>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
+  const [versionCount, setVersionCount] = useState<number>(0);
+  const [revisionReason, setRevisionReason] = useState<string>("");
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState<unknown>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
@@ -175,6 +179,7 @@ export default function AssignmentSubmit({
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setRole(json.data.role);
       setAssignment(json.data.assignment ?? null);
+      setVersionCount(json.data.versionCount ?? 0);
       const sub: Submission | null = json.data.submission ?? null;
       setSubmission(sub);
       setSelfCheckOnly(json.data.selfCheckOnly === true);
@@ -367,11 +372,17 @@ export default function AssignmentSubmit({
           content: allowsText && !hasQuestions ? content : undefined,
           answers: allowsText && hasQuestions ? answers : undefined,
           attachments: allowsFile ? files : [],
+          ...(assignment.askRevisionReason && versionCount >= 1 && revisionReason
+            ? { revisionReason }
+            : {}),
         }),
       }),
     );
     setBusy(false);
-    if (result.ok) await load();
+    if (result.ok) {
+      setRevisionReason("");
+      await load();
+    }
   };
 
   return (
@@ -481,6 +492,28 @@ export default function AssignmentSubmit({
                 t={t}
               />
             </ModernField>
+          ) : null}
+
+          {assignment.askRevisionReason && versionCount >= 1 ? (
+            <ModernTextField
+              id="assignment-revision-reason"
+              label={t("courses.assignment.revisionReasonLabel")}
+              labelPlacement="above"
+              multiline
+              minRows={3}
+              maxRows={6}
+              fullWidth
+              value={revisionReason}
+              onChange={(e) => {
+                setRevisionReason(e.target.value);
+                clearField("revisionReason");
+              }}
+              disabled={readOnly}
+              error={fieldProps("revisionReason").error}
+              helperText={
+                fieldProps("revisionReason").helperText || `${revisionReason.length}/2000`
+              }
+            />
           ) : null}
 
           {/* Hidden, not merely disabled: there is nothing for a read-only

@@ -937,4 +937,195 @@ describe("AssignmentSubmit", () => {
       expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     });
   });
+
+  describe("Revision reason on resubmit (spec §6.3 / Task 6b)", () => {
+    it("lần nộp đầu dù cờ bật ⇒ không hiện ô lý do sửa", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, askRevisionReason: true },
+            submission: null,
+            versionCount: 0,
+          },
+        }),
+      );
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      expect(document.getElementById("assignment-revision-reason")).toBeNull();
+    });
+
+    it("cờ tắt dù đã có bản nộp (versionCount 1) ⇒ không hiện ô lý do sửa", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, askRevisionReason: false },
+            submission: {
+              status: "RETURNED",
+              grade: 5,
+              feedback: "needs work",
+              rubricScores: null,
+              content: null,
+              answers: { q1: "old answer" },
+              attachments: [],
+              submittedAt: "2026-11-20T10:00:00Z",
+            },
+            versionCount: 1,
+          },
+        }),
+      );
+      const u = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      const editBtn = screen.getByRole("button", { name: /edit & resubmit|edit/i });
+      await u.click(editBtn);
+
+      expect(document.getElementById("assignment-revision-reason")).toBeNull();
+    });
+
+    it("cờ bật và versionCount >= 1 ⇒ hiện ô, bỏ trống vẫn nộp được", async () => {
+      let postBody: Record<string, unknown> | null = null;
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation(async (url, init) => {
+        if (init?.method === "POST") {
+          postBody = JSON.parse(String(init.body));
+          return jsonResponse({ success: true, data: { id: "sub1" } });
+        }
+        return jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, askRevisionReason: true },
+            submission: {
+              status: "RETURNED",
+              grade: 5,
+              feedback: "needs work",
+              rubricScores: null,
+              content: null,
+              answers: { q1: "old answer" },
+              attachments: [],
+              submittedAt: "2026-11-20T10:00:00Z",
+            },
+            versionCount: 1,
+          },
+        });
+      });
+      const u = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      const editBtn = screen.getByRole("button", { name: /edit & resubmit|edit/i });
+      await u.click(editBtn);
+
+      const reasonInput = screen.getByLabelText(/revision reason/i);
+      expect(reasonInput).toBeInTheDocument();
+      expect(reasonInput).toHaveAttribute("id", "assignment-revision-reason");
+      expect(screen.getByText("0/2000")).toBeInTheDocument();
+
+      // Bỏ trống nộp
+      const submitBtn = screen.getByRole("button", { name: /resubmit/i });
+      await u.click(submitBtn);
+
+      await waitFor(() => expect(postBody).not.toBeNull());
+      expect(postBody!.revisionReason).toBeUndefined();
+    });
+
+    it("có chữ ⇒ POST body chứa revisionReason", async () => {
+      let postBody: Record<string, unknown> | null = null;
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation(async (url, init) => {
+        if (init?.method === "POST") {
+          postBody = JSON.parse(String(init.body));
+          return jsonResponse({ success: true, data: { id: "sub1" } });
+        }
+        return jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, askRevisionReason: true },
+            submission: {
+              status: "RETURNED",
+              grade: 5,
+              feedback: "needs work",
+              rubricScores: null,
+              content: null,
+              answers: { q1: "old answer" },
+              attachments: [],
+              submittedAt: "2026-11-20T10:00:00Z",
+            },
+            versionCount: 1,
+          },
+        });
+      });
+      const u = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      const editBtn = screen.getByRole("button", { name: /edit & resubmit|edit/i });
+      await u.click(editBtn);
+
+      const reasonInput = screen.getByLabelText(/revision reason/i);
+      const text = "Sửa lại bài theo góp ý";
+      await u.type(reasonInput, text);
+      expect(screen.getByText(`${text.length}/2000`)).toBeInTheDocument();
+
+      const submitBtn = screen.getByRole("button", { name: /resubmit/i });
+      await u.click(submitBtn);
+
+      await waitFor(() => expect(postBody).not.toBeNull());
+      expect(postBody!.revisionReason).toBe(text);
+    });
+
+    it("lỗi 400 field revisionReason ⇒ hiển thị lỗi tầng 1 dưới ô", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockImplementation(async (url, init) => {
+        if (init?.method === "POST") {
+          return jsonResponse(
+            { success: false, error: "errors.reflection.tooLong", field: "revisionReason" },
+            false,
+          );
+        }
+        return jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, askRevisionReason: true },
+            submission: {
+              status: "RETURNED",
+              grade: 5,
+              feedback: "needs work",
+              rubricScores: null,
+              content: null,
+              answers: { q1: "old answer" },
+              attachments: [],
+              submittedAt: "2026-11-20T10:00:00Z",
+            },
+            versionCount: 1,
+          },
+        });
+      });
+      const u = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      const editBtn = screen.getByRole("button", { name: /edit & resubmit|edit/i });
+      await u.click(editBtn);
+
+      const reasonInput = screen.getByLabelText(/revision reason/i);
+      await u.type(reasonInput, "abc");
+
+      const submitBtn = screen.getByRole("button", { name: /resubmit/i });
+      await u.click(submitBtn);
+
+      expect(await screen.findByText("Too long (max 2000 characters).")).toBeInTheDocument();
+      expect(reasonInput).toHaveAttribute("aria-invalid", "true");
+    });
+  });
 });

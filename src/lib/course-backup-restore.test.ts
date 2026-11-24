@@ -429,6 +429,129 @@ describe("restoreCourseBackup — diff-sync invariants", () => {
     expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
   });
 
+  it("khôi phục quiz: askRetakeReflection: true khi có, false khi thiếu key", async () => {
+    mockCurrentState([]);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+
+    // 1. Có askRetakeReflection: true
+    const backupWithFlag = backup([
+      mod({
+        lessons: [
+          lesson({
+            type: "QUIZ",
+            quiz: {
+              id: "q1",
+              passingScore: 70,
+              required: true,
+              timeLimitSeconds: null,
+              shuffleQuestions: false,
+              shuffleOptions: false,
+              askRetakeReflection: true,
+              poolSize: null,
+              questions: [],
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithFlag);
+
+    const callWithFlag = prismaMock.quiz.upsert.mock.calls[0][0];
+    expect(callWithFlag.update.askRetakeReflection).toBe(true);
+    expect(callWithFlag.create.askRetakeReflection).toBe(true);
+
+    prismaMock.quiz.upsert.mockClear();
+
+    // 2. Thiếu key askRetakeReflection (backup cũ) ⇒ fallback false
+    const backupWithoutFlag = backup([
+      mod({
+        lessons: [
+          lesson({
+            type: "QUIZ",
+            quiz: {
+              id: "q1",
+              passingScore: 70,
+              required: true,
+              timeLimitSeconds: null,
+              shuffleQuestions: false,
+              shuffleOptions: false,
+              poolSize: null,
+              questions: [],
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithoutFlag);
+
+    const callWithoutFlag = prismaMock.quiz.upsert.mock.calls[0][0];
+    expect(callWithoutFlag.update.askRetakeReflection).toBe(false);
+    expect(callWithoutFlag.create.askRetakeReflection).toBe(false);
+  });
+
+  it("khôi phục assignment: askRevisionReason: true khi có, false khi thiếu key", async () => {
+    mockCurrentState([]);
+
+    // 1. Có askRevisionReason: true
+    const backupWithFlag = backup([
+      mod({
+        lessons: [
+          lesson({
+            type: "ASSIGNMENT",
+            assignment: {
+              id: "a1",
+              maxPoints: 100,
+              dueAt: null,
+              allowLate: true,
+              askRevisionReason: true,
+              submissionTypes: ["TEXT"],
+              maxFileSizeMB: 10,
+              maxFiles: 1,
+              rubric: null,
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithFlag);
+
+    const callWithFlag = prismaMock.assignment.upsert.mock.calls[0][0];
+    expect(callWithFlag.update.askRevisionReason).toBe(true);
+    expect(callWithFlag.create.askRevisionReason).toBe(true);
+
+    prismaMock.assignment.upsert.mockClear();
+
+    // 2. Thiếu key askRevisionReason (backup cũ) ⇒ fallback false
+    const backupWithoutFlag = backup([
+      mod({
+        lessons: [
+          lesson({
+            type: "ASSIGNMENT",
+            assignment: {
+              id: "a1",
+              maxPoints: 100,
+              dueAt: null,
+              allowLate: true,
+              submissionTypes: ["TEXT"],
+              maxFileSizeMB: 10,
+              maxFiles: 1,
+              rubric: null,
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithoutFlag);
+
+    const callWithoutFlag = prismaMock.assignment.upsert.mock.calls[0][0];
+    expect(callWithoutFlag.update.askRevisionReason).toBe(false);
+    expect(callWithoutFlag.create.askRevisionReason).toBe(false);
+  });
+
   it("writes R2 content for READING/ASSIGNMENT lessons before opening the DB transaction", async () => {
     mockCurrentState([]);
     const callOrder: string[] = [];

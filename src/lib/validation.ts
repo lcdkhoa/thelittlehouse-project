@@ -981,6 +981,9 @@ export const quizSchema = z.object({
   // Teacher-set attempt cap (D-226). null/absent = unlimited; a positive int caps
   // how many times a learner may submit. Not a paid gate — a teaching setting.
   maxAttempts: z.number().int().min(1).nullable().optional(),
+  // Retake reflection (spec 2026-11-24 §6.4): when true, learners retaking from attempt 2
+  // onwards are prompted with an optional reflection question before retaking.
+  askRetakeReflection: z.boolean().optional(),
   questions: z.array(quizQuestionSchema).min(1, "at least 1 question required"),
 });
 

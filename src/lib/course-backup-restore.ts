@@ -266,6 +266,7 @@ export async function restoreCourseBackup(
                 timeLimitSeconds: q.timeLimitSeconds,
                 shuffleQuestions: q.shuffleQuestions,
                 shuffleOptions: q.shuffleOptions,
+                askRetakeReflection: q.askRetakeReflection ?? false,
                 poolSize: q.poolSize,
               },
               create: {
@@ -275,6 +276,7 @@ export async function restoreCourseBackup(
                 timeLimitSeconds: q.timeLimitSeconds,
                 shuffleQuestions: q.shuffleQuestions,
                 shuffleOptions: q.shuffleOptions,
+                askRetakeReflection: q.askRetakeReflection ?? false,
                 poolSize: q.poolSize,
               },
             });

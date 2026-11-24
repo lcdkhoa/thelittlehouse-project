@@ -314,10 +314,14 @@ describe("LessonEditor pin tests", () => {
     await user.click(attemptsSelect);
     await user.click(screen.getByRole("option", { name: /^3/ }));
 
+    const retakeToggle = screen.getByRole("switch", { name: /ask students before retaking/i });
+    await user.click(retakeToggle);
+
     await waitFor(() => {
       expect(Number(quizEditorProps.latest?.timeLimitMin)).toBe(45);
       expect(Number(quizEditorProps.latest?.passingScore)).toBe(85);
       expect(Number(quizEditorProps.latest?.maxAttempts)).toBe(3);
+      expect(quizEditorProps.latest?.askRetakeReflection).toBe(true);
     });
   });
 });

@@ -1935,6 +1935,7 @@ export const en: Messages = {
       correct: "Correct",
       incorrect: "Incorrect",
       retake: "Retake",
+      retakeReflectionLabel: "What did you review or correct before retaking?",
       // Transcript of the prompt audio (D-251) — the server decides whether the
       // text is sent at all; the button only expands what was received.
       transcript: "Transcript",
@@ -2100,6 +2101,7 @@ export const en: Messages = {
       criteriaSubmit: "Submit the assignment to complete this lesson.",
     },
     assignment: {
+      revisionReasonLabel: "Revision reason (optional)",
       facts: {
         totalPoints: "Total points",
         points: "{count} points",
@@ -3205,6 +3207,10 @@ export const en: Messages = {
         maxAttemptsCustom: "Other…",
         maxAttemptsCustomLabel: "Custom count",
         maxAttemptsOption: "{n} attempts",
+        retakeReflectionTitle: "Before retaking",
+        retakeReflectionAsk: "Ask students before retaking (optional)",
+        retakeReflectionHelp:
+          "From the second attempt on, students see a box to note what they reviewed or corrected; they may leave it empty.",
         optionalNote: "This lesson is optional, so it has no completion requirement.",
         thresholdPercent: "Percent to watch (%)",
         thresholdSeconds: "Minimum seconds",
@@ -3954,6 +3960,9 @@ export const en: Messages = {
       },
     },
     quiz: {
+      askRetakeReflection: "Ask students before retaking (optional)",
+      askRetakeReflectionHelp:
+        "From the second attempt on, students see a box to note what they reviewed or corrected; they may leave it empty.",
       insertFormula: "Insert Equation",
       insert: {
         button: "Insert content",

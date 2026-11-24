@@ -496,6 +496,40 @@ describe("QuizEditor save flow", () => {
     const body = JSON.parse((putInit as RequestInit).body as string);
     expect(body.questions[0].prompt).toBe("2 + 2 = ?");
     expect(body.questions[0].options[0].text).toBe("4");
+    expect(body.askRetakeReflection).toBe(false);
+  });
+
+  it("gửi askRetakeReflection: true khi bật công tắc", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return { ok: true, json: async () => ({ success: true, data: null }) };
+      }
+      return { ok: true, json: async () => ({ success: true, data: null }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderQuiz();
+    await ensureStarterQuestion(user);
+
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "2 + 2 = ?");
+    const optionInputs = screen.getAllByPlaceholderText(/option \d/i);
+    await user.type(optionInputs[0], "4");
+    await user.type(optionInputs[1], "5");
+
+    const retakeToggle = screen.getByRole("switch", { name: /ask students before retaking/i });
+    await user.click(retakeToggle);
+
+    const save = screen.getByRole("button", { name: /save quiz/i });
+    expect(save).toBeEnabled();
+    await user.click(save);
+
+    await waitFor(() => {
+      const putCall = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(putCall).toBeDefined();
+    });
+    const [, putInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const body = JSON.parse((putInit as RequestInit).body as string);
+    expect(body.askRetakeReflection).toBe(true);
   });
 
   it("surfaces a validation error and does not save when the prompt is empty", async () => {

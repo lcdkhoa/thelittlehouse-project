@@ -1937,6 +1937,7 @@ export const vi = {
       correct: "Đúng",
       incorrect: "Sai",
       retake: "Làm lại",
+      retakeReflectionLabel: "Trước khi làm lại, em đã ôn/sửa gì?",
       // Transcript của audio đề bài (D-251) — server quyết định có gửi text xuống
       // hay không, nút chỉ đóng/mở phần đã nhận được.
       transcript: "Transcript",
@@ -2101,6 +2102,7 @@ export const vi = {
       criteriaSubmit: "Nộp bài tập để hoàn thành bài học.",
     },
     assignment: {
+      revisionReasonLabel: "Lý do sửa (không bắt buộc)",
       facts: {
         totalPoints: "Tổng điểm",
         points: "{count} điểm",
@@ -3205,6 +3207,10 @@ export const vi = {
         maxAttemptsCustom: "Khác…",
         maxAttemptsCustomLabel: "Số lần tùy chỉnh",
         maxAttemptsOption: "{n} lần",
+        retakeReflectionTitle: "Trước khi làm lại",
+        retakeReflectionAsk: "Hỏi học sinh trước khi làm lại (không bắt buộc)",
+        retakeReflectionHelp:
+          "Từ lượt thứ hai, học sinh thấy ô ghi mình đã ôn/sửa gì; bỏ trống vẫn làm được.",
         optionalNote: "Đây là bài học tùy chọn, không có ràng buộc hoàn thành.",
         thresholdPercent: "Tỉ lệ video tối thiểu (%)",
         thresholdSeconds: "Thời gian tối thiểu (giây)",
@@ -3941,6 +3947,9 @@ export const vi = {
       },
     },
     quiz: {
+      askRetakeReflection: "Hỏi học sinh trước khi làm lại (không bắt buộc)",
+      askRetakeReflectionHelp:
+        "Từ lượt thứ hai, học sinh thấy ô ghi mình đã ôn/sửa gì; bỏ trống vẫn làm được.",
       insertFormula: "Chèn phương trình Toán",
       insert: {
         button: "Chèn nội dung",
