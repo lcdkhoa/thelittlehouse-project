@@ -75,7 +75,52 @@ describe("preserveCurrentVersion", () => {
     expect(toKey).toMatch(/^courses\/c1\/submissions\/a1\/u1\/versions\/[0-9a-f-]+\.json$/);
     expect(prismaMock.submissionVersion.update).toHaveBeenCalledWith({
       where: { id: "v1" },
-      data: { contentKey: toKey },
+      data: expect.objectContaining({ contentKey: toKey }),
+    });
+  });
+
+  it("bản back-fill còn trỏ khoá legacy ⇒ đồng bộ cả thời gian/tệp/điểm", async () => {
+    // Code CŨ ghi đè Submission trong khoảng migrate → deploy: bản 1 (do back-fill tạo)
+    // vẫn mang giá trị cũ, nên khi khoá lại phải chép cả các trường đó.
+    const submittedAt = new Date("2026-11-25T10:00:00.000Z");
+    const gradedAt = new Date("2026-11-26T09:00:00.000Z");
+    const attachments = [
+      {
+        key: "courses/c1/submissions/a1/u1/files/2-b.pdf",
+        name: "b.pdf",
+        size: 2,
+        mime: "application/pdf",
+      },
+    ];
+    const rubricScores = { t1: 4, t2: 5 };
+    prismaMock.submission.findUnique.mockResolvedValue({
+      id: "s1",
+      submittedAt,
+      attachments,
+      grade: 9,
+      rubricScores,
+      feedback: "Làm lại tốt hơn",
+      gradedAt,
+      gradedById: "t2",
+      versions: [{ id: "v1", versionNo: 1, contentKey: legacyKey }],
+    } as never);
+    mockedCopy.mockResolvedValue(true);
+
+    await preserveCurrentVersion(args);
+
+    const [, toKey] = mockedCopy.mock.calls[0];
+    expect(prismaMock.submissionVersion.update).toHaveBeenCalledWith({
+      where: { id: "v1" },
+      data: {
+        contentKey: toKey,
+        submittedAt,
+        attachments,
+        grade: 9,
+        rubricScores,
+        feedback: "Làm lại tốt hơn",
+        gradedAt,
+        gradedById: "t2",
+      },
     });
   });
 
@@ -90,7 +135,7 @@ describe("preserveCurrentVersion", () => {
 
     expect(prismaMock.submissionVersion.update).toHaveBeenCalledWith({
       where: { id: "v1" },
-      data: { contentKey: null },
+      data: expect.objectContaining({ contentKey: null }),
     });
   });
 

@@ -13,18 +13,24 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string; n: string; k: string }> };
 type Attachment = { key: string; name: string; size: number; mime: string };
 
-/** Bỏ ký tự điều khiển và ký tự cấm trong tên tải về (`?name=`). */
-function downloadName(raw: string | null, fallback: string): string {
-  if (!raw) return fallback;
-  const cleaned = Array.from(raw)
-    .filter((char) => {
-      const code = char.codePointAt(0) ?? 0;
-      return code >= 32 && code !== 127 && !'/\\:*?"<>|'.includes(char);
-    })
+/** Ký tự điều khiển (Cc: C0/C1/DEL) và ký tự định dạng (Cf: U+202E RLO, …). */
+const FORBIDDEN_NAME_CHARS = /[\p{Cc}\p{Cf}]/u;
+const FORBIDDEN_NAME_ASCII = '/\\:*?"<>|';
+
+/** Làm sạch tên: bỏ ký tự điều khiển/định dạng + ký tự cấm, cắt còn 150 ký tự. */
+function sanitizeName(raw: string): string {
+  return Array.from(raw)
+    .filter((char) => !FORBIDDEN_NAME_CHARS.test(char) && !FORBIDDEN_NAME_ASCII.includes(char))
     .join("")
     .trim()
     .slice(0, 150);
-  return cleaned || fallback;
+}
+
+/** Tên tải về: `?name=` rỗng sau khi làm sạch ⇒ tên gốc (cũng làm sạch), cuối cùng "file". */
+function downloadName(raw: string | null, fallback: string): string {
+  const requested = raw ? sanitizeName(raw) : "";
+  if (requested) return requested;
+  return sanitizeName(fallback) || "file";
 }
 
 // ─── GET /api/submissions/[id]/versions/[n]/files/[k] ───────────────────────

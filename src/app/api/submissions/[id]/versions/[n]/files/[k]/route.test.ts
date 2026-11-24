@@ -118,6 +118,38 @@ describe("GET /api/submissions/[id]/versions/[n]/files/[k]", () => {
     expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "..xab.docx", 300);
   });
 
+  it("bỏ ký tự điều khiển và ký tự cấm trong ?name=", async () => {
+    await GET(makeReq('a"b\r\nc\\d.pdf'), ctx());
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "abcd.pdf", 300);
+  });
+
+  it("?name= dài 200 ký tự ⇒ cắt còn 150", async () => {
+    await GET(makeReq("a".repeat(200)), ctx());
+    const [, name] = mockedFileUrl.mock.calls[0];
+    expect(name).toHaveLength(150);
+  });
+
+  it("?name= chỉ có ký tự điều khiển ⇒ dùng tên gốc đã làm sạch", async () => {
+    prismaMock.submissionVersion.findUnique.mockResolvedValue(
+      version([{ ...FILE, name: 'x"y.pdf' }]),
+    );
+    await GET(makeReq("\u0001"), ctx());
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "xy.pdf", 300);
+  });
+
+  it("bỏ U+202E (RLO) khỏi ?name=", async () => {
+    await GET(makeReq("a\u202eb.pdf"), ctx());
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "ab.pdf", 300);
+  });
+
+  it("không có ?name= ⇒ làm sạch cả attachment.name", async () => {
+    prismaMock.submissionVersion.findUnique.mockResolvedValue(
+      version([{ ...FILE, name: 'x"y.pdf' }]),
+    );
+    await GET(makeReq(), ctx());
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "xy.pdf", 300);
+  });
+
   it("co-teacher ⇒ 302", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-co", role: "teacher" } as never);
     const res = await GET(makeReq(), ctx());

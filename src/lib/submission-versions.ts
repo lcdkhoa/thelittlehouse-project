@@ -61,9 +61,21 @@ export async function preserveCurrentVersion(args: {
   const copied = await copySubmissionObject(legacyKey, versionKey);
 
   if (latest) {
+    // Dòng này do migration back-fill tạo (contentKey vẫn là khoá legacy): code CŨ
+    // còn chạy trong khoảng migrate → deploy đã tiếp tục ghi đè `Submission` (nộp lại,
+    // chấm điểm) nên tệp/điểm ở đây đã cũ — phải đồng bộ lại cùng lúc với contentKey.
     await prisma.submissionVersion.update({
       where: { id: latest.id },
-      data: { contentKey: copied ? versionKey : null },
+      data: {
+        contentKey: copied ? versionKey : null,
+        submittedAt: submission.submittedAt,
+        attachments: jsonOrNull(submission.attachments),
+        grade: submission.grade,
+        rubricScores: jsonOrNull(submission.rubricScores),
+        feedback: submission.feedback,
+        gradedAt: submission.gradedAt,
+        gradedById: submission.gradedById,
+      },
     });
     return;
   }

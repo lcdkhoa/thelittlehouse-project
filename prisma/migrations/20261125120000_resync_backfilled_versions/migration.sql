@@ -42,4 +42,5 @@ WHERE NOT EXISTS (
   SELECT 1
   FROM "littlehouse"."submission_versions" AS v
   WHERE v."submissionId" = s."id"
-);
+)
+ON CONFLICT ("submissionId", "versionNo") DO NOTHING;
