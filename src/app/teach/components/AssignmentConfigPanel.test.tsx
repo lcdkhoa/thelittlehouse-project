@@ -238,6 +238,68 @@ describe("AssignmentConfigPanel", () => {
     await waitFor(() => expect(save).toBeEnabled());
   });
 
+  it("bật công tắc lý do sửa gửi askRevisionReason true", async () => {
+    const lastPut = capturePut();
+    const u = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    const save = screen.getByRole("button", { name: "Save settings" });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("switch", { name: /ask students why they revised/i }));
+    await waitFor(() => expect(save).toBeEnabled());
+    await u.click(save);
+    await waitFor(() => expect(lastPut()).not.toBeNull());
+    expect(lastPut().askRevisionReason).toBe(true);
+  });
+
+  it("nạp askRevisionReason true từ server thì công tắc đang bật và lưu lại gửi askRevisionReason true", async () => {
+    let putBody: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          putBody = JSON.parse(String(init.body));
+          return { ok: true, json: async () => ({ success: true, data: { ...putBody } }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              maxPoints: 100,
+              dueAt: null,
+              allowLate: true,
+              askRevisionReason: true,
+              submissionTypes: ["TEXT"],
+              maxFileSizeMB: 10,
+              maxFiles: 3,
+              rubric: null,
+              questions: null,
+            },
+          }),
+        };
+      }),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    const toggle = screen.getByRole("switch", { name: /ask students why they revised/i });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAttribute("id", "assignment-ask-revision-reason");
+
+    // Thay đổi 1 trường để form dirty và bấm lưu
+    const maxPointsInput = screen.getByDisplayValue("100");
+    await u.clear(maxPointsInput);
+    await u.type(maxPointsInput, "120");
+
+    const save = screen.getByRole("button", { name: "Save settings" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await u.click(save);
+
+    await waitFor(() => expect(putBody).not.toBeNull());
+    expect(putBody!.askRevisionReason).toBe(true);
+  });
+
   describe("Layout and auto-sum maxPoints (D-425)", () => {
     it("renders 3-column grid for Max points / Due date / Late work when no questions", async () => {
       renderPanel();

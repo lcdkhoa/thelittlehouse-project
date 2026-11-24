@@ -67,6 +67,7 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
                   timeLimitSeconds: true,
                   shuffleQuestions: true,
                   shuffleOptions: true,
+                  askRetakeReflection: true,
                   poolSize: true,
                   questions: {
                     orderBy: { sortOrder: "asc" },
@@ -102,6 +103,7 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
                   maxPoints: true,
                   dueAt: true,
                   allowLate: true,
+                  askRevisionReason: true,
                   submissionTypes: true,
                   maxFileSizeMB: true,
                   maxFiles: true,

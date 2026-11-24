@@ -7,6 +7,7 @@ import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
+import { buildQuestionResults } from "@/lib/quiz-question-results";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcript";
 import { isAttemptOverdue, isExamQuiz, parseServed } from "@/lib/quiz-exam";
@@ -40,14 +41,24 @@ export async function POST(req: NextRequest, { params }: Params) {
       return jsonError(403, "This module is locked");
     }
 
-    const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
-      quizSubmitSchema.parse(await req.json());
+    const {
+      answers,
+      attemptId,
+      integrity,
+      questionTimes,
+      durationSeconds,
+      servedQuestionIds,
+      retakeReflection,
+    } = quizSubmitSchema.parse(await req.json());
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
       include: {
         lesson: { select: { type: true } },
-        questions: { include: { options: true } },
+        questions: {
+          orderBy: { sortOrder: "asc" },
+          include: { options: { orderBy: { sortOrder: "asc" } } },
+        },
       },
     });
     if (!quiz) return jsonError(404, "Quiz not found");
@@ -201,6 +212,17 @@ export async function POST(req: NextRequest, { params }: Params) {
         ? Math.round((Date.now() - pendingAttempt.startedAt.getTime()) / 1000)
         : (durationSeconds ?? null);
 
+    // Snapshot per-question results (spec 2026-11-24 §6.4): computed ONCE, here at
+    // submit, because every quiz save deletes/re-creates the question rows with new
+    // ids — re-grading the stored `answers` later could no longer resolve ids → text.
+    const questionResultsData = buildQuestionResults(
+      gradableQuestions,
+      answers,
+    ) as unknown as Prisma.InputJsonValue;
+    // Retake reflection survives only when the teacher asked for it AND this is not
+    // the first graded attempt (counted inside the transaction, before the write).
+    const reflectionText = retakeReflection?.trim() || null;
+
     await prisma.$transaction(
       async (tx) => {
         // Re-check the attempt cap inside the tx so two parallel submissions
@@ -249,8 +271,18 @@ export async function POST(req: NextRequest, { params }: Params) {
           },
         });
         // Persist the submitted answers so a completed QUIZ lesson can be reopened
-        // for per-question review (D-220). Re-grading these reproduces the answer
-        // key, so no separate per-question result table is needed.
+        // for per-question review (D-220), plus the id-independent per-question
+        // snapshot and the optional retake reflection (spec 2026-11-24 §6.4).
+        // The reflection count runs BEFORE this attempt is written, and a pending
+        // exam attempt carries `score: null` so it never counts itself.
+        const priorGradedAttempts =
+          quiz.askRetakeReflection && reflectionText
+            ? await tx.quizAttempt.count({
+                where: { userId: user.id, lessonId: id, score: { not: null } },
+              })
+            : 0;
+        const storedReflection =
+          quiz.askRetakeReflection && priorGradedAttempts > 0 ? reflectionText : null;
         const answersData = answers as unknown as Prisma.InputJsonValue;
         if (exam && pendingAttempt) {
           // Finalize the pending exam attempt (created at start). Guard on score
@@ -261,6 +293,8 @@ export async function POST(req: NextRequest, { params }: Params) {
               score,
               passed,
               answers: answersData,
+              questionResults: questionResultsData,
+              retakeReflection: storedReflection,
               durationSeconds: attemptDurationSeconds,
               ...proctorData,
             },
@@ -273,6 +307,8 @@ export async function POST(req: NextRequest, { params }: Params) {
               score,
               passed,
               answers: answersData,
+              questionResults: questionResultsData,
+              retakeReflection: storedReflection,
               durationSeconds: attemptDurationSeconds,
               ...proctorData,
             },

@@ -69,6 +69,7 @@ const backupQuizSchema = z
     timeLimitSeconds: z.number().int().min(0).max(86400).nullable(),
     shuffleQuestions: z.boolean(),
     shuffleOptions: z.boolean(),
+    askRetakeReflection: z.boolean().optional(),
     poolSize: z.number().int().min(1).nullable(),
     questions: z.array(backupQuestionSchema).max(MAX_QUESTIONS_PER_QUIZ),
   })

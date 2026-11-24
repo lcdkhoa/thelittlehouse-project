@@ -51,6 +51,16 @@ function renderGradebook(
   );
 }
 
+function openExportDialog() {
+  fireEvent.click(screen.getByRole("button", { name: /export excel|xuất báo cáo excel/i }));
+}
+
+function submitExportDialog() {
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: /export excel|xuất excel/i }),
+  );
+}
+
 beforeEach(() => {
   flags.gradebookExport = true;
   flags.ownerGradebookExport = false;
@@ -90,8 +100,9 @@ describe("GradebookView export button (owner-tier gate, D-219/D-407)", () => {
     flags.ownerGradebookExport = true;
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
     expect(flags.openUpgrade).not.toHaveBeenCalled();
+    submitExportDialog();
     expect(fetch).toHaveBeenCalled();
   });
 
@@ -101,8 +112,9 @@ describe("GradebookView export button (owner-tier gate, D-219/D-407)", () => {
     flags.ownerGradebookExport = false;
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
     expect(flags.openUpgrade).not.toHaveBeenCalled();
+    submitExportDialog();
     expect(fetch).toHaveBeenCalled();
   });
 
@@ -144,11 +156,12 @@ describe("GradebookView export download (D-407)", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
+    submitExportDialog();
 
     await waitFor(() => expect(clicked).toHaveLength(1));
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "/api/courses/c1/gradebook/export?format=xlsx&class=cls%20101",
+      "/api/courses/c1/gradebook/export?format=xlsx&class=cls%20101&sheets=gradebook%2Cprogress%2Cattempts%2Cvideo%2Cdiscussion",
     );
     expect(clicked[0].download).toBe("sổ-điểm.xlsx");
   });
@@ -163,7 +176,8 @@ describe("GradebookView export download (D-407)", () => {
       ),
     );
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
+    submitExportDialog();
     await waitFor(() => expect(clicked).toHaveLength(1));
     expect(clicked[0].download).toBe("so-diem.xlsx");
   });
@@ -181,7 +195,8 @@ describe("GradebookView export download (D-407)", () => {
         ),
     );
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
+    submitExportDialog();
 
     expect(
       await screen.findByText("Only managed (MANAGED) classes have a gradebook to export."),
@@ -199,7 +214,8 @@ describe("GradebookView export download (D-407)", () => {
         ),
     );
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
+    submitExportDialog();
 
     expect(
       await screen.findByText("Could not export the Excel report. Please try again."),
@@ -225,12 +241,15 @@ describe("GradebookView export download (D-407)", () => {
     const locked = vi.fn();
     window.addEventListener("feature-locked", locked);
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
+    submitExportDialog();
 
     await waitFor(() => expect(locked).toHaveBeenCalled());
     // Let the handler finish; still no toast with the server's text.
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /export excel/i })).not.toBeDisabled(),
+      expect(
+        within(screen.getByRole("dialog")).getByRole("button", { name: /export excel/i }),
+      ).not.toBeDisabled(),
     );
     expect(screen.queryByText("locked")).not.toBeInTheDocument();
     window.removeEventListener("feature-locked", locked);
@@ -239,8 +258,25 @@ describe("GradebookView export download (D-407)", () => {
   it("network failure ⇒ network toast", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     renderGradebook(withClass);
-    fireEvent.click(screen.getByRole("button", { name: /export excel/i }));
+    openExportDialog();
+    submitExportDialog();
     expect(await screen.findByText("Network error. Please try again.")).toBeInTheDocument();
+  });
+
+  it("xuất xong thì đóng hộp thoại", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(new Blob(["xlsx"]), {
+          headers: { "Content-Disposition": 'attachment; filename="gradebook.xlsx"' },
+        }),
+      ),
+    );
+    renderGradebook(withClass);
+    openExportDialog();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    submitExportDialog();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 
@@ -568,7 +604,8 @@ describe("GradebookView missing student codes (Task 8)", () => {
     URL.revokeObjectURL = vi.fn();
 
     renderGradebook({ ...withClass, missingCodeCount: 3, createCodesHref: "/x?codes=auto" }, "vi");
-    fireEvent.click(screen.getByRole("button", { name: "Xuất báo cáo Excel" }));
+    openExportDialog();
+    submitExportDialog();
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     vi.restoreAllMocks();

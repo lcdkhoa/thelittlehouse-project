@@ -981,6 +981,9 @@ export const quizSchema = z.object({
   // Teacher-set attempt cap (D-226). null/absent = unlimited; a positive int caps
   // how many times a learner may submit. Not a paid gate — a teaching setting.
   maxAttempts: z.number().int().min(1).nullable().optional(),
+  // Retake reflection (spec 2026-11-24 §6.4): when true, learners retaking from attempt 2
+  // onwards are prompted with an optional reflection question before retaking.
+  askRetakeReflection: z.boolean().optional(),
   questions: z.array(quizQuestionSchema).min(1, "at least 1 question required"),
 });
 
@@ -1077,6 +1080,10 @@ export const quizSubmitSchema = z.object({
   // preview has none, so the client echoes which questions it was served and the
   // server grades only those. Ignored outside preview-exam.
   servedQuestionIds: z.array(z.string()).optional(),
+  // Retake reflection (spec 2026-11-24 §6.4): the learner's own note after seeing
+  // their result. Kept only when the teacher turned `Quiz.askRetakeReflection` on
+  // AND this is not the first graded attempt. Trimmed; empty ⇒ null.
+  retakeReflection: z.string().trim().max(2000, "errors.reflection.tooLong").optional(),
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a
@@ -1330,6 +1337,7 @@ export const assignmentSchema = z.object({
   maxPoints: z.number().int().min(1).max(100000).default(100),
   dueAt: z.coerce.date().nullable().optional(),
   allowLate: z.boolean().default(true),
+  askRevisionReason: z.boolean().optional(),
   submissionTypes: z.array(z.enum(SUBMISSION_TYPES)).min(1, "pick at least one submission type"),
   maxFileSizeMB: z.number().int().min(1).max(100).default(10),
   maxFiles: z.number().int().min(1).max(20).default(3),
@@ -1359,6 +1367,8 @@ export const submissionCreateSchema = z.object({
   // union has to stay open here or a valid short answer 400s for no visible reason.
   answers: z.record(z.string().trim().min(1).max(64), z.unknown()).optional(),
   attachments: z.array(attachmentSchema).default([]),
+  // Lý do chỉnh sửa của lần nộp ≥ 2 — tuỳ chọn (spec 2026-11-24 §6.3).
+  revisionReason: z.string().trim().max(2000, "errors.reflection.tooLong").optional(),
 });
 
 // GET /api/courses/[id]/gradebook — teacher view paginates enrolled students.
@@ -1975,4 +1985,9 @@ export const videoWatchEventSchema = z.object({
   position: z.number().finite().min(0).max(86400),
   duration: z.number().finite().min(0).max(86400),
   fromEnded: z.boolean().optional(),
+});
+
+// Body of POST /api/lessons/[id]/activity (spec 2026-11-24 §6.2). Nhịp thời gian trong bài, best-effort.
+export const lessonActivitySchema = z.object({
+  kind: z.enum(["open", "beat"]),
 });

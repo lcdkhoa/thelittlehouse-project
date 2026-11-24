@@ -42,12 +42,18 @@ vi.mock("@/lib/class-roster", () => ({
   getClassMemberIds: vi.fn(),
 }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
+vi.mock("@/lib/submission-versions", () => ({
+  preserveCurrentVersion: vi.fn(),
+  recordSubmissionVersion: vi.fn(),
+  mirrorGradeToLatestVersion: vi.fn(),
+}));
 vi.mock("@/utils/submission-content", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/submission-content")>();
   return {
     ...actual,
     readSubmissionContent: vi.fn(),
     writeSubmissionContent: vi.fn(),
+    putSubmissionObject: vi.fn(),
     getSubmissionFileUrl: vi.fn(),
   };
 });
@@ -58,8 +64,10 @@ import { getClassMemberIds, getManagedMemberIds, hasManagedMembership } from "@/
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
+import { preserveCurrentVersion, recordSubmissionVersion } from "@/lib/submission-versions";
 import {
   getSubmissionFileUrl,
+  putSubmissionObject,
   readSubmissionContent,
   writeSubmissionContent,
 } from "@/utils/submission-content";
@@ -75,6 +83,9 @@ const mockedHasMembership = vi.mocked(hasManagedMembership);
 const mockedManagedIds = vi.mocked(getManagedMemberIds);
 const mockedClassMemberIds = vi.mocked(getClassMemberIds);
 const mockedNotify = vi.mocked(createTransactionalNotification);
+const mockedPreserve = vi.mocked(preserveCurrentVersion);
+const mockedRecord = vi.mocked(recordSubmissionVersion);
+const mockedPut = vi.mocked(putSubmissionObject);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -100,6 +111,7 @@ function assignment(overrides: Record<string, unknown> = {}) {
     allowLate: true,
     submissionTypes: ["TEXT", "FILE"],
     maxFiles: 3,
+    askRevisionReason: false,
     ...overrides,
   };
 }
@@ -132,6 +144,9 @@ beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedRead.mockResolvedValue(null as never);
+  mockedPreserve.mockResolvedValue(undefined);
+  mockedRecord.mockResolvedValue({ versionNo: 1 });
+  mockedPut.mockResolvedValue(undefined);
   // Default: managed-class member — preserves pre-Đ9 happy paths.
   mockedHasMembership.mockResolvedValue(true);
   mockedManagedIds.mockResolvedValue(["u1"]);
@@ -987,5 +1002,165 @@ describe("GET /api/lessons/[id]/submissions — lọc bài nộp theo lớp", ()
     expect(body.data.role).toBe("student");
     expect(body.data.submission).toBeNull();
     expect(prismaMock.class.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+// spec 2026-11-24 §6.3 — mỗi lần nộp là một bản riêng, body ở khoá bất biến.
+describe("POST /api/lessons/[id]/submissions — lịch sử bản nộp", () => {
+  const student = { id: "u-student", role: "student" };
+
+  /** Dựng sẵn một lần nộp; `existing` = dòng Submission đang có (null = lần đầu). */
+  function arm(over: Record<string, unknown> = {}, existing: unknown = null) {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment(over));
+    prismaMock.submission.findUnique.mockResolvedValue(existing as never);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+  }
+
+  it("nộp lần 1 ⇒ preserve trước khi ghi khoá cũ, object bản mới + contentKey bản mới", async () => {
+    arm();
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+
+    expect(mockedPreserve).toHaveBeenCalledWith({
+      courseId: "c1",
+      assignmentId: "a1",
+      userId: "u-student",
+    });
+    // Bảo toàn bản cũ phải xảy ra TRƯỚC khi khoá legacy bị ghi đè.
+    expect(mockedPreserve.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedWrite.mock.invocationCallOrder[0],
+    );
+
+    const [versionKey, versionBody] = mockedPut.mock.calls[0];
+    expect(versionKey).toMatch(
+      /^courses\/c1\/submissions\/a1\/u-student\/versions\/[0-9a-f-]+\.json$/,
+    );
+    expect(versionBody).toEqual(textDoc);
+    expect(mockedRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ contentKey: versionKey, revisionReason: null }),
+    );
+  });
+
+  it("nộp chỉ tệp ⇒ contentKey null, không ghi object bản", async () => {
+    arm({ submissionTypes: ["FILE"] });
+    const validKey = `courses/c1/submissions/a1/${student.id}/files/1-a.pdf`;
+    const res = await POST(
+      makeReq({
+        content: textDoc,
+        attachments: [{ key: validKey, name: "a.pdf", size: 1, mime: "application/pdf" }],
+      }),
+      params,
+    );
+    expect(res.status).toBe(201);
+    expect(mockedPut).not.toHaveBeenCalled();
+    expect(mockedRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ contentKey: null }),
+    );
+  });
+
+  it("revisionReason bị bỏ khi askRevisionReason=false", async () => {
+    arm({ askRevisionReason: false }, { id: "s1", status: "RETURNED" });
+    await POST(makeReq({ content: textDoc, attachments: [], revisionReason: "Sửa lại" }), params);
+    expect(mockedRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ revisionReason: null }),
+    );
+  });
+
+  it("revisionReason bị bỏ ở lần nộp đầu", async () => {
+    arm({ askRevisionReason: true }, null);
+    await POST(makeReq({ content: textDoc, attachments: [], revisionReason: "Sửa lại" }), params);
+    expect(mockedRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ revisionReason: null }),
+    );
+  });
+
+  it("revisionReason trim + rỗng ⇒ null", async () => {
+    arm({ askRevisionReason: true }, { id: "s1", status: "RETURNED" });
+    await POST(makeReq({ content: textDoc, attachments: [], revisionReason: "   " }), params);
+    expect(mockedRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ revisionReason: null }),
+    );
+  });
+
+  it("revisionReason được lưu khi bật và đã có bài", async () => {
+    arm({ askRevisionReason: true }, { id: "s1", status: "RETURNED" });
+    await POST(
+      makeReq({ content: textDoc, attachments: [], revisionReason: "  Sửa phần kết  " }),
+      params,
+    );
+    expect(mockedRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ revisionReason: "Sửa phần kết" }),
+    );
+  });
+
+  it("revisionReason 2001 ký tự ⇒ 400", async () => {
+    arm({ askRevisionReason: true }, { id: "s1", status: "RETURNED" });
+    const res = await POST(
+      makeReq({ content: textDoc, attachments: [], revisionReason: "a".repeat(2001) }),
+      params,
+    );
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(typeof body.fields.revisionReason).toBe("string");
+    expect(body.fields.revisionReason.length).toBeGreaterThan(0);
+  });
+
+  it("GRADED ⇒ 409 và không preserve / không tạo bản", async () => {
+    arm({}, { id: "s1", status: "GRADED" });
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(409);
+    expect(mockedPreserve).not.toHaveBeenCalled();
+    expect(mockedRecord).not.toHaveBeenCalled();
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  it("P2002 lần đầu ⇒ thử lại transaction một lần rồi thành công", async () => {
+    arm();
+    const conflict = new Prisma.PrismaClientKnownRequestError("duplicate", {
+      code: "P2002",
+      clientVersion: "test",
+      meta: { target: ["submissionId", "versionNo"] },
+    });
+    mockedRecord.mockRejectedValueOnce(conflict).mockResolvedValueOnce({ versionNo: 2 });
+
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+    expect(mockedRecord).toHaveBeenCalledTimes(2);
+    expect(prismaMock.submission.upsert).toHaveBeenCalledTimes(2);
+  });
+});
+
+// spec 2026-11-24 §6.3 — player cần biết giáo viên có hỏi lý do và đã nộp mấy bản.
+describe("GET /api/lessons/[id]/submissions — cờ hỏi lý do + số bản", () => {
+  it("GET trả askRevisionReason và versionCount", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment({ askRevisionReason: true }));
+    prismaMock.submission.findUnique.mockResolvedValue({
+      id: "s1",
+      status: "SUBMITTED",
+      attachments: [],
+    });
+    prismaMock.submissionVersion.count.mockResolvedValue(3);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.assignment.askRevisionReason).toBe(true);
+    expect(body.data.versionCount).toBe(3);
+    expect(prismaMock.submissionVersion.count).toHaveBeenCalledWith({
+      where: { submissionId: "s1" },
+    });
   });
 });

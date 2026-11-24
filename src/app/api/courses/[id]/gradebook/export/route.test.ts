@@ -41,7 +41,9 @@ vi.mock("@/lib/classroom-excel", async (importOriginal) => {
 });
 vi.mock("@/brands/server", () => ({
   getRequestBrand: vi.fn(async () => ({ siteName: "Nhà Nhỏ" })),
+  getRequestBrandOrigin: vi.fn(async () => ({ origin: "https://nha-nho.test" })),
 }));
+vi.mock("@/lib/payments/config", () => ({ appBaseUrl: () => "https://fallback.test" }));
 
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
@@ -238,5 +240,39 @@ describe("GET …/export — xlsx", () => {
     mockedResolveClass.mockResolvedValue({ id: "cls1", kind: "MANAGED", title: "" } as never);
     const res = await GET(makeReq("?class=cls1&format=xlsx"), params);
     expect(res.headers.get("Content-Disposition")).toMatch(/so-diem-toan-dai-so-lop-\d{8}\.xlsx/);
+  });
+
+  it("passes the request brand origin to the workbook builder", async () => {
+    asStaff(OWNER);
+    await GET(makeReq("?class=cls1&format=xlsx"), params);
+    expect(mockedBuildWorkbook.mock.calls[0][2].origin).toBe("https://nha-nho.test");
+  });
+});
+
+describe("GET …/export — chọn trang tính bằng sheets= (spec 2026-11-24 §7)", () => {
+  it("không có sheets ⇒ gọi build với 5 sheet mặc định", async () => {
+    asStaff(OWNER);
+    await GET(makeReq("?class=cls1&format=xlsx"), params);
+    expect(mockedBuildWorkbook.mock.calls[0][2].sheets).toEqual([
+      "gradebook",
+      "progress",
+      "attempts",
+      "video",
+      "discussion",
+    ]);
+  });
+
+  it("sheets=video,catalog ⇒ truyền đúng thứ tự", async () => {
+    asStaff(OWNER);
+    await GET(makeReq("?class=cls1&format=xlsx&sheets=video,catalog"), params);
+    expect(mockedBuildWorkbook.mock.calls[0][2].sheets).toEqual(["video", "catalog"]);
+  });
+
+  it("sheets=xyz ⇒ 400 errors.gradebookExport.noSheets, không dựng workbook", async () => {
+    asStaff(OWNER);
+    const res = await GET(makeReq("?class=cls1&format=xlsx&sheets=xyz"), params);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("errors.gradebookExport.noSheets");
+    expect(mockedBuildWorkbook).not.toHaveBeenCalled();
   });
 });

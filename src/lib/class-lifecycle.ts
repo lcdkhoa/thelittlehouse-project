@@ -435,6 +435,7 @@ export async function removeFromClass(input: {
  *   ✅ `LessonProgress`  ✅ `QuizAttempt`  ✅ `ModuleUnlock` / `SectionUnlock` / `LessonUnlock`
  *      (mở khoá mật khẩu ở cả ba tầng — D-410)  ✅ `Enrollment.completedAt` → null
  *   ✅ `VideoWatch` / `CheckpointFirstAnswer` (lượt xem video + lần trả lời đầu ở câu chèn — D-468)
+ *   ✅ `LessonActivity` (thời gian trong bài, số lần vào)
  *   ❌ `Submission` (bài đã nộp + điểm giáo viên đã chấm là HỒ SƠ, không phải tiến độ)
  *   ❌ `LessonNote` (ghi chú/highlight của học viên)
  *   ❌ `Certificate` (đã cấp thì không thu hồi)
@@ -450,10 +451,13 @@ export async function removeFromClass(input: {
  * Route gọi hàm này **phải** ghi `AdminAuditLog` (`resource="class"`,
  * `action="class.progress.reset"`) — nó phá dữ liệu học tập.
  */
-export async function resetLearnerProgress(input: {
-  courseId: string;
-  userId: string;
-}): Promise<{ progress: number; attempts: number; unlocks: number; videoWatches: number }> {
+export async function resetLearnerProgress(input: { courseId: string; userId: string }): Promise<{
+  progress: number;
+  attempts: number;
+  unlocks: number;
+  videoWatches: number;
+  activities: number;
+}> {
   return prisma.$transaction(async (tx) => {
     const progress = await tx.lessonProgress.deleteMany({
       where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
@@ -476,6 +480,9 @@ export async function resetLearnerProgress(input: {
     const checkpointFirstAnswers = await tx.checkpointFirstAnswer.deleteMany({
       where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
     });
+    const activities = await tx.lessonActivity.deleteMany({
+      where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
+    });
     await tx.enrollment.updateMany({
       where: { userId: input.userId, courseId: input.courseId },
       data: { completedAt: null },
@@ -487,6 +494,8 @@ export async function resetLearnerProgress(input: {
       unlocks: unlocks.count + sectionUnlocks.count + lessonUnlocks.count,
       // Tổng hai bảng xem video (lượt xem + câu chèn — D-468).
       videoWatches: videoWatches.count + checkpointFirstAnswers.count,
+      // Thời gian trong bài + số lần vào (spec 2026-11-24 §6.6).
+      activities: activities.count,
     };
   });
 }

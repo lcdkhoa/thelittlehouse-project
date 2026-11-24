@@ -20,6 +20,8 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { averageOnTen, formatAverage, formatScore } from "@/utils/gradebook-score";
 import type { GradebookCell, GradebookItem, GradebookStudent } from "@/lib/gradebook";
 import type { RiskLevel } from "@/lib/quiz-proctor";
+import type { ExportSheetId } from "@/lib/export-sheets";
+import ExportSheetsDialog from "./ExportSheetsDialog";
 import IntegrityDetailDialog from "./IntegrityDetailDialog";
 
 /** File name from `Content-Disposition` (RFC 5987 `filename*` first, then `filename`). */
@@ -138,15 +140,16 @@ export default function GradebookView({
   const { openUpgrade } = useEntitlements();
   const snackbar = useSnackbar();
   const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   // Export is per class (§13.8): without a class there is nothing to export.
   const exportClassId = paginationParams?.class;
 
-  async function handleExport() {
+  async function handleExport(sheets: ExportSheetId[]) {
     if (!exportClassId || exporting) return;
     setExporting(true);
     try {
       const res = await apiFetch(
-        `/api/courses/${courseId}/gradebook/export?format=xlsx&class=${encodeURIComponent(exportClassId)}`,
+        `/api/courses/${courseId}/gradebook/export?format=xlsx&class=${encodeURIComponent(exportClassId)}&sheets=${encodeURIComponent(sheets.join(","))}`,
       );
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as {
@@ -167,6 +170,7 @@ export default function GradebookView({
         fileNameFromDisposition(res.headers.get("Content-Disposition")) ?? "gradebook.xlsx";
       a.click();
       URL.revokeObjectURL(url);
+      setExportOpen(false);
     } catch {
       snackbar.error(t("errors.network"));
     } finally {
@@ -356,7 +360,7 @@ export default function GradebookView({
               buttonVariant="secondary"
               {...(canExport
                 ? {
-                    onClick: handleExport,
+                    onClick: () => setExportOpen(true),
                     loading: exporting,
                     startIcon: <DownloadIcon size={18} />,
                   }
@@ -430,6 +434,13 @@ export default function GradebookView({
           ) : null}
         </>
       ) : null}
+
+      <ExportSheetsDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onExport={handleExport}
+        loading={exporting}
+      />
 
       <IntegrityDetailDialog
         open={!!detail}

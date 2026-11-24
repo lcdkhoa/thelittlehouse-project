@@ -266,6 +266,7 @@ export async function restoreCourseBackup(
                 timeLimitSeconds: q.timeLimitSeconds,
                 shuffleQuestions: q.shuffleQuestions,
                 shuffleOptions: q.shuffleOptions,
+                askRetakeReflection: q.askRetakeReflection ?? false,
                 poolSize: q.poolSize,
               },
               create: {
@@ -275,6 +276,7 @@ export async function restoreCourseBackup(
                 timeLimitSeconds: q.timeLimitSeconds,
                 shuffleQuestions: q.shuffleQuestions,
                 shuffleOptions: q.shuffleOptions,
+                askRetakeReflection: q.askRetakeReflection ?? false,
                 poolSize: q.poolSize,
               },
             });
@@ -316,6 +318,7 @@ export async function restoreCourseBackup(
               maxPoints: a.maxPoints,
               dueAt: a.dueAt,
               allowLate: a.allowLate,
+              askRevisionReason: a.askRevisionReason ?? false,
               submissionTypes: a.submissionTypes,
               maxFileSizeMB: a.maxFileSizeMB,
               maxFiles: a.maxFiles,

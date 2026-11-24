@@ -195,6 +195,28 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(body.data.questions[0].explanation).toBeNull();
   });
 
+  it("GET trả askRetakeReflection cho cả teacher lẫn student", async () => {
+    // Teacher:
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-teacher", role: "teacher" } } as never);
+    mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...sampleQuiz, askRetakeReflection: true });
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+    const resTeacher = await GET(makeReq(), params);
+    const bodyTeacher = await resTeacher.json();
+    expect(resTeacher.status).toBe(200);
+    expect(bodyTeacher.data.askRetakeReflection).toBe(true);
+
+    // Student:
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+
+    const resStudent = await GET(makeReq(), params);
+    const bodyStudent = await resStudent.json();
+    expect(resStudent.status).toBe(200);
+    expect(bodyStudent.data.askRetakeReflection).toBe(true);
+  });
+
   // ── Mô phỏng học sinh chặt (D-349) ───────────────────────────────────────
   // Bẫy đắt nhất của cả epic: route này short-circuit cho nhân sự và trả NGUYÊN
   // đáp án. Không chặn ở nhánh mô phỏng thì "màn hình học sinh" hiện luôn đáp án
@@ -963,6 +985,38 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     expect(prismaMock.quiz.upsert).toHaveBeenCalledOnce();
     // No media/chart/random → no feature gate.
     expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("PUT lưu askRetakeReflection true", async () => {
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const res = await PUT(makeReq({ ...validBody, askRetakeReflection: true }), params);
+
+    expect(res.status).toBe(200);
+    const upsertCall = prismaMock.quiz.upsert.mock.calls[0][0];
+    expect(upsertCall.update.askRetakeReflection).toBe(true);
+    expect(upsertCall.create.askRetakeReflection).toBe(true);
+  });
+
+  it("PUT không gửi askRetakeReflection thì không ghi đè cờ (giữ nguyên giá trị cũ)", async () => {
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const res = await PUT(makeReq(validBody), params);
+
+    expect(res.status).toBe(200);
+    const upsertCall = prismaMock.quiz.upsert.mock.calls[0][0];
+    expect(upsertCall.update).not.toHaveProperty("askRetakeReflection");
+    expect(upsertCall.create).not.toHaveProperty("askRetakeReflection");
   });
 
   // Course-scoped capabilities resolve on the course OWNER's tier (D-152) — the

@@ -12,12 +12,17 @@ vi.mock("./cloudflare-bucket", () => ({
 vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl }));
 
 import {
+  copySubmissionObject,
   deleteSubmissionContent,
   getSubmissionFileUrl,
   isSubmissionFileKey,
+  putSubmissionObject,
   readSubmissionContent,
+  readSubmissionObject,
   submissionContentKey,
   submissionFileKey,
+  submissionLegacyKey,
+  submissionVersionKey,
   uploadSubmissionFile,
   writeSubmissionContent,
 } from "./submission-content";
@@ -158,5 +163,63 @@ describe("isSubmissionFileKey", () => {
       false,
     );
     expect(isSubmissionFileKey(123 as unknown as string, "c1", "a1", "u1")).toBe(false);
+  });
+});
+
+describe("submissionLegacyKey", () => {
+  it("trùng khoá cũ của bản nộp hiện hành", () => {
+    expect(submissionLegacyKey("c1", "a1", "u1")).toBe("courses/c1/submissions/a1/u1.json");
+  });
+});
+
+describe("submissionVersionKey", () => {
+  it("ghép khoá bất biến của từng bản nộp", () => {
+    expect(submissionVersionKey("c1", "a1", "u1", "ver-1")).toBe(
+      "courses/c1/submissions/a1/u1/versions/ver-1.json",
+    );
+  });
+});
+
+describe("putSubmissionObject", () => {
+  it("PUTs JSON tại đúng khoá được truyền vào", async () => {
+    send.mockResolvedValue({});
+    await putSubmissionObject("courses/c1/submissions/a1/u1/versions/v1.json", { type: "doc" });
+    const command = send.mock.calls[0][0];
+    expect(command.input).toEqual({
+      Bucket: "test-bucket",
+      Key: "courses/c1/submissions/a1/u1/versions/v1.json",
+      Body: JSON.stringify({ type: "doc" }),
+      ContentType: "application/json",
+    });
+  });
+});
+
+describe("copySubmissionObject", () => {
+  it("trả false và không ghi gì khi object nguồn không tồn tại", async () => {
+    mockedGetObjectText.mockResolvedValue(null);
+    expect(await copySubmissionObject("legacy.json", "versions/v1.json")).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("chép nguyên văn nội dung sang khoá đích", async () => {
+    mockedGetObjectText.mockResolvedValue('{"type":"doc"}');
+    send.mockResolvedValue({});
+    expect(await copySubmissionObject("legacy.json", "versions/v1.json")).toBe(true);
+    const command = send.mock.calls[0][0];
+    expect(command.input.Key).toBe("versions/v1.json");
+    expect(command.input.Body).toBe('{"type":"doc"}');
+    expect(command.input.ContentType).toBe("application/json");
+  });
+});
+
+describe("readSubmissionObject", () => {
+  it("parse JSON của một khoá bất kỳ", async () => {
+    mockedGetObjectText.mockResolvedValue('{"type":"doc"}');
+    expect(await readSubmissionObject("versions/v1.json")).toEqual({ type: "doc" });
+  });
+
+  it("trả null khi object thiếu", async () => {
+    mockedGetObjectText.mockResolvedValue(null);
+    expect(await readSubmissionObject("versions/v1.json")).toBeNull();
   });
 });

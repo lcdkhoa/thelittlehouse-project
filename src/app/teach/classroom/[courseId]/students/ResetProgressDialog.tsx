@@ -107,6 +107,7 @@ export default function ResetProgressDialog({
             <li>{t("teach.class.resetDeleteLessonProgress")}</li>
             <li>{t("teach.class.resetDeleteQuizAttempts")}</li>
             <li>{t("teach.class.resetDeleteVideoWatches")}</li>
+            <li>{t("teach.class.resetDeleteLessonActivity")}</li>
             <li>{t("teach.class.resetDeleteModuleUnlocks")}</li>
             <li>{t("teach.class.resetDeleteGraduation")}</li>
           </Typography>

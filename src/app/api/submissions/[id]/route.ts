@@ -5,6 +5,7 @@ import { parseQuestions } from "@/lib/assignment-questions";
 import { isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { mirrorGradeToLatestVersion } from "@/lib/submission-versions";
 import {
   getSubmissionFileUrl,
   isSubmissionFileKey,
@@ -159,16 +160,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
     }
 
-    const updated = await prisma.submission.update({
-      where: { id },
-      data: {
-        grade: data.grade,
-        rubricScores,
-        feedback: data.feedback ?? null,
-        status: data.status,
-        gradedById: ctx.user?.id ?? null,
-        gradedAt: new Date(),
-      },
+    // Chấm điểm + sao chép điểm lên bản mới nhất trong CÙNG một transaction
+    // (spec 2026-11-24 §6.3) — lệch nhau sẽ khiến bản mới nhất sai điểm.
+    const gradedAt = new Date();
+    const gradeSnapshot = {
+      grade: data.grade,
+      rubricScores,
+      feedback: data.feedback ?? null,
+      gradedAt,
+      gradedById: ctx.user?.id ?? null,
+    };
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.submission.update({
+        where: { id },
+        data: { ...gradeSnapshot, status: data.status },
+      });
+      await mirrorGradeToLatestVersion(tx, id, gradeSnapshot);
+      return row;
     });
 
     // Notify the student (transactional). CTA opens the lesson in the player.

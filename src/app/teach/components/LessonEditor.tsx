@@ -277,6 +277,10 @@ export default function LessonEditor({
   // QuizEditor seeds both from the loaded quiz and persists maxAttempts on save.
   const [maxAttempts, setMaxAttempts] = useState<number | null>(null);
   const [attemptsCustomMode, setAttemptsCustomMode] = useState(false);
+  const [askRetakeReflection, setAskRetakeReflection] = useState(false);
+  const seedAskRetakeReflection = useCallback((v: boolean) => {
+    setAskRetakeReflection(v);
+  }, []);
   const seedMaxAttempts = useCallback((v: number | null) => {
     setMaxAttempts(v);
     setAttemptsCustomMode(v != null && !ATTEMPT_PRESETS.includes(v));
@@ -1376,6 +1380,25 @@ export default function LessonEditor({
                           />
                         </Box>
                       ) : null}
+                      <Box sx={{ mt: 2 }}>
+                        <ModernToggle
+                          id="quiz-ask-retake-reflection"
+                          checked={askRetakeReflection}
+                          onChange={(e) => {
+                            setUserTouchedMeta(true);
+                            setAskRetakeReflection(e.target.checked);
+                          }}
+                          disabled={optional}
+                          label={t("teach.lesson.completion.retakeReflectionAsk")}
+                        />
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ mt: 0.5, display: "block" }}
+                        >
+                          {t("teach.lesson.completion.retakeReflectionHelp")}
+                        </Typography>
+                      </Box>
                     </Box>
                   </Box>
                 ) : (
@@ -1657,6 +1680,8 @@ export default function LessonEditor({
             onPassingScoreChange={setPassingScore}
             maxAttempts={maxAttempts}
             onMaxAttemptsChange={seedMaxAttempts}
+            askRetakeReflection={askRetakeReflection}
+            onAskRetakeReflectionChange={seedAskRetakeReflection}
             timeLimitMin={timeLimitMin}
             onTimeLimitMinChange={setTimeLimitMin}
             poolSize={poolSize}
