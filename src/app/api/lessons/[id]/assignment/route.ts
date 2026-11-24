@@ -93,6 +93,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       maxPoints: data.maxPoints,
       dueAt: data.dueAt ?? null,
       allowLate: data.allowLate,
+      ...(data.askRevisionReason !== undefined
+        ? { askRevisionReason: data.askRevisionReason }
+        : {}),
       submissionTypes: data.submissionTypes,
       maxFileSizeMB: data.maxFileSizeMB,
       maxFiles: data.maxFiles,

@@ -220,6 +220,22 @@ describe("GET /api/lessons/[id]/assignment", () => {
     expect(body.data.questions[0].choice.allowOther).toBe(true);
     expect(body.data.questions[0]).not.toHaveProperty("sample");
   });
+
+  it("GET trả askRevisionReason", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+    prismaMock.assignment.findUnique.mockResolvedValue({
+      id: "a1",
+      maxPoints: 100,
+      askRevisionReason: true,
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.askRevisionReason).toBe(true);
+  });
 });
 
 describe("PUT /api/lessons/[id]/assignment", () => {
@@ -402,6 +418,37 @@ describe("PUT /api/lessons/[id]/assignment", () => {
     );
     expect(res.status).toBe(403);
     expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("PUT lưu askRevisionReason true", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(
+      makeReq({ maxPoints: 100, submissionTypes: ["TEXT"], askRevisionReason: true }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.assignment.upsert.mock.calls[0][0].update.askRevisionReason).toBe(true);
+    expect(prismaMock.assignment.upsert.mock.calls[0][0].create.askRevisionReason).toBe(true);
+  });
+
+  it("PUT không gửi askRevisionReason thì không ghi đè cờ", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.assignment.upsert.mock.calls[0][0].update).not.toHaveProperty(
+      "askRevisionReason",
+    );
+    expect(prismaMock.assignment.upsert.mock.calls[0][0].create).not.toHaveProperty(
+      "askRevisionReason",
+    );
   });
 });
 

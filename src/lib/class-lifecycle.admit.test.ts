@@ -333,6 +333,7 @@ describe("resetLearnerProgress (§5.7 — phạm vi phải CHÍNH XÁC)", () => 
     prismaMock.lessonUnlock.deleteMany.mockResolvedValue({ count: 3 });
     prismaMock.videoWatch.deleteMany.mockResolvedValue({ count: 5 });
     prismaMock.checkpointFirstAnswer.deleteMany.mockResolvedValue({ count: 7 });
+    prismaMock.lessonActivity.deleteMany.mockResolvedValue({ count: 8 });
     prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
   });
 
@@ -360,12 +361,22 @@ describe("resetLearnerProgress (§5.7 — phạm vi phải CHÍNH XÁC)", () => 
     });
   });
 
+  it("spec 2026-11-24: xoá LessonActivity trong phạm vi khoá; trả activities", async () => {
+    expect(await resetLearnerProgress({ courseId: "c1", userId: "u1" })).toMatchObject({
+      activities: 8,
+    });
+    expect(prismaMock.lessonActivity.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u1", lesson: { module: { courseId: "c1" } } },
+    });
+  });
+
   it("xoá LessonProgress + QuizAttempt + ModuleUnlock trong phạm vi khóa", async () => {
     expect(await resetLearnerProgress({ courseId: "c1", userId: "u1" })).toEqual({
       progress: 12,
       attempts: 4,
       unlocks: 6,
       videoWatches: 12,
+      activities: 8,
     });
 
     expect(prismaMock.lessonProgress.deleteMany).toHaveBeenCalledWith({

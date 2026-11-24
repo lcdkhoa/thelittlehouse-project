@@ -4,6 +4,7 @@ import { Box, CircularProgress, Divider, Stack, Typography } from "@mui/material
 import Link from "next/link";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
+import ModernTextField from "@/components/ModernTextField";
 import {
   ClockIcon,
   MedalIcon,
@@ -32,7 +33,7 @@ import { useSimulationSessionContext } from "@/contexts/SimulationSessionContext
 import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
-import { serverErrorMessage } from "@/lib/resolve-field-error";
+import { resolveFieldError, serverErrorMessage } from "@/lib/resolve-field-error";
 import PledgeOverlay from "./PledgeOverlay";
 
 /** SubmitResult plus the D-466 flag the server echoes when the lesson stays
@@ -54,6 +55,8 @@ interface Quiz {
   maxAttempts?: number | null;
   // Proctoring policy (D-182). null = this course is not proctored.
   proctor?: ProctorPolicy | null;
+  // Retake reflection (spec 2026-11-24 §6.4).
+  askRetakeReflection?: boolean;
   userProgress?: {
     status: string;
     score: number | null;
@@ -139,6 +142,8 @@ export default function QuizRunner({
   const [result, setResult] = useState<QuizResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retakeReflection, setRetakeReflection] = useState("");
+  const [reflectionError, setReflectionError] = useState<string | null>(null);
   // Completed-quiz review card (D-220). `reviewing` reveals the per-question review;
   // `celebrate` fires the confetti once, only on a fresh pass (never on reopen).
   const [reviewing, setReviewing] = useState(false);
@@ -329,6 +334,10 @@ export default function QuizRunner({
     [setByKey],
   );
 
+  const shouldShowRetakeReflection = Boolean(
+    quiz?.askRetakeReflection && (quiz?.attemptsCount ?? 0) >= 1 && !preview && !simulate,
+  );
+
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
       // Skip client-side validation when timer auto-submits (force=true)
@@ -363,6 +372,7 @@ export default function QuizRunner({
 
       setSubmitting(true);
       setError(null);
+      setReflectionError(null);
       stopTimer();
       try {
         const cleanedAnswers: Record<string, string[]> = {};
@@ -405,10 +415,19 @@ export default function QuizRunner({
               : {}),
             ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
             ...(collected ?? {}),
+            ...(shouldShowRetakeReflection && retakeReflection
+              ? { retakeReflection: retakeReflection.slice(0, 2000) }
+              : {}),
           }),
         });
-        const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) {
+          if (json?.field === "retakeReflection" || json?.fields?.retakeReflection) {
+            setReflectionError(json.fields?.retakeReflection ?? json.error);
+            return;
+          }
+          throw new Error(json?.error ?? t("courses.quiz.submitError"));
+        }
         setResult(json.data);
         // The answer review stays HIDDEN by default after submitting (D-228) —
         // the completed card shows the score, and the learner opts into the
@@ -442,6 +461,8 @@ export default function QuizRunner({
       examAttemptId,
       proctorPolicy,
       draftKey,
+      shouldShowRetakeReflection,
+      retakeReflection,
     ],
   );
 
@@ -477,6 +498,8 @@ export default function QuizRunner({
     setReviewing(false);
     setCelebrate(false);
     setStarted(false);
+    setRetakeReflection("");
+    setReflectionError(null);
     startTimeRef.current = null;
     if (draftKey) {
       try {
@@ -683,6 +706,29 @@ export default function QuizRunner({
   const gateOnStart = examMode ? handleExamStart : isTimed ? handleStart : beginPlain;
   const gateBusy = examMode && examStarting;
 
+  const retakeReflectionInput = shouldShowRetakeReflection ? (
+    <ModernTextField
+      id="quiz-retake-reflection"
+      slotProps={{ htmlInput: { maxLength: 2000 } }}
+      label={t("courses.quiz.retakeReflectionLabel")}
+      labelPlacement="above"
+      multiline
+      minRows={3}
+      maxRows={6}
+      fullWidth
+      value={retakeReflection}
+      onChange={(e) => {
+        setRetakeReflection(e.target.value);
+        if (reflectionError) setReflectionError(null);
+      }}
+      disabled={submitting}
+      error={!!reflectionError}
+      helperText={
+        reflectionError ? resolveFieldError(t, reflectionError) : `${retakeReflection.length}/2000`
+      }
+    />
+  ) : null;
+
   return (
     <Stack spacing={2}>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
@@ -711,6 +757,7 @@ export default function QuizRunner({
           disabled={simCapReached}
           facts={gateFacts}
           factsTitle={t("courses.quiz.facts.title")}
+          extra={retakeReflectionInput}
         />
       ) : null}
 
@@ -801,6 +848,9 @@ export default function QuizRunner({
           (review / retake / next) live in the summary card above. */}
       {showQuestions && !result ? (
         <Box>
+          {retakeReflectionInput ? (
+            <Box sx={{ mb: 2, maxWidth: 640 }}>{retakeReflectionInput}</Box>
+          ) : null}
           <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
             <ModernButton
               onClick={() => submit()}
@@ -934,6 +984,7 @@ function HeroFrame({
   description,
   facts,
   factsTitle,
+  extra,
 }: {
   tone: HeroTone;
   eyebrow?: React.ReactNode;
@@ -943,6 +994,7 @@ function HeroFrame({
   description: string;
   facts: FactItem[];
   factsTitle: string;
+  extra?: React.ReactNode;
 }) {
   return (
     <Box
@@ -995,9 +1047,12 @@ function HeroFrame({
           borderColor: "divider",
         }}
       >
-        <Typography variant="body2" sx={{ color: "text.secondary", maxWidth: "46ch" }}>
-          {description}
-        </Typography>
+        <Stack spacing={2} sx={{ maxWidth: extra ? "100%" : "46ch" }}>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            {description}
+          </Typography>
+          {extra}
+        </Stack>
         {facts.length ? <FactsBox title={factsTitle} facts={facts} /> : null}
       </Box>
     </Box>
@@ -1133,6 +1188,7 @@ function QuizGateHero({
   disabled = false,
   facts,
   factsTitle,
+  extra,
 }: {
   heading: string;
   body: string;
@@ -1143,6 +1199,7 @@ function QuizGateHero({
   disabled?: boolean;
   facts: FactItem[];
   factsTitle: string;
+  extra?: React.ReactNode;
 }) {
   return (
     <HeroFrame
@@ -1170,6 +1227,7 @@ function QuizGateHero({
       description={body}
       facts={facts}
       factsTitle={factsTitle}
+      extra={extra}
     />
   );
 }

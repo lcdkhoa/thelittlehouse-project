@@ -78,6 +78,11 @@ describe("ResetProgressDialog", () => {
     );
   });
 
+  it("lists lesson activity in the delete list", () => {
+    renderDialog();
+    expect(screen.getByText("Time spent in each lesson and visit count")).toBeInTheDocument();
+  });
+
   /**
    * Before Pha 3 every failure collapsed into one toast reading
    * "Request failed." — a co-teacher told "only the owner may reset progress"

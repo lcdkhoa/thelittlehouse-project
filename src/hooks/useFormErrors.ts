@@ -55,7 +55,12 @@ function fieldDomId(idPrefix: string, name: string): string {
  */
 function locateFields(idPrefix: string, names: string[]): HTMLElement[] {
   const elements = names
-    .map((n) => document.getElementById(fieldDomId(idPrefix, n)))
+    .map((n) => {
+      const el = document.getElementById(fieldDomId(idPrefix, n));
+      if (el) return el;
+      const kebab = n.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+      return document.getElementById(fieldDomId(idPrefix, kebab));
+    })
     .filter((el): el is HTMLElement => el instanceof HTMLElement);
 
   elements.sort((a, b) => {

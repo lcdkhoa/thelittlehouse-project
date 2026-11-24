@@ -32,11 +32,13 @@ vi.mock("@/utils/submission-content", async (importOriginal) => {
 });
 
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
+vi.mock("@/lib/submission-versions", () => ({ mirrorGradeToLatestVersion: vi.fn() }));
 
 import { GET, PATCH } from "./route";
 import { AuthError, isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { getSubmissionFileUrl, readSubmissionContent } from "@/utils/submission-content";
 import { createTransactionalNotification } from "@/lib/notifications";
+import { mirrorGradeToLatestVersion } from "@/lib/submission-versions";
 import { rubricSchema } from "@/lib/validation";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
@@ -45,6 +47,7 @@ const mockedIsCourseTeacher = vi.mocked(isCourseTeacher);
 const mockedReadContent = vi.mocked(readSubmissionContent);
 const mockedFileUrl = vi.mocked(getSubmissionFileUrl);
 const mockedNotify = vi.mocked(createTransactionalNotification);
+const mockedMirror = vi.mocked(mirrorGradeToLatestVersion);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -439,5 +442,40 @@ describe("rubricSchema", () => {
       expect(result.error.issues[0].message).toBe("errors.rubric.duplicateCriterion");
       expect(result.error.issues[0].path).toEqual(["criteria", 1, "title"]);
     }
+  });
+});
+
+// spec 2026-11-24 §6.3 — điểm/trả bài cũng phải ghi lên bản mới nhất.
+describe("PATCH /api/submissions/[id] — nhân bản điểm lên bản mới nhất", () => {
+  const ctx = { user: { id: "u-teacher", role: "teacher" } };
+
+  it("chấm ghi điểm/góp ý lên bản mới nhất", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 80 });
+
+    const res = await PATCH(makeReq({ grade: 80, status: "GRADED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedMirror).toHaveBeenCalledWith(
+      expect.anything(),
+      "sub1",
+      expect.objectContaining({ grade: 80, feedback: null, gradedById: "u-teacher" }),
+    );
+  });
+
+  it("trả lại (RETURNED) cũng ghi lên bản mới nhất", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 40, status: "RETURNED" });
+
+    const res = await PATCH(makeReq({ grade: 40, status: "RETURNED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedMirror).toHaveBeenCalledWith(
+      expect.anything(),
+      "sub1",
+      expect.objectContaining({ grade: 40, gradedById: "u-teacher" }),
+    );
   });
 });

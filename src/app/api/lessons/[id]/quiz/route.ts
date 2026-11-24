@@ -312,6 +312,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (questionsUseGroup(data.questions))
       await requireFeatureForTier(ctx.ownerTier, FEATURES.QUESTION_GROUPS);
 
+    const reflectionField =
+      data.askRetakeReflection !== undefined
+        ? { askRetakeReflection: data.askRetakeReflection }
+        : {};
+
     const examFields = {
       timeLimitSeconds:
         data.timeLimitSeconds != null && data.timeLimitSeconds > 0 ? data.timeLimitSeconds : null,
@@ -320,6 +325,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       poolSize: data.poolSize != null && data.poolSize > 0 ? data.poolSize : null,
       // Teacher-set attempt cap (D-226); null = unlimited. Not gated by tier.
       maxAttempts: data.maxAttempts != null && data.maxAttempts > 0 ? data.maxAttempts : null,
+      ...reflectionField,
     };
 
     await prisma.$transaction(

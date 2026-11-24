@@ -846,4 +846,204 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
       });
     });
   });
+
+  describe("retake reflection (T7b)", () => {
+    it("lượt đầu (attemptsCount = 0) ⇒ không hiện ô quiz-retake-reflection", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 0 }),
+        }),
+      });
+      const view = renderRunner();
+      await screen.findByRole("button", { name: /Start Quiz/i });
+      expect(document.getElementById("quiz-retake-reflection")).toBeNull();
+      view.unmount();
+    });
+
+    it("cờ tắt (askRetakeReflection = false) dù attemptsCount = 1 ⇒ không hiện ô", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: false, attemptsCount: 1 }),
+        }),
+      });
+      const view = renderRunner();
+      await screen.findByRole("button", { name: /Start Quiz/i });
+      expect(document.getElementById("quiz-retake-reflection")).toBeNull();
+      view.unmount();
+    });
+
+    it("preview = true hoặc simulate = true dù cờ bật + attemptsCount = 1 ⇒ không hiện ô", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+        }),
+      });
+      const viewPreview = renderRunner({ preview: true });
+      await screen.findByRole("button", { name: /Start Quiz/i });
+      expect(document.getElementById("quiz-retake-reflection")).toBeNull();
+      viewPreview.unmount();
+
+      const viewSimulate = renderRunner({ simulate: true });
+      await screen.findByRole("button", { name: /Start Quiz/i });
+      expect(document.getElementById("quiz-retake-reflection")).toBeNull();
+      viewSimulate.unmount();
+    });
+
+    it("từ lượt 2 (attemptsCount >= 1) khi cờ bật ⇒ hiện ô quiz-retake-reflection với đếm ký tự /2000", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+        }),
+      });
+      const view = renderRunner();
+      const reflectionInput = (await screen.findByLabelText(
+        /Trước khi làm lại|Before retaking/i,
+      )) as HTMLTextAreaElement;
+      expect(reflectionInput).toBeInTheDocument();
+      expect(reflectionInput.id).toBe("quiz-retake-reflection");
+      expect(screen.getByText("0/2000")).toBeInTheDocument();
+      view.unmount();
+    });
+
+    it("ô quiz-retake-reflection giới hạn 2000 ký tự", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+        }),
+      });
+      const view = renderRunner();
+
+      const reflectionInput = (await screen.findByLabelText(
+        /Trước khi làm lại|Before retaking/i,
+      )) as HTMLTextAreaElement;
+      expect(reflectionInput).toHaveAttribute("maxlength", "2000");
+      view.unmount();
+    });
+
+    it("bỏ trống reflection ⇒ vẫn bắt đầu và nộp được, body submit không gửi retakeReflection", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+        }),
+        "POST /api/lessons/lesson1/quiz/submit": () => ({
+          success: true,
+          data: { score: 100, passed: true, passingScore: 70, results: [] },
+        }),
+      });
+      const user = userEvent.setup();
+      const view = renderRunner();
+
+      expect(
+        await screen.findByLabelText(/Trước khi làm lại|Before retaking/i),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /Start Quiz/i }));
+
+      await screen.findByText("Option A");
+      await user.click(screen.getByText("Option A"));
+      await user.click(screen.getByRole("button", { name: /Submit/i }));
+
+      await waitFor(() => {
+        const submitCall = vi
+          .mocked(global.fetch)
+          .mock.calls.find(([u]) => String(u).includes("/quiz/submit"));
+        expect(submitCall).toBeTruthy();
+        const body = JSON.parse(String(submitCall![1]?.body));
+        expect(body.retakeReflection).toBeUndefined();
+      });
+      view.unmount();
+    });
+
+    it("có chữ phản hồi ⇒ body submit gửi kèm retakeReflection", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+        }),
+        "POST /api/lessons/lesson1/quiz/submit": () => ({
+          success: true,
+          data: { score: 100, passed: true, passingScore: 70, results: [] },
+        }),
+      });
+      const user = userEvent.setup();
+      const view = renderRunner();
+
+      const reflectionInput = await screen.findByLabelText(/Trước khi làm lại|Before retaking/i);
+      const text = "Em đã ôn lại công thức bài 1";
+      await user.type(reflectionInput, text);
+      expect(screen.getByText(`${text.length}/2000`)).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /Start Quiz/i }));
+      await screen.findByText("Option A");
+      await user.click(screen.getByText("Option A"));
+      await user.click(screen.getByRole("button", { name: /Submit/i }));
+
+      await waitFor(() => {
+        const submitCall = vi
+          .mocked(global.fetch)
+          .mock.calls.find(([u]) => String(u).includes("/quiz/submit"));
+        expect(submitCall).toBeTruthy();
+        const body = JSON.parse(String(submitCall![1]?.body));
+        expect(body.retakeReflection).toBe(text);
+      });
+      view.unmount();
+    });
+
+    it("lỗi 400 field retakeReflection ⇒ hiển thị lỗi tầng 1 dưới ô", async () => {
+      global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const method = init?.method ?? "GET";
+        const key = `${method} ${url.split("?")[0]}`;
+        if (key === "GET /api/lessons/lesson1/quiz") {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              success: true,
+              data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+            }),
+            clone() {
+              return this;
+            },
+          } as unknown as Response;
+        }
+        if (key === "POST /api/lessons/lesson1/quiz/submit") {
+          return {
+            ok: false,
+            status: 400,
+            json: async () => ({
+              success: false,
+              error: "errors.reflection.tooLong",
+              field: "retakeReflection",
+            }),
+            clone() {
+              return this;
+            },
+          } as unknown as Response;
+        }
+        throw new Error(`Unhandled: ${key}`);
+      }) as unknown as typeof fetch;
+
+      const user = userEvent.setup();
+      const view = renderRunner();
+
+      await user.click(await screen.findByRole("button", { name: /Start Quiz/i }));
+      await screen.findByText("Option A");
+      await user.click(screen.getByText("Option A"));
+      await user.click(screen.getByRole("button", { name: /Submit/i }));
+
+      // Under #quiz-retake-reflection, the tier-1 error helperText should appear
+      await waitFor(() => {
+        const input = document.getElementById("quiz-retake-reflection");
+        expect(input).toBeInTheDocument();
+        expect(input).toHaveAttribute("aria-invalid", "true");
+      });
+      view.unmount();
+    });
+  });
 });
