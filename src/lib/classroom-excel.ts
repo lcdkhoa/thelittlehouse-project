@@ -124,6 +124,8 @@ export type ClassroomWorkbookOptions = {
   creator: string;
   /** Sheets to write, in `EXPORT_SHEET_IDS` order. Defaults to `DEFAULT_EXPORT_SHEETS`. */
   sheets?: readonly ExportSheetId[];
+  /** Gốc URL tuyệt đối của request, dùng cho liên kết tải tệp (spec 2026-11-24 §7.3). */
+  origin?: string;
 };
 
 /**
@@ -137,7 +139,7 @@ export type ClassroomWorkbookOptions = {
 export async function buildClassroomWorkbook(
   courseId: string,
   classId: string,
-  { t, creator, sheets }: ClassroomWorkbookOptions,
+  { t, creator, sheets, origin }: ClassroomWorkbookOptions,
 ): Promise<ExcelJS.Workbook> {
   const selected = sheets ?? DEFAULT_EXPORT_SHEETS;
   const memberIds = await getClassMemberIds(classId);
@@ -417,7 +419,7 @@ export async function buildClassroomWorkbook(
   // ── Sheet 6+: research sheets (spec 2026-11-24 §7) ─────────────────────
   await addResearchExportSheets(
     wb,
-    { courseId, classId, memberIds, users, codeByUser, k },
+    { courseId, classId, memberIds, users, codeByUser, k, origin },
     selected,
   );
 

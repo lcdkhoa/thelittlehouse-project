@@ -5,6 +5,7 @@ import type { ResearchSheetContext } from "./classroom-excel-research";
 import { loadResearchExportContext, type ResearchExportContext } from "./research-export-context";
 import { addResearchExportSheets } from "./research-export";
 import { loadQuizExportData, type QuizExportData } from "./research-export-quiz";
+import { loadSubmissionExportData } from "./research-export-submissions";
 
 vi.mock("./prisma", () => ({ prisma: {} }));
 vi.mock("./research-export-context", () => ({ loadResearchExportContext: vi.fn() }));
@@ -12,6 +13,11 @@ vi.mock("./research-export-quiz", () => ({
   loadQuizExportData: vi.fn(),
   addQuizAttemptsSheet: vi.fn(),
   addQuizQuestionsSheet: vi.fn(),
+}));
+vi.mock("./research-export-submissions", () => ({
+  loadSubmissionExportData: vi.fn(),
+  addSubmissionsSheet: vi.fn(),
+  addPerItemSheets: vi.fn(),
 }));
 
 const t = createTranslator("vi");
@@ -70,5 +76,13 @@ describe("addResearchExportSheets", () => {
     await addResearchExportSheets(wb, base(), ["quizAttempts", "quizQuestions"]);
 
     expect(vi.mocked(loadQuizExportData)).toHaveBeenCalledTimes(1);
+  });
+
+  it("chọn Bài nộp + Trang theo mục: chỉ nạp dữ liệu bài nộp một lần", async () => {
+    const wb = new ExcelJS.Workbook();
+    vi.mocked(loadResearchExportContext).mockResolvedValue(emptyContext());
+    vi.mocked(loadSubmissionExportData).mockResolvedValue([]);
+    await addResearchExportSheets(wb, base(), ["submissions", "perItem"]);
+    expect(vi.mocked(loadSubmissionExportData)).toHaveBeenCalledTimes(1);
   });
 });

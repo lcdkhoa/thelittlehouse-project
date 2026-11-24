@@ -9,7 +9,8 @@ import { parseSheetSelection } from "@/lib/export-sheets";
 import { buildGradebook, gradebookToCsv } from "@/lib/gradebook";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
-import { getRequestBrand } from "@/brands/server";
+import { appBaseUrl } from "@/lib/payments/config";
+import { getRequestBrand, getRequestBrandOrigin } from "@/brands/server";
 import { getRequestT } from "@/i18n/server";
 import { FEATURES } from "@/configs/features";
 
@@ -52,6 +53,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       if (!sheets) return jsonError(400, "errors.gradebookExport.noSheets");
 
       const t = getRequestT(req);
+      const { origin } = await getRequestBrandOrigin();
       const [course, brand] = await Promise.all([
         prisma.course.findUnique({ where: { id: courseId }, select: { slug: true } }),
         getRequestBrand(),
@@ -60,6 +62,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
         t,
         creator: brand.siteName,
         sheets,
+        origin: origin ?? appBaseUrl(),
       });
       const buffer = await wb.xlsx.writeBuffer();
       // so-diem-[slug]-[className]-[YYYYMMDD].xlsx (spec §2.4.6).

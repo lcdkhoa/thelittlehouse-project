@@ -41,7 +41,9 @@ vi.mock("@/lib/classroom-excel", async (importOriginal) => {
 });
 vi.mock("@/brands/server", () => ({
   getRequestBrand: vi.fn(async () => ({ siteName: "Nhà Nhỏ" })),
+  getRequestBrandOrigin: vi.fn(async () => ({ origin: "https://nha-nho.test" })),
 }));
+vi.mock("@/lib/payments/config", () => ({ appBaseUrl: () => "https://fallback.test" }));
 
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
@@ -238,6 +240,12 @@ describe("GET …/export — xlsx", () => {
     mockedResolveClass.mockResolvedValue({ id: "cls1", kind: "MANAGED", title: "" } as never);
     const res = await GET(makeReq("?class=cls1&format=xlsx"), params);
     expect(res.headers.get("Content-Disposition")).toMatch(/so-diem-toan-dai-so-lop-\d{8}\.xlsx/);
+  });
+
+  it("passes the request brand origin to the workbook builder", async () => {
+    asStaff(OWNER);
+    await GET(makeReq("?class=cls1&format=xlsx"), params);
+    expect(mockedBuildWorkbook.mock.calls[0][2].origin).toBe("https://nha-nho.test");
   });
 });
 

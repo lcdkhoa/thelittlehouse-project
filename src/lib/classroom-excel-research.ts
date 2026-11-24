@@ -18,6 +18,8 @@ export type ResearchSheetContext = {
   users: { id: string; name: string | null }[];
   codeByUser: Map<string, string>;
   k: (key: string) => string;
+  /** Gốc URL tuyệt đối để dựng liên kết tải tệp (spec 2026-11-24 §7.3). */
+  origin?: string;
 };
 
 type VideoWatchRow = {

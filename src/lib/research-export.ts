@@ -11,6 +11,12 @@ import {
   loadQuizExportData,
   type QuizExportData,
 } from "./research-export-quiz";
+import {
+  addPerItemSheets,
+  addSubmissionsSheet,
+  loadSubmissionExportData,
+  type VersionRow,
+} from "./research-export-submissions";
 
 /** The six NEW research sheets (spec 2026-11-24 §7). */
 const RESEARCH_SHEET_IDS = [
@@ -45,6 +51,13 @@ export async function addResearchExportSheets(
     return quizDataPromise;
   };
 
+  // "Bài nộp" và "Trang theo mục" dùng chung một lần nạp (spec 2026-11-24 §7.3).
+  let submissionRowsPromise: Promise<VersionRow[]> | null = null;
+  const submissionRows = (): Promise<VersionRow[]> => {
+    submissionRowsPromise ??= loadSubmissionExportData(ctx);
+    return submissionRowsPromise;
+  };
+
   for (const id of selected) {
     switch (id) {
       case "catalog": // Task 10
@@ -60,8 +73,15 @@ export async function addResearchExportSheets(
         addQuizQuestionsSheet(wb, ctx, await quizData());
         break;
       case "submissions": // Task 14
+        addSubmissionsSheet(wb, ctx, await submissionRows());
         break;
       case "perItem": // Task 15
+        await addPerItemSheets(
+          wb,
+          ctx,
+          await submissionRows(),
+          new Set(wb.worksheets.map((sheet) => sheet.name)),
+        );
         break;
       default:
         break;
