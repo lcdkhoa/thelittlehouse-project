@@ -102,6 +102,7 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
                   maxPoints: true,
                   dueAt: true,
                   allowLate: true,
+                  askRevisionReason: true,
                   submissionTypes: true,
                   maxFileSizeMB: true,
                   maxFiles: true,

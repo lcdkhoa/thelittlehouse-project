@@ -122,6 +122,32 @@ describe("preserveCurrentVersion", () => {
       }),
     });
   });
+
+  it("có Submission nhưng 0 version và khoá cũ không tồn tại ⇒ bản 1 contentKey null", async () => {
+    const submittedAt = new Date("2026-01-01T00:00:00.000Z");
+    prismaMock.submission.findUnique.mockResolvedValue({
+      id: "s1",
+      submittedAt,
+      attachments: null,
+      grade: 7,
+      rubricScores: { a: 1 },
+      feedback: "ok",
+      gradedAt: null,
+      gradedById: "t1",
+      versions: [],
+    } as never);
+    mockedCopy.mockResolvedValue(false);
+
+    await preserveCurrentVersion(args);
+
+    expect(prismaMock.submissionVersion.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        submissionId: "s1",
+        versionNo: 1,
+        contentKey: null,
+      }),
+    });
+  });
 });
 
 describe("recordSubmissionVersion", () => {

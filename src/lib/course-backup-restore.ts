@@ -316,6 +316,7 @@ export async function restoreCourseBackup(
               maxPoints: a.maxPoints,
               dueAt: a.dueAt,
               allowLate: a.allowLate,
+              askRevisionReason: a.askRevisionReason ?? false,
               submissionTypes: a.submissionTypes,
               maxFileSizeMB: a.maxFileSizeMB,
               maxFiles: a.maxFiles,

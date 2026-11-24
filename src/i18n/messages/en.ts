@@ -3235,6 +3235,10 @@ export const en: Messages = {
       noDueDate: "No due date",
       lateTitle: "Late work",
       lateAccept: "Accept work after the due date",
+      revisionReasonTitle: "Revision reason on resubmit",
+      revisionReasonAsk: "Ask students why they revised (optional)",
+      revisionReasonHelp:
+        "From the second submission on, students see a box for their revision reason; they may leave it empty.",
       questionsSummary: "{count} questions · {points} points",
       submissionTypes: "Submission types",
       typeText: "Written text (in-editor)",

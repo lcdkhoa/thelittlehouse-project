@@ -3235,6 +3235,10 @@ export const vi = {
       noDueDate: "Không giới hạn thời gian nộp",
       lateTitle: "Nộp trễ",
       lateAccept: "Chấp nhận bài nộp sau hạn",
+      revisionReasonTitle: "Lý do sửa khi nộp lại",
+      revisionReasonAsk: "Hỏi học sinh lý do sửa (không bắt buộc)",
+      revisionReasonHelp:
+        "Từ lần nộp thứ hai, học sinh thấy ô ghi lý do sửa; bỏ trống vẫn nộp được.",
       questionsSummary: "{count} câu hỏi · {points} điểm",
       submissionTypes: "Hình thức nộp",
       typeText: "Tự luận (soạn trực tiếp trên web)",

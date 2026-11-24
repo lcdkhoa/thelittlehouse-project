@@ -238,6 +238,46 @@ describe("AssignmentConfigPanel", () => {
     await waitFor(() => expect(save).toBeEnabled());
   });
 
+  it("bật công tắc lý do sửa gửi askRevisionReason true", async () => {
+    const lastPut = capturePut();
+    const u = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    const save = screen.getByRole("button", { name: "Save settings" });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("switch", { name: /ask students why they revised/i }));
+    await waitFor(() => expect(save).toBeEnabled());
+    await u.click(save);
+    await waitFor(() => expect(lastPut()).not.toBeNull());
+    expect(lastPut().askRevisionReason).toBe(true);
+  });
+
+  it("nạp askRevisionReason true từ server thì công tắc đang bật", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            maxPoints: 100,
+            dueAt: null,
+            allowLate: true,
+            askRevisionReason: true,
+            submissionTypes: ["TEXT"],
+            maxFileSizeMB: 10,
+            maxFiles: 3,
+            rubric: null,
+            questions: null,
+          },
+        }),
+      })),
+    );
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    expect(screen.getByRole("switch", { name: /ask students why they revised/i })).toBeChecked();
+  });
+
   describe("Layout and auto-sum maxPoints (D-425)", () => {
     it("renders 3-column grid for Max points / Due date / Late work when no questions", async () => {
       renderPanel();

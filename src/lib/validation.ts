@@ -1077,6 +1077,10 @@ export const quizSubmitSchema = z.object({
   // preview has none, so the client echoes which questions it was served and the
   // server grades only those. Ignored outside preview-exam.
   servedQuestionIds: z.array(z.string()).optional(),
+  // Retake reflection (spec 2026-11-24 §6.4): the learner's own note after seeing
+  // their result. Kept only when the teacher turned `Quiz.askRetakeReflection` on
+  // AND this is not the first graded attempt. Trimmed; empty ⇒ null.
+  retakeReflection: z.string().trim().max(2000, "errors.reflection.tooLong").optional(),
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a
@@ -1330,6 +1334,7 @@ export const assignmentSchema = z.object({
   maxPoints: z.number().int().min(1).max(100000).default(100),
   dueAt: z.coerce.date().nullable().optional(),
   allowLate: z.boolean().default(true),
+  askRevisionReason: z.boolean().optional(),
   submissionTypes: z.array(z.enum(SUBMISSION_TYPES)).min(1, "pick at least one submission type"),
   maxFileSizeMB: z.number().int().min(1).max(100).default(10),
   maxFiles: z.number().int().min(1).max(20).default(3),

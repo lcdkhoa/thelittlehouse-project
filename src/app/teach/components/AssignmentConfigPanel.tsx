@@ -51,6 +51,7 @@ interface AssignmentConfig {
   maxPoints: number;
   dueAt: string | null;
   allowLate: boolean;
+  askRevisionReason: boolean;
   submissionTypes: SubmissionType[];
   maxFileSizeMB: number;
   maxFiles: number;
@@ -63,6 +64,7 @@ const DEFAULT_CONFIG: AssignmentConfig = {
   maxPoints: 100,
   dueAt: null,
   allowLate: true,
+  askRevisionReason: false,
   submissionTypes: ["TEXT"],
   maxFileSizeMB: 10,
   maxFiles: 3,
@@ -132,6 +134,7 @@ export default function AssignmentConfigPanel({
               maxPoints: a.maxPoints,
               dueAt: a.dueAt ?? null,
               allowLate: a.allowLate,
+              askRevisionReason: a.askRevisionReason ?? false,
               submissionTypes: a.submissionTypes?.length ? a.submissionTypes : ["TEXT"],
               maxFileSizeMB: a.maxFileSizeMB,
               maxFiles: a.maxFiles,
@@ -306,6 +309,7 @@ export default function AssignmentConfigPanel({
         maxPoints: json.data.maxPoints,
         dueAt: json.data.dueAt ?? null,
         allowLate: json.data.allowLate,
+        askRevisionReason: json.data.askRevisionReason ?? false,
         submissionTypes: json.data.submissionTypes,
         maxFileSizeMB: json.data.maxFileSizeMB,
         maxFiles: json.data.maxFiles,
@@ -523,6 +527,21 @@ export default function AssignmentConfigPanel({
                   checked={cfg.allowLate}
                   onChange={(e) => patch({ allowLate: e.target.checked })}
                   label={t("teach.assignment.lateAccept")}
+                />
+              </Box>
+            </ModernField>
+            <ModernField
+              id="assignment-ask-revision-reason-field"
+              label={t("teach.assignment.revisionReasonTitle")}
+              helperText={t("teach.assignment.revisionReasonHelp")}
+              sx={{ gap: 0.75 }}
+            >
+              <Box sx={{ minHeight: 40, display: "flex", alignItems: "center" }}>
+                <ModernToggle
+                  id="assignment-ask-revision-reason"
+                  checked={cfg.askRevisionReason}
+                  onChange={(e) => patch({ askRevisionReason: e.target.checked })}
+                  label={t("teach.assignment.revisionReasonAsk")}
                 />
               </Box>
             </ModernField>
