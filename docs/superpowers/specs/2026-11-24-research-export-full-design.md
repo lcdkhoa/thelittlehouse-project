@@ -269,14 +269,18 @@ Không có `LessonActivity` ⇒ trống.
 
 **Kiểm tra từng lần (`quizAttempts`)** — mỗi lượt đã chấm một dòng: A–E · Mã bài KT (mã mục) · Lần làm ·
 Bắt đầu lúc (§6.4) · Nộp lúc · Số câu đúng · Tổng số câu · Trước khi em làm lại (chữ). Số câu: từ
-`questionResults`. Lượt cũ (không có `questionResults`): chấm lại `answers` theo id câu hiện hành; bài đã
-lưu lại sau khi em làm (id đổi hết) ⇒ ghép **theo vị trí** (`Question.sortOrder`, phương án theo
-`sortOrder`), ô ghi kèm "(ước tính)"; số câu hiện hành khác số câu em đã làm ⇒ để trống — _controller chốt_.
+`questionResults`. Lượt cũ (không có `questionResults`): chấm lại `answers` theo id câu hiện hành (lượt
+rút đề: chỉ các câu trong `servedQuestions`); bài đã lưu lại sau khi em làm (id đổi hết) ⇒ ghép **theo vị
+trí** (`Question.sortOrder`) **chỉ khi mọi câu là FILL_BLANK** (đáp án là chữ em gõ), ô ghi kèm "(ước
+tính)". Còn lại ⇒ **để trống**: có câu dạng chọn hoặc GROUP (lưu lại tạo id phương án mới, đáp án cũ không
+còn trỏ được — review v1 F2), số câu lệch, hoặc lượt rút đề có câu đã phát không còn — _controller chốt,
+D-469_.
 Không đổi đường lưu của trình soạn quiz trong đợt này (`questionResults` từ nay đã đủ). Cột thêm: Điểm (%).
 
 **Từng câu (`quizQuestions`)** — mỗi lượt × mỗi câu: A–E · Mã bài KT · Lần làm · Câu số · Phương án HS
-chọn · Đáp án đúng · Đúng/Sai (1/0). Nguồn `questionResults`; lượt cũ ⇒ chấm lại / ghép vị trí như trên
-(ô Đúng/Sai kèm "(ước tính)"); không ghép được ⇒ bỏ dòng.
+chọn · Đáp án đúng · Đúng/Sai (1/0). Nguồn `questionResults`; lượt cũ ⇒ chấm lại / ghép vị trí theo đúng
+luật trên (ô Đúng/Sai kèm "(ước tính)"); không ghép được ⇒ bỏ dòng. Câu con GROUP dạng chọn ghi chữ cái
+phương án như câu thường.
 
 **Bài nộp (`submissions`)** — mỗi `SubmissionVersion` của em trong lớp: A–E · Mã mục · Bản/lượt · Nộp
 lúc · Nội dung chữ HS gõ (văn bản thuần của bản: bài một ô = chữ của doc; bài nhiều câu = "Câu 1: …"
