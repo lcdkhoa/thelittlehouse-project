@@ -159,6 +159,52 @@ describe("safeSheetName", () => {
   });
 });
 
+describe("safeSheetName với ExcelJS thật", () => {
+  it("phân biệt hoa/thường ⇒ thêm (2) và addWorksheet không ném", () => {
+    const wb = new ExcelJS.Workbook();
+    const taken = new Set(wb.worksheets.map((sheet) => sheet.name));
+    const first = safeSheetName("6.1 GHI CHÉP", taken);
+    const second = safeSheetName("6.1 Ghi chép", taken);
+    expect(first).toBe("6.1 GHI CHÉP");
+    expect(second).toBe("6.1 Ghi chép (2)");
+    expect(() => wb.addWorksheet(first)).not.toThrow();
+    expect(() => wb.addWorksheet(second)).not.toThrow();
+  });
+
+  it("bỏ ' ở hai đầu sau khi cắt 31 ký tự", () => {
+    const wb = new ExcelJS.Workbook();
+    const taken = new Set(wb.worksheets.map((sheet) => sheet.name));
+    const cut = safeSheetName(`1.2 ${"a".repeat(26)}'bc`, taken);
+    const leading = safeSheetName("'1.3 Ghi chép", taken);
+    expect(cut.length).toBeLessThanOrEqual(31);
+    expect(cut.startsWith("'")).toBe(false);
+    expect(cut.endsWith("'")).toBe(false);
+    expect(leading.startsWith("'")).toBe(false);
+    expect(() => wb.addWorksheet(cut)).not.toThrow();
+    expect(() => wb.addWorksheet(leading)).not.toThrow();
+  });
+
+  it('"History" ⇒ "History (2)" và addWorksheet không ném', () => {
+    const wb = new ExcelJS.Workbook();
+    const taken = new Set(wb.worksheets.map((sheet) => sheet.name));
+    const name = safeSheetName("History", taken);
+    expect(name).toBe("History (2)");
+    expect(() => wb.addWorksheet(name)).not.toThrow();
+  });
+
+  it("tránh 5 trang tính cũ dù khác hoa/thường", () => {
+    const wb = new ExcelJS.Workbook();
+    const legacy = ["Danh mục", "Tiến độ mục", "Kiểm tra từng lần", "Từng câu", "Bài nộp"];
+    for (const name of legacy) wb.addWorksheet(name);
+    const taken = new Set(wb.worksheets.map((sheet) => sheet.name));
+    for (const name of legacy) {
+      const added = safeSheetName(name.toUpperCase(), taken);
+      expect(added.endsWith(" (2)")).toBe(true);
+      expect(() => wb.addWorksheet(added)).not.toThrow();
+    }
+  });
+});
+
 describe("attachmentFileName", () => {
   it("một tệp: không có số thứ tự", () => {
     expect(attachmentFileName("HS01", 2, "1.1", 1, 0, 1, "Bài.PDF")).toBe("HS01_B2_1.1_ban1.pdf");
@@ -381,11 +427,36 @@ describe("addSubmissionsSheet", () => {
     expect(sheet.getRow(2).getCell(7).value).toBe(1);
     expect(sheet.getRow(2).getCell(10).value).toBe("HS01_B1_1.1_ban1_1.docx");
     expect(sheet.getRow(2).getCell(11).value).toBe(
-      "https://nho.test/api/submissions/s1/versions/1/files/0",
+      "https://nho.test/api/submissions/s1/versions/1/files/0?name=HS01_B1_1.1_ban1_1.docx",
     );
     expect(sheet.getRow(3).getCell(7).value).toBe(2);
     expect(sheet.getRow(3).getCell(10).value).toBe("HS01_B1_1.1_ban2_1.pdf");
     expect(sheet.getRow(4).getCell(1).value).toBe("HS02");
+  });
+
+  it("link carries ?name= equal to the names column", () => {
+    const ctx = makeContext([assignmentLesson()], "https://nho.test");
+    const rows = [
+      versionRow({
+        submissionId: "s1",
+        assignmentId: "a1",
+        lessonId: "l1",
+        userId: "u1",
+        versionNo: 1,
+        attachments: [{ key: "k/1.docx", name: "1.docx" }],
+      }),
+    ];
+    const wb = new ExcelJS.Workbook();
+    addSubmissionsSheet(wb, ctx, rows);
+    const sheet = wb.getWorksheet(k("sheetSubmissions"));
+    if (!sheet) throw new Error("missing sheet");
+
+    const names = String(sheet.getRow(2).getCell(10).value);
+    const links = String(sheet.getRow(2).getCell(11).value);
+    expect(names).toBe("HS01_B1_1.1_ban1.docx");
+    expect(links).toBe(
+      "https://nho.test/api/submissions/s1/versions/1/files/0?name=HS01_B1_1.1_ban1.docx",
+    );
   });
 
   it("ô 'Góp ý lúc' chỉ có khi có nhận xét", () => {
@@ -467,7 +538,7 @@ describe("addPerItemSheets", () => {
     expect(sheet.getRow(2).getCell(14).value).toBe("Bài cũ");
   });
 
-  it("trang thảo luận: bài gốc, ô NUMBER là số", async () => {
+  it("rows follow sortResearchUsers order, not createdAt across students", async () => {
     const lesson = makeLesson({
       id: "l2",
       type: "DISCUSSION",
@@ -480,14 +551,30 @@ describe("addPerItemSheets", () => {
     });
     const ctx = makeContext([lesson]);
     prismaMock.discussionMessage.findMany.mockResolvedValue([
-      { userId: "u1", fields: { f1: "3", f2: "Ổn" }, createdAt: new Date("2026-03-01T01:00:00Z") },
-      { userId: "u2", fields: { f1: 5, f2: "Tốt" }, createdAt: new Date("2026-03-02T01:00:00Z") },
       {
+        lessonId: "l2",
+        userId: "u1",
+        fields: { f1: "3", f2: "Ổn" },
+        createdAt: new Date("2026-03-01T01:00:00Z"),
+      },
+      {
+        lessonId: "l2",
+        userId: "u2",
+        fields: { f1: 5, f2: "Tốt" },
+        createdAt: new Date("2026-03-02T01:00:00Z"),
+      },
+      {
+        lessonId: "l2",
         userId: "u1",
         fields: { f1: 2, f2: "Lần hai" },
         createdAt: new Date("2026-03-03T01:00:00Z"),
       },
-      { userId: "u2", fields: null, createdAt: new Date("2026-03-04T01:00:00Z") },
+      {
+        lessonId: "l2",
+        userId: "u2",
+        fields: null,
+        createdAt: new Date("2026-03-04T01:00:00Z"),
+      },
     ]);
 
     const wb = new ExcelJS.Workbook();
@@ -496,11 +583,71 @@ describe("addPerItemSheets", () => {
     if (!sheet) throw new Error("missing sheet");
 
     expect(sheet.rowCount).toBe(4);
+    expect(sheet.getRow(2).getCell(1).value).toBe("HS01");
     expect(sheet.getRow(2).getCell(6).value).toBe(1);
     expect(sheet.getRow(2).getCell(8).value).toBe(3);
     expect(typeof sheet.getRow(2).getCell(8).value).toBe("number");
     expect(sheet.getRow(2).getCell(9).value).toBe("Ổn");
-    expect(sheet.getRow(4).getCell(6).value).toBe(2);
+    expect(sheet.getRow(3).getCell(1).value).toBe("HS01");
+    expect(sheet.getRow(3).getCell(6).value).toBe(2);
+    expect(sheet.getRow(4).getCell(1).value).toBe("HS02");
+    expect(sheet.getRow(4).getCell(6).value).toBe(1);
+    expect(sheet.getRow(4).getCell(8).value).toBe(5);
+  });
+
+  it("one discussionMessage.findMany for two discussion lessons", async () => {
+    const first = makeLesson({
+      id: "d1",
+      type: "DISCUSSION",
+      code: "1.4",
+      name: "Thảo luận A",
+      discussionFields: [{ id: "f1", label: "Ghi chú", kind: "TEXT" }],
+    });
+    const second = makeLesson({
+      id: "d2",
+      type: "DISCUSSION",
+      code: "1.5",
+      name: "Thảo luận B",
+      discussionFields: [{ id: "f1", label: "Ghi chú", kind: "TEXT" }],
+    });
+    prismaMock.discussionMessage.findMany.mockResolvedValue([
+      {
+        lessonId: "d1",
+        userId: "u1",
+        fields: { f1: "A" },
+        createdAt: new Date("2026-03-01T01:00:00Z"),
+      },
+      {
+        lessonId: "d2",
+        userId: "u2",
+        fields: { f1: "B" },
+        createdAt: new Date("2026-03-02T01:00:00Z"),
+      },
+    ]);
+
+    const wb = new ExcelJS.Workbook();
+    await addPerItemSheets(
+      wb,
+      makeContext([first, second]),
+      [],
+      new Set(wb.worksheets.map((item) => item.name)),
+    );
+
+    expect(prismaMock.discussionMessage.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.discussionMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          lessonId: { in: ["d1", "d2"] },
+          userId: { in: ["u1", "u2"] },
+          parentId: null,
+        },
+      }),
+    );
+    const sheetA = wb.getWorksheet("1.4 Thảo luận A");
+    const sheetB = wb.getWorksheet("1.5 Thảo luận B");
+    if (!sheetA || !sheetB) throw new Error("missing sheet");
+    expect(sheetA.getRow(2).getCell(8).value).toBe("A");
+    expect(sheetB.getRow(2).getCell(8).value).toBe("B");
   });
 
   it("bài gốc có userId null ⇒ không tạo dòng", async () => {
@@ -514,11 +661,17 @@ describe("addPerItemSheets", () => {
     const ctx = makeContext([lesson]);
     prismaMock.discussionMessage.findMany.mockResolvedValue([
       {
+        lessonId: "l3",
         userId: null,
         fields: { f1: "Tài khoản đã xoá" },
         createdAt: new Date("2026-03-01T01:00:00Z"),
       },
-      { userId: "u1", fields: { f1: "Ổn" }, createdAt: new Date("2026-03-02T01:00:00Z") },
+      {
+        lessonId: "l3",
+        userId: "u1",
+        fields: { f1: "Ổn" },
+        createdAt: new Date("2026-03-02T01:00:00Z"),
+      },
     ]);
 
     const wb = new ExcelJS.Workbook();

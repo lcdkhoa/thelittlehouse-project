@@ -57,8 +57,10 @@ const FILE = {
   mime: "application/pdf",
 };
 
-function makeReq(): NextRequest {
-  return { headers: new Headers() } as unknown as NextRequest;
+function makeReq(name?: string): NextRequest {
+  const base = "https://nho.test/api/submissions/sub1/versions/1/files/0";
+  const url = new URL(name === undefined ? base : `${base}?name=${encodeURIComponent(name)}`);
+  return { headers: new Headers(), nextUrl: url } as unknown as NextRequest;
 }
 
 function ctx(n = "1", k = "0") {
@@ -98,6 +100,22 @@ describe("GET /api/submissions/[id]/versions/[n]/files/[k]", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("https://r2/signed");
     expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, FILE.name, 300);
+  });
+
+  it("?name=… is passed (sanitized) to getSubmissionFileUrl", async () => {
+    const res = await GET(makeReq("HS01_B1_1.1_ban1.docx"), ctx());
+    expect(res.status).toBe(302);
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "HS01_B1_1.1_ban1.docx", 300);
+  });
+
+  it("no name ⇒ original name", async () => {
+    await GET(makeReq(), ctx());
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, FILE.name, 300);
+  });
+
+  it('name with "../x" or "a/b" is sanitized', async () => {
+    await GET(makeReq("../x/a/b.docx"), ctx());
+    expect(mockedFileUrl).toHaveBeenCalledWith(FILE.key, "..xab.docx", 300);
   });
 
   it("co-teacher ⇒ 302", async () => {

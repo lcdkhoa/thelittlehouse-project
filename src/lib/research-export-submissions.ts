@@ -71,24 +71,41 @@ const FORBIDDEN_SHEET_CHARS = /[[\]:*?/\\]/g;
 
 const MAX_SHEET_NAME = 31;
 
-/**
- * Tên trang tính hợp lệ: bỏ `[]:*?/\`, cắt còn 31 ký tự, rỗng ⇒ "Sheet";
- * trùng với `taken` ⇒ thêm " (2)", " (3)"… mà vẫn ≤ 31 ký tự. Kết quả được
- * thêm vào `taken` (spec 2026-11-24 §7.3).
- */
-export function safeSheetName(raw: string, taken: Set<string>): string {
-  const cleaned = raw
+/** Tên đã làm sạch: bỏ ký tự cấm, cắt 31 ký tự, bỏ `'` ở hai đầu. */
+function cleanSheetName(raw: string): string {
+  const cut = raw
     .replace(FORBIDDEN_SHEET_CHARS, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_SHEET_NAME);
-  const base = cleaned || "Sheet";
+  return cut.replace(/^'+/, "").replace(/'+$/, "").trim();
+}
+
+/** ExcelJS coi "history" là tên dành riêng, không phân biệt hoa/thường. */
+function isSheetNameTaken(name: string, taken: Set<string>): boolean {
+  const lower = name.toLowerCase();
+  if (lower === "history") return true;
+  for (const existing of taken) {
+    if (existing.toLowerCase() === lower) return true;
+  }
+  return false;
+}
+
+/**
+ * Tên trang tính hợp lệ: bỏ ký tự cấm, bỏ `'` ở hai đầu, cắt còn 31 ký tự,
+ * rỗng ⇒ "Sheet"; trùng (không phân biệt hoa/thường, kể cả "History") với
+ * `taken` ⇒ thêm " (2)", " (3)"… mà vẫn ≤ 31 ký tự. Kết quả được thêm vào
+ * `taken` (spec 2026-11-24 §7.3).
+ */
+export function safeSheetName(raw: string, taken: Set<string>): string {
+  const base = cleanSheetName(raw) || "Sheet";
 
   let candidate = base;
   let counter = 2;
-  while (taken.has(candidate)) {
+  while (isSheetNameTaken(candidate, taken)) {
     const suffix = ` (${counter})`;
-    candidate = `${base.slice(0, MAX_SHEET_NAME - suffix.length).trimEnd()}${suffix}`;
+    const head = cleanSheetName(base.slice(0, MAX_SHEET_NAME - suffix.length)) || "Sheet";
+    candidate = `${head}${suffix}`;
     counter += 1;
   }
 
@@ -310,6 +327,26 @@ export async function loadSubmissionExportData(ctx: ResearchExportContext): Prom
   return rows;
 }
 
+/** Tên tệp đã đổi cho từng tệp đính kèm của MỘT bản nộp (spec 2026-11-24 §7.3). */
+function attachmentPatternNames(
+  row: VersionRow,
+  lesson: ResearchLesson,
+  code: string,
+  total: number,
+): string[] {
+  return row.attachments.map((attachment, index) =>
+    attachmentFileName(
+      code,
+      lesson.unit,
+      lesson.code,
+      row.versionNo,
+      index,
+      total,
+      attachment.name,
+    ),
+  );
+}
+
 /** Ghép tên tệp đính kèm của một bản nộp (spec 2026-11-24 §7.3). */
 function attachmentNames(
   row: VersionRow,
@@ -317,29 +354,21 @@ function attachmentNames(
   code: string,
   total: number,
 ): string {
-  return row.attachments
-    .map((attachment, index) =>
-      attachmentFileName(
-        code,
-        lesson.unit,
-        lesson.code,
-        row.versionNo,
-        index,
-        total,
-        attachment.name,
-      ),
-    )
-    .join("; ");
+  return attachmentPatternNames(row, lesson, code, total).join("; ");
 }
 
 /** Đường dẫn tải từng tệp của MỘT bản nộp (spec 2026-11-24 §7.3). */
-function downloadLinks(row: VersionRow, origin: string | undefined): string {
+function downloadLinks(
+  row: VersionRow,
+  lesson: ResearchLesson,
+  code: string,
+  total: number,
+  origin: string | undefined,
+): string {
   const base = origin ?? "";
-  return row.attachments
-    .map(
-      (_attachment, index) =>
-        `${base}/api/submissions/${row.submissionId}/versions/${row.versionNo}/files/${index}`,
-    )
+  const fileBase = `${base}/api/submissions/${row.submissionId}/versions/${row.versionNo}/files`;
+  return attachmentPatternNames(row, lesson, code, total)
+    .map((name, index) => `${fileBase}/${index}?name=${encodeURIComponent(name)}`)
     .join("\n");
 }
 
@@ -401,7 +430,7 @@ export function addSubmissionsSheet(
           timeCell(row.submittedAt),
           plainAnswerText(row.content, questions),
           textCell(attachmentNames(row, lesson, code, total)),
-          textCell(downloadLinks(row, ctx.origin)),
+          textCell(downloadLinks(row, lesson, code, total, ctx.origin)),
           row.grade ?? "",
           textCell(row.feedback ?? ""),
           timeCell(row.feedback ? row.gradedAt : null),
@@ -519,14 +548,23 @@ function addAssignmentPerItemSheet(
   finishSheet(sheet);
 }
 
+/** Một tin nhắn thảo luận đã nạp cho "Trang theo mục" (spec 2026-11-24 §7.3). */
+type DiscussionMessageRow = {
+  lessonId: string;
+  userId: string | null;
+  fields: Parameters<typeof parseFieldValues>[0];
+  createdAt: Date;
+};
+
 /** Trang tính riêng của MỘT buổi thảo luận có ô (spec 2026-11-24 §7.3). */
-async function addDiscussionPerItemSheet(
+function addDiscussionPerItemSheet(
   wb: ExcelJS.Workbook,
   ctx: ResearchExportContext,
   lesson: ResearchLesson,
   fields: DiscussionField[],
+  messages: DiscussionMessageRow[],
   taken: Set<string>,
-): Promise<void> {
+): void {
   const sheet = addResearchSheet(wb, safeSheetName(`${lesson.code} ${lesson.name}`.trim(), taken), [
     ctx.k("colStudentCode"),
     ctx.k("colHoTen"),
@@ -538,28 +576,23 @@ async function addDiscussionPerItemSheet(
     ...fields.map((field) => field.label),
   ]);
 
-  const messages =
-    ctx.memberIds.length === 0
-      ? []
-      : await prisma.discussionMessage.findMany({
-          where: { lessonId: lesson.id, userId: { in: ctx.memberIds }, parentId: null },
-          select: { userId: true, fields: true, createdAt: true },
-          orderBy: { createdAt: "asc" },
-        });
-
-  const versionByUser = new Map<string, number>();
-  for (const message of messages) {
-    if (!message.userId) continue;
-    const values = parseFieldValues(message.fields);
-    if (!values) continue;
-    const versionNo = (versionByUser.get(message.userId) ?? 0) + 1;
-    versionByUser.set(message.userId, versionNo);
-    sheet.addRow([
-      ...commonCells(ctx, message.userId, lesson.unit),
-      versionNo,
-      timeCell(message.createdAt),
-      ...fields.map((field) => fieldCell(field, values)),
-    ]);
+  // Dòng gom theo thứ tự lớp (sortResearchUsers); mỗi HS theo createdAt tăng dần,
+  // số lượt 1..n (spec 2026-11-24 §7.3).
+  const students = sortResearchUsers(ctx);
+  for (const student of students) {
+    const studentMessages = messages.filter((message) => message.userId === student.id);
+    let versionNo = 0;
+    for (const message of studentMessages) {
+      const values = parseFieldValues(message.fields);
+      if (!values) continue;
+      versionNo += 1;
+      sheet.addRow([
+        ...commonCells(ctx, student.id, lesson.unit),
+        versionNo,
+        timeCell(message.createdAt),
+        ...fields.map((field) => fieldCell(field, values)),
+      ]);
+    }
   }
 
   finishSheet(sheet);
@@ -575,6 +608,33 @@ export async function addPerItemSheets(
   rows: VersionRow[],
   taken: Set<string>,
 ): Promise<void> {
+  const discussions: { lesson: ResearchLesson; fields: DiscussionField[] }[] = [];
+  for (const lesson of ctx.lessons) {
+    if (lesson.type !== "DISCUSSION") continue;
+    const fields = parseDiscussionFields(lesson.discussionFields);
+    if (fields.length === 0) continue;
+    discussions.push({ lesson, fields });
+  }
+
+  // MỘT truy vấn cho mọi buổi thảo luận có ô (spec 2026-11-24 §7.3).
+  const messagesByLesson = new Map<string, DiscussionMessageRow[]>();
+  if (discussions.length > 0 && ctx.memberIds.length > 0) {
+    const messages = await prisma.discussionMessage.findMany({
+      where: {
+        lessonId: { in: discussions.map((entry) => entry.lesson.id) },
+        userId: { in: ctx.memberIds },
+        parentId: null,
+      },
+      select: { lessonId: true, userId: true, fields: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
+    });
+    for (const message of messages) {
+      const list = messagesByLesson.get(message.lessonId);
+      if (list) list.push(message);
+      else messagesByLesson.set(message.lessonId, [message]);
+    }
+  }
+
   for (const lesson of ctx.lessons) {
     if (lesson.type === "ASSIGNMENT") {
       const questions = parseQuestions(lesson.assignment?.questions);
@@ -583,7 +643,14 @@ export async function addPerItemSheets(
     } else if (lesson.type === "DISCUSSION") {
       const fields = parseDiscussionFields(lesson.discussionFields);
       if (fields.length === 0) continue;
-      await addDiscussionPerItemSheet(wb, ctx, lesson, fields, taken);
+      addDiscussionPerItemSheet(
+        wb,
+        ctx,
+        lesson,
+        fields,
+        messagesByLesson.get(lesson.id) ?? [],
+        taken,
+      );
     }
   }
 }

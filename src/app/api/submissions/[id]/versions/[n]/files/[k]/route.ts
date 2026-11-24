@@ -13,6 +13,20 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string; n: string; k: string }> };
 type Attachment = { key: string; name: string; size: number; mime: string };
 
+/** Bỏ ký tự điều khiển và ký tự cấm trong tên tải về (`?name=`). */
+function downloadName(raw: string | null, fallback: string): string {
+  if (!raw) return fallback;
+  const cleaned = Array.from(raw)
+    .filter((char) => {
+      const code = char.codePointAt(0) ?? 0;
+      return code >= 32 && code !== 127 && !'/\\:*?"<>|'.includes(char);
+    })
+    .join("")
+    .trim()
+    .slice(0, 150);
+  return cleaned || fallback;
+}
+
 // ─── GET /api/submissions/[id]/versions/[n]/files/[k] ───────────────────────
 // Excel xuất danh sách bài nộp trỏ tới đây cho TỪNG BẢN NỘP: k là chỉ số 0-based
 // trong `attachments` của bản thứ n. R2 là private nên KHÔNG nhúng URL đã ký
@@ -86,7 +100,11 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonError(404, "Submission file not found");
     }
 
-    const url = await getSubmissionFileUrl(attachment.key, attachment.name, 300);
+    const url = await getSubmissionFileUrl(
+      attachment.key,
+      downloadName(req.nextUrl.searchParams.get("name"), attachment.name),
+      300,
+    );
     if (!url) return jsonError(404, "Submission file not found");
 
     return new Response(null, {

@@ -29,9 +29,8 @@ const RESEARCH_SHEET_IDS = [
 ] as const;
 
 /**
- * Adds the selected research sheets in `EXPORT_SHEET_IDS` order. Each case is an
- * empty placeholder until its task lands; unknown / unimplemented ids are skipped.
- * No research sheet selected ⇒ not a single DB call.
+ * Adds the selected research sheets in `EXPORT_SHEET_IDS` order. Unknown ids
+ * are skipped. No research sheet selected ⇒ not a single DB call.
  */
 export async function addResearchExportSheets(
   wb: ExcelJS.Workbook,
@@ -60,22 +59,22 @@ export async function addResearchExportSheets(
 
   for (const id of selected) {
     switch (id) {
-      case "catalog": // Task 10
+      case "catalog":
         addCatalogSheet(wb, ctx);
         break;
-      case "itemProgress": // Task 11
+      case "itemProgress":
         await addItemProgressSheet(wb, ctx);
         break;
-      case "quizAttempts": // Task 12
+      case "quizAttempts":
         addQuizAttemptsSheet(wb, ctx, await quizData());
         break;
-      case "quizQuestions": // Task 13
+      case "quizQuestions":
         addQuizQuestionsSheet(wb, ctx, await quizData());
         break;
-      case "submissions": // Task 14
+      case "submissions":
         addSubmissionsSheet(wb, ctx, await submissionRows());
         break;
-      case "perItem": // Task 15
+      case "perItem":
         await addPerItemSheets(
           wb,
           ctx,
