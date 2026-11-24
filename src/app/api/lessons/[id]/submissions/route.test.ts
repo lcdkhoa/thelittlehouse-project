@@ -1110,6 +1110,9 @@ describe("POST /api/lessons/[id]/submissions — lịch sử bản nộp", () =>
       params,
     );
     expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(typeof body.fields.revisionReason).toBe("string");
+    expect(body.fields.revisionReason.length).toBeGreaterThan(0);
   });
 
   it("GRADED ⇒ 409 và không preserve / không tạo bản", async () => {

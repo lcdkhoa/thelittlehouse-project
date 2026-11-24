@@ -116,7 +116,6 @@ export default function AssignmentSubmit({
   const [role, setRole] = useState<"teacher" | "student" | null>(null);
   const [assignment, setAssignment] = useState<AssignmentConfig | null>(null);
   const [submission, setSubmission] = useState<Submission | null>(null);
-  const [versionCount, setVersionCount] = useState<number>(0);
   const [revisionReason, setRevisionReason] = useState<string>("");
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState<unknown>(null);
@@ -179,7 +178,6 @@ export default function AssignmentSubmit({
       if (!res.ok || !json.success) throw new Error(json.error ?? "");
       setRole(json.data.role);
       setAssignment(json.data.assignment ?? null);
-      setVersionCount(json.data.versionCount ?? 0);
       const sub: Submission | null = json.data.submission ?? null;
       setSubmission(sub);
       setSelfCheckOnly(json.data.selfCheckOnly === true);
@@ -372,8 +370,8 @@ export default function AssignmentSubmit({
           content: allowsText && !hasQuestions ? content : undefined,
           answers: allowsText && hasQuestions ? answers : undefined,
           attachments: allowsFile ? files : [],
-          ...(assignment.askRevisionReason && versionCount >= 1 && revisionReason
-            ? { revisionReason }
+          ...(assignment.askRevisionReason && submission != null && revisionReason
+            ? { revisionReason: revisionReason.slice(0, 2000) }
             : {}),
         }),
       }),
@@ -494,9 +492,10 @@ export default function AssignmentSubmit({
             </ModernField>
           ) : null}
 
-          {assignment.askRevisionReason && versionCount >= 1 ? (
+          {assignment.askRevisionReason && submission != null ? (
             <ModernTextField
               id="assignment-revision-reason"
+              slotProps={{ htmlInput: { maxLength: 2000 } }}
               label={t("courses.assignment.revisionReasonLabel")}
               labelPlacement="above"
               multiline

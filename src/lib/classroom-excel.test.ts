@@ -713,6 +713,13 @@ describe("chọn trang tính (spec 2026-11-24 §7)", () => {
       K("sheetVideo"),
       K("sheetDiscussion"),
     ]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      "Bang-diem",
+      "Tien-do-hoc-tap",
+      "Lich-su-kiem-tra",
+      "Xem-video",
+      "Thao-luan-co-o",
+    ]);
     expect(addResearchExportSheets).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ courseId: "course-1", classId: "class-1" }),

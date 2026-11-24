@@ -1278,6 +1278,9 @@ describe("POST /api/lessons/[id]/quiz/submit — questionResults & retakeReflect
     );
 
     expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(typeof body.fields.retakeReflection).toBe("string");
+    expect(body.fields.retakeReflection.length).toBeGreaterThan(0);
     expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
   });
 });

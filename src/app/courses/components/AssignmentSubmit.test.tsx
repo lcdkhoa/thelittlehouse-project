@@ -1027,6 +1027,7 @@ describe("AssignmentSubmit", () => {
       const reasonInput = screen.getByLabelText(/revision reason/i);
       expect(reasonInput).toBeInTheDocument();
       expect(reasonInput).toHaveAttribute("id", "assignment-revision-reason");
+      expect(reasonInput).toHaveAttribute("maxlength", "2000");
       expect(screen.getByText("0/2000")).toBeInTheDocument();
 
       // Bỏ trống nộp
@@ -1035,6 +1036,38 @@ describe("AssignmentSubmit", () => {
 
       await waitFor(() => expect(postBody).not.toBeNull());
       expect(postBody!.revisionReason).toBeUndefined();
+    });
+
+    it("cờ bật và đã có bản nộp dù versionCount 0 ⇒ hiện ô lý do sửa", async () => {
+      (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            role: "student",
+            assignment: { ...ASSIGNMENT_WITH_QUESTION, askRevisionReason: true },
+            submission: {
+              status: "RETURNED",
+              grade: 5,
+              feedback: "needs work",
+              rubricScores: null,
+              content: null,
+              answers: { q1: "old answer" },
+              attachments: [],
+              submittedAt: "2026-11-20T10:00:00Z",
+            },
+            versionCount: 0,
+          },
+        }),
+      );
+      const u = userEvent.setup();
+      renderWithProviders(<AssignmentSubmit lessonId="l1" isAuthenticated preview={false} />, {
+        locale: "en",
+      });
+      await screen.findByText("Total points");
+      const editBtn = screen.getByRole("button", { name: /edit & resubmit|edit/i });
+      await u.click(editBtn);
+
+      expect(document.getElementById("assignment-revision-reason")).toBeInTheDocument();
     });
 
     it("có chữ ⇒ POST body chứa revisionReason", async () => {

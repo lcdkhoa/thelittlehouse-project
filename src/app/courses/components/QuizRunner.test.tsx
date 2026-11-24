@@ -909,6 +909,22 @@ describe("QuizRunner — trần lượt làm khi mô phỏng (D-349)", () => {
       view.unmount();
     });
 
+    it("ô quiz-retake-reflection giới hạn 2000 ký tự", async () => {
+      mockFetchSequence({
+        "GET /api/lessons/lesson1/quiz": () => ({
+          success: true,
+          data: simpleQuiz({ askRetakeReflection: true, attemptsCount: 1 }),
+        }),
+      });
+      const view = renderRunner();
+
+      const reflectionInput = (await screen.findByLabelText(
+        /Trước khi làm lại|Before retaking/i,
+      )) as HTMLTextAreaElement;
+      expect(reflectionInput).toHaveAttribute("maxlength", "2000");
+      view.unmount();
+    });
+
     it("bỏ trống reflection ⇒ vẫn bắt đầu và nộp được, body submit không gửi retakeReflection", async () => {
       mockFetchSequence({
         "GET /api/lessons/lesson1/quiz": () => ({

@@ -415,7 +415,9 @@ export default function QuizRunner({
               : {}),
             ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
             ...(collected ?? {}),
-            ...(shouldShowRetakeReflection && retakeReflection ? { retakeReflection } : {}),
+            ...(shouldShowRetakeReflection && retakeReflection
+              ? { retakeReflection: retakeReflection.slice(0, 2000) }
+              : {}),
           }),
         });
         const json = await res.json().catch(() => null);
@@ -707,6 +709,7 @@ export default function QuizRunner({
   const retakeReflectionInput = shouldShowRetakeReflection ? (
     <ModernTextField
       id="quiz-retake-reflection"
+      slotProps={{ htmlInput: { maxLength: 2000 } }}
       label={t("courses.quiz.retakeReflectionLabel")}
       labelPlacement="above"
       multiline
