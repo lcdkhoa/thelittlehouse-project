@@ -92,6 +92,7 @@ function attempt(over: Partial<QuizAttemptRow> & { id: string }): QuizAttemptRow
     score: over.score ?? 8,
     passed: over.passed ?? true,
     answers: over.answers ?? null,
+    servedQuestions: over.servedQuestions ?? null,
     questionResults: over.questionResults ?? null,
     retakeReflection: over.retakeReflection ?? null,
     startedAt: over.startedAt ?? null,
@@ -112,6 +113,18 @@ function tfQuestion(id: string, sortOrder: number): SnapshotQuestion {
       { id: `${id}-yes`, text: "Đúng", isCorrect: true, sortOrder: 0 },
       { id: `${id}-no`, text: "Sai", isCorrect: false, sortOrder: 1 },
     ],
+  } as unknown as SnapshotQuestion;
+}
+
+function fillQuestion(id: string, sortOrder: number, accept: string[] = [id]): SnapshotQuestion {
+  return {
+    id,
+    type: "FILL_BLANK",
+    points: 1,
+    sortOrder,
+    prompt: id,
+    options: [],
+    data: { blanks: [{ accept }] },
   } as unknown as SnapshotQuestion;
 }
 
@@ -187,14 +200,66 @@ describe("resultsForAttempt", () => {
     expect(outcome?.results[0]?.isCorrect).toBe(true);
   });
 
-  it("khớp vị trí khi id đã đổi và số câu trả lời bằng số câu hiện tại", () => {
+  it("id đã đổi với câu trắc nghiệm ⇒ null (không đoán theo vị trí)", () => {
     const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
     const outcome = resultsForAttempt(
-      { answers: { old1: ["n1-yes"], old2: ["n2-no"] }, questionResults: null },
+      { answers: { old1: ["old1-yes"], old2: ["old2-no"] }, questionResults: null },
+      current,
+    );
+    expect(outcome).toBeNull();
+  });
+
+  it("chỉ FILL_BLANK + servedQuestions: khớp vị trí an toàn và giữ chữ đã gõ", () => {
+    const current = [
+      fillQuestion("n1", 0, ["4", "bốn"]),
+      fillQuestion("n2", 1, ["5", "năm"]),
+      fillQuestion("n3", 2, ["6"]),
+      fillQuestion("n4", 3, ["7"]),
+      fillQuestion("n5", 4, ["8"]),
+    ];
+    const outcome = resultsForAttempt(
+      {
+        answers: { old1: ["bốn"], old2: ["5"] },
+        questionResults: null,
+        servedQuestions: [{ questionId: "n1" }, { questionId: "n2" }],
+      },
       current,
     );
     expect(outcome?.estimated).toBe(true);
-    expect(outcome?.results.map((entry) => entry.order)).toEqual(["1", "2"]);
+    expect(outcome?.results.map((entry) => entry.chosen)).toEqual(["bốn", "5"]);
+  });
+
+  it("pooled: servedQuestions 2/5 ⇒ chỉ 2 kết quả", () => {
+    const current = [
+      tfQuestion("n1", 0),
+      tfQuestion("n2", 1),
+      tfQuestion("n3", 2),
+      tfQuestion("n4", 3),
+      tfQuestion("n5", 4),
+    ];
+    const outcome = resultsForAttempt(
+      {
+        answers: { n1: ["n1-yes"], n2: ["n2-no"] },
+        questionResults: null,
+        servedQuestions: [{ questionId: "n1" }, { questionId: "n2" }],
+      },
+      current,
+    );
+    expect(outcome?.results).toHaveLength(2);
+    expect(outcome?.results.map((entry) => entry.questionId)).toEqual(["n1", "n2"]);
+  });
+
+  it("served id không còn trong current ⇒ theo quy tắc vị trí của FILL_BLANK", () => {
+    const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
+    const outcome = resultsForAttempt(
+      {
+        answers: { old1: ["old1-yes"], old2: ["old2-no"] },
+        questionResults: null,
+        servedQuestions: [{ questionId: "n1" }, { questionId: "missing" }],
+      },
+      current,
+    );
+    expect(outcome).toBeNull();
   });
 
   it("lệch số câu ⇒ null", () => {
@@ -279,16 +344,29 @@ describe("addQuizAttemptsSheet", () => {
     expect(row.getCell(11).value).toBe(2);
   });
 
-  it("khớp vị trí: ô đếm ghi kèm (ước tính)", () => {
-    const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
+  it("khớp vị trí chỉ với FILL_BLANK: ô đếm ghi kèm (ước tính)", () => {
+    const current = [
+      fillQuestion("n1", 0, ["4", "bốn"]),
+      fillQuestion("n2", 1, ["5", "năm"]),
+      fillQuestion("n3", 2, ["6"]),
+      fillQuestion("n4", 3, ["7"]),
+      fillQuestion("n5", 4, ["8"]),
+    ];
     const sheet = attemptsSheet(
       context({ lessons: [quizLesson()] }),
-      quizData([attempt({ id: "a1", answers: { old1: ["n1-yes"], old2: ["n2-no"] } })], {
-        l1: current,
-      }),
+      quizData(
+        [
+          attempt({
+            id: "a1",
+            answers: { old1: ["bốn"], old2: ["5"] },
+            servedQuestions: [{ questionId: "n1" }, { questionId: "n2" }],
+          }),
+        ],
+        { l1: current },
+      ),
     );
     const row = sheet.getRow(2);
-    expect(row.getCell(10).value).toBe("1 (ước tính)");
+    expect(row.getCell(10).value).toBe("2 (ước tính)");
     expect(row.getCell(11).value).toBe("2 (ước tính)");
   });
 
@@ -298,6 +376,25 @@ describe("addQuizAttemptsSheet", () => {
       quizData([attempt({ id: "a1", answers: { old1: ["x"] } })], {
         l1: [tfQuestion("n1", 0), tfQuestion("n2", 1)],
       }),
+    );
+    const row = sheet.getRow(2);
+    expect(row.getCell(10).value).toBe("");
+    expect(row.getCell(11).value).toBe("");
+  });
+
+  it("id đã đổi với câu trắc nghiệm: ô đếm để trống, không ghi 0", () => {
+    const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
+    const sheet = attemptsSheet(
+      context({ lessons: [quizLesson()] }),
+      quizData(
+        [
+          attempt({
+            id: "a1",
+            answers: { old1: ["old1-yes"], old2: ["old2-no"] },
+          }),
+        ],
+        { l1: current },
+      ),
     );
     const row = sheet.getRow(2);
     expect(row.getCell(10).value).toBe("");
@@ -380,22 +477,44 @@ describe("addQuizQuestionsSheet", () => {
     expect(sheet.getRow(3).getCell(11).value).toBe(0);
   });
 
-  it("khớp vị trí: ô Đúng/Sai ghi kèm (ước tính)", () => {
-    const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
+  it("khớp vị trí chỉ với FILL_BLANK: ô Đúng/Sai ghi kèm (ước tính)", () => {
+    const current = [
+      fillQuestion("n1", 0, ["4", "bốn"]),
+      fillQuestion("n2", 1, ["5", "năm"]),
+      fillQuestion("n3", 2, ["6"]),
+      fillQuestion("n4", 3, ["7"]),
+      fillQuestion("n5", 4, ["8"]),
+    ];
     const sheet = questionsSheet(
       context({ lessons: [quizLesson()] }),
-      quizData([attempt({ id: "a1", answers: { old1: ["n1-yes"], old2: ["n2-no"] } })], {
-        l1: current,
-      }),
+      quizData(
+        [
+          attempt({
+            id: "a1",
+            answers: { old1: ["bốn"], old2: ["5"] },
+            servedQuestions: [{ questionId: "n1" }, { questionId: "n2" }],
+          }),
+        ],
+        { l1: current },
+      ),
     );
     expect(sheet.rowCount).toBe(3);
     expect(sheet.getRow(2).getCell(11).value).toBe("1 (ước tính)");
   });
 
-  it("không có kết quả: không có dòng nào", () => {
+  it("id đã đổi với câu trắc nghiệm: không có dòng nào", () => {
+    const current = [tfQuestion("n1", 0), tfQuestion("n2", 1)];
     const sheet = questionsSheet(
       context({ lessons: [quizLesson()] }),
-      quizData([attempt({ id: "a1" })]),
+      quizData(
+        [
+          attempt({
+            id: "a1",
+            answers: { old1: ["old1-yes"], old2: ["old2-no"] },
+          }),
+        ],
+        { l1: current },
+      ),
     );
     expect(sheet.rowCount).toBe(1);
   });
@@ -443,8 +562,10 @@ describe("loadQuizExportData", () => {
     expect(questions?.[0]?.options).toHaveLength(1);
     const args = prismaMock.findAttempts.mock.calls[0]?.[0] as {
       where: { lessonId: { in: string[] } };
+      select: Record<string, unknown>;
     };
     expect(args.where.lessonId.in).toEqual(["l1"]);
+    expect(args.select.servedQuestions).toBe(true);
   });
 
   it("không có bài QUIZ: không gọi DB", async () => {

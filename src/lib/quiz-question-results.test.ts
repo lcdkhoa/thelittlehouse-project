@@ -142,6 +142,65 @@ describe("buildQuestionResults (spec 2026-11-24 §6.4)", () => {
     expect(children.map((r) => r.order)).toEqual(["3.1", "3.2"]);
     expect(children.map((r) => r.type)).toEqual(["SINGLE_CHOICE", "FILL_BLANK"]);
     expect(children.map((r) => r.isCorrect)).toEqual([true, false]);
+    expect(children[1]?.chosen).toBe("y");
+    expect(children[1]?.correct).toBe("x");
+  });
+
+  it("GROUP con chọn chữ cái / chữ TRUE_FALSE theo thứ tự biên tập", () => {
+    const group: SnapshotQuestion = {
+      id: "g1",
+      type: "GROUP",
+      points: 6,
+      sortOrder: 1,
+      options: [],
+      data: {
+        group: {
+          children: [
+            {
+              id: "c1",
+              type: "SINGLE_CHOICE",
+              prompt: "Con 1",
+              points: 2,
+              options: [
+                { text: "A", isCorrect: false },
+                { text: "B", isCorrect: true },
+                { text: "C", isCorrect: false },
+              ],
+            },
+            {
+              id: "c2",
+              type: "MULTIPLE_CHOICE",
+              prompt: "Con 2",
+              points: 2,
+              options: [
+                { text: "A", isCorrect: true },
+                { text: "B", isCorrect: false },
+                { text: "C", isCorrect: true },
+              ],
+            },
+            {
+              id: "c3",
+              type: "TRUE_FALSE",
+              prompt: "Con 3",
+              points: 2,
+              options: [
+                { text: "Đúng", isCorrect: true },
+                { text: "Sai", isCorrect: false },
+              ],
+            },
+          ],
+        },
+      },
+    };
+
+    const results = buildQuestionResults([group], {
+      "g1::c1": ["2"],
+      "g1::c2": ["2", "0"],
+      "g1::c3": ["1"],
+    });
+
+    expect(results.map((r) => r.chosen)).toEqual(["C", "A, C", "Sai"]);
+    expect(results.map((r) => r.correct)).toEqual(["B", "A, C", "Đúng"]);
   });
 
   it("câu không trả lời ⇒ chosen rỗng, isCorrect false", () => {

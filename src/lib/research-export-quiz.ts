@@ -24,6 +24,7 @@ export type QuizAttemptRow = {
   score: number | null;
   passed: boolean | null;
   answers: unknown;
+  servedQuestions: unknown;
   questionResults: unknown;
   retakeReflection: string | null;
   startedAt: Date | null;
@@ -49,6 +50,19 @@ function answersMap(value: unknown): AnswersMap | null {
     out[key] = entry as string[];
   }
   return out;
+}
+
+/** The questions actually drawn for an attempt (`servedQuestions`), when recorded. */
+function servedQuestionIds(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const ids: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) return null;
+    const questionId = (entry as Record<string, unknown>).questionId;
+    if (typeof questionId !== "string") return null;
+    ids.push(questionId);
+  }
+  return ids;
 }
 
 function isQuestionResult(value: unknown): value is QuestionResult {
@@ -80,6 +94,11 @@ function sortEditorOrder(questions: SnapshotQuestion[]): SnapshotQuestion[] {
   });
 }
 
+/** Positional matching is only safe for text answers, independent of option ids. */
+function allFillBlank(questions: SnapshotQuestion[]): boolean {
+  return questions.every((question) => question.type === "FILL_BLANK");
+}
+
 /** GROUP children live under the composite key `"<questionId>::<childId>"`. */
 function questionIdOf(key: string): string {
   const index = key.indexOf("::");
@@ -88,11 +107,12 @@ function questionIdOf(key: string): string {
 
 /**
  * Results of one graded attempt (spec 2026-11-24 §7.3). Prefer the frozen
- * snapshot; otherwise re-grade by question id; otherwise fall back to mapping
- * the i-th stored answer to the i-th current question (ids change on every save).
+ * snapshot; otherwise re-grade by question id. Only a FILL_BLANK-only quiz may
+ * fall back to mapping the i-th stored answer to the i-th question (ids change
+ * on every save; choice answers would point at options that no longer exist).
  */
 export function resultsForAttempt(
-  attempt: { answers: unknown; questionResults: unknown },
+  attempt: { answers: unknown; questionResults: unknown; servedQuestions?: unknown },
   current: SnapshotQuestion[],
 ): { results: QuestionResult[]; estimated: boolean } | null {
   const snapshot = snapshotResults(attempt.questionResults);
@@ -103,22 +123,42 @@ export function resultsForAttempt(
   const keys = Object.keys(answers);
   if (keys.length === 0) return null;
 
-  const ids = new Set(current.map((question) => question.id));
-  const byId = keys.every((key) => ids.has(questionIdOf(key)));
-  if (byId) return { results: buildQuestionResults(current, answers), estimated: false };
+  let ordered = sortEditorOrder(current);
+  let positionalCount = ordered.length;
+  let idsDoNotMatch = false;
 
-  // Bản lưu mới của quiz tạo lại câu hỏi với id MỚI, nên ghép câu trả lời đã lưu
-  // với câu hỏi hiện tại theo đúng thứ tự `sortOrder` (spec 2026-11-24 §7.3).
-  const ordered = sortEditorOrder(current);
-  if (keys.length !== ordered.length) return null;
+  // A pooled attempt records only the questions actually served. Re-grade those
+  // alone; a missing id means the bank changed, so ids no longer match.
+  const servedIds = servedQuestionIds(attempt.servedQuestions);
+  if (servedIds) {
+    const currentIds = new Set(current.map((question) => question.id));
+    if (servedIds.every((id) => currentIds.has(id))) {
+      const served = new Set(servedIds);
+      ordered = ordered.filter((question) => served.has(question.id));
+      positionalCount = ordered.length;
+    } else {
+      idsDoNotMatch = true;
+      positionalCount = servedIds.length;
+    }
+  }
 
+  const ids = new Set(ordered.map((question) => question.id));
+  const byId = !idsDoNotMatch && keys.every((key) => ids.has(questionIdOf(key)));
+  if (byId) return { results: buildQuestionResults(ordered, answers), estimated: false };
+
+  // Bản lưu mới của quiz tạo lại câu hỏi với id MỚI. Chỉ câu FILL_BLANK mới an toàn
+  // để ghép theo vị trí (đáp án là chữ em gõ, không phải id phương án).
+  if (!allFillBlank(ordered)) return null;
+  if (keys.length !== positionalCount) return null;
+
+  const mappedQuestions = ordered.slice(0, positionalCount);
   const rekeyed: AnswersMap = {};
-  ordered.forEach((question, index) => {
+  mappedQuestions.forEach((question, index) => {
     const key = keys[index];
     if (key === undefined) return;
     rekeyed[question.id] = answers[key] ?? [];
   });
-  return { results: buildQuestionResults(ordered, rekeyed), estimated: true };
+  return { results: buildQuestionResults(mappedQuestions, rekeyed), estimated: true };
 }
 
 /** Attempts of one student × lesson, oldest first. */
@@ -205,6 +245,7 @@ export async function loadQuizExportData(ctx: ResearchExportContext): Promise<Qu
         score: true,
         passed: true,
         answers: true,
+        servedQuestions: true,
         questionResults: true,
         retakeReflection: true,
         startedAt: true,

@@ -10,13 +10,17 @@
  * Pure module: no "server-only", no Prisma.
  */
 
-import { groupAnswerKey } from "@/lib/group-question";
+import {
+  groupAnswerKey,
+  type GroupChild,
+  type GroupData,
+  type LeafResult,
+} from "@/lib/group-question";
 import {
   gradeQuestion,
   isChoiceType,
   type GradableOption,
   type GradableQuestion,
-  type QuestionGrade,
 } from "@/lib/quiz-grade";
 
 /** One question (or GROUP child) as it appears in the export. */
@@ -58,6 +62,38 @@ function sortOptions(options: SnapshotQuestion["options"]): SnapshotQuestion["op
   return [...options].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
+/** Authoring GROUP payload of a question, when it has one. */
+function groupChildren(q: SnapshotQuestion): GroupChild[] | null {
+  const data = q.data as { group?: GroupData } | null | undefined;
+  const children = data?.group?.children;
+  return Array.isArray(children) ? children : null;
+}
+
+/** Label of a child choice option: its letter, or its text for TRUE_FALSE. */
+function childOptionLabel(child: GroupChild, index: number, useText: boolean): string {
+  if (useText) return child.options?.[index]?.text ?? letterAt(index);
+  return letterAt(index);
+}
+
+/** Letters/texts of a child's given option INDEX strings, in authored order. */
+function childChoiceText(child: GroupChild, given: string[], useText: boolean): string {
+  const options = child.options ?? [];
+  const indices = given
+    .map((value) => Number(value))
+    .filter((index) => Number.isInteger(index) && index >= 0 && index < options.length)
+    .sort((a, b) => a - b);
+  const unique = Array.from(new Set(indices));
+  return unique.map((index) => childOptionLabel(child, index, useText)).join(", ");
+}
+
+/** Letters/texts of a child's correct options, in authored order. */
+function childCorrectText(child: GroupChild, useText: boolean): string {
+  return (child.options ?? [])
+    .map((option, index) => (option.isCorrect ? childOptionLabel(child, index, useText) : null))
+    .filter((label): label is string => label !== null)
+    .join(", ");
+}
+
 /**
  * `chosen` / `correct` for a choice question: the LETTERS of the picked / correct
  * options in authored order. TRUE_FALSE reads as prose ("Đúng"/"Sai") instead.
@@ -77,8 +113,15 @@ function choiceText(
   return { chosen: chosen.join(", "), correct: correct.join(", ") };
 }
 
+/** Minimal grade shape for the answer-key fields shared by top-level and GROUP children. */
+type AnswerKeyGrade = {
+  correctBlanks?: string[][] | null;
+  correctPairs?: { left: string; right: string }[] | null;
+  correctOrdering?: string[] | null;
+};
+
 /** Readable answer key for the non-choice types, taken from the grade's fields. */
-function readableKey(grade: QuestionGrade): string {
+function readableKey(grade: AnswerKeyGrade): string {
   if (grade.correctBlanks?.length) {
     return grade.correctBlanks.map((accept) => accept[0] ?? "").join("; ");
   }
@@ -109,13 +152,30 @@ export function buildQuestionResults(
 
     // GROUP (D-175): one row per CHILD, numbered "<parentOrder>.<childIndex>".
     if (q.type === "GROUP") {
+      const children = groupChildren(q);
       (grade.group?.children ?? []).forEach((child, childIndex) => {
+        const childKey = groupAnswerKey(q.id, child.childId);
+        const given = answers[childKey] ?? [];
+        const definition =
+          children?.find((item) => item.id === child.childId) ?? children?.[childIndex];
+        const childType = child.type as string;
+        let chosen = given.join("; ");
+        let correct = readableKey(child);
+
+        if (definition && (childType === "SINGLE_CHOICE" || childType === "MULTIPLE_CHOICE")) {
+          chosen = childChoiceText(definition, given, false);
+          correct = childCorrectText(definition, false);
+        } else if (definition && childType === "TRUE_FALSE") {
+          chosen = childChoiceText(definition, given, true);
+          correct = childCorrectText(definition, true);
+        }
+
         results.push({
           questionId: q.id,
           order: `${order}.${childIndex + 1}`,
           type: child.type,
-          chosen: (answers[groupAnswerKey(q.id, child.childId)] ?? []).join("; "),
-          correct: "",
+          chosen,
+          correct,
           isCorrect: child.correct,
         });
       });
