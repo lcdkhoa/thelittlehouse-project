@@ -248,7 +248,7 @@ describe("AdminOverviewView", () => {
             nextRunAt: "2026-11-14T02:00:00.000Z",
           },
           {
-            name: "demo-accounts",
+            name: "unverified-accounts",
             state: "overdue",
             lastStartedAt: "2026-11-12T02:00:00.000Z",
             nextRunAt: "2026-11-13T02:00:00.000Z",
@@ -268,7 +268,7 @@ describe("AdminOverviewView", () => {
       },
     };
     renderWithProviders(<AdminOverviewView data={data} />, { locale: "vi" });
-    expect(screen.getByText("media-purge hỏng · demo-accounts quá giờ")).toBeInTheDocument();
+    expect(screen.getByText("media-purge hỏng · unverified-accounts quá giờ")).toBeInTheDocument();
     expect(screen.getByText("2 mới · 1 tái phát")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Sức khoẻ hệ thống/i })).toHaveAttribute(
       "href",

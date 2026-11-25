@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   DEMO_ACCOUNT_DOMAIN,
   DEMO_ACCOUNT_MAX_PER_ROLE,
+  DEMO_TIER_DAYS,
   demoEmail,
   demoEmailPrefix,
   demoName,
+  demoTeacherTierPatch,
   generateDemoPassword,
   nextDemoNumbers,
   parseDemoNumber,
@@ -75,5 +77,57 @@ describe("generateDemoPassword", () => {
     expect(a).toHaveLength(12);
     expect(a).toMatch(/^[A-Za-z0-9_-]{12}$/);
     expect(a).not.toBe(b);
+  });
+});
+
+describe("demoTeacherTierPatch", () => {
+  const now = new Date("2026-11-25T00:00:00.000Z");
+  const target = new Date(now.getTime() + DEMO_TIER_DAYS * 24 * 60 * 60 * 1000);
+
+  it("returns null for non-teacher roles (rule 1)", () => {
+    expect(
+      demoTeacherTierPatch({ role: "student", tier: "ultra", tierExpiresAt: null }, now),
+    ).toBeNull();
+  });
+
+  it("grants a fresh Ultra from first real login when effective tier is free (rule 2)", () => {
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "free", tierExpiresAt: null }, now),
+    ).toEqual({ tier: "ultra", tierStartedAt: now, tierExpiresAt: target });
+  });
+
+  it("re-anchors an active Ultra whose expiry is before now+14d (rule 3)", () => {
+    const earlier = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const result = demoTeacherTierPatch(
+      { role: "teacher", tier: "ultra", tierExpiresAt: earlier },
+      now,
+    );
+    expect(result).toEqual({ tier: "ultra", tierExpiresAt: target });
+    expect(result).not.toHaveProperty("tierStartedAt");
+  });
+
+  it("keeps an active Ultra that already expires after now+14d (rule 4)", () => {
+    const later = new Date(target.getTime() + 24 * 60 * 60 * 1000);
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: later }, now),
+    ).toBeNull();
+  });
+
+  it("keeps a perpetual Ultra (no expiry) unchanged (rule 5)", () => {
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: null }, now),
+    ).toBeNull();
+  });
+
+  it("returns null for any other paid tier (rule 6)", () => {
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "premium", tierExpiresAt: target }, now),
+    ).toBeNull();
+  });
+
+  it("returns null when expiry exactly equals now+14d (boundary)", () => {
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: target }, now),
+    ).toBeNull();
   });
 });

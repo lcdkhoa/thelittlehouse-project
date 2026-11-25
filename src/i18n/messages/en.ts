@@ -1010,7 +1010,7 @@ export const en: Messages = {
         roleNotChosen: "Role not chosen after signup",
         roleNotChosenDesc: "mostly Google accounts",
         banned: "Banned accounts",
-        bannedDesc: "mostly expired 14-day demo accounts",
+        bannedDesc: "locked by an admin",
       },
       system: {
         title: "System",
@@ -1221,10 +1221,9 @@ export const en: Messages = {
       role: "Role",
       count: "Count",
       create: "Create",
-      hint: "Emails follow giaovien<NN>@ / hocsinh<NN>@ngoinhanho.com.vn, auto-numbered. Teacher demo accounts get a 14-day Ultra grant; student demo accounts get no plan. Accounts auto-lock 14 days after first login.",
+      hint: "Emails follow giaovien<NN>@ / hocsinh<NN>@ngoinhanho.com.vn, auto-numbered. Teacher demo accounts get Ultra for 14 days from their first login, then return to the Free plan; student demo accounts get no plan. Demo accounts are never locked.",
       oneTimeWarning:
         "Passwords are shown only once. Copy them before closing — closing loses them for good (use the reset-password action on the detail page if you do).",
-      autoLockOn: "Auto-locks on {date}",
     },
     courses: {
       title: "Courses",
@@ -1583,7 +1582,6 @@ export const en: Messages = {
       cron: {
         subscriptions: "Downgrade expired subscriptions",
         "notifications-cleanup": "Clean up old notifications",
-        "demo-accounts": "Lock demo accounts after 14 days",
         "unverified-accounts": "Delete accounts not verified within 72 hours",
         "media-purge": "Purge deleted media from R2",
         "asr-sweep": "Automatic speech recognition sweep",

@@ -31,26 +31,3 @@ export async function refreshUserSessionCache(userId: string): Promise<void> {
     console.error(`[session-cache] failed to refresh session cache for user ${userId}:`, err);
   }
 }
-
-/**
- * Evict all active sessions for a user from both Better Auth's secondary storage
- * (Redis) and the database (PostgreSQL Session table).
- *
- * Used when banning a user (e.g. demo account 14-day expiry cron) to prevent
- * zombie sessions from continuing to access the system until cookie expiration.
- */
-export async function evictUserSessions(userId: string): Promise<void> {
-  try {
-    const ctx = await auth.$context;
-    if (typeof ctx.internalAdapter.deleteUserSessions === "function") {
-      await ctx.internalAdapter.deleteUserSessions(userId);
-    }
-  } catch (err) {
-    console.error(`[session-cache] adapter deleteUserSessions failed for ${userId}:`, err);
-  }
-  try {
-    await prisma.session.deleteMany({ where: { userId } });
-  } catch (err) {
-    console.error(`[session-cache] db deleteMany failed for ${userId}:`, err);
-  }
-}

@@ -69,10 +69,10 @@ describe("withCronRun", () => {
   });
 
   it("handler trả 500: CronRun.ok = false, httpStatus 500, error từ body, KHÔNG reportError cho lượt hỏng (handler đã ghi)", async () => {
-    prismaMock.cronRun.create.mockResolvedValue({ id: "run-2", name: "demo-accounts" });
+    prismaMock.cronRun.create.mockResolvedValue({ id: "run-2", name: "unverified-accounts" });
     prismaMock.cronRun.update.mockResolvedValue({ id: "run-2" });
 
-    const response = await withCronRun("demo-accounts", async () => {
+    const response = await withCronRun("unverified-accounts", async () => {
       return new Response(JSON.stringify({ success: false, error: "Internal server error" }), {
         status: 500,
         headers: { "content-type": "application/json" },
@@ -97,7 +97,7 @@ describe("withCronRun", () => {
     expect(mockLogEvent).toHaveBeenCalledWith(
       "info",
       "cron",
-      "demo-accounts done",
+      "unverified-accounts done",
       expect.objectContaining({
         ok: false,
         httpStatus: 500,

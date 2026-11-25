@@ -4,7 +4,6 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import { formatDate } from "@/utils/format";
 import UserActionsPanel, { formatIp } from "./UserActionsPanel";
 
 const push = vi.fn();
@@ -51,7 +50,6 @@ function user(overrides: Partial<Parameters<typeof UserActionsPanel>[0]["user"]>
     emailVerified: true,
     createdAt: "2026-01-01T00:00:00.000Z",
     isDemo: false,
-    demoFirstLoginAt: null,
     ...overrides,
   };
 }
@@ -549,23 +547,10 @@ describe("UserActionsPanel", () => {
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
-  it("shows a Demo chip and the auto-lock date for a demo account with a first login", () => {
-    renderPanel({
-      user: user({
-        isDemo: true,
-        demoFirstLoginAt: "2026-08-01T00:00:00.000Z", // → hết hạn 2026-08-15
-      }),
-    });
-    const expiry = formatDate(new Date("2026-08-15T00:00:00.000Z"), "en");
+  it("shows a Demo chip and no auto-lock line for a demo account (D-470)", () => {
+    renderPanel({ user: user({ isDemo: true }) });
     expect(screen.getByText("Demo")).toBeInTheDocument();
-    expect(
-      screen.getAllByText((_, el) => el?.tagName === "P" && !!el.textContent?.includes(expiry)),
-    ).not.toHaveLength(0);
-  });
-
-  it("shows a Demo chip without an auto-lock date when never logged in", () => {
-    renderPanel({ user: user({ isDemo: true, demoFirstLoginAt: null }) });
-    expect(screen.getByText("Demo")).toBeInTheDocument();
+    expect(screen.queryByText(/auto-lock/i)).not.toBeInTheDocument();
   });
   // D-347/D5: every admin action here is irreversible or user-visible (delete, ban,
   // role change, tier grant, session revoke) and all of them shared ONE `busy` flag.
