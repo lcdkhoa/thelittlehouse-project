@@ -10,6 +10,8 @@ import { getLimitForTier } from "./entitlements";
 import { FEATURES } from "@/configs/features";
 import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 import { effectiveTier } from "./subscription-core";
+import { demoTeacherTierPatch } from "@/lib/demo-accounts";
+import type { SubscriptionEventType } from "@/lib/status-values";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { logEvent } from "./observability";
@@ -452,7 +454,13 @@ export const auth = betterAuth({
 
           const user = await prisma.user.findUnique({
             where: { id: session.userId },
-            select: { tier: true, tierExpiresAt: true, isDemo: true, demoFirstLoginAt: true },
+            select: {
+              role: true,
+              tier: true,
+              tierExpiresAt: true,
+              isDemo: true,
+              demoFirstLoginAt: true,
+            },
           });
           const tier = user ? effectiveTier(user.tier, user.tierExpiresAt, new Date()) : "free";
           const limit = await getLimitForTier(tier, FEATURES.DEVICE_LIMIT);
@@ -466,18 +474,45 @@ export const auth = betterAuth({
             await ia.deleteSessions(stale);
           }
 
-          // Đồng hồ tự-khoá-14-ngày (D-343) bám lần đăng nhập THẬT đầu tiên —
-          // KHÔNG tính lượt admin bấm Impersonate. `impersonateUser` tạo session
-          // qua chính hook này với `impersonatedBy` = id admin (đã đọc
+          // Đồng hồ 14 ngày của giáo viên demo bắt đầu từ lần đăng nhập THẬT đầu
+          // tiên — KHÔNG tính lượt admin bấm Impersonate. `impersonateUser` tạo
+          // session qua chính hook này với `impersonatedBy` = id admin (đã đọc
           // node_modules/better-auth/dist/plugins/admin/routes.mjs:594-597), nên
           // phải loại trừ rõ, nếu không admin tự vào xem trước khi phát account
-          // sẽ vô tình bấm giờ chạy sớm.
+          // sẽ vô tình bấm giờ chạy sớm. Ultra của giáo viên demo được neo lại
+          // thành now + 14 ngày ở lần đăng nhập thật đầu tiên; khi hết hạn, cron
+          // subscriptions (expireDueSubscriptions) hạ xuống free. Tài khoản demo
+          // KHÔNG còn bị ban nữa (D-470).
           const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
           if (!impersonatedBy && user?.isDemo && !user.demoFirstLoginAt) {
-            await prisma.user.update({
-              where: { id: session.userId },
-              data: { demoFirstLoginAt: new Date() },
+            const now = new Date();
+            const patch = demoTeacherTierPatch(user, now);
+            const granted = await prisma.$transaction(async (tx) => {
+              const { count } = await tx.user.updateMany({
+                // điều kiện demoFirstLoginAt: null ⇒ hai lần đăng nhập đồng thời chỉ ghi một lần
+                where: { id: session.userId, demoFirstLoginAt: null },
+                data: patch
+                  ? { demoFirstLoginAt: now, ...patch, expiryReminderFor: null }
+                  : { demoFirstLoginAt: now },
+              });
+              if (count !== 1 || !patch) return false;
+              await tx.subscriptionEvent.create({
+                data: {
+                  userId: session.userId,
+                  type: "GRANT" satisfies SubscriptionEventType,
+                  fromTier: user.tier ?? "free",
+                  toTier: patch.tier,
+                  fromExpiresAt: user.tierExpiresAt ?? null,
+                  toExpiresAt: patch.tierExpiresAt,
+                },
+              });
+              return true;
             });
+            if (granted) {
+              // Redis giữ snapshot user cũ (tier/hạn cũ). Import động: session-cache.ts import auth-server.ts.
+              const { refreshUserSessionCache } = await import("@/lib/session-cache");
+              await refreshUserSessionCache(session.userId);
+            }
           }
 
           if (!impersonatedBy) {

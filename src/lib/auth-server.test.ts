@@ -43,6 +43,13 @@ vi.mock("./impersonation-audit", () => ({
   recordImpersonationAudit: mockRecordImpersonationAudit,
 }));
 
+const { mockRefreshUserSessionCache } = vi.hoisted(() => ({
+  mockRefreshUserSessionCache: vi.fn(),
+}));
+vi.mock("./session-cache", () => ({
+  refreshUserSessionCache: mockRefreshUserSessionCache,
+}));
+
 const { mockVerificationEmail } = vi.hoisted(() => ({
   mockVerificationEmail: vi.fn(() => ({ to: "x" })),
 }));
@@ -123,6 +130,7 @@ import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 
 beforeEach(() => {
   resetPrismaMock();
+  mockRefreshUserSessionCache.mockReset();
   mockGetLimitForTier.mockReset();
   mockCreateTransactionalNotification.mockReset().mockResolvedValue(undefined);
   mockGetRequestBrandOrigin.mockReset();
@@ -781,12 +789,13 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
     });
     mockGetLimitForTier.mockResolvedValue(10);
     const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
 
     await after({ userId: "u1" }, ctx);
 
-    expect(prismaMock.user.update).toHaveBeenCalledWith({
-      where: { id: "u1" },
-      data: { demoFirstLoginAt: expect.any(Date) },
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", demoFirstLoginAt: null },
+      data: expect.objectContaining({ demoFirstLoginAt: expect.any(Date) }),
     });
   });
 
@@ -809,7 +818,7 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, ctx);
 
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 
   it("does not stamp demoFirstLoginAt for an admin-impersonated session", async () => {
@@ -831,7 +840,7 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1", impersonatedBy: "admin1" }, ctx);
 
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 
   it("does not stamp demoFirstLoginAt for a non-demo user", async () => {
@@ -853,7 +862,182 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, ctx);
 
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  describe("demo teacher Ultra clock", () => {
+    const NOW = new Date("2026-11-25T00:00:00.000Z");
+    const DEMO_ULTRA_UNTIL = new Date("2026-12-09T00:00:00.000Z");
+
+    async function loadAfter() {
+      const options = await loadAuthOptions();
+      return (
+        options.databaseHooks as {
+          session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+        }
+      ).session.create.after;
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+      mockGetLimitForTier.mockResolvedValue(10);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("extends a shorter Ultra window to 14 days from first login", async () => {
+      const after = await loadAfter();
+      prismaMock.user.findUnique.mockResolvedValue({
+        role: "teacher",
+        tier: "ultra",
+        tierExpiresAt: new Date("2026-11-30T00:00:00.000Z"),
+        isDemo: true,
+        demoFirstLoginAt: null,
+      });
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+      const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+      await after({ userId: "u1" }, ctx);
+
+      expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "u1", demoFirstLoginAt: null },
+        data: {
+          demoFirstLoginAt: NOW,
+          tier: "ultra",
+          tierExpiresAt: DEMO_ULTRA_UNTIL,
+          expiryReminderFor: null,
+        },
+      });
+      expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: "u1",
+          type: "GRANT",
+          fromTier: "ultra",
+          fromExpiresAt: new Date("2026-11-30T00:00:00.000Z"),
+          toExpiresAt: DEMO_ULTRA_UNTIL,
+        }),
+      });
+      expect(mockRefreshUserSessionCache).toHaveBeenCalledWith("u1");
+    });
+
+    it("grants Ultra to a demo teacher who has already been downgraded", async () => {
+      const after = await loadAfter();
+      prismaMock.user.findUnique.mockResolvedValue({
+        role: "teacher",
+        tier: "free",
+        tierExpiresAt: null,
+        isDemo: true,
+        demoFirstLoginAt: null,
+      });
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+      const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+      await after({ userId: "u1" }, ctx);
+
+      expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "u1", demoFirstLoginAt: null },
+        data: {
+          demoFirstLoginAt: NOW,
+          tier: "ultra",
+          tierStartedAt: NOW,
+          tierExpiresAt: DEMO_ULTRA_UNTIL,
+          expiryReminderFor: null,
+        },
+      });
+      expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: "u1",
+          type: "GRANT",
+          fromTier: "free",
+          fromExpiresAt: null,
+          toExpiresAt: DEMO_ULTRA_UNTIL,
+        }),
+      });
+      expect(mockRefreshUserSessionCache).toHaveBeenCalledWith("u1");
+    });
+
+    it("only stamps a demo teacher whose Ultra already lasts beyond the demo window", async () => {
+      const after = await loadAfter();
+      prismaMock.user.findUnique.mockResolvedValue({
+        role: "teacher",
+        tier: "ultra",
+        tierExpiresAt: new Date("2027-06-01T00:00:00.000Z"),
+        isDemo: true,
+        demoFirstLoginAt: null,
+      });
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+      const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+      await after({ userId: "u1" }, ctx);
+
+      expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "u1", demoFirstLoginAt: null },
+        data: { demoFirstLoginAt: NOW },
+      });
+      expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+      expect(mockRefreshUserSessionCache).not.toHaveBeenCalled();
+    });
+
+    it("only stamps a demo student", async () => {
+      const after = await loadAfter();
+      prismaMock.user.findUnique.mockResolvedValue({
+        role: "student",
+        tier: "free",
+        tierExpiresAt: null,
+        isDemo: true,
+        demoFirstLoginAt: null,
+      });
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+      const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+      await after({ userId: "u1" }, ctx);
+
+      expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+        where: { id: "u1", demoFirstLoginAt: null },
+        data: { demoFirstLoginAt: NOW },
+      });
+      expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+      expect(mockRefreshUserSessionCache).not.toHaveBeenCalled();
+    });
+
+    it("does not stamp an impersonated demo teacher session", async () => {
+      const after = await loadAfter();
+      prismaMock.user.findUnique.mockResolvedValue({
+        role: "teacher",
+        tier: "ultra",
+        tierExpiresAt: null,
+        isDemo: true,
+        demoFirstLoginAt: null,
+      });
+      const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+      await after({ userId: "u1", impersonatedBy: "admin1" }, ctx);
+
+      expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+      expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+      expect(mockRefreshUserSessionCache).not.toHaveBeenCalled();
+    });
+
+    it("does not grant Ultra when a concurrent login won the claim", async () => {
+      const after = await loadAfter();
+      prismaMock.user.findUnique.mockResolvedValue({
+        role: "teacher",
+        tier: "free",
+        tierExpiresAt: null,
+        isDemo: true,
+        demoFirstLoginAt: null,
+      });
+      prismaMock.user.updateMany.mockResolvedValue({ count: 0 });
+      const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+      await after({ userId: "u1" }, ctx);
+
+      expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+      expect(mockRefreshUserSessionCache).not.toHaveBeenCalled();
+    });
   });
 
   it("records a LoginEvent and logs sign-in info when not impersonated", async () => {

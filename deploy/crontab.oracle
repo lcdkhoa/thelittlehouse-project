@@ -6,7 +6,6 @@ SHELL=/bin/bash
 
 0 2 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh subscriptions >> /home/ubuntu/cron.log 2>&1
 0 3 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh notifications-cleanup >> /home/ubuntu/cron.log 2>&1
-0 4 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh demo-accounts >> /home/ubuntu/cron.log 2>&1
 # Xoá tài khoản email chưa xác minh sau 72 giờ (H4, D-464).
 30 4 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh unverified-accounts >> /home/ubuntu/cron.log 2>&1
 0 5 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh media-purge >> /home/ubuntu/cron.log 2>&1

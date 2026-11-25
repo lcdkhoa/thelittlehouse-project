@@ -1,10 +1,39 @@
 import "server-only";
 import { randomBytes } from "crypto";
+import { effectiveTier } from "@/lib/subscription-core";
 
 export type DemoRole = "teacher" | "student";
 
 export const DEMO_ACCOUNT_DOMAIN = "ngoinhanho.com.vn";
 export const DEMO_ACCOUNT_MAX_PER_ROLE = 99;
+
+export const DEMO_TIER_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type DemoTierPatch = { tier: "ultra"; tierStartedAt?: Date; tierExpiresAt: Date };
+
+/** Bản vá gói cho giáo viên demo ở lần đăng nhập thật đầu tiên; null = giữ nguyên. */
+export function demoTeacherTierPatch(
+  user: {
+    role: string | null | undefined;
+    tier: string | null | undefined;
+    tierExpiresAt: Date | null | undefined;
+  },
+  now: Date,
+): DemoTierPatch | null {
+  if (user.role !== "teacher") return null;
+  const target = new Date(now.getTime() + DEMO_TIER_DAYS * DAY_MS);
+  const eff = effectiveTier(user.tier, user.tierExpiresAt, now);
+  if (eff === "free") {
+    return { tier: "ultra", tierStartedAt: now, tierExpiresAt: target };
+  }
+  if (eff === "ultra" && user.tierExpiresAt) {
+    return user.tierExpiresAt.getTime() < target.getTime()
+      ? { tier: "ultra", tierExpiresAt: target }
+      : null;
+  }
+  return null;
+}
 
 const PREFIX: Record<DemoRole, string> = { teacher: "giaovien", student: "hocsinh" };
 const DISPLAY_LABEL: Record<DemoRole, string> = {

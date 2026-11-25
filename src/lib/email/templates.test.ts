@@ -427,7 +427,7 @@ describe("healthIncidentEmail", () => {
         "cron:subscriptions:overdue",
         "cron:media-purge:hung",
       ],
-      closed: ["cron:demo-accounts:failed"],
+      closed: ["cron:unverified-accounts:failed"],
       appUrl: "https://my-app.com",
     });
 
@@ -439,7 +439,7 @@ describe("healthIncidentEmail", () => {
     expect(msg.html).toContain("Cron asr-sweep hỏng");
     expect(msg.html).toContain("Cron subscriptions quá giờ");
     expect(msg.html).toContain("Cron media-purge treo");
-    expect(msg.html).toContain("Cron demo-accounts hỏng");
+    expect(msg.html).toContain("Cron unverified-accounts hỏng");
     // Link to admin health
     expect(msg.html).toContain("https://my-app.com/admin/health");
     expect(msg.text).toContain("https://my-app.com/admin/health");
