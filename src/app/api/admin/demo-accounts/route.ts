@@ -8,6 +8,7 @@ import { adminCreateDemoAccountsSchema } from "@/lib/validation";
 import {
   DEMO_ACCOUNT_DOMAIN,
   DEMO_ACCOUNT_MAX_PER_ROLE,
+  DEMO_TIER_DAYS,
   demoEmail,
   demoEmailPrefix,
   demoName,
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const tierExpiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const tierExpiresAt = new Date(Date.now() + DEMO_TIER_DAYS * 24 * 60 * 60 * 1000);
     const accounts: { email: string; password: string; name: string }[] = [];
 
     for (const n of numbers) {

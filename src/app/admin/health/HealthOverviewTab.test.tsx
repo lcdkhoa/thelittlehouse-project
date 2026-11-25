@@ -52,7 +52,7 @@ describe("HealthOverviewTab", () => {
   it("renders red band and incident count when openIncidents has items", () => {
     const summaryWithIncident: HealthSummary = {
       ...sampleSummary,
-      openIncidents: ["cron:media-purge:failed", "cron:demo-accounts:overdue"],
+      openIncidents: ["cron:media-purge:failed", "cron:unverified-accounts:overdue"],
       crons: [
         {
           name: "media-purge",

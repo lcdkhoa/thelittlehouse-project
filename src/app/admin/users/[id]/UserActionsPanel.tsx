@@ -186,7 +186,6 @@ interface PanelUser {
   emailVerified: boolean;
   createdAt: string;
   isDemo: boolean;
-  demoFirstLoginAt: string | null;
 }
 
 async function call(path: string, method: string, body?: unknown) {
@@ -528,20 +527,6 @@ export default function UserActionsPanel({
               {t("admin.detail.joined", { date: formatMonthYear(user.createdAt) })}
             </Typography>
           </Box>
-          {user.isDemo && user.demoFirstLoginAt ? (
-            <Typography
-              component="p"
-              variant="caption"
-              sx={{ display: "block", color: "text.secondary", mt: 0.5 }}
-            >
-              {t("admin.demoAccounts.autoLockOn", {
-                date: formatDate(
-                  new Date(new Date(user.demoFirstLoginAt).getTime() + 14 * 24 * 60 * 60 * 1000),
-                  locale,
-                ),
-              })}
-            </Typography>
-          ) : null}
         </Box>
 
         <Box

@@ -352,7 +352,7 @@ describe("runHealthCheck", () => {
               ok: true,
             },
             {
-              name: "demo-accounts",
+              name: "unverified-accounts",
               startedAt: freshStartedAt,
               finishedAt: freshStartedAt,
               ok: true,

@@ -1015,7 +1015,7 @@ export const vi = {
         roleNotChosen: "Chưa chọn vai trò sau khi đăng ký",
         roleNotChosenDesc: "phần lớn là tài khoản Google",
         banned: "Tài khoản đang bị khoá",
-        bannedDesc: "chủ yếu tài khoản demo hết hạn 14 ngày",
+        bannedDesc: "do admin khoá",
       },
       system: {
         title: "Hệ thống",
@@ -1226,10 +1226,9 @@ export const vi = {
       role: "Vai trò",
       count: "Số lượng",
       create: "Tạo",
-      hint: "Email theo mẫu giaovien<NN>@ hoặc hocsinh<NN>@ngoinhanho.com.vn, tiếp số tự động. Giáo viên demo được cấp gói Ultra 14 ngày; học sinh demo không cấp gói. Tài khoản tự khoá sau 14 ngày kể từ lần đăng nhập đầu tiên.",
+      hint: "Email theo mẫu giaovien<NN>@ hoặc hocsinh<NN>@ngoinhanho.com.vn, tiếp số tự động. Giáo viên demo được dùng gói Ultra 14 ngày kể từ lần đăng nhập đầu tiên, hết hạn thì về gói Miễn phí; học sinh demo không cấp gói. Tài khoản demo không bị khoá.",
       oneTimeWarning:
         "Mật khẩu chỉ hiện đúng một lần này. Hãy copy trước khi đóng — đóng lại sẽ không xem lại được (dùng nút đặt lại mật khẩu ở trang chi tiết nếu lỡ mất).",
-      autoLockOn: "Tự khoá vào ngày {date}",
     },
     courses: {
       title: "Khoá học",
@@ -1587,7 +1586,6 @@ export const vi = {
       cron: {
         subscriptions: "Hạ gói hết hạn",
         "notifications-cleanup": "Dọn thông báo cũ",
-        "demo-accounts": "Khoá demo hết 14 ngày",
         "unverified-accounts": "Xoá tài khoản chưa xác minh sau 72 giờ",
         "media-purge": "Dọn thùng rác media",
         "asr-sweep": "Phụ đề tự động",
