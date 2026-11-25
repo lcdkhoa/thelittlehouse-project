@@ -550,7 +550,7 @@ describe("UserActionsPanel", () => {
   it("shows a Demo chip and no auto-lock line for a demo account (D-470)", () => {
     renderPanel({ user: user({ isDemo: true }) });
     expect(screen.getByText("Demo")).toBeInTheDocument();
-    expect(screen.queryByText(/auto-lock/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/auto-lock|autoLockOn/i)).not.toBeInTheDocument();
   });
   // D-347/D5: every admin action here is irreversible or user-visible (delete, ban,
   // role change, tier grant, session revoke) and all of them shared ONE `busy` flag.

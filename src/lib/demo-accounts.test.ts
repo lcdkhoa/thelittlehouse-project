@@ -96,6 +96,13 @@ describe("demoTeacherTierPatch", () => {
     ).toEqual({ tier: "ultra", tierStartedAt: now, tierExpiresAt: target });
   });
 
+  it("grants a fresh Ultra when a stored Ultra has already expired (rule 2, past expiry)", () => {
+    const past = new Date("2026-11-20T00:00:00.000Z");
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: past }, now),
+    ).toEqual({ tier: "ultra", tierStartedAt: now, tierExpiresAt: target });
+  });
+
   it("re-anchors an active Ultra whose expiry is before now+14d (rule 3)", () => {
     const earlier = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const result = demoTeacherTierPatch(
