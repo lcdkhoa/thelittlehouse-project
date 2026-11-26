@@ -11,6 +11,7 @@ import {
   GRACE_DAYS,
   graceEndsAt,
   renewalPath,
+  subscriptionPhase,
 } from "@/lib/subscription-core";
 import { buildExpiryNotification } from "@/lib/subscription-reminder-copy";
 import {
@@ -134,6 +135,10 @@ export async function downgradeByCredit(
     const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
 
     if (curTier === "free") throw new DomainError("DOWNGRADE_NO_ACTIVE_PLAN");
+    // Remaining days are 0 in grace; allowing credit downgrade would reset expiry to now and grant another 7-day grace loop.
+    if (subscriptionPhase(user.tier, user.tierExpiresAt, now) === "grace") {
+      throw new DomainError("errors.subscription.downgradeInGrace", 409);
+    }
     if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0))
       throw new DomainError("DOWNGRADE_NOT_LOWER");
 

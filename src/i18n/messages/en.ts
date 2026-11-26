@@ -220,6 +220,8 @@ export const en: Messages = {
       notLower: "Target plan must be of a lower tier than your current plan.",
       invalidPlan: "Invalid plan or pricing option.",
       downgradeFailed: "Downgrade failed.",
+      downgradeInGrace:
+        "Your plan is in its 7-day grace period, so it can't be switched to a cheaper plan using remaining days. Please buy a new plan instead.",
     },
   },
   auth: {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 /**
@@ -290,6 +290,123 @@ describe("applySubscriptionForOrder", () => {
       expect.objectContaining({ data: expect.objectContaining({ fromTier: "free" }) }),
     );
   });
+
+  describe("grace phase branches (D-471)", () => {
+    const EXPIRY = new Date("2026-12-01T00:00:00.000Z");
+    const STARTED = new Date("2026-11-01T00:00:00.000Z");
+    const NOW = new Date("2026-12-04T00:00:00.000Z");
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("grace + same tier ⇒ RENEW from old expiry, preserves tierStartedAt", async () => {
+      prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+        id: "o-g1",
+        status: "PAID",
+        appliedAt: null,
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        discountId: null,
+      });
+      prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+        id: "u1",
+        tier: "premium",
+        tierExpiresAt: EXPIRY,
+        tierStartedAt: STARTED,
+      });
+
+      await applySubscriptionForOrder("o-g1", prismaMock);
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "u1" },
+          data: expect.objectContaining({
+            tier: "premium",
+            tierExpiresAt: new Date("2026-12-31T00:00:00.000Z"),
+            tierStartedAt: STARTED,
+          }),
+        }),
+      );
+      expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ type: "RENEW" }) }),
+      );
+    });
+
+    it("grace + higher tier ⇒ UPGRADE from now (no bonus days), resets tierStartedAt", async () => {
+      prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+        id: "o-g2",
+        status: "PAID",
+        appliedAt: null,
+        userId: "u1",
+        planKey: "ultra",
+        interval: "MONTH",
+        discountId: null,
+      });
+      prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+        id: "u1",
+        tier: "premium",
+        tierExpiresAt: EXPIRY,
+        tierStartedAt: STARTED,
+      });
+
+      await applySubscriptionForOrder("o-g2", prismaMock);
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "u1" },
+          data: expect.objectContaining({
+            tier: "ultra",
+            tierExpiresAt: new Date("2027-01-03T00:00:00.000Z"),
+            tierStartedAt: NOW,
+          }),
+        }),
+      );
+      expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ type: "UPGRADE" }) }),
+      );
+    });
+
+    it("grace + lower tier ⇒ GRANT from now, resets tierStartedAt", async () => {
+      prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+        id: "o-g3",
+        status: "PAID",
+        appliedAt: null,
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        discountId: null,
+      });
+      prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+        id: "u1",
+        tier: "ultra",
+        tierExpiresAt: EXPIRY,
+        tierStartedAt: STARTED,
+      });
+
+      await applySubscriptionForOrder("o-g3", prismaMock);
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "u1" },
+          data: expect.objectContaining({
+            tier: "premium",
+            tierExpiresAt: new Date("2027-01-03T00:00:00.000Z"),
+            tierStartedAt: NOW,
+          }),
+        }),
+      );
+      expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ type: "GRANT" }) }),
+      );
+    });
+  });
 });
 
 describe("getPlanContext", () => {
@@ -354,6 +471,20 @@ describe("downgradeByCredit", () => {
     const result = await downgradeByCredit("u1", "unknown-plan");
 
     expect(result.tier).toBe("unknown-plan");
+  });
+
+  it("rejects with 409 errors.subscription.downgradeInGrace when the user is in grace", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 2 * 86_400_000),
+    });
+
+    await expect(downgradeByCredit("u1", "premium")).rejects.toMatchObject({
+      message: "errors.subscription.downgradeInGrace",
+      status: 409,
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 });
 

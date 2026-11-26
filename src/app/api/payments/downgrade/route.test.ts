@@ -65,6 +65,17 @@ describe("POST /api/payments/downgrade", () => {
     expect(body).toEqual({ success: false, error: "DOWNGRADE_NOT_LOWER" });
   });
 
+  it("maps DomainError(errors.subscription.downgradeInGrace, 409) to 409", async () => {
+    mockedRequireAuth.mockResolvedValue(user as never);
+    mockedDowngrade.mockRejectedValue(new DomainError("errors.subscription.downgradeInGrace", 409));
+
+    const res = await POST(makeReq({ planKey: "premium" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.subscription.downgradeInGrace" });
+  });
+
   it("returns 400 on an invalid body (zod)", async () => {
     mockedRequireAuth.mockResolvedValue(user as never);
 

@@ -205,6 +205,49 @@ describe("POST /api/payments/checkout", () => {
     expect(prismaMock.order.create).not.toHaveBeenCalled();
   });
 
+  it("allows buying a lower-ranked plan when the user is in grace", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      email: "u@x.com",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 2 * 86_400_000),
+    } as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 99000, plan: { key: "premium" } });
+    prismaMock.order.create.mockResolvedValue({
+      id: "o-grace",
+      orderCode: "LH-GRACE",
+      amount: 99000,
+      planKey: "premium",
+      interval: "MONTH",
+      provider: "MOMO",
+    });
+    createPaymentMock();
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "MOMO" }));
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.order.create).toHaveBeenCalledOnce();
+  });
+
+  it("returns 400 INVALID_TRANSITION when an active ultra user tries to buy premium", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      email: "u@x.com",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() + 10 * 86_400_000),
+    } as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 99000, plan: { key: "premium" } });
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "MOMO" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("INVALID_TRANSITION");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
   it("returns 400 on an invalid body (zod)", async () => {
     mockedRequireAuth.mockResolvedValue(freeUser as never);
 

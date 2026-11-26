@@ -220,6 +220,8 @@ export const vi = {
       notLower: "Gói mục tiêu phải ở bậc thấp hơn gói hiện tại.",
       invalidPlan: "Gói dịch vụ không hợp lệ.",
       downgradeFailed: "Hạ cấp gói dịch vụ thất bại.",
+      downgradeInGrace:
+        "Gói của bạn đang trong 7 ngày ân hạn nên không đổi sang gói thấp hơn bằng số ngày còn lại được. Hãy mua gói mới.",
     },
   },
   auth: {
