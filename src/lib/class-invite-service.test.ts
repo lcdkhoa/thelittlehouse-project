@@ -150,3 +150,58 @@ describe("acceptClassInvite", () => {
     expect((await acceptClassInvite("nope", student).catch((e) => e)).status).toBe(404);
   });
 });
+
+describe("Ân hạn chủ khoá — học viên nhận lời mời (D-471)", () => {
+  beforeEach(() => {
+    vi.mocked(assertSeatsAvailable).mockImplementation(async ({ ownerTier }) => {
+      if (ownerTier === "free") throw new DomainError("CLASS_FULL", 403);
+    });
+  });
+
+  it("(c) chủ khoá đang ân hạn (now - 3d) ⇒ học viên nhận lời mời vào lớp MANAGED thành công", async () => {
+    prismaMock.classInvite.findUnique.mockResolvedValue({
+      ...invite,
+      class: {
+        ...invite.class,
+        course: {
+          ownerId: "own1",
+          owner: {
+            tier: "premium",
+            tierExpiresAt: new Date(Date.now() - 3 * 86_400_000),
+            bonusSeats: 0,
+            bonusSeatsExpiresAt: null,
+          },
+        },
+      },
+    });
+
+    await expect(acceptClassInvite("inv1", student)).resolves.toEqual({
+      classId: "cls1",
+      courseId: "c1",
+    });
+  });
+
+  it("chủ khoá đã hết ân hạn (now - 8d ⇒ free) ⇒ reject CLASS_FULL (403), không tạo Enrollment", async () => {
+    prismaMock.classInvite.findUnique.mockResolvedValue({
+      ...invite,
+      class: {
+        ...invite.class,
+        course: {
+          ownerId: "own1",
+          owner: {
+            tier: "premium",
+            tierExpiresAt: new Date(Date.now() - 8 * 86_400_000),
+            bonusSeats: 0,
+            bonusSeatsExpiresAt: null,
+          },
+        },
+      },
+    });
+
+    await expect(acceptClassInvite("inv1", student)).rejects.toMatchObject({
+      message: "CLASS_FULL",
+      status: 403,
+    });
+    expect(prismaMock.enrollment.upsert).not.toHaveBeenCalled();
+  });
+});

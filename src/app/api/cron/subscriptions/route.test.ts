@@ -13,11 +13,14 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/subscription", () => ({ expireDueSubscriptions: vi.fn() }));
+vi.mock("@/lib/subscription-reminders", () => ({ sendExpiryReminders: vi.fn() }));
 
 import { GET } from "./route";
 import { expireDueSubscriptions } from "@/lib/subscription";
+import { sendExpiryReminders } from "@/lib/subscription-reminders";
 
 const mockedExpire = vi.mocked(expireDueSubscriptions);
+const mockedRemind = vi.mocked(sendExpiryReminders);
 
 function makeReq(auth?: string): NextRequest {
   const headers = new Headers();
@@ -33,31 +36,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("GET /api/cron/subscriptions", () => {
-  it("runs the job when the CRON_SECRET matches", async () => {
-    mockedExpire.mockResolvedValue(4);
-    prismaMock.user.findMany.mockResolvedValue([]); // no upcoming expiries
+  it("runs both expiry and reminder helpers with one shared Date and returns all counts", async () => {
+    mockedExpire.mockResolvedValue({ expiredCount: 4, expiredEmailCount: 3 });
+    mockedRemind.mockResolvedValue({ reminderCount: 2, reminderEmailCount: 1 });
 
     const res = await GET(makeReq("Bearer sekret"));
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toMatchObject({ success: true, expiredCount: 4, reminderCount: 0 });
+    expect(body).toEqual({
+      success: true,
+      expiredCount: 4,
+      expiredEmailCount: 3,
+      reminderCount: 2,
+      reminderEmailCount: 1,
+    });
+    expect(mockedExpire).toHaveBeenCalledTimes(1);
+    expect(mockedRemind).toHaveBeenCalledTimes(1);
+    expect(mockedExpire.mock.calls[0][0]).toBeInstanceOf(Date);
+    expect(mockedExpire.mock.calls[0][0]).toBe(mockedRemind.mock.calls[0][0]);
     expect(prismaMock.cronRun.create).toHaveBeenCalled();
-  });
-
-  it("sends a reminder for a user whose reminder is not yet recorded", async () => {
-    mockedExpire.mockResolvedValue(0);
-    prismaMock.user.findMany.mockResolvedValue([
-      { id: "u1", tier: "premium", tierExpiresAt: new Date("2999-01-05"), expiryReminderFor: null },
-    ]);
-    prismaMock.notification.create.mockResolvedValue({});
-    prismaMock.user.update.mockResolvedValue({});
-
-    const res = await GET(makeReq("Bearer sekret"));
-    const body = await res.json();
-
-    expect(body.reminderCount).toBe(1);
-    expect(prismaMock.notification.create).toHaveBeenCalledOnce();
   });
 
   it("rejects a wrong secret (401)", async () => {

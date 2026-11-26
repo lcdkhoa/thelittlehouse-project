@@ -228,17 +228,16 @@ function isSerializationFailure(err: unknown): boolean {
   return (err as { code?: string } | null)?.code === "P2034";
 }
 
-/**
- * Owner IDs currently over their account seat cap (§13.8 luật 5).
- * Compute for ALL owners first — never filter after paging a page of users.
- */
-export async function listOverSeatOwnerIds(now: Date = new Date()): Promise<string[]> {
+async function sumSeatsByOwner(ownerFilter?: { in: string[] }): Promise<Map<string, number>> {
+  const classWhere = ownerFilter
+    ? { kind: "MANAGED" as const, status: "ACTIVE" as const, course: { ownerId: ownerFilter } }
+    : { kind: "MANAGED" as const, status: "ACTIVE" as const };
   const byClass = await prisma.enrollment.groupBy({
     by: ["classId"],
-    where: { class: { kind: "MANAGED", status: "ACTIVE" } },
+    where: { class: classWhere },
     _count: { _all: true },
   });
-  if (byClass.length === 0) return [];
+  if (byClass.length === 0) return new Map();
 
   const classes = await prisma.class.findMany({
     where: { id: { in: byClass.map((r) => r.classId) } },
@@ -252,7 +251,21 @@ export async function listOverSeatOwnerIds(now: Date = new Date()): Promise<stri
     if (!ownerId) continue;
     usedByOwner.set(ownerId, (usedByOwner.get(ownerId) ?? 0) + row._count._all);
   }
+  return usedByOwner;
+}
 
+/** Số học sinh chiếm ghế (lớp MANAGED + ACTIVE) theo chủ khoá. ownerIds rỗng ⇒ Map rỗng, không query. */
+export async function countSeatsByOwner(ownerIds: string[]): Promise<Map<string, number>> {
+  if (ownerIds.length === 0) return new Map();
+  return sumSeatsByOwner({ in: [...new Set(ownerIds)] });
+}
+
+/**
+ * Owner IDs currently over their account seat cap (§13.8 luật 5).
+ * Compute for ALL owners first — never filter after paging a page of users.
+ */
+export async function listOverSeatOwnerIds(now: Date = new Date()): Promise<string[]> {
+  const usedByOwner = await sumSeatsByOwner();
   const ownerIds = [...usedByOwner.keys()];
   if (ownerIds.length === 0) return [];
 

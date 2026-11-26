@@ -11,7 +11,13 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import UpgradeForm from "./UpgradeForm";
 import { getPlanContext } from "@/lib/subscription";
-import { effectiveTier, computeGrant, computeDowngrade, TERM_DAYS } from "@/lib/subscription-core";
+import {
+  effectiveTier,
+  subscriptionPhase,
+  computeGrant,
+  computeDowngrade,
+  TERM_DAYS,
+} from "@/lib/subscription-core";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
 import { BILLING_INTERVALS } from "@/lib/validation";
 
@@ -64,11 +70,12 @@ export default async function UpgradePage({
 
   const { ranks } = await getPlanContext();
   const now = new Date();
+  const phase = subscriptionPhase(user.tier, user.tierExpiresAt, now);
   const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
   const userRank = ranks[curTier] ?? 0;
   const targetRank = ranks[planKey] ?? 0;
 
-  const isDowngrade = targetRank < userRank;
+  const isDowngrade = targetRank < userRank && phase !== "grace";
 
   let prorationPreview = null;
 

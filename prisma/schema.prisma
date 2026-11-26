@@ -73,7 +73,8 @@ model User {
   patternIntensity       String?                 @map("pattern_intensity")
   tierExpiresAt          DateTime? // when the paid tier expires; null = free / never
   tierStartedAt          DateTime? // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
-  expiryReminderFor      DateTime? // expiry date a 7-day reminder was already sent for (dedupe)
+  expiryReminderFor      DateTime? // expiry date the last reminder was sent for (dedupe, D-471)
+  expiryReminderStage    ExpiryReminderStage? // mốc nhắc cuối cùng đã gửi cho expiryReminderFor (D-471)
   // Ngoại lệ ghế do admin cấp: cộng vào CẢ trần mỗi lớp và trần tài khoản, cùng
   // một số (hai giá trị gốc vốn bằng nhau nên cộng cùng số giữ chúng bằng nhau).
   // GÁN TUYỆT ĐỐI — `seats: 0` là thu hồi, không cộng dồn, nếu không thì không có
@@ -2082,6 +2083,16 @@ enum ErrorIssueStatus {
   OPEN
   RESOLVED
   IGNORED
+
+  @@schema("littlehouse")
+}
+
+enum ExpiryReminderStage {
+  T7
+  T3
+  T1
+  GRACE_START
+  GRACE_LAST
 
   @@schema("littlehouse")
 }

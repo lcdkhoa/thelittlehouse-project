@@ -449,4 +449,40 @@ describe("TeacherToday — safe join URL (D-457 H1)", () => {
     expect(joinBtn.getAttribute("rel")).toContain("noopener");
     expect(joinBtn).not.toBeDisabled();
   });
+
+  it("hiện banner ân hạn ở cả hai nhánh hasCourses = true và false", () => {
+    const grace = {
+      phase: "grace" as const,
+      tier: "premium",
+      expiresAt: "2026-12-01T00:00:00.000Z",
+      graceEndsAt: "2026-12-08T00:00:00.000Z",
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=premium&interval=MONTH",
+    };
+
+    const { unmount } = renderWithProviders(
+      <TeacherToday data={makeData({ hasCourses: true })} now={FIXED_NOW} subscription={grace} />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("08/12/2026");
+    unmount();
+
+    renderWithProviders(
+      <TeacherToday
+        data={makeData({
+          hasCourses: false,
+          starter: {
+            hasCourse: false,
+            hasLesson: false,
+            hasStudent: false,
+            firstCourseId: null,
+          },
+        })}
+        now={FIXED_NOW}
+        subscription={grace}
+      />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("08/12/2026");
+  });
 });

@@ -15,16 +15,19 @@ import {
   UsersIcon,
 } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import type { SubscriptionStatus } from "@/lib/subscription";
 import type { TeacherToday as TeacherTodayData } from "@/lib/teacher-today";
 import { bcp47, vnDayStart } from "@/utils/format";
 import { resolveLocale } from "@/utils/resolve-locale";
 import { safeHref } from "@/utils/safe-href";
 import StarterChecklist from "./StarterChecklist";
+import SubscriptionBanner from "./SubscriptionBanner";
 import { waitingSince } from "./waiting";
 
 interface TeacherTodayProps {
   data: TeacherTodayData;
   now: Date;
+  subscription?: SubscriptionStatus | null;
 }
 
 const CARD_SX = {
@@ -47,13 +50,16 @@ const CARD_HEADER_SX = {
   gap: 2,
 } as const;
 
-export default function TeacherToday({ data, now }: TeacherTodayProps) {
+export default function TeacherToday({ data, now, subscription = null }: TeacherTodayProps) {
   const { t, locale } = useTranslation();
 
   if (!data.hasCourses) {
     return (
       <AppPage title={t("teach.today.emptyHeadline")}>
-        <StarterChecklist starter={data.starter} />
+        <Stack spacing={3}>
+          <SubscriptionBanner status={subscription} />
+          <StarterChecklist starter={data.starter} />
+        </Stack>
       </AppPage>
     );
   }
@@ -125,6 +131,7 @@ export default function TeacherToday({ data, now }: TeacherTodayProps) {
   return (
     <AppPage title={t("teach.nav.today")} description={description} actions={actions}>
       <Stack spacing={3}>
+        <SubscriptionBanner status={subscription} />
         <StarterChecklist starter={data.starter} />
 
         {/* ── Dải 4 ô ── */}
