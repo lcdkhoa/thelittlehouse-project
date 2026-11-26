@@ -6,8 +6,16 @@ import {
   computeGrant,
   DAY_MS,
   effectiveTier,
+  EXPIRY_REMINDER_STAGES,
+  GRACE_DAYS,
+  graceEndsAt,
   remainingDays,
+  reminderStageFor,
+  renewalPath,
+  shouldSendReminder,
+  subscriptionPhase,
   TERM_DAYS,
+  type ExpiryReminderStage,
 } from "./subscription-core";
 
 /**
@@ -58,8 +66,8 @@ describe("effectiveTier", () => {
     expect(effectiveTier("premium", addDays(NOW, 5), NOW)).toBe("premium");
   });
 
-  it("expired paid tier reads as free", () => {
-    expect(effectiveTier("premium", addDays(NOW, -1), NOW)).toBe("free");
+  it("paid tier past grace reads as free", () => {
+    expect(effectiveTier("premium", addDays(NOW, -8), NOW)).toBe("free");
   });
 
   it("free stays free; null tier defaults to free", () => {
@@ -150,11 +158,11 @@ describe("computeGrant", () => {
     expect(r.expiresAt.getTime()).toBe(addDays(NOW, 30).getTime());
   });
 
-  it("an expired current plan is treated as a first buy, not a renew", () => {
+  it("a current plan past grace is treated as a first buy, not a renew", () => {
     const r = computeGrant({
       now: NOW,
       currentTier: "premium",
-      currentExpiresAt: addDays(NOW, -3),
+      currentExpiresAt: addDays(NOW, -8),
       currentMonthly: MONTHLY.premium,
       purchasedTier: "premium",
       purchasedMonthly: MONTHLY.premium,
@@ -273,5 +281,180 @@ describe("computeGrant with a termDays override (admin grant)", () => {
       ranks,
     });
     expect(r.expiresAt).toEqual(new Date("2026-08-12T00:00:00Z")); // now + 30d
+  });
+});
+
+const E = new Date("2026-12-01T00:00:00.000Z");
+const D = DAY_MS;
+
+describe("subscriptionPhase / effectiveTier — biên ân hạn", () => {
+  it("GRACE_DAYS is 7", () => {
+    expect(GRACE_DAYS).toBe(7);
+  });
+
+  it.each([
+    [-1, "active", "premium"], // E − 1ms
+    [0, "grace", "premium"], // E
+    [7 * D - 1, "grace", "premium"], // E + 7 ngày − 1ms
+    [7 * D, "free", "free"], // E + 7 ngày
+  ] as const)("offset %d ms ⇒ %s", (offset, phase, eff) => {
+    const now = new Date(E.getTime() + offset);
+    expect(subscriptionPhase("premium", E, now)).toBe(phase);
+    expect(effectiveTier("premium", E, now)).toBe(eff);
+  });
+
+  it("free / null tier ⇒ free; tier trả phí + expiresAt null ⇒ active", () => {
+    expect(subscriptionPhase("free", E, E)).toBe("free");
+    expect(subscriptionPhase(null, E, E)).toBe("free");
+    expect(subscriptionPhase(undefined, E, E)).toBe("free");
+    expect(subscriptionPhase("ultra", null, E)).toBe("active");
+    expect(effectiveTier("ultra", null, E)).toBe("ultra");
+  });
+
+  it("graceEndsAt", () => {
+    expect(graceEndsAt(E)).toEqual(new Date(E.getTime() + 7 * D));
+    expect(graceEndsAt(null)).toBeNull();
+    expect(graceEndsAt(undefined)).toBeNull();
+  });
+});
+
+describe("computeGrant — bảng 3.1", () => {
+  const base = {
+    currentMonthly: 99000,
+    purchasedMonthly: 99000,
+    interval: "MONTH",
+    ranks: RANKS,
+  };
+
+  it("grace + cùng gói ⇒ RENEW từ hạn cũ: 01/12 → 31/12 (trả ngày 04/12)", () => {
+    const r = computeGrant({
+      ...base,
+      now: new Date("2026-12-04T00:00:00Z"),
+      currentTier: "premium",
+      currentExpiresAt: E,
+      purchasedTier: "premium",
+    });
+    expect(r).toEqual({
+      tier: "premium",
+      expiresAt: new Date("2026-12-31T00:00:00Z"),
+      eventType: "RENEW",
+    });
+  });
+
+  it("grace + gói cao hơn ⇒ UPGRADE now + 30, không bonus", () => {
+    const r = computeGrant({
+      ...base,
+      now: new Date("2026-12-04T00:00:00Z"),
+      currentTier: "premium",
+      currentExpiresAt: E,
+      purchasedTier: "ultra",
+      purchasedMonthly: MONTHLY.ultra,
+    });
+    expect(r).toEqual({
+      tier: "ultra",
+      expiresAt: new Date("2027-01-03T00:00:00Z"),
+      eventType: "UPGRADE",
+    });
+  });
+
+  it("grace + gói thấp hơn ⇒ GRANT now + 30", () => {
+    const r = computeGrant({
+      ...base,
+      now: new Date("2026-12-04T00:00:00Z"),
+      currentTier: "ultra",
+      currentMonthly: MONTHLY.ultra,
+      currentExpiresAt: E,
+      purchasedTier: "premium",
+      purchasedMonthly: MONTHLY.premium,
+    });
+    expect(r).toEqual({
+      tier: "premium",
+      expiresAt: new Date("2027-01-03T00:00:00Z"),
+      eventType: "GRANT",
+    });
+  });
+
+  it("hết ân hạn (now = E + 7 ngày), caller vẫn truyền tier trả phí ⇒ GRANT now + 30", () => {
+    const now = new Date(E.getTime() + 7 * D);
+    const r = computeGrant({
+      ...base,
+      now,
+      currentTier: "premium",
+      currentExpiresAt: E,
+      purchasedTier: "premium",
+    });
+    expect(r).toEqual({
+      tier: "premium",
+      expiresAt: addDays(now, 30),
+      eventType: "GRANT",
+    });
+  });
+
+  it("tier trả phí + currentExpiresAt null ⇒ GRANT now + term (giữ hành vi cũ)", () => {
+    const now = new Date("2026-12-04T00:00:00Z");
+    const r = computeGrant({
+      ...base,
+      now,
+      currentTier: "premium",
+      currentExpiresAt: null,
+      purchasedTier: "premium",
+    });
+    expect(r).toEqual({
+      tier: "premium",
+      expiresAt: addDays(now, 30),
+      eventType: "GRANT",
+    });
+  });
+});
+
+describe("reminderStageFor — cả hai biên", () => {
+  it.each([
+    [-7 * D - 1, null],
+    [-7 * D, "T7"],
+    [-3 * D - 1, "T7"],
+    [-3 * D, "T3"],
+    [-1 * D - 1, "T3"],
+    [-1 * D, "T1"],
+    [-1, "T1"],
+    [0, "GRACE_START"],
+    [6 * D - 1, "GRACE_START"],
+    [6 * D, "GRACE_LAST"],
+    [7 * D - 1, "GRACE_LAST"],
+    [7 * D, null],
+  ] as const)("now = E %+d ms ⇒ %s", (offset, stage) => {
+    expect(reminderStageFor(E, new Date(E.getTime() + offset))).toBe(stage);
+  });
+});
+
+describe("shouldSendReminder", () => {
+  const OTHER = new Date("2026-11-01T00:00:00Z");
+  it("EXPIRY_REMINDER_STAGES order is T7 < T3 < T1 < GRACE_START < GRACE_LAST", () => {
+    expect(EXPIRY_REMINDER_STAGES).toEqual(["T7", "T3", "T1", "GRACE_START", "GRACE_LAST"]);
+  });
+
+  it.each([
+    ["T7", { for: null, stage: null }, true],
+    ["T3", { for: E, stage: "T7" }, true],
+    ["T7", { for: E, stage: "T7" }, false], // cùng mốc ⇒ không trùng
+    ["T3", { for: E, stage: "T1" }, false], // không lùi mốc
+    ["T7", { for: E, stage: null }, false], // dữ liệu cũ = đã gửi T7
+    ["T3", { for: E, stage: null }, true],
+    ["T7", { for: OTHER, stage: "GRACE_LAST" }, true], // hạn đổi ⇒ chu kỳ mới
+  ] as [ExpiryReminderStage, { for: Date | null; stage: ExpiryReminderStage | null }, boolean][])(
+    "%s với %o ⇒ %s",
+    (stage, sent, want) => {
+      expect(shouldSendReminder(stage, E, sent)).toBe(want);
+    },
+  );
+});
+
+describe("renewalPath", () => {
+  it("giữ interval hợp lệ, còn lại về MONTH", () => {
+    expect(renewalPath("premium", "YEAR")).toBe("/upgrade?plan=premium&interval=YEAR");
+    expect(renewalPath("premium", "QUARTER")).toBe("/upgrade?plan=premium&interval=QUARTER");
+    expect(renewalPath("ultra", null)).toBe("/upgrade?plan=ultra&interval=MONTH");
+    expect(renewalPath("ultra", undefined)).toBe("/upgrade?plan=ultra&interval=MONTH");
+    expect(renewalPath("ultra", "WEEK")).toBe("/upgrade?plan=ultra&interval=MONTH");
+    expect(renewalPath("ultra", "toString")).toBe("/upgrade?plan=ultra&interval=MONTH");
   });
 });

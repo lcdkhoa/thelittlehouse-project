@@ -5,7 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
 import { appBaseUrl } from "@/lib/payments/config";
 import { getPlanContext } from "@/lib/subscription";
-import { effectiveTier } from "@/lib/subscription-core";
+import { effectiveTier, subscriptionPhase } from "@/lib/subscription-core";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { sendEmail } from "@/lib/email";
 import { adminOrderNotificationEmail } from "@/lib/email/templates";
@@ -41,14 +41,15 @@ export async function POST(req: NextRequest) {
       return jsonError(400, "INVALID_PLAN");
     }
 
-    // Check tier rank transitions (upgrade/renew only)
+    // Check tier rank transitions (upgrade/renew while active; grace allows buying any tier)
     const { ranks } = await getPlanContext();
     const now = new Date();
+    const phase = subscriptionPhase(user.tier, user.tierExpiresAt, now);
     const currentTier = effectiveTier(user.tier, user.tierExpiresAt, now);
     const currentRank = ranks[currentTier] ?? 0;
     const targetRank = ranks[planKey] ?? 0;
 
-    if (targetRank < currentRank) {
+    if (phase !== "grace" && targetRank < currentRank) {
       return jsonError(400, "INVALID_TRANSITION");
     }
 

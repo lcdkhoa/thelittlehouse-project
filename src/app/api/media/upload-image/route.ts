@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth";
 import { IMAGE_MAX_BYTES } from "@/lib/image-compress";
 import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
 import { assertStorageWithin } from "@/lib/media-storage";
+import { effectiveTier } from "@/lib/subscription-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +37,11 @@ export async function POST(req: NextRequest) {
     // is the actor (spec §5 "Known gap"); admin bypasses.
     if (user.role !== "admin") {
       const ownerId = await resolveOwnerId(user, null);
-      await assertStorageWithin({ ownerId, ownerTier: user.tier, addBytes: file.size });
+      await assertStorageWithin({
+        ownerId,
+        ownerTier: effectiveTier(user.tier, user.tierExpiresAt, new Date()),
+        addBytes: file.size,
+      });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());

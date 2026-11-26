@@ -12,6 +12,7 @@ import {
   loginWarningEmail,
   magicLinkEmail,
   resetPasswordEmail,
+  subscriptionExpiryEmail,
   verificationEmail,
 } from "./templates";
 
@@ -564,4 +565,99 @@ describe("loginWarningEmail", () => {
     expect(msg.html).toContain("&lt;b&gt;Ultra&lt;/b&gt;");
     expect(msg.html).not.toContain("<b>Ultra</b>");
   });
+});
+
+describe("subscriptionExpiryEmail", () => {
+  const E = new Date("2026-11-30T20:00:00.000Z"); // 01/12/2026 VN
+  const GRACE_END = new Date("2026-12-07T20:00:00.000Z");
+  const URL = "https://app.test/upgrade?plan=premium&interval=MONTH";
+
+  it("renders T7 with brand name, VN date, and renewal url", () => {
+    const msg = subscriptionExpiryEmail(
+      "teacher@example.com",
+      {
+        stage: "T7",
+        tierName: "PREMIUM",
+        expiresAt: E,
+        graceEndsAt: GRACE_END,
+        name: "Cô Lan",
+        url: URL,
+      },
+      HOC_VUI,
+    );
+    expect(msg.to).toBe("teacher@example.com");
+    expect(msg.subject).toContain(HOC_VUI.email.name);
+    expect(msg.subject).toContain("sắp hết hạn");
+    expect(msg.html).toContain("01/12/2026");
+    expect(msg.html).toContain(URL);
+    expect(msg.text).toContain(URL);
+  });
+
+  it("HTML-escapes malicious name", () => {
+    const msg = subscriptionExpiryEmail("teacher@example.com", {
+      stage: "T3",
+      tierName: "PREMIUM",
+      expiresAt: E,
+      graceEndsAt: GRACE_END,
+      name: "<img src=x onerror=alert(1)>",
+      url: URL,
+    });
+    expect(msg.html).toContain("&lt;img");
+    expect(msg.html).not.toContain("<img src=x");
+  });
+
+  it("shows teacher usage only when over free limit or having private courses", () => {
+    const withUsage = subscriptionExpiryEmail("t@example.com", {
+      stage: "T1",
+      tierName: "PREMIUM",
+      expiresAt: E,
+      graceEndsAt: GRACE_END,
+      name: "Lan",
+      url: URL,
+      usage: { seatsUsed: 40, freeSeatLimit: 15, privateCourses: 2 },
+    });
+    expect(withUsage.html).toContain("40 học sinh");
+
+    const withoutUsage = subscriptionExpiryEmail("t@example.com", {
+      stage: "T1",
+      tierName: "PREMIUM",
+      expiresAt: E,
+      graceEndsAt: GRACE_END,
+      name: "Lan",
+      url: URL,
+      usage: { seatsUsed: 5, freeSeatLimit: 15, privateCourses: 0 },
+    });
+    expect(withoutUsage.html).not.toContain("học sinh trong lớp");
+  });
+
+  it("renders EXPIRED copy", () => {
+    const msg = subscriptionExpiryEmail("t@example.com", {
+      stage: "EXPIRED",
+      tierName: "PREMIUM",
+      expiresAt: E,
+      graceEndsAt: GRACE_END,
+      name: "Lan",
+      url: URL,
+    });
+    expect(msg.html).toContain("Tài khoản đã chuyển về gói Free");
+  });
+
+  it.each(["T7", "T3", "T1", "GRACE_START", "GRACE_LAST", "EXPIRED"] as const)(
+    "stage %s stays transactional (no /pricing, discount, or promo)",
+    (stage) => {
+      const msg = subscriptionExpiryEmail("t@example.com", {
+        stage,
+        tierName: "PREMIUM",
+        expiresAt: E,
+        graceEndsAt: GRACE_END,
+        name: "Lan",
+        url: URL,
+        usage: { seatsUsed: 20, freeSeatLimit: 15, privateCourses: 1 },
+      });
+      const combined = `${msg.html}\n${msg.text}`.toLowerCase();
+      expect(combined).not.toContain("/pricing");
+      expect(combined).not.toContain("giảm giá");
+      expect(combined).not.toContain("khuyến mãi");
+    },
+  );
 });

@@ -492,7 +492,12 @@ export const auth = betterAuth({
                 // điều kiện demoFirstLoginAt: null ⇒ hai lần đăng nhập đồng thời chỉ ghi một lần
                 where: { id: session.userId, demoFirstLoginAt: null },
                 data: patch
-                  ? { demoFirstLoginAt: now, ...patch, expiryReminderFor: null }
+                  ? {
+                      demoFirstLoginAt: now,
+                      ...patch,
+                      expiryReminderFor: null,
+                      expiryReminderStage: null,
+                    }
                   : { demoFirstLoginAt: now },
               });
               if (count !== 1 || !patch) return false;

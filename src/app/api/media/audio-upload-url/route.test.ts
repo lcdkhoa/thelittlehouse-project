@@ -25,6 +25,8 @@ vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 import { POST } from "./route";
 import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { getLimit, getLimitForTier } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
+import { assertStorageWithin } from "@/lib/media-storage";
 import { prisma } from "@/lib/prisma";
 
 const req = (body: unknown) =>
@@ -118,5 +120,35 @@ describe("POST /api/media/audio-upload-url", () => {
     expect(res.status).toBe(403);
     const body = await res.json();
     expect(body.error).toBe("You do not have permission for this course");
+  });
+
+  it("enforces storage quota on effective free tier when actor session is ultra past grace (8d expired)", async () => {
+    asMock(requireAuth).mockResolvedValue({
+      id: "u1",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 8 * 86_400_000),
+    });
+    asMock(assertStorageWithin).mockImplementationOnce(async ({ ownerTier }) => {
+      if (ownerTier === "free") throw new FeatureError("storage_max_mb", null);
+    });
+
+    const res = await POST(req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 1000 }));
+    expect(res.status).toBe(403);
+  });
+
+  it("keeps ultra storage tier when actor session is within the 7-day grace period (3d expired)", async () => {
+    asMock(requireAuth).mockResolvedValue({
+      id: "u1",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 3 * 86_400_000),
+    });
+    asMock(assertStorageWithin).mockImplementationOnce(async ({ ownerTier }) => {
+      if (ownerTier === "free") throw new FeatureError("storage_max_mb", null);
+    });
+
+    const res = await POST(req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 1000 }));
+    expect(res.status).toBe(200);
   });
 });

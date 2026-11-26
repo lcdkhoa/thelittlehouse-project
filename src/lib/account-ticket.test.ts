@@ -72,7 +72,7 @@ describe("getAccountTicketData", () => {
 
   it("expired paid tier reads as free", async () => {
     prismaMock.user.findUnique.mockResolvedValue(
-      dbUser({ tierExpiresAt: new Date(Date.now() - DAY) }),
+      dbUser({ tierExpiresAt: new Date(Date.now() - 8 * DAY) }),
     );
     getSeatStatusMock.mockResolvedValue({
       accountUsed: 2,
@@ -106,8 +106,11 @@ describe("getAccountTicketData", () => {
       billing: true,
       planKey: "premium",
       planName: "Premium",
+      phase: "active",
       tierStartedAt: "2024-01-15T00:00:00.000Z",
       tierExpiresAt: expect.any(String),
+      graceEndsAt: expect.any(String),
+      renewUrl: "/upgrade?plan=premium&interval=YEAR",
       seats: { used: 3, limit: 10 },
       period: { interval: "YEAR", amount: 1990000 },
       hasPassword: true,
@@ -191,5 +194,75 @@ describe("getAccountTicketData", () => {
     expect(prismaMock.account.count).toHaveBeenCalledWith({
       where: { userId: "a1", providerId: "credential" },
     });
+  });
+
+  it("grace phase (expired 3d ago) returns phase='grace', graceEndsAt=+7d, and renewUrl with latest PAID order interval", async () => {
+    const expiresAt = new Date(Date.now() - 3 * DAY);
+    prismaMock.user.findUnique.mockResolvedValue(
+      dbUser({ tier: "premium", tierExpiresAt: expiresAt }),
+    );
+    getSeatStatusMock.mockResolvedValue({
+      accountUsed: 1,
+      accountLimit: 60,
+    } as unknown as SeatStatusResult);
+    prismaMock.order.findFirst.mockResolvedValue({ interval: "YEAR", amount: 990000 });
+
+    const data = await getAccountTicketData("t1", true);
+
+    expect(data).toMatchObject({
+      phase: "grace",
+      planKey: "premium",
+      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      renewUrl: "/upgrade?plan=premium&interval=YEAR",
+    });
+  });
+
+  it("active paid plan (30d left) returns phase='active' and free expired (8d ago) returns phase='free' with null renewUrl", async () => {
+    prismaMock.user.findUnique.mockResolvedValueOnce(
+      dbUser({ tier: "premium", tierExpiresAt: new Date(Date.now() + 30 * DAY) }),
+    );
+    getSeatStatusMock.mockResolvedValue({
+      accountUsed: 0,
+      accountLimit: 60,
+    } as unknown as SeatStatusResult);
+    prismaMock.order.findFirst.mockResolvedValueOnce(null);
+
+    const activeData = await getAccountTicketData("t1", true);
+    expect(activeData).toMatchObject({
+      phase: "active",
+      renewUrl: "/upgrade?plan=premium&interval=MONTH",
+    });
+
+    prismaMock.user.findUnique.mockResolvedValueOnce(
+      dbUser({ tier: "premium", tierExpiresAt: new Date(Date.now() - 8 * DAY) }),
+    );
+    const freeData = await getAccountTicketData("t1", true);
+    expect(freeData).toMatchObject({
+      phase: "free",
+      planKey: "free",
+      tierExpiresAt: null,
+      graceEndsAt: null,
+      renewUrl: null,
+      period: null,
+    });
+  });
+
+  it("paid student looks up latest PAID order for renewUrl while keeping period=null", async () => {
+    const expiresAt = new Date(Date.now() + 10 * DAY);
+    prismaMock.user.findUnique.mockResolvedValue(
+      dbUser({ role: "student", tier: "premium", tierExpiresAt: expiresAt }),
+    );
+    prismaMock.order.findFirst.mockResolvedValue({ interval: "QUARTER", amount: 270000 });
+
+    const data = await getAccountTicketData("s1", true);
+
+    expect(data).toMatchObject({
+      role: "student",
+      phase: "active",
+      period: null,
+      seats: null,
+      renewUrl: "/upgrade?plan=premium&interval=QUARTER",
+    });
+    expect(prismaMock.order.findFirst).toHaveBeenCalledOnce();
   });
 });

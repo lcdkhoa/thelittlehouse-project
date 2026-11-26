@@ -220,6 +220,8 @@ export const vi = {
       notLower: "Gói mục tiêu phải ở bậc thấp hơn gói hiện tại.",
       invalidPlan: "Gói dịch vụ không hợp lệ.",
       downgradeFailed: "Hạ cấp gói dịch vụ thất bại.",
+      downgradeInGrace:
+        "Gói của bạn đang trong 7 ngày ân hạn nên không đổi sang gói thấp hơn bằng số ngày còn lại được. Hãy mua gói mới.",
     },
   },
   auth: {
@@ -561,6 +563,7 @@ export const vi = {
       daysRemaining: "Còn lại {n} ngày",
       renew: "Gia hạn",
       renewNow: "Gia hạn ngay",
+      graceAlert: "Gói đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}.",
       freeForever: "Không giới hạn thời gian sử dụng.",
       benefitsTitle: "Gói {plan} của bạn bao gồm",
       benefitNone: "Không có",
@@ -903,8 +906,18 @@ export const vi = {
     dismiss: "Bỏ qua",
     justNow: "vừa xong",
     expiry: {
-      title: "Gói dịch vụ sắp hết hạn",
-      body: "Gói {tier} của bạn sẽ hết hạn vào {date}. Gia hạn ngay để không gián đoạn việc học!",
+      title: "Gói {tier} sắp hết hạn",
+      body: "Gói {tier} hết hạn ngày {date}. Gia hạn để giữ nguyên quyền lợi.",
+      graceStartTitle: "Gói {tier} đã hết hạn",
+      graceStartBody:
+        "Gói đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}. Sau ngày đó tài khoản chuyển về Free.",
+      graceLastTitle: "Hôm nay là ngày cuối giữ quyền lợi gói {tier}",
+      graceLastBody: "Ngày cuối giữ quyền lợi. Từ ngày mai tài khoản chuyển về Free.",
+      expiredTitle: "Tài khoản đã chuyển về gói Free",
+      expiredBody:
+        "Tài khoản đã chuyển về Free. Dữ liệu, khoá học và học sinh hiện có vẫn giữ nguyên. Gia hạn bất kỳ lúc nào để mở lại tính năng.",
+      usage:
+        "Hiện bạn có {seatsUsed} học sinh trong lớp (gói Free cho {freeSeatLimit}) và {privateCourses} khoá riêng tư. Khi về Free, học sinh hiện có vẫn ở lại nhưng bạn không nhận thêm được.",
     },
   },
   filter: {
@@ -2334,6 +2347,11 @@ export const vi = {
         days: "Chờ {count} ngày",
       },
       emptyHeadline: "Hôm nay chưa có việc",
+      subscription: {
+        expiringSoon: "Gói của bạn hết hạn ngày {date}. Gia hạn để giữ nguyên quyền lợi.",
+        grace:
+          "Gói của bạn đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}. Sau ngày đó tài khoản chuyển về Free.",
+      },
       sections: {
         toGrade: "Chờ chấm",
         queue: "Hàng chờ chấm",

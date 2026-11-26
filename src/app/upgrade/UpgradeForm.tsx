@@ -122,6 +122,8 @@ export default function UpgradeForm({
         return t("upgrade.errors.priceNotFound");
       case "INVALID_CODE":
         return t("upgrade.discount.invalid");
+      case "errors.subscription.downgradeInGrace":
+        return t(code);
       default:
         return code;
     }

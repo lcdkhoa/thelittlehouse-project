@@ -909,6 +909,7 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
           tier: "ultra",
           tierExpiresAt: DEMO_ULTRA_UNTIL,
           expiryReminderFor: null,
+          expiryReminderStage: null,
         },
       });
       expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith({
@@ -945,6 +946,7 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
           tierStartedAt: NOW,
           tierExpiresAt: DEMO_ULTRA_UNTIL,
           expiryReminderFor: null,
+          expiryReminderStage: null,
         },
       });
       expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith({

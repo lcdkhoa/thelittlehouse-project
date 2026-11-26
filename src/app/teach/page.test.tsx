@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
+import type { SubscriptionStatus } from "@/lib/subscription";
 
 const redirectMock = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -48,8 +50,24 @@ vi.mock("@/lib/teacher-today", () => ({
   })),
 }));
 
+const getSubscriptionStatusMock = vi.fn<() => Promise<SubscriptionStatus>>(async () => ({
+  phase: "free",
+  tier: "free",
+  expiresAt: null,
+  graceEndsAt: null,
+  expiringSoon: false,
+  renewUrl: null,
+}));
+vi.mock("@/lib/subscription", () => ({
+  getSubscriptionStatus: (...args: unknown[]) => getSubscriptionStatusMock(...(args as [])),
+}));
+
 vi.mock("./components/today/TeacherToday", () => ({
-  default: () => <div data-testid="teacher-today" />,
+  default: ({ subscription }: { subscription?: SubscriptionStatus | null }) => (
+    <div data-testid="teacher-today">
+      {subscription?.phase === "grace" ? `grace-banner:${subscription.renewUrl}` : null}
+    </div>
+  ),
 }));
 
 import TeachPage from "./page";
@@ -128,5 +146,23 @@ describe("TeachPage redirect", () => {
     const res = await TeachPage({ searchParams: Promise.resolve({}) });
     const { container } = renderWithProviders(<>{res}</>);
     expect(container.querySelector('[data-testid="teacher-today"]')).toBeInTheDocument();
+  });
+
+  it("passes grace subscription status from getSubscriptionStatus into TeacherToday", async () => {
+    getSubscriptionStatusMock.mockResolvedValueOnce({
+      phase: "grace",
+      tier: "premium",
+      expiresAt: "2026-12-01T00:00:00.000Z",
+      graceEndsAt: "2026-12-08T00:00:00.000Z",
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=premium&interval=YEAR",
+    });
+
+    const res = await TeachPage({ searchParams: Promise.resolve({}) });
+    renderWithProviders(<>{res}</>);
+
+    expect(screen.getByTestId("teacher-today")).toHaveTextContent(
+      "grace-banner:/upgrade?plan=premium&interval=YEAR",
+    );
   });
 });

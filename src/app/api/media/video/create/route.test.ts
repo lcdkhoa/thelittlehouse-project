@@ -169,4 +169,36 @@ describe("POST /api/media/video/create", () => {
     const json = await res.json();
     expect(json.error).toBe("You do not have permission for this course");
   });
+
+  it("blocks library upload when actor session is ultra past grace (8d expired -> free cap 0)", async () => {
+    mockedAuth.mockResolvedValueOnce({
+      id: "u1",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 8 * 86_400_000),
+    } as never);
+    vi.mocked(getLimitForTier).mockImplementationOnce(async (tier) => (tier === "free" ? 0 : 2048));
+
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: null }),
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toBe("Video upload is not available on your plan");
+  });
+
+  it("allows library upload when actor session is within the 7-day grace period (3d expired -> ultra cap)", async () => {
+    mockedAuth.mockResolvedValueOnce({
+      id: "u1",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 3 * 86_400_000),
+    } as never);
+    vi.mocked(getLimitForTier).mockImplementationOnce(async (tier) => (tier === "free" ? 0 : 2048));
+
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: null }),
+    );
+    expect(res.status).toBe(200);
+  });
 });

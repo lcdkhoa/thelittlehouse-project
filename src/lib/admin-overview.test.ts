@@ -294,6 +294,24 @@ describe("getAdminOverview", () => {
     });
     expect(overview.deviceOverLimitTop).toEqual([]);
   });
+
+  it("paidPastExpiry signal shifts cutoff by GRACE_DAYS (NOW - 8d)", async () => {
+    await getAdminOverview(NOW);
+
+    const calls = prismaMock.user.count.mock.calls as [
+      { where?: { tier?: unknown; tierExpiresAt?: { lt?: Date } } },
+    ][];
+    const paidPastCall = calls.find(
+      ([args]) =>
+        typeof args?.where?.tier === "object" &&
+        args.where.tier !== null &&
+        "not" in args.where.tier,
+    );
+    expect(paidPastCall?.[0]?.where).toEqual({
+      tier: { not: "free" },
+      tierExpiresAt: { lt: new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000) },
+    });
+  });
 });
 
 describe("getAdminBadges", () => {

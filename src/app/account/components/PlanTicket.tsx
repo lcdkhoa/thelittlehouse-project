@@ -6,6 +6,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { ArrowIcon, RotateRightIcon, SwapHorizontalIcon } from "@/components/icons";
 import MarginRow from "@/components/MarginRow";
+import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import StubCard from "@/components/StubCard";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -30,11 +31,13 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
 
   const variant = ticketVariant(data);
   const expiresAt = data.tierExpiresAt ? new Date(data.tierExpiresAt) : null;
+  const graceEnd = data.graceEndsAt ? new Date(data.graceEndsAt) : null;
   const daysRemaining =
     expiresAt && mounted
       ? Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / MS_PER_DAY))
       : null;
-  const expiringSoon = daysRemaining !== null && daysRemaining <= EXPIRING_SOON_DAYS;
+  const expiringSoon =
+    data.phase === "active" && daysRemaining !== null && daysRemaining <= EXPIRING_SOON_DAYS;
 
   if (variant !== "paid" && variant !== "free" && variant !== "admin") {
     return null;
@@ -51,6 +54,14 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
   if (variant === "paid") {
     stub = (
       <>
+        {data.phase === "grace" && expiresAt && graceEnd ? (
+          <ModernAlert severity="warning">
+            {t("account.payment.graceAlert", {
+              date: formatDate(expiresAt, locale),
+              graceEnd: formatDate(graceEnd, locale),
+            })}
+          </ModernAlert>
+        ) : null}
         <Typography
           sx={{
             fontFamily: "var(--font-display)",
@@ -66,7 +77,7 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           <ModernButton
             buttonVariant="primary"
-            href={`/upgrade?plan=${data.planKey}`}
+            href={data.renewUrl ?? `/upgrade?plan=${data.planKey}`}
             startIcon={<RotateRightIcon size={16} />}
           >
             {t("account.payment.renew")}
@@ -146,7 +157,7 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
             {expiresAt ? (
               <MarginRow
                 component="li"
-                tone={expiringSoon ? "warning" : "default"}
+                tone={expiringSoon || data.phase === "grace" ? "warning" : "default"}
                 margin={t("account.payment.expiresLabel")}
               >
                 {mounted && daysRemaining !== null

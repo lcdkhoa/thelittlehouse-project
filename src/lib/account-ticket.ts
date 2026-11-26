@@ -2,7 +2,13 @@ import "server-only";
 
 import { getSeatStatus } from "@/lib/class-seats";
 import { prisma } from "@/lib/prisma";
-import { effectiveTier } from "@/lib/subscription-core";
+import {
+  effectiveTier,
+  graceEndsAt,
+  renewalPath,
+  subscriptionPhase,
+  type SubscriptionPhase,
+} from "@/lib/subscription-core";
 
 /** A single paid billing period of a plan. */
 export interface PaidPeriod {
@@ -16,8 +22,11 @@ export interface AccountTicketData {
   billing: boolean;
   planKey: string;
   planName: string;
+  phase: SubscriptionPhase;
   tierStartedAt: string | null;
   tierExpiresAt: string | null;
+  graceEndsAt: string | null;
+  renewUrl: string | null;
   seats: { used: number; limit: number } | null;
   period: PaidPeriod | null;
   hasPassword: boolean;
@@ -80,28 +89,37 @@ export async function getAccountTicketData(
 
   if (!user) throw new Error("user not found");
 
+  const now = new Date();
   const role = normalizeRole(user.role);
-  const planKey = effectiveTier(user.tier, user.tierExpiresAt, new Date());
+  const phase = subscriptionPhase(user.tier, user.tierExpiresAt, now);
+  const planKey = effectiveTier(user.tier, user.tierExpiresAt, now);
   const isFree = planKey === "free";
   const wantsSeats = role === "teacher" && billing;
   const wantsPeriod = wantsSeats && !isFree;
+  const wantsOrder = billing && !isFree;
 
-  const [credentialCount, seatStatus, period, plan] = await Promise.all([
+  const [credentialCount, seatStatus, latestOrderPeriod, plan] = await Promise.all([
     prisma.account.count({ where: { userId, providerId: "credential" } }),
     wantsSeats ? getSeatStatus(userId) : Promise.resolve(null),
-    wantsPeriod ? lastPaidPeriod(userId, planKey) : Promise.resolve(null),
+    wantsOrder ? lastPaidPeriod(userId, planKey) : Promise.resolve(null),
     prisma.plan.findFirst({ where: { key: planKey }, select: { name: true } }),
   ]);
 
   const planName = plan?.name ?? planKey;
+  const period = wantsPeriod ? latestOrderPeriod : null;
+  const graceEnd = !isFree ? graceEndsAt(user.tierExpiresAt) : null;
+  const renewUrl = wantsOrder ? renewalPath(planKey, latestOrderPeriod?.interval) : null;
 
   return {
     role,
     billing,
     planKey,
     planName,
+    phase,
     tierStartedAt: isFree ? null : toIsoString(user.tierStartedAt),
     tierExpiresAt: isFree ? null : toIsoString(user.tierExpiresAt),
+    graceEndsAt: toIsoString(graceEnd),
+    renewUrl,
     seats: seatStatus ? { used: seatStatus.accountUsed, limit: seatStatus.accountLimit } : null,
     period,
     hasPassword: credentialCount > 0,

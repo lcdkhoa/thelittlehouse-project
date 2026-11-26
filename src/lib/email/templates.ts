@@ -1,7 +1,9 @@
 import { getBrand } from "@/brands/registry";
 import type { BrandConfig } from "@/brands/types";
+import { vi } from "@/i18n/messages/vi";
 import { deriveStatus } from "@/lib/observability/issue-status";
 import type { ErrorGroup } from "@/lib/observability/log-reader";
+import { expiryCopy, type ExpiryCopyInput } from "@/lib/subscription-reminder-copy";
 import { tokens } from "@/styles/color";
 import type { EmailMessage } from "./types";
 
@@ -642,6 +644,34 @@ export function ownerTransferInviteEmail(
       brandPrimary: brand.ramps.primary[600],
     }),
     text: `${input.fromName} muốn chuyển quyền sở hữu khoá học "${input.courseTitle}" cho bạn. Xem lời mời: ${input.url} (hết hạn ${deadline})`,
+  };
+}
+
+/** Transactional subscription expiry / grace reminder email (D-471). */
+export function subscriptionExpiryEmail(
+  to: string,
+  input: ExpiryCopyInput & { name: string; url: string },
+  brand: BrandConfig = getBrand(),
+): EmailMessage {
+  const copy = expiryCopy(input, vi.notifications.expiry);
+  const safeName = escapeHtml(input.name || "bạn");
+  const usageHtml = copy.usage ? `<br><br>${escapeHtml(copy.usage)}` : "";
+  const intro = `Chào <strong>${safeName}</strong>,<br>${escapeHtml(copy.body)}${usageHtml}`;
+
+  return {
+    to,
+    subject: `[${brand.email.name}] ${copy.title}`,
+    html: layout({
+      heading: escapeHtml(copy.title),
+      intro,
+      cta: { label: "Gia hạn gói", url: input.url },
+      outro: "Bạn nhận email này vì tài khoản của bạn có gói dịch vụ trả phí.",
+      footnote: `© ${brand.email.name}`,
+      fallbackLabel: "Hoặc mở liên kết này:",
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
+    }),
+    text: [copy.body, copy.usage, input.url].filter(Boolean).join("\n\n"),
   };
 }
 

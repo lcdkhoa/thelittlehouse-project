@@ -220,6 +220,8 @@ export const en: Messages = {
       notLower: "Target plan must be of a lower tier than your current plan.",
       invalidPlan: "Invalid plan or pricing option.",
       downgradeFailed: "Downgrade failed.",
+      downgradeInGrace:
+        "Your plan is in its 7-day grace period, so it can't be switched to a cheaper plan using remaining days. Please buy a new plan instead.",
     },
   },
   auth: {
@@ -555,6 +557,7 @@ export const en: Messages = {
       daysRemaining: "{n} days remaining",
       renew: "Renew",
       renewNow: "Renew now",
+      graceAlert: "Your plan expired on {date}. You keep its benefits until the end of {graceEnd}.",
       freeForever: "No time limit.",
       benefitsTitle: "Your {plan} plan includes",
       benefitNone: "Not included",
@@ -901,8 +904,18 @@ export const en: Messages = {
     dismiss: "Dismiss",
     justNow: "just now",
     expiry: {
-      title: "Subscription expiring soon",
-      body: "Your {tier} plan will expire on {date}. Renew now to keep learning!",
+      title: "Your {tier} plan is expiring soon",
+      body: "Your {tier} plan expires on {date}. Renew to keep your benefits.",
+      graceStartTitle: "Your {tier} plan has expired",
+      graceStartBody:
+        "Your plan expired on {date}. You keep its benefits until the end of {graceEnd}. After that, your account moves to Free.",
+      graceLastTitle: "Today is the last day of your {tier} benefits",
+      graceLastBody: "Last day with plan benefits. Starting tomorrow, your account moves to Free.",
+      expiredTitle: "Your account has moved to Free",
+      expiredBody:
+        "Your account has moved to Free. Your data, courses, and current students stay intact. Renew anytime to restore features.",
+      usage:
+        "You currently have {seatsUsed} students in classes (Free allows {freeSeatLimit}) and {privateCourses} private courses. On Free, existing students stay, but you cannot add more.",
     },
   },
   filter: {
@@ -2335,6 +2348,11 @@ export const en: Messages = {
         days: "Waiting {count}d",
       },
       emptyHeadline: "No tasks for today",
+      subscription: {
+        expiringSoon: "Your plan expires on {date}. Renew to keep your benefits.",
+        grace:
+          "Your plan expired on {date}. You keep its benefits until the end of {graceEnd}. After that, your account moves to Free.",
+      },
       sections: {
         toGrade: "To grade",
         queue: "Grading queue",

@@ -28,6 +28,8 @@ vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
+import { FeatureError } from "@/lib/entitlements-core";
+import { assertStorageWithin } from "@/lib/media-storage";
 import { v2 as cloudinary } from "cloudinary";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
@@ -97,5 +99,42 @@ describe("POST /api/media/upload-image", () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await POST(makeReq(img()));
     expect(res.status).toBe(401);
+  });
+
+  it("enforces storage quota on effective free tier when actor session is ultra past grace (8d expired)", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 8 * 86_400_000),
+    } as never);
+    vi.mocked(assertStorageWithin).mockImplementationOnce(async ({ ownerTier }) => {
+      if (ownerTier === "free") throw new FeatureError("storage_max_mb", null);
+    });
+
+    const res = await POST(makeReq(img()));
+    expect(res.status).toBe(403);
+    expect(mockedUpload).not.toHaveBeenCalled();
+  });
+
+  it("keeps ultra storage tier when actor session is within the 7-day grace period (3d expired)", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 3 * 86_400_000),
+    } as never);
+    vi.mocked(assertStorageWithin).mockImplementationOnce(async ({ ownerTier }) => {
+      if (ownerTier === "free") throw new FeatureError("storage_max_mb", null);
+    });
+    mockedUpload.mockResolvedValue({
+      secure_url: "https://cdn/grace.png",
+      public_id: "courses/grace",
+      width: 100,
+      height: 100,
+    } as never);
+
+    const res = await POST(makeReq(img()));
+    expect(res.status).toBe(200);
   });
 });

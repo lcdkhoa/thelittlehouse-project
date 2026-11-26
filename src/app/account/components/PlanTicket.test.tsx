@@ -14,8 +14,11 @@ const baseData: AccountTicketData = {
   billing: true,
   planKey: "premium",
   planName: "Premium",
+  phase: "active",
   tierStartedAt: null,
   tierExpiresAt: null,
+  graceEndsAt: null,
+  renewUrl: null,
   seats: null,
   period: null,
   hasPassword: true,
@@ -282,5 +285,82 @@ describe("PlanTicket", () => {
     expect(billingRow).toBeDefined();
     expect(billingRow).toHaveTextContent(/Quarterly/);
     expect(billingRow).toHaveTextContent(formatVnd(483000, "en"));
+  });
+
+  it("phase='grace' shows warning alert with expiry & graceEnd dates and links Renew to data.renewUrl", () => {
+    const expiresIso = iso(-3);
+    const graceEndIso = iso(4);
+    renderWithProviders(
+      <PlanTicket
+        data={makeData({
+          planKey: "premium",
+          phase: "grace",
+          tierStartedAt: iso(-33),
+          tierExpiresAt: expiresIso,
+          graceEndsAt: graceEndIso,
+          renewUrl: "/upgrade?plan=premium&interval=YEAR",
+          period: { interval: "YEAR", amount: 990000 },
+        })}
+        planName="Premium"
+        monthlyPrice={null}
+      />,
+      { locale: "en" },
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/11\/08\/2026/);
+    expect(alert).toHaveTextContent(/11\/15\/2026/);
+    expect(screen.getByRole("link", { name: /renew/i })).toHaveAttribute(
+      "href",
+      "/upgrade?plan=premium&interval=YEAR",
+    );
+  });
+
+  it("does not show grace alert when active (>7d), expiring soon (<=7d), or free", () => {
+    const { rerender } = renderWithProviders(
+      <PlanTicket
+        data={makeData({
+          planKey: "premium",
+          phase: "active",
+          tierExpiresAt: iso(47),
+          graceEndsAt: iso(54),
+          renewUrl: "/upgrade?plan=premium&interval=MONTH",
+        })}
+        planName="Premium"
+        monthlyPrice={null}
+      />,
+      { locale: "en" },
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <PlanTicket
+        data={makeData({
+          planKey: "premium",
+          phase: "active",
+          tierExpiresAt: iso(5),
+          graceEndsAt: iso(12),
+          renewUrl: "/upgrade?plan=premium&interval=MONTH",
+        })}
+        planName="Premium"
+        monthlyPrice={null}
+      />,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    rerender(
+      <PlanTicket
+        data={makeData({
+          planKey: "free",
+          phase: "free",
+          tierExpiresAt: null,
+          graceEndsAt: null,
+          renewUrl: null,
+        })}
+        planName="Free"
+        monthlyPrice={null}
+      />,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
