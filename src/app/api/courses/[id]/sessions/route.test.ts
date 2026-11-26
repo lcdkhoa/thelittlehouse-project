@@ -369,3 +369,110 @@ describe("Buổi live theo lớp (P3-5) — đủ vai", () => {
     expect(mockedReminder).toHaveBeenCalledWith(expect.objectContaining({ classId: null }));
   });
 });
+
+describe("Ân hạn chủ khoá — đủ vai (D-471)", () => {
+  const validBody = {
+    title: "Live class",
+    url: "https://meet.example.com/x",
+    startsAt: future,
+    durationMinutes: 60,
+  };
+  const graceExpiry = () => new Date(Date.now() - 3 * 86_400_000);
+  const pastGraceExpiry = () => new Date(Date.now() - 8 * 86_400_000);
+
+  beforeEach(() => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "t1" } as never);
+    mockedRequireFeatureForTier.mockImplementation(async (tier) => {
+      if (tier !== "ultra") throw new AuthError(403, "Forbidden");
+    });
+    prismaMock.liveSession.create.mockResolvedValue({ id: "s1" });
+    mockedReminder.mockResolvedValue(undefined as never);
+  });
+
+  it("(a) chủ khoá tạo được buổi live khi đang ân hạn (now - 3d)", async () => {
+    mockedRequirePermission.mockResolvedValue({ user: { id: "t1", role: "teacher" } } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      title: "Course",
+      slug: "course",
+      owner: { tier: "ultra", tierExpiresAt: graceExpiry() },
+    });
+
+    const res = await POST(makeReq(validBody), params);
+    expect(res.status).toBe(201);
+    expect(prismaMock.liveSession.create).toHaveBeenCalledOnce();
+  });
+
+  it("(b) trợ giảng ACCEPTED tạo được buổi live khi chủ khoá đang ân hạn (now - 3d)", async () => {
+    mockedRequirePermission.mockResolvedValue({ user: { id: "co1", role: "teacher" } } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      title: "Course",
+      slug: "course",
+      owner: { tier: "ultra", tierExpiresAt: graceExpiry() },
+    });
+
+    const res = await POST(makeReq(validBody), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("chủ khoá và trợ giảng ACCEPTED cho cùng kết quả khi chủ khoá đang ân hạn", async () => {
+    const course = {
+      title: "Course",
+      slug: "course",
+      owner: { tier: "ultra", tierExpiresAt: graceExpiry() },
+    };
+    mockedRequirePermission.mockResolvedValueOnce({ user: { id: "t1", role: "teacher" } } as never);
+    prismaMock.course.findUnique.mockResolvedValueOnce(course);
+    const resOwner = await POST(makeReq(validBody), params);
+
+    mockedRequirePermission.mockResolvedValueOnce({
+      user: { id: "co1", role: "teacher" },
+    } as never);
+    prismaMock.course.findUnique.mockResolvedValueOnce(course);
+    const resCoTeacher = await POST(makeReq(validBody), params);
+
+    expect(resOwner.status).toBe(201);
+    expect(resOwner.status).toBe(resCoTeacher.status);
+  });
+
+  it("(d) admin vẫn 201 và không gọi requireFeatureForTier khi chủ khoá đang ân hạn", async () => {
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    prismaMock.course.findUnique.mockResolvedValue({
+      title: "Course",
+      slug: "course",
+      owner: { tier: "ultra", tierExpiresAt: graceExpiry() },
+    });
+
+    const res = await POST(makeReq(validBody), params);
+    expect(res.status).toBe(201);
+    expect(mockedRequireFeatureForTier).not.toHaveBeenCalled();
+  });
+
+  it("hết ân hạn (now - 8d ⇒ free): chủ khoá & trợ giảng ACCEPTED đều 403; admin vẫn 201", async () => {
+    const expiredCourse = {
+      title: "Course",
+      slug: "course",
+      owner: { tier: "ultra", tierExpiresAt: pastGraceExpiry() },
+    };
+
+    mockedRequirePermission.mockResolvedValueOnce({ user: { id: "t1", role: "teacher" } } as never);
+    prismaMock.course.findUnique.mockResolvedValueOnce(expiredCourse);
+    const resOwner = await POST(makeReq(validBody), params);
+
+    mockedRequirePermission.mockResolvedValueOnce({
+      user: { id: "co1", role: "teacher" },
+    } as never);
+    prismaMock.course.findUnique.mockResolvedValueOnce(expiredCourse);
+    const resCoTeacher = await POST(makeReq(validBody), params);
+
+    expect(resOwner.status).toBe(403);
+    expect(resCoTeacher.status).toBe(403);
+    expect(prismaMock.liveSession.create).not.toHaveBeenCalled();
+
+    mockedRequireFeatureForTier.mockClear();
+    mockedRequirePermission.mockResolvedValueOnce({ user: { id: "a1", role: "admin" } } as never);
+    prismaMock.course.findUnique.mockResolvedValueOnce(expiredCourse);
+    const resAdmin = await POST(makeReq(validBody), params);
+    expect(resAdmin.status).toBe(201);
+    expect(mockedRequireFeatureForTier).not.toHaveBeenCalled();
+  });
+});
