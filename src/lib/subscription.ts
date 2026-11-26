@@ -3,7 +3,21 @@ import { DomainError } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
-import { addDays, computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
+import {
+  addDays,
+  computeDowngrade,
+  computeGrant,
+  effectiveTier,
+  GRACE_DAYS,
+  graceEndsAt,
+  renewalPath,
+} from "@/lib/subscription-core";
+import { buildExpiryNotification } from "@/lib/subscription-reminder-copy";
+import {
+  deliverExpiryEmail,
+  EXPIRY_RECIPIENT_SELECT,
+  loadExpiryContext,
+} from "@/lib/subscription-reminders";
 import type { SubscriptionEventType } from "@/lib/status-values";
 
 /** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
@@ -256,23 +270,46 @@ export async function grantTierByAdmin(
   return result;
 }
 
-/** Flip expired paid users to free. Returns how many were expired. */
-export async function expireDueSubscriptions(now: Date = new Date()): Promise<number> {
+/** Flip paid users past their 7-day grace period to free and notify them. */
+export async function expireDueSubscriptions(
+  now: Date = new Date(),
+): Promise<{ expiredCount: number; expiredEmailCount: number }> {
+  const cutoff = addDays(now, -GRACE_DAYS);
   const due = await prisma.user.findMany({
-    where: { tier: { not: "free" }, tierExpiresAt: { lt: now } },
-    select: { id: true, tier: true, tierExpiresAt: true },
+    where: { tier: { not: "free" }, tierExpiresAt: { lt: cutoff } },
+    select: EXPIRY_RECIPIENT_SELECT,
   });
+  if (due.length === 0) return { expiredCount: 0, expiredEmailCount: 0 };
+
+  const ctxMap = await loadExpiryContext(due);
   let expiredCount = 0;
+  let expiredEmailCount = 0;
+
   for (const u of due) {
+    const expiresAt = u.tierExpiresAt;
+    if (!expiresAt) continue;
+    const graceEnd = graceEndsAt(expiresAt) ?? expiresAt;
+    const ctx = ctxMap.get(u.id) ?? {
+      renewPath: renewalPath(u.tier ?? "free", null),
+      usage: null,
+    };
+    const note = buildExpiryNotification({
+      stage: "EXPIRED",
+      tierName: (u.tier ?? "free").toUpperCase(),
+      expiresAt,
+      graceEndsAt: graceEnd,
+      usage: ctx.usage,
+    });
+
     try {
       const didExpire = await prisma.$transaction(async (tx) => {
         // Conditional update: only expire if the user is STILL on a paid tier
-        // that is STILL past its expiry. This guards the read-then-write race
+        // that is STILL past its grace cutoff. This guards the read-then-write race
         // where an IPN renews/extends the subscription between the findMany
         // above and this write — without the guard the cron would clobber a
         // just-paid tier back to free and emit a bogus EXPIRE event.
         const { count } = await tx.user.updateMany({
-          where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: now } },
+          where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: cutoff } },
           data: {
             tier: "free",
             tierExpiresAt: null,
@@ -292,16 +329,29 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
             toExpiresAt: null,
           },
         });
+        await tx.notification.create({
+          data: {
+            type: "TRANSACTIONAL",
+            audience: "USER",
+            userId: u.id,
+            title: note.title,
+            body: note.body,
+            ctaUrl: ctx.renewPath,
+          },
+        });
         return true;
       });
       if (didExpire) {
         expiredCount++;
         await refreshUserSessionCache(u.id);
+        if (await deliverExpiryEmail(u, "EXPIRED", ctx)) {
+          expiredEmailCount++;
+        }
       }
     } catch (err) {
       console.error(`[subscription] Failed to expire subscription for user ${u.id}:`, err);
     }
   }
   if (expiredCount > 0) invalidateEntitlements();
-  return expiredCount;
+  return { expiredCount, expiredEmailCount };
 }
