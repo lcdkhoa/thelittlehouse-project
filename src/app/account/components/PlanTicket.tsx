@@ -160,7 +160,7 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
                 tone={expiringSoon || data.phase === "grace" ? "warning" : "default"}
                 margin={t("account.payment.expiresLabel")}
               >
-                {mounted && daysRemaining !== null
+                {data.phase === "active" && mounted && daysRemaining !== null
                   ? `${formatDate(expiresAt, locale)} · ${t("account.payment.daysRemaining", {
                       n: daysRemaining,
                     })}`

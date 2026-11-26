@@ -16,8 +16,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const getCurrentUserMock = vi.fn(async () => ({ id: "t1", role: "teacher" }));
 vi.mock("@/lib/auth", () => ({
-  getCurrentUser: vi.fn(async () => ({ id: "t1", role: "teacher" })),
+  getCurrentUser: () => getCurrentUserMock(),
+}));
+
+const getRequestBrandMock = vi.fn(async () => ({ flags: { billing: true } }));
+vi.mock("@/brands/server", () => ({
+  getRequestBrand: () => getRequestBrandMock(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -164,5 +170,43 @@ describe("TeachPage redirect", () => {
     expect(screen.getByTestId("teacher-today")).toHaveTextContent(
       "grace-banner:/upgrade?plan=premium&interval=YEAR",
     );
+  });
+
+  it("skips getSubscriptionStatus and hides banner for admin users", async () => {
+    getCurrentUserMock.mockResolvedValueOnce({ id: "a1", role: "admin" });
+    getSubscriptionStatusMock.mockClear();
+    getSubscriptionStatusMock.mockResolvedValueOnce({
+      phase: "grace",
+      tier: "ultra",
+      expiresAt: "2026-12-01T00:00:00.000Z",
+      graceEndsAt: "2026-12-08T00:00:00.000Z",
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=ultra&interval=MONTH",
+    });
+
+    const res = await TeachPage({ searchParams: Promise.resolve({}) });
+    renderWithProviders(<>{res}</>);
+
+    expect(getSubscriptionStatusMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("teacher-today")).toBeEmptyDOMElement();
+  });
+
+  it("skips getSubscriptionStatus and hides banner when brand billing flag is false", async () => {
+    getRequestBrandMock.mockResolvedValueOnce({ flags: { billing: false } });
+    getSubscriptionStatusMock.mockClear();
+    getSubscriptionStatusMock.mockResolvedValueOnce({
+      phase: "grace",
+      tier: "premium",
+      expiresAt: "2026-12-01T00:00:00.000Z",
+      graceEndsAt: "2026-12-08T00:00:00.000Z",
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=premium&interval=MONTH",
+    });
+
+    const res = await TeachPage({ searchParams: Promise.resolve({}) });
+    renderWithProviders(<>{res}</>);
+
+    expect(getSubscriptionStatusMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("teacher-today")).toBeEmptyDOMElement();
   });
 });

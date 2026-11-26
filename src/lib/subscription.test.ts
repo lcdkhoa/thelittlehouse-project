@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
@@ -619,28 +622,42 @@ describe("expireDueSubscriptions", () => {
     );
   });
 
-  it("logs and skips a user whose transaction throws, but still expires the rest", async () => {
+  it("reports per-user transaction error to error.log (redacted) and still expires the rest", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sub-exp-err-"));
+    process.env.LOG_DIR = tmpDir;
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    prismaMock.user.findMany.mockResolvedValue([
-      makeDueUser("u-bad", "premium", new Date("2020-01-01T00:00:00Z")),
-      makeDueUser("u-good", "ultra", new Date("2020-01-01T00:00:00Z")),
-    ]);
-    let call = 0;
-    prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
-      call++;
-      if (call === 1) throw new Error("db down");
-      return fn(prismaMock);
-    });
-    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+    try {
+      prismaMock.user.findMany.mockResolvedValue([
+        makeDueUser("u-bad", "premium", new Date("2020-01-01T00:00:00Z")),
+        makeDueUser("u-good", "ultra", new Date("2020-01-01T00:00:00Z")),
+      ]);
+      let call = 0;
+      prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+        call++;
+        if (call === 1) throw new Error("db down for u-bad@example.com");
+        return fn(prismaMock);
+      });
+      prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
 
-    const res = await expireDueSubscriptions(NOW);
+      const res = await expireDueSubscriptions(NOW);
 
-    expect(res).toEqual({ expiredCount: 1, expiredEmailCount: 1 });
-    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("u-bad"), expect.any(Error));
-    expect(refreshUserSessionCache).toHaveBeenCalledTimes(1);
-    expect(refreshUserSessionCache).toHaveBeenCalledWith("u-good");
-    expect(invalidateEntitlements).toHaveBeenCalledOnce();
-    errSpy.mockRestore();
+      expect(res).toEqual({ expiredCount: 1, expiredEmailCount: 1 });
+      expect(refreshUserSessionCache).toHaveBeenCalledTimes(1);
+      expect(refreshUserSessionCache).toHaveBeenCalledWith("u-good");
+      expect(invalidateEntitlements).toHaveBeenCalledOnce();
+
+      const logFile = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(logFile)).toBe(true);
+      const last = JSON.parse(fs.readFileSync(logFile, "utf8").trim().split("\n").at(-1)!);
+      expect(last.source).toBe("cron");
+      expect(last.userId).toBe("u-bad");
+      expect(last.msg).toContain("u***@example.com");
+      expect(last.msg).not.toContain("u-bad@example.com");
+    } finally {
+      delete process.env.LOG_DIR;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      errSpy.mockRestore();
+    }
   });
 });
 

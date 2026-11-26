@@ -314,6 +314,12 @@ describe("PlanTicket", () => {
       "href",
       "/upgrade?plan=premium&interval=YEAR",
     );
+    const expiresRow = screen
+      .getAllByRole("listitem")
+      .find((li) => li.textContent?.includes("Expires"));
+    expect(expiresRow).toBeDefined();
+    expect(expiresRow).toHaveTextContent(/11\/08\/2026/);
+    expect(expiresRow).not.toHaveTextContent(/days remaining/i);
   });
 
   it("does not show grace alert when active (>7d), expiring soon (<=7d), or free", () => {
