@@ -421,6 +421,7 @@ describe("grantTierByAdmin", () => {
           tierStartedAt: expect.any(Date),
           tierExpiresAt: expect.any(Date),
           expiryReminderFor: null,
+          expiryReminderStage: null,
         }),
       }),
     );
@@ -464,7 +465,13 @@ describe("grantTierByAdmin", () => {
     expect(res).toEqual({ tier: "free", tierExpiresAt: null, tierStartedAt: null });
     expect(prismaMock.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { tier: "free", tierExpiresAt: null, tierStartedAt: null, expiryReminderFor: null },
+        data: {
+          tier: "free",
+          tierExpiresAt: null,
+          tierStartedAt: null,
+          expiryReminderFor: null,
+          expiryReminderStage: null,
+        },
       }),
     );
     expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
@@ -543,7 +550,13 @@ describe("tierStartedAt bookkeeping", () => {
 
     expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { tier: "free", tierExpiresAt: null, tierStartedAt: null, expiryReminderFor: null },
+        data: {
+          tier: "free",
+          tierExpiresAt: null,
+          tierStartedAt: null,
+          expiryReminderFor: null,
+          expiryReminderStage: null,
+        },
       }),
     );
   });

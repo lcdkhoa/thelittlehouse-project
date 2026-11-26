@@ -76,6 +76,7 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
       // or UPGRADE begins a new one.
       tierStartedAt: result.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
       expiryReminderFor: null,
+      expiryReminderStage: null,
     },
   });
   await tx.order.update({ where: { id: order.id }, data: { appliedAt: now } });
@@ -138,6 +139,7 @@ export async function downgradeByCredit(
         // The cheaper plan is a brand-new period, not a continuation.
         tierStartedAt: now,
         expiryReminderFor: null,
+        expiryReminderStage: null,
       },
     });
     await tx.subscriptionEvent.create({
@@ -232,7 +234,7 @@ export async function grantTierByAdmin(
 
     await tx.user.update({
       where: { id: user.id },
-      data: { ...next, expiryReminderFor: null },
+      data: { ...next, expiryReminderFor: null, expiryReminderStage: null },
     });
     await tx.subscriptionEvent.create({
       data: {
@@ -276,6 +278,7 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
             tierExpiresAt: null,
             tierStartedAt: null,
             expiryReminderFor: null,
+            expiryReminderStage: null,
           },
         });
         if (count === 0) return false;
