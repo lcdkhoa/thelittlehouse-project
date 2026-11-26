@@ -11,6 +11,7 @@ import {
   assertSeatsAvailable,
   countClassSeats,
   countOwnerSeats,
+  countSeatsByOwner,
   getSeatStatus,
   listOverSeatOwnerIds,
   withSerializableRetry,
@@ -359,5 +360,42 @@ describe("listOverSeatOwnerIds", () => {
       },
     ] as never);
     expect(await listOverSeatOwnerIds(NOW)).toEqual(["own1"]);
+  });
+});
+
+describe("countSeatsByOwner", () => {
+  it("returns an empty Map without querying when ownerIds is empty", async () => {
+    const res = await countSeatsByOwner([]);
+    expect(res).toEqual(new Map());
+    expect(prismaMock.enrollment.groupBy).not.toHaveBeenCalled();
+  });
+
+  it("sums MANAGED ACTIVE seats per owner across classes", async () => {
+    prismaMock.enrollment.groupBy.mockResolvedValueOnce([
+      { classId: "c1", _count: { _all: 3 } },
+      { classId: "c2", _count: { _all: 2 } },
+      { classId: "c3", _count: { _all: 4 } },
+    ] as never);
+    prismaMock.class.findMany.mockResolvedValueOnce([
+      { id: "c1", course: { ownerId: "A" } },
+      { id: "c2", course: { ownerId: "A" } },
+      { id: "c3", course: { ownerId: "B" } },
+    ] as never);
+
+    const res = await countSeatsByOwner(["A", "B"]);
+
+    expect(res).toEqual(
+      new Map([
+        ["A", 5],
+        ["B", 4],
+      ]),
+    );
+    expect(prismaMock.enrollment.groupBy).toHaveBeenCalledWith({
+      by: ["classId"],
+      where: {
+        class: { kind: "MANAGED", status: "ACTIVE", course: { ownerId: { in: ["A", "B"] } } },
+      },
+      _count: { _all: true },
+    });
   });
 });
