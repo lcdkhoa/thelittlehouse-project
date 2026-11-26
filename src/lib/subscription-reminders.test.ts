@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
@@ -125,10 +128,18 @@ describe("deliverExpiryEmail", () => {
       }),
     );
   });
+  it("skips sending email for banned users", async () => {
+    const ok = await deliverExpiryEmail(makeUser({ banned: true }), "EXPIRED", {
+      renewPath: "/upgrade?plan=premium&interval=MONTH",
+      usage: null,
+    });
+    expect(ok).toBe(false);
+    expect(mockedSendEmail).not.toHaveBeenCalled();
+  });
 });
 
 describe("sendExpiryReminders", () => {
-  it("queries paid users inside the (-7d, +7d] expiry window", async () => {
+  it("queries non-banned paid users inside the (-7d, +7d] expiry window", async () => {
     prismaMock.user.findMany.mockResolvedValue([]);
 
     const res = await sendExpiryReminders(NOW);
@@ -138,10 +149,27 @@ describe("sendExpiryReminders", () => {
       expect.objectContaining({
         where: {
           tier: { not: "free" },
+          OR: [{ banned: false }, { banned: null }],
           tierExpiresAt: { gt: addDays(NOW, -7), lte: addDays(NOW, 7) },
         },
       }),
     );
+  });
+
+  it("skips banned users while still reminding users with banned=null or false", async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      makeUser({ id: "u-banned", banned: true }),
+      makeUser({ id: "u-null", banned: null }),
+    ]);
+
+    const res = await sendExpiryReminders(NOW);
+
+    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
+    expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: "u-null" }),
+    });
+    expect(mockedSendEmail).toHaveBeenCalledTimes(1);
   });
 
   it("sends T3 notification + email for first-time reminder", async () => {
@@ -272,9 +300,9 @@ describe("sendExpiryReminders", () => {
     expect(mockedSendEmail).not.toHaveBeenCalled();
   });
 
-  it("keeps notification and resolves {1, 0} when sendEmail rejects (logs only user.id)", async () => {
+  it("keeps notification and resolves {1, 0} when sendEmail rejects, masking email in error message", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    mockedSendEmail.mockRejectedValueOnce(new Error("smtp down"));
+    mockedSendEmail.mockRejectedValueOnce(new Error("Resend rejected recipient secret@x.com"));
     prismaMock.user.findMany.mockResolvedValue([makeUser({ id: "u-err", email: "secret@x.com" })]);
 
     const res = await sendExpiryReminders(NOW);
@@ -283,6 +311,7 @@ describe("sendExpiryReminders", () => {
     expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
     const logged = errSpy.mock.calls.flat().map(String).join(" ");
     expect(logged).toContain("u-err");
+    expect(logged).toContain("s***@x.com");
     expect(logged).not.toContain("secret@x.com");
     errSpy.mockRestore();
   });
@@ -298,23 +327,37 @@ describe("sendExpiryReminders", () => {
     expect(mockedSendEmail).not.toHaveBeenCalled();
   });
 
-  it("continues processing user 2 when user 1 transaction throws", async () => {
+  it("reports per-user transaction error to error.log (redacted) and continues processing user 2", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sub-rem-err-"));
+    process.env.LOG_DIR = tmpDir;
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    prismaMock.user.findMany.mockResolvedValue([makeUser({ id: "u1" }), makeUser({ id: "u2" })]);
-    let call = 0;
-    prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
-      call++;
-      if (call === 1) throw new Error("tx fail");
-      return fn(prismaMock);
-    });
+    try {
+      prismaMock.user.findMany.mockResolvedValue([makeUser({ id: "u1" }), makeUser({ id: "u2" })]);
+      let call = 0;
+      prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+        call++;
+        if (call === 1) throw new Error("tx fail for secret@x.com");
+        return fn(prismaMock);
+      });
 
-    const res = await sendExpiryReminders(NOW);
+      const res = await sendExpiryReminders(NOW);
 
-    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
-    expect(prismaMock.notification.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ userId: "u2" }),
-    });
-    expect(errSpy).toHaveBeenCalledWith(expect.any(String), "u1", expect.any(Error));
-    errSpy.mockRestore();
+      expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
+      expect(prismaMock.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ userId: "u2" }),
+      });
+
+      const logFile = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(logFile)).toBe(true);
+      const last = JSON.parse(fs.readFileSync(logFile, "utf8").trim().split("\n").at(-1)!);
+      expect(last.source).toBe("cron");
+      expect(last.userId).toBe("u1");
+      expect(last.msg).toContain("s***@x.com");
+      expect(last.msg).not.toContain("secret@x.com");
+    } finally {
+      delete process.env.LOG_DIR;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      errSpy.mockRestore();
+    }
   });
 });

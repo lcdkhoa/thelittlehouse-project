@@ -88,6 +88,11 @@ export default async function UpgradePage({
   const chargeAmount =
     targetPlan.prices.find((pr) => pr.interval === interval)?.amount ?? targetMonthlyPrice;
 
+  // Never render a 0-VND checkout form (e.g. clicking Free from /pricing while in grace).
+  if (!isDowngrade && (planKey === "free" || chargeAmount <= 0)) {
+    redirect("/pricing");
+  }
+
   if (isDowngrade) {
     // Downgrade calculations
     const currentPlan = await prisma.plan.findUnique({
