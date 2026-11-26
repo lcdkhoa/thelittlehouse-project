@@ -8,6 +8,19 @@
 import type { SubscriptionEventType } from "@/lib/status-values";
 
 export const DAY_MS = 86_400_000;
+export const GRACE_DAYS = 7;
+
+export type SubscriptionPhase = "free" | "active" | "grace";
+export type ExpiryReminderStage = "T7" | "T3" | "T1" | "GRACE_START" | "GRACE_LAST";
+
+/** Ordered from earliest to latest; array index is stage rank. */
+export const EXPIRY_REMINDER_STAGES: readonly ExpiryReminderStage[] = [
+  "T7",
+  "T3",
+  "T1",
+  "GRACE_START",
+  "GRACE_LAST",
+];
 /**
  * Purchasable term lengths in days. QUARTER = 90 (3 × the canonical 30-day
  * month) added in D-272. computeGrant reads TERM_DAYS[interval] and throws on
@@ -55,7 +68,7 @@ export function resolveSavingPct(
 
 export interface GrantInput {
   now: Date;
-  currentTier: string; // effective tier (caller passes free if expired)
+  currentTier: string; // effective tier — while in grace, still the paid tier
   currentExpiresAt: Date | null;
   currentMonthly: number | null; // MONTH price of current tier; null if free
   purchasedTier: string;
@@ -102,24 +115,34 @@ export function remainingDays(expiresAt: Date | null, now: Date): number {
   return ms <= 0 ? 0 : Math.floor(ms / DAY_MS);
 }
 
-/** A paid tier whose `expiresAt` has passed reads as "free". */
+/** End of the post-expiry grace period; null when the tier has no expiry. */
+export function graceEndsAt(expiresAt: Date | null | undefined): Date | null {
+  return expiresAt ? addDays(expiresAt, GRACE_DAYS) : null;
+}
+
+/** free | active (now < expiresAt) | grace (expiresAt <= now < expiresAt + GRACE_DAYS). */
+export function subscriptionPhase(
+  tier: string | null | undefined,
+  expiresAt: Date | null | undefined,
+  now: Date,
+): SubscriptionPhase {
+  const t = tier ?? "free";
+  if (t === "free") return "free";
+  if (!expiresAt) return "active"; // defensive: perpetual/admin grant
+  const nowMs = now.getTime();
+  if (nowMs < expiresAt.getTime()) return "active";
+  if (nowMs < expiresAt.getTime() + GRACE_DAYS * DAY_MS) return "grace";
+  return "free";
+}
+
+/** A paid tier reads as "free" once its grace period has ended. */
 export function effectiveTier(
   tier: string | null | undefined,
   expiresAt: Date | null | undefined,
   now: Date,
 ): string {
   const t = tier ?? "free";
-  if (t === "free") return "free";
-  if (!expiresAt) return t; // defensive: perpetual/admin grant
-  return expiresAt.getTime() > now.getTime() ? t : "free";
-}
-
-function isActive(input: GrantInput): boolean {
-  return (
-    input.currentTier !== "free" &&
-    input.currentExpiresAt != null &&
-    input.currentExpiresAt.getTime() > input.now.getTime()
-  );
+  return subscriptionPhase(t, expiresAt, now) === "free" ? "free" : t;
 }
 
 /** Compute the (tier, expiresAt) a paid order grants. */
@@ -127,7 +150,8 @@ export function computeGrant(input: GrantInput): GrantResult {
   const purchasedDays = input.termDays ?? TERM_DAYS[input.interval];
   if (!purchasedDays) throw new Error(`Unknown interval: ${input.interval}`);
 
-  if (!isActive(input)) {
+  const phase = subscriptionPhase(input.currentTier, input.currentExpiresAt, input.now);
+  if (phase === "free" || input.currentExpiresAt == null) {
     return {
       tier: input.purchasedTier,
       expiresAt: addDays(input.now, purchasedDays),
@@ -138,15 +162,28 @@ export function computeGrant(input: GrantInput): GrantResult {
   if (input.currentTier === input.purchasedTier) {
     return {
       tier: input.purchasedTier,
-      expiresAt: addDays(input.currentExpiresAt as Date, purchasedDays),
+      expiresAt: addDays(input.currentExpiresAt, purchasedDays),
       eventType: "RENEW",
     };
   }
 
-  // Upgrade (higher rank — lower rank is blocked at checkout). Convert leftover
+  // Buying a lower-ranked tier while in grace starts fresh from now.
+  if (
+    phase === "grace" &&
+    (input.ranks[input.purchasedTier] ?? 0) < (input.ranks[input.currentTier] ?? 0)
+  ) {
+    return {
+      tier: input.purchasedTier,
+      expiresAt: addDays(input.now, purchasedDays),
+      eventType: "GRANT",
+    };
+  }
+
+  // Upgrade (higher rank — lower rank while active is blocked at checkout). Convert leftover
   // value to bonus days on the new (pricier) plan: bonus = rem × old/new monthly.
   // The canonical /30 daily rate cancels in the ratio, so compute it directly on
   // integer VND to avoid IEEE float drift (e.g. 10 → 9.999… → floor → 9 days).
+  // In grace, remainingDays is 0 so bonusDays is 0.
   const rem = remainingDays(input.currentExpiresAt, input.now);
   const bonusDays =
     input.purchasedMonthly > 0
@@ -157,6 +194,37 @@ export function computeGrant(input: GrantInput): GrantResult {
     expiresAt: addDays(input.now, purchasedDays + bonusDays),
     eventType: "UPGRADE",
   };
+}
+
+/** Return the reminder stage for `now` relative to `expiresAt`, or null outside all windows. */
+export function reminderStageFor(expiresAt: Date, now: Date): ExpiryReminderStage | null {
+  const left = expiresAt.getTime() - now.getTime();
+  if (left > 7 * DAY_MS) return null;
+  if (left > 3 * DAY_MS) return "T7";
+  if (left > 1 * DAY_MS) return "T3";
+  if (left > 0) return "T1";
+  const graceLeft = expiresAt.getTime() + GRACE_DAYS * DAY_MS - now.getTime();
+  if (graceLeft > 1 * DAY_MS) return "GRACE_START";
+  if (graceLeft > 0) return "GRACE_LAST";
+  return null;
+}
+
+/** Return true if `stage` has not yet been sent for this `expiresAt` cycle. */
+export function shouldSendReminder(
+  stage: ExpiryReminderStage,
+  expiresAt: Date,
+  sent: { for: Date | null; stage: ExpiryReminderStage | null },
+): boolean {
+  if (!sent.for || sent.for.getTime() !== expiresAt.getTime()) return true;
+  // Legacy rows with expiryReminderFor set and expiryReminderStage=null already sent T7.
+  const prevStage = sent.stage ?? "T7";
+  return EXPIRY_REMINDER_STAGES.indexOf(stage) > EXPIRY_REMINDER_STAGES.indexOf(prevStage);
+}
+
+/** Build "/upgrade?plan=<planKey>&interval=<MONTH|QUARTER|YEAR>"; unknown/null interval defaults to MONTH. */
+export function renewalPath(planKey: string, interval: string | null | undefined): string {
+  const validInterval = interval && Object.hasOwn(TERM_DAYS, interval) ? interval : "MONTH";
+  return `/upgrade?plan=${encodeURIComponent(planKey)}&interval=${validInterval}`;
 }
 
 /** Convert leftover value of the current (pricier) plan to days of a cheaper plan. */

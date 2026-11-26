@@ -72,7 +72,7 @@ describe("getAccountTicketData", () => {
 
   it("expired paid tier reads as free", async () => {
     prismaMock.user.findUnique.mockResolvedValue(
-      dbUser({ tierExpiresAt: new Date(Date.now() - DAY) }),
+      dbUser({ tierExpiresAt: new Date(Date.now() - 8 * DAY) }),
     );
     getSeatStatusMock.mockResolvedValue({
       accountUsed: 2,

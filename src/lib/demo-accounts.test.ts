@@ -97,7 +97,7 @@ describe("demoTeacherTierPatch", () => {
   });
 
   it("grants a fresh Ultra when a stored Ultra has already expired (rule 2, past expiry)", () => {
-    const past = new Date("2026-11-20T00:00:00.000Z");
+    const past = new Date("2026-11-15T00:00:00.000Z");
     expect(
       demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: past }, now),
     ).toEqual({ tier: "ultra", tierStartedAt: now, tierExpiresAt: target });
