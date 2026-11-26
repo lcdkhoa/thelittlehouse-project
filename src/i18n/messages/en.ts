@@ -901,8 +901,18 @@ export const en: Messages = {
     dismiss: "Dismiss",
     justNow: "just now",
     expiry: {
-      title: "Subscription expiring soon",
-      body: "Your {tier} plan will expire on {date}. Renew now to keep learning!",
+      title: "Your {tier} plan is expiring soon",
+      body: "Your {tier} plan expires on {date}. Renew to keep your benefits.",
+      graceStartTitle: "Your {tier} plan has expired",
+      graceStartBody:
+        "Your plan expired on {date}. You keep its benefits until the end of {graceEnd}. After that, your account moves to Free.",
+      graceLastTitle: "Today is the last day of your {tier} benefits",
+      graceLastBody: "Last day with plan benefits. Starting tomorrow, your account moves to Free.",
+      expiredTitle: "Your account has moved to Free",
+      expiredBody:
+        "Your account has moved to Free. Your data, courses, and current students stay intact. Renew anytime to restore features.",
+      usage:
+        "You currently have {seatsUsed} students in classes (Free allows {freeSeatLimit}) and {privateCourses} private courses. On Free, existing students stay, but you cannot add more.",
     },
   },
   filter: {

@@ -903,8 +903,18 @@ export const vi = {
     dismiss: "Bỏ qua",
     justNow: "vừa xong",
     expiry: {
-      title: "Gói dịch vụ sắp hết hạn",
-      body: "Gói {tier} của bạn sẽ hết hạn vào {date}. Gia hạn ngay để không gián đoạn việc học!",
+      title: "Gói {tier} sắp hết hạn",
+      body: "Gói {tier} hết hạn ngày {date}. Gia hạn để giữ nguyên quyền lợi.",
+      graceStartTitle: "Gói {tier} đã hết hạn",
+      graceStartBody:
+        "Gói đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}. Sau ngày đó tài khoản chuyển về Free.",
+      graceLastTitle: "Hôm nay là ngày cuối giữ quyền lợi gói {tier}",
+      graceLastBody: "Ngày cuối giữ quyền lợi. Từ ngày mai tài khoản chuyển về Free.",
+      expiredTitle: "Tài khoản đã chuyển về gói Free",
+      expiredBody:
+        "Tài khoản đã chuyển về Free. Dữ liệu, khoá học và học sinh hiện có vẫn giữ nguyên. Gia hạn bất kỳ lúc nào để mở lại tính năng.",
+      usage:
+        "Hiện bạn có {seatsUsed} học sinh trong lớp (gói Free cho {freeSeatLimit}) và {privateCourses} khoá riêng tư. Khi về Free, học sinh hiện có vẫn ở lại nhưng bạn không nhận thêm được.",
     },
   },
   filter: {
