@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import { getSubscriptionStatus } from "@/lib/subscription";
 import { getTeacherToday } from "@/lib/teacher-today";
 import TeacherToday from "./components/today/TeacherToday";
 
@@ -48,7 +49,10 @@ export default async function TeachPage({
   if (!user) return null;
 
   const now = new Date();
-  const data = await getTeacherToday(user, now);
+  const [data, subscription] = await Promise.all([
+    getTeacherToday(user, now),
+    getSubscriptionStatus(user.id, now),
+  ]);
 
-  return <TeacherToday data={data} now={now} />;
+  return <TeacherToday data={data} now={now} subscription={subscription} />;
 }

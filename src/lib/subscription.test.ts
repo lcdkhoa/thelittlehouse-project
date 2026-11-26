@@ -22,8 +22,10 @@ vi.mock("@/lib/subscription-reminders", () => ({
     isDemo: true,
     emailVerified: true,
   },
+  EXPIRY_REMINDER_STAGES: [],
   loadExpiryContext: vi.fn(),
   deliverExpiryEmail: vi.fn(),
+  latestRenewIntervals: vi.fn(async () => new Map()),
 }));
 // api-helpers (DomainError) transitively imports @/lib/auth → keep it light.
 vi.mock("@/lib/auth", () => {
@@ -36,11 +38,16 @@ import {
   downgradeByCredit,
   expireDueSubscriptions,
   getPlanContext,
+  getSubscriptionStatus,
   grantTierByAdmin,
 } from "./subscription";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
-import { deliverExpiryEmail, loadExpiryContext } from "@/lib/subscription-reminders";
+import {
+  deliverExpiryEmail,
+  latestRenewIntervals,
+  loadExpiryContext,
+} from "@/lib/subscription-reminders";
 
 const mockedLoadContext = vi.mocked(loadExpiryContext);
 const mockedDeliverEmail = vi.mocked(deliverExpiryEmail);
@@ -852,5 +859,99 @@ describe("grantTierByAdmin — downgrading to a lower paid tier", () => {
     const { tierStartedAt, tierExpiresAt } = prismaMock.user.update.mock.calls[0][0].data;
     // 30 granted + floor(30 * 99000 / 199000) = 14 bonus = 44 days.
     expect(Math.round((tierExpiresAt - tierStartedAt) / 86_400_000)).toBe(44);
+  });
+});
+
+describe("getSubscriptionStatus", () => {
+  const NOW = new Date("2026-12-04T02:00:00.000Z");
+  const DAY = 86_400_000;
+
+  it("grace (expired 3d ago) returns phase='grace', expiringSoon=false, and renewUrl with latest interval", async () => {
+    const expiresAt = new Date(NOW.getTime() - 3 * DAY);
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "premium", tierExpiresAt: expiresAt });
+    vi.mocked(latestRenewIntervals).mockResolvedValueOnce(new Map([["u1", "YEAR"]]));
+
+    const status = await getSubscriptionStatus("u1", NOW);
+
+    expect(status).toEqual({
+      phase: "grace",
+      tier: "premium",
+      expiresAt: expiresAt.toISOString(),
+      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=premium&interval=YEAR",
+    });
+  });
+
+  it("active within 7d (5d left) returns phase='active' and expiringSoon=true", async () => {
+    const expiresAt = new Date(NOW.getTime() + 5 * DAY);
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "premium", tierExpiresAt: expiresAt });
+
+    const status = await getSubscriptionStatus("u1", NOW);
+
+    expect(status).toEqual({
+      phase: "active",
+      tier: "premium",
+      expiresAt: expiresAt.toISOString(),
+      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      expiringSoon: true,
+      renewUrl: "/upgrade?plan=premium&interval=MONTH",
+    });
+  });
+
+  it("active beyond 7d (30d left) returns expiringSoon=false", async () => {
+    const expiresAt = new Date(NOW.getTime() + 30 * DAY);
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "ultra", tierExpiresAt: expiresAt });
+
+    const status = await getSubscriptionStatus("u1", NOW);
+    expect(status.phase).toBe("active");
+    expect(status.expiringSoon).toBe(false);
+  });
+
+  it("paid tier with tierExpiresAt=null returns active, expiringSoon=false, graceEndsAt=null", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "ultra", tierExpiresAt: null });
+
+    const status = await getSubscriptionStatus("u1", NOW);
+
+    expect(status).toEqual({
+      phase: "active",
+      tier: "ultra",
+      expiresAt: null,
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=ultra&interval=MONTH",
+    });
+  });
+
+  it("expired past grace (8d ago) returns phase='free' and renewUrl=null without querying orders", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "premium",
+      tierExpiresAt: new Date(NOW.getTime() - 8 * DAY),
+    });
+
+    const status = await getSubscriptionStatus("u1", NOW);
+
+    expect(status).toEqual({
+      phase: "free",
+      tier: "free",
+      expiresAt: null,
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: null,
+    });
+    expect(latestRenewIntervals).not.toHaveBeenCalled();
+  });
+
+  it("missing user returns free status without throwing", async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+
+    await expect(getSubscriptionStatus("missing", NOW)).resolves.toEqual({
+      phase: "free",
+      tier: "free",
+      expiresAt: null,
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: null,
+    });
   });
 });

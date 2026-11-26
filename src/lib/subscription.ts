@@ -7,16 +7,19 @@ import {
   addDays,
   computeDowngrade,
   computeGrant,
+  DAY_MS,
   effectiveTier,
   GRACE_DAYS,
   graceEndsAt,
   renewalPath,
   subscriptionPhase,
+  type SubscriptionPhase,
 } from "@/lib/subscription-core";
 import { buildExpiryNotification } from "@/lib/subscription-reminder-copy";
 import {
   deliverExpiryEmail,
   EXPIRY_RECIPIENT_SELECT,
+  latestRenewIntervals,
   loadExpiryContext,
 } from "@/lib/subscription-reminders";
 import type { SubscriptionEventType } from "@/lib/status-values";
@@ -359,4 +362,66 @@ export async function expireDueSubscriptions(
   }
   if (expiredCount > 0) invalidateEntitlements();
   return { expiredCount, expiredEmailCount };
+}
+
+export interface SubscriptionStatus {
+  phase: SubscriptionPhase;
+  tier: string;
+  expiresAt: string | null;
+  graceEndsAt: string | null;
+  expiringSoon: boolean;
+  renewUrl: string | null;
+}
+
+const EXPIRING_SOON_DAYS = 7;
+
+/** Read current subscription status directly from DB (session snapshot may be stale). */
+export async function getSubscriptionStatus(
+  userId: string,
+  now: Date = new Date(),
+): Promise<SubscriptionStatus> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { tier: true, tierExpiresAt: true },
+  });
+  if (!user) {
+    return {
+      phase: "free",
+      tier: "free",
+      expiresAt: null,
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: null,
+    };
+  }
+
+  const phase = subscriptionPhase(user.tier, user.tierExpiresAt, now);
+  if (phase === "free") {
+    return {
+      phase: "free",
+      tier: "free",
+      expiresAt: null,
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: null,
+    };
+  }
+
+  const tier = user.tier!;
+  const expiresAt = user.tierExpiresAt;
+  const graceEnd = graceEndsAt(expiresAt);
+  const expiringSoon =
+    phase === "active" &&
+    expiresAt !== null &&
+    expiresAt.getTime() - now.getTime() <= EXPIRING_SOON_DAYS * DAY_MS;
+
+  const intervals = await latestRenewIntervals([{ id: userId, tier }]);
+  return {
+    phase,
+    tier,
+    expiresAt: expiresAt ? expiresAt.toISOString() : null,
+    graceEndsAt: graceEnd ? graceEnd.toISOString() : null,
+    expiringSoon,
+    renewUrl: renewalPath(tier, intervals.get(userId)),
+  };
 }

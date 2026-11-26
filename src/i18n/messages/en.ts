@@ -2348,6 +2348,11 @@ export const en: Messages = {
         days: "Waiting {count}d",
       },
       emptyHeadline: "No tasks for today",
+      subscription: {
+        expiringSoon: "Your plan expires on {date}. Renew to keep your benefits.",
+        grace:
+          "Your plan expired on {date}. You keep its benefits until the end of {graceEnd}. After that, your account moves to Free.",
+      },
       sections: {
         toGrade: "To grade",
         queue: "Grading queue",

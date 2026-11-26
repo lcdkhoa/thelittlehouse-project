@@ -2347,6 +2347,11 @@ export const vi = {
         days: "Chờ {count} ngày",
       },
       emptyHeadline: "Hôm nay chưa có việc",
+      subscription: {
+        expiringSoon: "Gói của bạn hết hạn ngày {date}. Gia hạn để giữ nguyên quyền lợi.",
+        grace:
+          "Gói của bạn đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}. Sau ngày đó tài khoản chuyển về Free.",
+      },
       sections: {
         toGrade: "Chờ chấm",
         queue: "Hàng chờ chấm",
