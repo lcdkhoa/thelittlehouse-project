@@ -563,6 +563,7 @@ export const vi = {
       daysRemaining: "Còn lại {n} ngày",
       renew: "Gia hạn",
       renewNow: "Gia hạn ngay",
+      graceAlert: "Gói đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}.",
       freeForever: "Không giới hạn thời gian sử dụng.",
       benefitsTitle: "Gói {plan} của bạn bao gồm",
       benefitNone: "Không có",

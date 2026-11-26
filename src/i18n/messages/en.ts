@@ -557,6 +557,7 @@ export const en: Messages = {
       daysRemaining: "{n} days remaining",
       renew: "Renew",
       renewNow: "Renew now",
+      graceAlert: "Your plan expired on {date}. You keep its benefits until the end of {graceEnd}.",
       freeForever: "No time limit.",
       benefitsTitle: "Your {plan} plan includes",
       benefitNone: "Not included",
