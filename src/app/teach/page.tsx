@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getRequestBrand } from "@/brands/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getSubscriptionStatus } from "@/lib/subscription";
@@ -49,9 +50,11 @@ export default async function TeachPage({
   if (!user) return null;
 
   const now = new Date();
+  const brand = await getRequestBrand();
+  const showSubscription = brand.flags.billing && user.role !== "admin";
   const [data, subscription] = await Promise.all([
     getTeacherToday(user, now),
-    getSubscriptionStatus(user.id, now),
+    showSubscription ? getSubscriptionStatus(user.id, now) : Promise.resolve(null),
   ]);
 
   return <TeacherToday data={data} now={now} subscription={subscription} />;

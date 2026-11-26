@@ -1,5 +1,6 @@
 import "server-only";
 import { DomainError } from "@/lib/api-helpers";
+import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
@@ -357,7 +358,7 @@ export async function expireDueSubscriptions(
         }
       }
     } catch (err) {
-      console.error(`[subscription] Failed to expire subscription for user ${u.id}:`, err);
+      reportError(err, { source: "cron", route: "GET /api/cron/subscriptions", userId: u.id });
     }
   }
   if (expiredCount > 0) invalidateEntitlements();

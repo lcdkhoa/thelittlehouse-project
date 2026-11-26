@@ -58,6 +58,11 @@ const GRACE_EXPIRY = new Date("2026-12-01T00:00:00.000Z");
 const ACTIVE_EXPIRY = new Date("2026-12-14T00:00:00.000Z");
 
 const plansByKey: Record<string, unknown> = {
+  free: {
+    key: "free",
+    name: "Free",
+    prices: [],
+  },
   premium: {
     key: "premium",
     name: "Premium",
@@ -142,5 +147,23 @@ describe("UpgradePage — grace phase flow (D-471 P1)", () => {
       bonusDays: 0,
       newExpiresAt: new Date("2026-12-31T00:00:00.000Z").toISOString(),
     });
+  });
+
+  it("redirects to /pricing instead of rendering a 0-VND VietQR checkout when plan=free in grace", async () => {
+    getCurrentUser.mockResolvedValue({
+      id: "u1",
+      tier: "ultra",
+      tierExpiresAt: GRACE_EXPIRY,
+    });
+    redirect.mockImplementationOnce(() => {
+      throw new Error("NEXT_REDIRECT");
+    });
+
+    await expect(UpgradePage({ searchParams: Promise.resolve({ plan: "free" }) })).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+
+    expect(redirect).toHaveBeenCalledWith("/pricing");
+    expect(capturedProps).toBeNull();
   });
 });

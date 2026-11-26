@@ -5,6 +5,7 @@ import { countSeatsByOwner } from "@/lib/class-seats";
 import { sendEmail } from "@/lib/email";
 import { subscriptionExpiryEmail } from "@/lib/email/templates";
 import { getLimitForTier } from "@/lib/entitlements";
+import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
 import {
   addDays,
@@ -30,6 +31,7 @@ export const EXPIRY_RECIPIENT_SELECT = {
   brandId: true,
   isDemo: true,
   emailVerified: true,
+  banned: true,
 } as const;
 
 export interface ExpiryRecipient {
@@ -42,6 +44,7 @@ export interface ExpiryRecipient {
   brandId: string | null;
   isDemo: boolean;
   emailVerified: boolean;
+  banned?: boolean | null;
 }
 
 export interface ExpiryContext {
@@ -121,7 +124,7 @@ export async function deliverExpiryEmail(
   stage: ExpiryNoticeStage,
   ctx: ExpiryContext,
 ): Promise<boolean> {
-  if (user.isDemo || !user.emailVerified || !user.tierExpiresAt) return false;
+  if (user.isDemo || !user.emailVerified || user.banned || !user.tierExpiresAt) return false;
 
   const graceEnd = graceEndsAt(user.tierExpiresAt);
   if (!graceEnd) return false;
@@ -145,7 +148,7 @@ export async function deliverExpiryEmail(
     await sendEmail(msg);
     return true;
   } catch (err) {
-    console.error("[subscription] expiry email failed for user", user.id, err);
+    reportError(err, { source: "cron", route: "GET /api/cron/subscriptions", userId: user.id });
     return false;
   }
 }
@@ -157,6 +160,7 @@ export async function sendExpiryReminders(
   const candidates = await prisma.user.findMany({
     where: {
       tier: { not: "free" },
+      OR: [{ banned: false }, { banned: null }],
       tierExpiresAt: { gt: addDays(now, -GRACE_DAYS), lte: addDays(now, 7) },
     },
     select: {
@@ -167,7 +171,7 @@ export async function sendExpiryReminders(
   });
 
   const due = candidates.flatMap((u) => {
-    if (!u.tierExpiresAt) return [];
+    if (!u.tierExpiresAt || u.banned) return [];
     const stage = reminderStageFor(u.tierExpiresAt, now);
     if (!stage) return [];
     if (
@@ -237,7 +241,7 @@ export async function sendExpiryReminders(
         reminderEmailCount++;
       }
     } catch (err) {
-      console.error("[subscription] reminder failed for user", u.id, err);
+      reportError(err, { source: "cron", route: "GET /api/cron/subscriptions", userId: u.id });
     }
   }
 
