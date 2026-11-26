@@ -60,9 +60,9 @@ export async function POST(req: NextRequest) {
       resolutionValue = await getFeatureValueForTier(ownerTier, "video_upload_max_resolution");
       maxHeight = maxSourceHeight(resolutionValue);
     } else {
-      // Library-page upload (no course): resolve on the actor's own tier, exactly
-      // as audio-upload-url does for a question-bank upload (D-246).
-      ownerTier = user.tier;
+      // Library-page upload (no course): resolve on the actor's effective tier,
+      // matching audio-upload-url for question-bank uploads (D-246).
+      ownerTier = effectiveTier(user.tier, user.tierExpiresAt, new Date());
       capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
       resolutionValue = await getFeatureValueForTier(ownerTier, "video_upload_max_resolution");
       maxHeight = maxSourceHeight(resolutionValue);

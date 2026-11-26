@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
       capMb = await getLimitForTier(ownerTier, "audio_upload_max_mb");
     } else {
-      ownerTier = user.tier;
+      ownerTier = effectiveTier(user.tier, user.tierExpiresAt, new Date());
       capMb = await getLimit(req, "audio_upload_max_mb");
     }
     if (size > capMb * 1024 * 1024) {
