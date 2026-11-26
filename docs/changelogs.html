@@ -4741,6 +4741,15 @@
         "**Deploy — thứ tự:** (1) tag + push tag; (2) trên server `crontab deploy/crontab.oracle` (quên ⇒ 04:00 UTC gọi route 404, chỉ ghi lỗi vào `~/cron.log`); (3) `npm run db:migrate:deploy` SAU khi container mới chạy (áp trước ⇒ cron cũ có thể khoá lại). Incident mở `cron:demo-accounts:*` tự đóng ở lượt health-check kế (một email \"đã đóng\"). **Cố ý không làm:** route tạo lô vẫn cấp `ultra` hạn lúc-tạo+14d (để Impersonate xem trước thấy Ultra) ⇒ tài khoản để lâu chưa phát có thể nhận thông báo \"sắp hết hạn\" ghi ngày cũ; admin cố ý đặt Free trước lần đăng nhập đầu sẽ bị lần đăng nhập đầu cấp lại Ultra (luật 2 của spec); giữ index `@@index([isDemo, demoFirstLoginAt])` (comment trong schema còn nhắc cron — không đổi để khỏi chạm schema). **Rủi ro nhỏ đã biết (review nit):** patch tính từ lần đọc `findUnique` trước đó; nếu cron subscriptions hạ gói đúng khoảng giữa thì user có Ultra với `tierStartedAt = null`. Lỗi transaction vẫn làm đăng nhập trả 500 như code cũ. **Kiểm:** tsc + lint + build xanh; vitest toàn bộ 11528/11529 — 1 đỏ `no-hardcoded-brand` CHỈ ở máy Windows (index LF, working copy CRLF ⇒ regex bỏ comment không khớp `\\r`), CI Linux xanh, không do nhánh này. Đột biến 5/5 đỏ (role, `< target`, guard `count`, refresh, `where demoFirstLoginAt: null`). Implementer OrcaRouter deepseek-v4.1-flash-free (4 lượt; prompt > giới hạn free phải tách; 2 diff hỏng khung ⇒ `apply-hunks.mjs`). Review opus 4 vai: SHIP vòng 1.",
       tags: ["Admin", "Auth", "Billing", "Ops", "Testing"],
     },
+    {
+      id: "D-471",
+      date: "2026-11-26",
+      decision:
+        "**Gói hết hạn có 7 ngày ân hạn + nhắc gia hạn nhiều mốc (spec, chưa code).** Owner chốt 2026-11-26. `effectiveTier` tính gói trả phí còn hiệu lực tới `tierExpiresAt + GRACE_DAYS` (7), nên 40 chỗ gọi tự có ân hạn; gia hạn cùng gói trong ân hạn cộng từ **hạn cũ**. Nhắc qua in-app + email ở T−7, T−3, T−1, đầu ân hạn, ngày cuối ân hạn và khi đã về Free; chống trùng bằng cột mới `User.expiryReminderStage`. Spec: `docs/superpowers/specs/2026-11-26-subscription-expiry-reminders-grace-design.md`; giao Antigravity.",
+      notes:
+        "Đo trước khi viết: hết hạn là về free ngay, cron chỉ gửi 1 thông báo in-app ở T−7, không email. Khe sẵn có được vá cùng đợt: 3 route upload (`audio-upload-url`, `upload-image`, `video/create` nhánh thư viện) dùng `user.tier` thô từ session. Bẫy đã chặn trong spec: `downgradeByCredit` ở ân hạn cho `expiresAt = now` ⇒ thêm 7 ngày ân hạn — vòng lặp lấy ân hạn miễn phí, nên từ chối 409. Email nhắc là thư giao dịch, **không** được kèm ưu đãi (NĐ 91/2020 [KT]). **Chưa quyết:** sửa terms (bump `LEGAL_EFFECTIVE_DATE` ⇒ mọi user đồng ý lại, R-09); giáo viên demo thành 21 ngày Ultra thay vì 14 (D-470). Ngoài phạm vi: mã giảm giá mời quay lại, chứng chỉ đang chờ, mở tải bản sao lưu khi hết Ultra. Bối cảnh: owner gia hạn tay một tài khoản trong DB (không qua `PATCH /api/admin/users/[id]/tier`) ⇒ không có `SubscriptionEvent`, session cache không làm mới.",
+      tags: ["Billing", "Notifications", "Docs"],
+    },
   ];
 
   // <</DECISIONS>>
