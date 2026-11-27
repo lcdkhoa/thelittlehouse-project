@@ -301,14 +301,21 @@ describe("applySubscriptionForOrder", () => {
     );
   });
 
-  it("cancels only PENDING lower-ranked orders of the same user in the same transaction", async () => {
+  it("cancels only VIETQR PENDING lower-ranked orders of the same user in the same transaction", async () => {
     const orders = [
-      { id: "o-applied", userId: "u1", planKey: "ultra", status: "PAID" },
-      { id: "o-lower", userId: "u1", planKey: "premium", status: "PENDING" },
-      { id: "o-same", userId: "u1", planKey: "ultra", status: "PENDING" },
-      { id: "o-other-user", userId: "u2", planKey: "premium", status: "PENDING" },
-      { id: "o-paid-lower", userId: "u1", planKey: "premium", status: "PAID" },
-      { id: "o-unranked", userId: "u1", planKey: "legacy", status: "PENDING" },
+      { id: "o-applied", userId: "u1", planKey: "ultra", status: "PAID", provider: "VIETQR" },
+      { id: "o-lower", userId: "u1", planKey: "premium", status: "PENDING", provider: "VIETQR" },
+      { id: "o-momo-lower", userId: "u1", planKey: "premium", status: "PENDING", provider: "MOMO" },
+      { id: "o-same", userId: "u1", planKey: "ultra", status: "PENDING", provider: "VIETQR" },
+      {
+        id: "o-other-user",
+        userId: "u2",
+        planKey: "premium",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+      { id: "o-paid-lower", userId: "u1", planKey: "premium", status: "PAID", provider: "VIETQR" },
+      { id: "o-unranked", userId: "u1", planKey: "legacy", status: "PENDING", provider: "VIETQR" },
     ];
     prismaMock.order.findUniqueOrThrow.mockResolvedValue({
       id: "o-applied",
@@ -330,7 +337,13 @@ describe("applySubscriptionForOrder", () => {
         where,
         data,
       }: {
-        where: { userId: string; status: string; id: { not: string }; planKey: { in: string[] } };
+        where: {
+          userId: string;
+          status: string;
+          provider?: string;
+          id: { not: string };
+          planKey: { in: string[] };
+        };
         data: { status: string };
       }) => {
         let count = 0;
@@ -338,6 +351,7 @@ describe("applySubscriptionForOrder", () => {
           if (
             o.userId === where.userId &&
             o.status === where.status &&
+            (!where.provider || o.provider === where.provider) &&
             o.id !== where.id.not &&
             where.planKey.in.includes(o.planKey)
           ) {
@@ -352,6 +366,7 @@ describe("applySubscriptionForOrder", () => {
     await applySubscriptionForOrder("o-applied", prismaMock);
 
     expect(orders.find((o) => o.id === "o-lower")?.status).toBe("CANCELED");
+    expect(orders.find((o) => o.id === "o-momo-lower")?.status).toBe("PENDING");
     expect(orders.find((o) => o.id === "o-same")?.status).toBe("PENDING");
     expect(orders.find((o) => o.id === "o-other-user")?.status).toBe("PENDING");
     expect(orders.find((o) => o.id === "o-paid-lower")?.status).toBe("PAID");

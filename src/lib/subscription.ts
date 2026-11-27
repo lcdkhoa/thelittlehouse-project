@@ -130,6 +130,7 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
       where: {
         userId: user.id,
         status: "PENDING" satisfies OrderStatus,
+        provider: "VIETQR",
         id: { not: order.id },
         planKey: { in: lowerPlanKeys },
       },
