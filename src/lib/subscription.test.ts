@@ -36,6 +36,7 @@ vi.mock("@/lib/auth", () => {
   return { AuthError };
 });
 
+import { graceCutoff } from "./subscription-core";
 import {
   applySubscriptionForOrder,
   downgradeByCredit,
@@ -518,12 +519,20 @@ describe("expireDueSubscriptions", () => {
 
   it("only expires users past the 7-day grace window and sends EXPIRED notification + email", async () => {
     const userA = makeDueUser("uA", "premium", new Date(NOW.getTime() - 3 * DAY));
-    const userB = makeDueUser("uB", "ultra", new Date(NOW.getTime() - 7 * DAY - 60_000));
+    const userB = makeDueUser("uB", "ultra", new Date(graceCutoff(NOW).getTime() - 60_000));
     const allUsers = [userA, userB];
 
     prismaMock.user.findMany.mockImplementation(
-      async ({ where }: { where: { tierExpiresAt: { lt: Date } } }) =>
-        allUsers.filter((u) => u.tierExpiresAt < where.tierExpiresAt.lt),
+      async ({
+        where,
+      }: {
+        where: { OR: Array<{ isDemo?: boolean; tierExpiresAt: { lt: Date } }> };
+      }) =>
+        allUsers.filter((u) =>
+          where.OR.some(
+            (c) => (c.isDemo ? u.isDemo : true) && u.tierExpiresAt < c.tierExpiresAt.lt,
+          ),
+        ),
     );
     prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
     mockedLoadContext.mockResolvedValueOnce(
@@ -537,7 +546,10 @@ describe("expireDueSubscriptions", () => {
       where: {
         id: "uB",
         tier: { not: "free" },
-        tierExpiresAt: { lt: new Date(NOW.getTime() - 7 * DAY) },
+        OR: [
+          { tierExpiresAt: { lt: graceCutoff(NOW) } },
+          { isDemo: true, tierExpiresAt: { lt: NOW } },
+        ],
       },
       data: {
         tier: "free",
@@ -658,6 +670,77 @@ describe("expireDueSubscriptions", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
       errSpy.mockRestore();
     }
+  });
+
+  it("demo user expired 1h ago is downgraded with EXPIRE event, no EXPIRED notification or email", async () => {
+    const demoUser = {
+      ...makeDueUser("u-demo", "ultra", new Date(NOW.getTime() - 3_600_000)),
+      isDemo: true,
+    };
+    const regularGraceSameVnDay = makeDueUser(
+      "u-reg-grace",
+      "premium",
+      new Date(NOW.getTime() - 7 * DAY - 3_600_000),
+    );
+    const regularPastGrace = makeDueUser(
+      "u-reg-past",
+      "premium",
+      new Date(graceCutoff(NOW).getTime() - 1),
+    );
+    const allUsers = [demoUser, regularGraceSameVnDay, regularPastGrace];
+
+    prismaMock.user.findMany.mockImplementation(
+      async ({ where }: { where: Record<string, unknown> }) => {
+        const orClauses = where.OR as Array<{ isDemo?: boolean; tierExpiresAt: { lt: Date } }>;
+        return allUsers.filter((u) =>
+          orClauses.some(
+            (c) => (c.isDemo ? u.isDemo : true) && u.tierExpiresAt < c.tierExpiresAt.lt,
+          ),
+        );
+      },
+    );
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await expireDueSubscriptions(NOW);
+
+    expect(res).toEqual({ expiredCount: 2, expiredEmailCount: 1 });
+    // Regular user in grace until 23:59:59.999 VN must not be expired even at 7d + 1h past expiry.
+    expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.user.updateMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        id: "u-demo",
+        tier: { not: "free" },
+        OR: [
+          { tierExpiresAt: { lt: graceCutoff(NOW) } },
+          { isDemo: true, tierExpiresAt: { lt: NOW } },
+        ],
+      },
+      data: {
+        tier: "free",
+        tierExpiresAt: null,
+        tierStartedAt: null,
+        expiryReminderFor: null,
+        expiryReminderStage: null,
+      },
+    });
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledTimes(2);
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: "u-demo", type: "EXPIRE" }),
+      }),
+    );
+    // Demo user gets NO EXPIRED notification and NO email; regular past-grace user gets both.
+    expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: "u-reg-past" }),
+    });
+    expect(mockedDeliverEmail).toHaveBeenCalledTimes(1);
+    expect(mockedDeliverEmail).toHaveBeenCalledWith(
+      regularPastGrace,
+      "EXPIRED",
+      expect.any(Object),
+    );
   });
 });
 

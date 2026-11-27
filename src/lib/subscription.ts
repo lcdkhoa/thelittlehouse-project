@@ -10,7 +10,7 @@ import {
   computeGrant,
   DAY_MS,
   effectiveTier,
-  GRACE_DAYS,
+  graceCutoff,
   graceEndsAt,
   renewalPath,
   subscriptionPhase,
@@ -279,13 +279,14 @@ export async function grantTierByAdmin(
   return result;
 }
 
-/** Flip paid users past their 7-day grace period to free and notify them. */
+/** Flip paid users past grace (and expired demo users immediately) to free and notify non-demo users. */
 export async function expireDueSubscriptions(
   now: Date = new Date(),
 ): Promise<{ expiredCount: number; expiredEmailCount: number }> {
-  const cutoff = addDays(now, -GRACE_DAYS);
+  const cutoff = graceCutoff(now);
+  const dueOr = [{ tierExpiresAt: { lt: cutoff } }, { isDemo: true, tierExpiresAt: { lt: now } }];
   const due = await prisma.user.findMany({
-    where: { tier: { not: "free" }, tierExpiresAt: { lt: cutoff } },
+    where: { tier: { not: "free" }, OR: dueOr },
     select: EXPIRY_RECIPIENT_SELECT,
   });
   if (due.length === 0) return { expiredCount: 0, expiredEmailCount: 0 };
@@ -302,23 +303,24 @@ export async function expireDueSubscriptions(
       renewPath: renewalPath(u.tier ?? "free", null),
       usage: null,
     };
-    const note = buildExpiryNotification({
-      stage: "EXPIRED",
-      tierName: (u.tier ?? "free").toUpperCase(),
-      expiresAt,
-      graceEndsAt: graceEnd,
-      usage: ctx.usage,
-    });
+    const note = u.isDemo
+      ? null
+      : buildExpiryNotification({
+          stage: "EXPIRED",
+          tierName: (u.tier ?? "free").toUpperCase(),
+          expiresAt,
+          graceEndsAt: graceEnd,
+          usage: ctx.usage,
+        });
 
     try {
       const didExpire = await prisma.$transaction(async (tx) => {
         // Conditional update: only expire if the user is STILL on a paid tier
-        // that is STILL past its grace cutoff. This guards the read-then-write race
-        // where an IPN renews/extends the subscription between the findMany
-        // above and this write — without the guard the cron would clobber a
-        // just-paid tier back to free and emit a bogus EXPIRE event.
+        // that is STILL past its grace cutoff (or demo past expiry). This guards
+        // the read-then-write race where an IPN renews/extends the subscription
+        // between findMany and this write.
         const { count } = await tx.user.updateMany({
-          where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: cutoff } },
+          where: { id: u.id, tier: { not: "free" }, OR: dueOr },
           data: {
             tier: "free",
             tierExpiresAt: null,
@@ -338,22 +340,24 @@ export async function expireDueSubscriptions(
             toExpiresAt: null,
           },
         });
-        await tx.notification.create({
-          data: {
-            type: "TRANSACTIONAL",
-            audience: "USER",
-            userId: u.id,
-            title: note.title,
-            body: note.body,
-            ctaUrl: ctx.renewPath,
-          },
-        });
+        if (note) {
+          await tx.notification.create({
+            data: {
+              type: "TRANSACTIONAL",
+              audience: "USER",
+              userId: u.id,
+              title: note.title,
+              body: note.body,
+              ctaUrl: ctx.renewPath,
+            },
+          });
+        }
         return true;
       });
       if (didExpire) {
         expiredCount++;
         await refreshUserSessionCache(u.id);
-        if (await deliverExpiryEmail(u, "EXPIRED", ctx)) {
+        if (!u.isDemo && (await deliverExpiryEmail(u, "EXPIRED", ctx))) {
           expiredEmailCount++;
         }
       }

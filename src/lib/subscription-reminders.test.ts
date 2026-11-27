@@ -13,7 +13,7 @@ vi.mock("@/lib/class-seats", () => ({ countSeatsByOwner: vi.fn() }));
 import { countSeatsByOwner } from "@/lib/class-seats";
 import { sendEmail } from "@/lib/email";
 import { getLimitForTier } from "@/lib/entitlements";
-import { addDays } from "@/lib/subscription-core";
+import { addDays, graceCutoff } from "@/lib/subscription-core";
 import {
   deliverExpiryEmail,
   loadExpiryContext,
@@ -139,7 +139,7 @@ describe("deliverExpiryEmail", () => {
 });
 
 describe("sendExpiryReminders", () => {
-  it("queries non-banned paid users inside the (-7d, +7d] expiry window", async () => {
+  it("queries non-banned paid users inside the [graceCutoff(now), +7d] expiry window", async () => {
     prismaMock.user.findMany.mockResolvedValue([]);
 
     const res = await sendExpiryReminders(NOW);
@@ -150,7 +150,7 @@ describe("sendExpiryReminders", () => {
         where: {
           tier: { not: "free" },
           OR: [{ banned: false }, { banned: null }],
-          tierExpiresAt: { gt: addDays(NOW, -7), lte: addDays(NOW, 7) },
+          tierExpiresAt: { gte: graceCutoff(NOW), lte: addDays(NOW, 7) },
         },
       }),
     );
@@ -359,5 +359,43 @@ describe("sendExpiryReminders", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
       errSpy.mockRestore();
     }
+  });
+
+  it("includes user with tierExpiresAt === graceCutoff(now) (GRACE_LAST day) via gte window", async () => {
+    const cutoff = graceCutoff(NOW);
+    prismaMock.user.findMany.mockResolvedValue([makeUser({ id: "u-last", tierExpiresAt: cutoff })]);
+
+    const res = await sendExpiryReminders(NOW);
+
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tierExpiresAt: { gte: cutoff, lte: addDays(NOW, 7) },
+        }),
+      }),
+    );
+    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { expiryReminderFor: cutoff, expiryReminderStage: "GRACE_LAST" },
+      }),
+    );
+  });
+
+  it("skips GRACE_START and GRACE_LAST reminders for demo users, while keeping T3 in-app", async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      makeUser({ id: "demo-grace-start", isDemo: true, tierExpiresAt: addDays(NOW, -2) }),
+      makeUser({ id: "demo-grace-last", isDemo: true, tierExpiresAt: graceCutoff(NOW) }),
+      makeUser({ id: "demo-t3", isDemo: true, tierExpiresAt: addDays(NOW, 2) }),
+    ]);
+
+    const res = await sendExpiryReminders(NOW);
+
+    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 0 });
+    expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: "demo-t3" }),
+    });
+    expect(mockedSendEmail).not.toHaveBeenCalled();
   });
 });

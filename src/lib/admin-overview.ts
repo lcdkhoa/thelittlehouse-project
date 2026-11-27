@@ -13,7 +13,7 @@ import { getLogDir } from "@/lib/observability";
 import { deriveStatus, needsAttention } from "@/lib/observability/issue-status";
 import { groupErrors, readLogLinesWithMeta } from "@/lib/observability/log-reader";
 import { prisma } from "@/lib/prisma";
-import { GRACE_DAYS } from "@/lib/subscription-core";
+import { addDays, graceCutoff } from "@/lib/subscription-core";
 
 export interface RoleSplit {
   total: number;
@@ -167,8 +167,9 @@ export async function getAdminOverview(now: Date): Promise<AdminOverview> {
   );
   const transcriptFailedCutoff = new Date(nowMs - ADMIN_SIGNAL_THRESHOLDS.transcriptFailedDays * D);
   const unverifiedCutoff = new Date(nowMs - ADMIN_SIGNAL_THRESHOLDS.unverifiedDays * D);
-  const paidPastExpiryCutoff = new Date(
-    nowMs - (ADMIN_SIGNAL_THRESHOLDS.paidPastExpiryDays + GRACE_DAYS) * D,
+  const paidPastExpiryCutoff = addDays(
+    graceCutoff(now),
+    -ADMIN_SIGNAL_THRESHOLDS.paidPastExpiryDays,
   );
   const impersonationCutoff = new Date(nowMs - ADMIN_SIGNAL_THRESHOLDS.impersonationHours * H);
 

@@ -9,7 +9,7 @@ import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
 import {
   addDays,
-  GRACE_DAYS,
+  graceCutoff,
   graceEndsAt,
   reminderStageFor,
   renewalPath,
@@ -161,7 +161,7 @@ export async function sendExpiryReminders(
     where: {
       tier: { not: "free" },
       OR: [{ banned: false }, { banned: null }],
-      tierExpiresAt: { gt: addDays(now, -GRACE_DAYS), lte: addDays(now, 7) },
+      tierExpiresAt: { gte: graceCutoff(now), lte: addDays(now, 7) },
     },
     select: {
       ...EXPIRY_RECIPIENT_SELECT,
@@ -174,6 +174,7 @@ export async function sendExpiryReminders(
     if (!u.tierExpiresAt || u.banned) return [];
     const stage = reminderStageFor(u.tierExpiresAt, now);
     if (!stage) return [];
+    if (u.isDemo && (stage === "GRACE_START" || stage === "GRACE_LAST")) return [];
     if (
       !shouldSendReminder(stage, u.tierExpiresAt, {
         for: u.expiryReminderFor,
