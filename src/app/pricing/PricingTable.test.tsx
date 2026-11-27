@@ -177,6 +177,25 @@ describe("PricingTable — current plan and CTA affordances", () => {
     expect(screen.getAllByRole("button", { name: "Chuyển xuống gói này" })).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Tự chuyển về Free/ })).not.toBeInTheDocument();
   });
+
+  it("shows demo grace-ended notice (no grace promise) when currentPhase='grace' and graceEndsAt is null (vi)", () => {
+    renderWithProviders(
+      <PricingTable
+        {...baseProps}
+        currentPlanKey="ultra"
+        currentExpiresAt="2026-12-01T00:00:00.000Z"
+        currentPhase="grace"
+        graceEndsAt={null}
+      />,
+      { locale: "vi" },
+    );
+
+    const expected =
+      "Gói đã hết hạn ngày 01/12/2026. Tài khoản sẽ chuyển về Free trong vòng 24 giờ.";
+    const matchingButtons = screen.getAllByRole("button", { name: expected });
+    expect(matchingButtons).toHaveLength(2);
+    expect(screen.queryByText(/đến hết/)).not.toBeInTheDocument();
+  });
 });
 
 describe("PricingTable — plan cards", () => {

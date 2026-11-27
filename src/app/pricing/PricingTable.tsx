@@ -505,7 +505,11 @@ export default function PricingTable({
                       ? t("pricing.autoFreeAfter", {
                           date: formatDate(new Date(graceEndsAt), locale),
                         })
-                      : t("pricing.currentFree")}
+                      : currentExpiresAt
+                        ? t("account.payment.graceExpiredSoon", {
+                            date: formatDate(new Date(currentExpiresAt), locale),
+                          })
+                        : t("pricing.currentFree")}
                   </Button>
                 ) : (
                   <Button
@@ -534,10 +538,16 @@ export default function PricingTable({
                     }}
                   >
                     {p.key === currentPlanKey
-                      ? currentPhase === "grace" && graceEndsAt
-                        ? t("pricing.renewGraceUntil", {
-                            date: formatDate(new Date(graceEndsAt), locale),
-                          })
+                      ? currentPhase === "grace"
+                        ? graceEndsAt
+                          ? t("pricing.renewGraceUntil", {
+                              date: formatDate(new Date(graceEndsAt), locale),
+                            })
+                          : currentExpiresAt
+                            ? t("account.payment.graceExpiredSoon", {
+                                date: formatDate(new Date(currentExpiresAt), locale),
+                              })
+                            : t("pricing.renew")
                         : currentExpiresAt
                           ? t("pricing.renewUntil", {
                               date: formatDate(new Date(currentExpiresAt), locale),

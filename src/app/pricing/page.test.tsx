@@ -29,10 +29,12 @@ vi.mock("@/lib/page-metadata", () => ({
 
 const mockFindManyPlans = vi.fn();
 const mockFindManyFeatures = vi.fn();
+const mockFindUniqueUser = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     plan: { findMany: (...args: unknown[]) => mockFindManyPlans(...args) },
     feature: { findMany: (...args: unknown[]) => mockFindManyFeatures(...args) },
+    user: { findUnique: (...args: unknown[]) => mockFindUniqueUser(...args) },
   },
 }));
 
@@ -90,6 +92,7 @@ beforeEach(() => {
   getRequestBrand.mockResolvedValue({ flags: { billing: true } });
   mockFindManyPlans.mockResolvedValue(defaultPlans);
   mockFindManyFeatures.mockResolvedValue([]);
+  mockFindUniqueUser.mockResolvedValue({ isDemo: false });
   resolveCheckoutDiscount.mockResolvedValue(null);
 });
 
@@ -178,5 +181,22 @@ describe("PricingPage — server page role tests", () => {
     const tables = screen.getAllByTestId("pricing-table");
     expect(tables[1]).toHaveAttribute("data-current-phase", "active");
     expect(tables[1]).toHaveAttribute("data-grace-ends-at", "");
+  });
+
+  it("passes graceEndsAt=null for a demo teacher whose tier expired (no grace promise)", async () => {
+    const expired2d = new Date(Date.now() - 2 * 86_400_000);
+    getCurrentUser.mockResolvedValue({
+      id: "u-demo",
+      role: "teacher",
+      tier: "ultra",
+      tierExpiresAt: expired2d,
+    });
+    mockFindUniqueUser.mockResolvedValue({ isDemo: true });
+
+    renderWithProviders(await PricingPage({ searchParams: Promise.resolve({}) }));
+
+    const table = screen.getByTestId("pricing-table");
+    expect(table).toHaveAttribute("data-current-phase", "grace");
+    expect(table).toHaveAttribute("data-grace-ends-at", "");
   });
 });
