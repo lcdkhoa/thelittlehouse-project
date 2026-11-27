@@ -23,7 +23,7 @@ export default function SubscriptionBanner({ status }: SubscriptionBannerProps) 
   if (!status.expiresAt || !status.renewUrl) return null;
 
   const date = formatDate(new Date(status.expiresAt), locale);
-  const graceEnd = status.graceEndsAt ? formatDate(new Date(status.graceEndsAt), locale) : date;
+  const graceEnd = status.graceEndsAt ? formatDate(new Date(status.graceEndsAt), locale) : null;
 
   return (
     <ModernAlert severity={isGrace ? "error" : "warning"}>
@@ -38,7 +38,9 @@ export default function SubscriptionBanner({ status }: SubscriptionBannerProps) 
       >
         <Typography variant="body2" component="span">
           {isGrace
-            ? t("teach.today.subscription.grace", { date, graceEnd })
+            ? graceEnd
+              ? t("teach.today.subscription.grace", { date, graceEnd })
+              : t("account.payment.graceExpiredSoon", { date })
             : t("teach.today.subscription.expiringSoon", { date })}
         </Typography>
         <ModernButton

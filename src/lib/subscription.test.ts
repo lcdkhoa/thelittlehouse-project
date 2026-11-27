@@ -1064,6 +1064,26 @@ describe("getSubscriptionStatus", () => {
     expect(latestRenewIntervals).not.toHaveBeenCalled();
   });
 
+  it("demo user in grace (expired 1h ago) returns phase='grace' and graceEndsAt=null", async () => {
+    const expiresAt = new Date(NOW.getTime() - 3_600_000);
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "ultra",
+      tierExpiresAt: expiresAt,
+      isDemo: true,
+    });
+
+    const status = await getSubscriptionStatus("u-demo", NOW);
+
+    expect(status).toEqual({
+      phase: "grace",
+      tier: "ultra",
+      expiresAt: expiresAt.toISOString(),
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=ultra&interval=MONTH",
+    });
+  });
+
   it("missing user returns free status without throwing", async () => {
     prismaMock.user.findUnique.mockResolvedValue(null);
 

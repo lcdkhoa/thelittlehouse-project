@@ -389,7 +389,7 @@ export async function getSubscriptionStatus(
 ): Promise<SubscriptionStatus> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { tier: true, tierExpiresAt: true },
+    select: { tier: true, tierExpiresAt: true, isDemo: true },
   });
   if (!user) {
     return {
@@ -416,7 +416,7 @@ export async function getSubscriptionStatus(
 
   const tier = user.tier!;
   const expiresAt = user.tierExpiresAt;
-  const graceEnd = graceEndsAt(expiresAt);
+  const graceEnd = user.isDemo ? null : graceEndsAt(expiresAt);
   const expiringSoon =
     phase === "active" &&
     expiresAt !== null &&

@@ -84,6 +84,7 @@ export async function getAccountTicketData(
       tierStartedAt: true,
       tierExpiresAt: true,
       createdAt: true,
+      isDemo: true,
     },
   });
 
@@ -107,7 +108,7 @@ export async function getAccountTicketData(
 
   const planName = plan?.name ?? planKey;
   const period = wantsPeriod ? latestOrderPeriod : null;
-  const graceEnd = !isFree ? graceEndsAt(user.tierExpiresAt) : null;
+  const graceEnd = !isFree && !user.isDemo ? graceEndsAt(user.tierExpiresAt) : null;
   const renewUrl = wantsOrder ? renewalPath(planKey, latestOrderPeriod?.interval) : null;
 
   return {

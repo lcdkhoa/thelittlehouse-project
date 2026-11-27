@@ -224,6 +224,26 @@ describe("getAccountTicketData", () => {
     });
   });
 
+  it("demo user in grace returns phase='grace' with graceEndsAt=null", async () => {
+    const expiresAt = new Date(Date.now() - 3_600_000);
+    prismaMock.user.findUnique.mockResolvedValue(
+      dbUser({ tier: "ultra", tierExpiresAt: expiresAt, isDemo: true }),
+    );
+    getSeatStatusMock.mockResolvedValue({
+      accountUsed: 0,
+      accountLimit: 1000,
+    } as unknown as SeatStatusResult);
+    prismaMock.order.findFirst.mockResolvedValue(null);
+
+    const data = await getAccountTicketData("t-demo", true);
+
+    expect(data).toMatchObject({
+      phase: "grace",
+      planKey: "ultra",
+      graceEndsAt: null,
+    });
+  });
+
   it("active paid plan (30d left) returns phase='active' and free expired (8d ago) returns phase='free' with null renewUrl", async () => {
     prismaMock.user.findUnique.mockResolvedValueOnce(
       dbUser({ tier: "premium", tierExpiresAt: new Date(Date.now() + 30 * DAY) }),

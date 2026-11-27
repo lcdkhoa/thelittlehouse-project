@@ -564,6 +564,8 @@ export const vi = {
       renew: "Gia hạn",
       renewNow: "Gia hạn ngay",
       graceAlert: "Gói đã hết hạn ngày {date}. Bạn vẫn giữ quyền lợi đến hết {graceEnd}.",
+      graceExpiredSoon:
+        "Gói đã hết hạn ngày {date}. Tài khoản sẽ chuyển về Free trong vòng 24 giờ.",
       freeForever: "Không giới hạn thời gian sử dụng.",
       benefitsTitle: "Gói {plan} của bạn bao gồm",
       benefitNone: "Không có",

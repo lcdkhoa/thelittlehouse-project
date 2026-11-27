@@ -76,4 +76,15 @@ describe("SubscriptionBanner", () => {
       "/upgrade?plan=premium&interval=MONTH",
     );
   });
+
+  it("renders 24h demo expiry message without grace promise when phase='grace' and graceEndsAt=null", () => {
+    renderWithProviders(<SubscriptionBanner status={{ ...graceStatus, graceEndsAt: null }} />, {
+      locale: "vi",
+    });
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("01/12/2026");
+    expect(alert).toHaveTextContent("sẽ chuyển về Free trong vòng 24 giờ");
+    expect(alert).not.toHaveTextContent("đến hết");
+  });
 });
