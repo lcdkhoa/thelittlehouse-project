@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "crypto";
-import { effectiveTier } from "@/lib/subscription-core";
+import { subscriptionPhase } from "@/lib/subscription-core";
 
 export type DemoRole = "teacher" | "student";
 
@@ -23,11 +23,11 @@ export function demoTeacherTierPatch(
 ): DemoTierPatch | null {
   if (user.role !== "teacher") return null;
   const target = new Date(now.getTime() + DEMO_TIER_DAYS * DAY_MS);
-  const eff = effectiveTier(user.tier, user.tierExpiresAt, now);
-  if (eff === "free") {
+  const phase = subscriptionPhase(user.tier, user.tierExpiresAt, now);
+  if (phase !== "active") {
     return { tier: "ultra", tierStartedAt: now, tierExpiresAt: target };
   }
-  if (eff === "ultra" && user.tierExpiresAt) {
+  if (user.tier === "ultra" && user.tierExpiresAt) {
     return user.tierExpiresAt.getTime() < target.getTime()
       ? { tier: "ultra", tierExpiresAt: target }
       : null;

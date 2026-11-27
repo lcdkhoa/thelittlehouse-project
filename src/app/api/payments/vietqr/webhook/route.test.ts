@@ -25,7 +25,11 @@ vi.mock("@/lib/subscription", () => ({ applySubscriptionForOrder: vi.fn() }));
 vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
-vi.mock("@/lib/email/templates", () => ({ adminOrderAutoActivatedEmail: vi.fn(() => ({})) }));
+const mockedCanceledEmail = vi.hoisted(() => vi.fn(() => ({})));
+vi.mock("@/lib/email/templates", () => ({
+  adminOrderAutoActivatedEmail: vi.fn(() => ({})),
+  adminCanceledOrderPaymentEmail: mockedCanceledEmail,
+}));
 
 const { mockLogEvent, mockReportError } = vi.hoisted(() => ({
   mockLogEvent: vi.fn(),
@@ -251,6 +255,39 @@ describe("POST /api/payments/vietqr/webhook", () => {
     prismaMock.order.findUnique.mockResolvedValue(order({ status: "CANCELED" }));
     const res = await POST(makeReq(vcbPayload("100.000")));
     expect((await res.json()).data.reason).toBe("ORDER_NOT_PENDING");
+  });
+
+  it("logs warn (without PII) and emails admin while keeping ORDER_NOT_PENDING when a canceled order receives payment", async () => {
+    process.env.ADMIN_EMAIL = "admin@x.com";
+    try {
+      prismaMock.order.findUnique.mockResolvedValue(
+        order({ status: "CANCELED", planKey: "premium", interval: "MONTH" }),
+      );
+
+      const res = await POST(makeReq(vcbPayload("100.000")));
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body).toEqual({
+        success: true,
+        data: { matched: false, reason: "ORDER_NOT_PENDING" },
+      });
+      expect(mockedApply).not.toHaveBeenCalled();
+      expect(mockLogEvent).toHaveBeenCalledWith("warn", "payment", expect.any(String), {
+        orderCode: ORDER_CODE,
+        provider: "VIETQR",
+        status: "CANCELED",
+      });
+      expect(JSON.stringify(mockLogEvent.mock.calls)).not.toContain("b@x.com");
+      expect(mockedCanceledEmail).toHaveBeenCalledWith(
+        "admin@x.com",
+        expect.objectContaining({ orderCode: ORDER_CODE, receivedAmount: 100000 }),
+        { name: "Buyer", email: "b@x.com" },
+      );
+      expect(mockedSendEmail).toHaveBeenCalledOnce();
+    } finally {
+      process.env.ADMIN_EMAIL = "";
+    }
   });
 
   it("returns matched:false (lost race) when the atomic PENDING→PAID claim updates nothing", async () => {

@@ -132,6 +132,20 @@ describe("demoTeacherTierPatch", () => {
     ).toBeNull();
   });
 
+  it("grants a fresh Ultra WITH tierStartedAt when expired 2d ago (still inside core grace window)", () => {
+    const expired2d = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: expired2d }, now),
+    ).toEqual({ tier: "ultra", tierStartedAt: now, tierExpiresAt: target });
+  });
+
+  it("keeps an active Ultra with >14d left (20d) unchanged", () => {
+    const plus20d = new Date(now.getTime() + 20 * 24 * 60 * 60 * 1000);
+    expect(
+      demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: plus20d }, now),
+    ).toBeNull();
+  });
+
   it("returns null when expiry exactly equals now+14d (boundary)", () => {
     expect(
       demoTeacherTierPatch({ role: "teacher", tier: "ultra", tierExpiresAt: target }, now),

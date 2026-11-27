@@ -84,6 +84,33 @@ export function expiryCopy(
   };
 }
 
+/** Build localized email copy for expiry/grace reminders; EXPIRED emails omit usage and renew wording. */
+export function expiryEmailCopy(
+  input: ExpiryCopyInput,
+  m: ExpiryMessages,
+): { title: string; body: string; usage: string | null; ctaLabel: string; footer: string } {
+  if (input.stage === "EXPIRED") {
+    const vars = {
+      tier: input.tierName,
+      date: formatVnDate(input.expiresAt),
+      graceEnd: formatVnDate(input.graceEndsAt),
+    };
+    return {
+      title: interpolate(m.expiredTitle, vars),
+      body: interpolate(m.expiredEmailBody, vars),
+      usage: null,
+      ctaLabel: m.expiredEmailCta,
+      footer: m.footerEnded,
+    };
+  }
+  const copy = expiryCopy(input, m);
+  return {
+    ...copy,
+    ctaLabel: m.renewEmailCta,
+    footer: m.footerActive,
+  };
+}
+
 /** Bilingual "vi / en" notification payload; appends usage after a space when present. */
 export function buildExpiryNotification(input: ExpiryCopyInput): { title: string; body: string } {
   const copyVi = expiryCopy(input, vi.notifications.expiry);

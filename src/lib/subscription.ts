@@ -10,7 +10,7 @@ import {
   computeGrant,
   DAY_MS,
   effectiveTier,
-  GRACE_DAYS,
+  graceCutoff,
   graceEndsAt,
   renewalPath,
   subscriptionPhase,
@@ -22,8 +22,9 @@ import {
   EXPIRY_RECIPIENT_SELECT,
   latestRenewIntervals,
   loadExpiryContext,
+  shouldNotifyExpiry,
 } from "@/lib/subscription-reminders";
-import type { SubscriptionEventType } from "@/lib/status-values";
+import type { OrderStatus, SubscriptionEventType } from "@/lib/status-values";
 
 /** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
 export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
@@ -50,6 +51,31 @@ export async function getPlanContext(db: Db = prisma): Promise<{
     monthly[p.key] = p.prices[0]?.amount ?? 0;
   }
   return { ranks, monthly };
+}
+
+/** Cancel same-user VIETQR PENDING orders whose plan ranks strictly below the granted tier. */
+async function cancelLowerPendingOrders(
+  tx: PrismaTx,
+  userId: string,
+  appliedTier: string,
+  ranks: Record<string, number>,
+  excludeOrderId?: string,
+): Promise<void> {
+  const appliedRank = ranks[appliedTier];
+  const lowerPlanKeys =
+    appliedRank !== undefined ? Object.keys(ranks).filter((k) => ranks[k] < appliedRank) : [];
+  if (lowerPlanKeys.length === 0) return;
+
+  await tx.order.updateMany({
+    where: {
+      userId,
+      status: "PENDING" satisfies OrderStatus,
+      provider: "VIETQR",
+      ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
+      planKey: { in: lowerPlanKeys },
+    },
+    data: { status: "CANCELED" satisfies OrderStatus },
+  });
 }
 
 /**
@@ -121,6 +147,7 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
       orderId: order.id,
     },
   });
+  await cancelLowerPendingOrders(tx, user.id, result.tier, ranks, order.id);
   invalidateEntitlements();
 }
 
@@ -221,10 +248,12 @@ export async function grantTierByAdmin(
     const now = new Date();
 
     let next: { tier: string; tierExpiresAt: Date | null; tierStartedAt: Date | null };
+    let planRanks: Record<string, number> | undefined;
     if (planKey === "free") {
       next = { tier: "free", tierExpiresAt: null, tierStartedAt: null };
     } else {
       const { ranks, monthly } = await getPlanContext(tx);
+      planRanks = ranks;
       const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
       const termDays = (months as number) * 30;
 
@@ -269,6 +298,7 @@ export async function grantTierByAdmin(
         toExpiresAt: next.tierExpiresAt,
       },
     });
+    if (planRanks) await cancelLowerPendingOrders(tx, user.id, next.tier, planRanks);
     invalidateEntitlements();
     return next;
   });
@@ -279,13 +309,14 @@ export async function grantTierByAdmin(
   return result;
 }
 
-/** Flip paid users past their 7-day grace period to free and notify them. */
+/** Flip paid users past grace (and expired demo users immediately) to free and notify non-demo users. */
 export async function expireDueSubscriptions(
   now: Date = new Date(),
 ): Promise<{ expiredCount: number; expiredEmailCount: number }> {
-  const cutoff = addDays(now, -GRACE_DAYS);
+  const cutoff = graceCutoff(now);
+  const dueOr = [{ tierExpiresAt: { lt: cutoff } }, { isDemo: true, tierExpiresAt: { lt: now } }];
   const due = await prisma.user.findMany({
-    where: { tier: { not: "free" }, tierExpiresAt: { lt: cutoff } },
+    where: { tier: { not: "free" }, OR: dueOr },
     select: EXPIRY_RECIPIENT_SELECT,
   });
   if (due.length === 0) return { expiredCount: 0, expiredEmailCount: 0 };
@@ -302,23 +333,25 @@ export async function expireDueSubscriptions(
       renewPath: renewalPath(u.tier ?? "free", null),
       usage: null,
     };
-    const note = buildExpiryNotification({
-      stage: "EXPIRED",
-      tierName: (u.tier ?? "free").toUpperCase(),
-      expiresAt,
-      graceEndsAt: graceEnd,
-      usage: ctx.usage,
-    });
+    const notify = !u.isDemo && shouldNotifyExpiry(u);
+    const note = notify
+      ? buildExpiryNotification({
+          stage: "EXPIRED",
+          tierName: (u.tier ?? "free").toUpperCase(),
+          expiresAt,
+          graceEndsAt: graceEnd,
+          usage: ctx.usage,
+        })
+      : null;
 
     try {
       const didExpire = await prisma.$transaction(async (tx) => {
         // Conditional update: only expire if the user is STILL on a paid tier
-        // that is STILL past its grace cutoff. This guards the read-then-write race
-        // where an IPN renews/extends the subscription between the findMany
-        // above and this write — without the guard the cron would clobber a
-        // just-paid tier back to free and emit a bogus EXPIRE event.
+        // that is STILL past its grace cutoff (or demo past expiry). This guards
+        // the read-then-write race where an IPN renews/extends the subscription
+        // between findMany and this write.
         const { count } = await tx.user.updateMany({
-          where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: cutoff } },
+          where: { id: u.id, tier: { not: "free" }, OR: dueOr },
           data: {
             tier: "free",
             tierExpiresAt: null,
@@ -338,22 +371,24 @@ export async function expireDueSubscriptions(
             toExpiresAt: null,
           },
         });
-        await tx.notification.create({
-          data: {
-            type: "TRANSACTIONAL",
-            audience: "USER",
-            userId: u.id,
-            title: note.title,
-            body: note.body,
-            ctaUrl: ctx.renewPath,
-          },
-        });
+        if (note) {
+          await tx.notification.create({
+            data: {
+              type: "TRANSACTIONAL",
+              audience: "USER",
+              userId: u.id,
+              title: note.title,
+              body: note.body,
+              ctaUrl: ctx.renewPath,
+            },
+          });
+        }
         return true;
       });
       if (didExpire) {
         expiredCount++;
         await refreshUserSessionCache(u.id);
-        if (await deliverExpiryEmail(u, "EXPIRED", ctx)) {
+        if (notify && (await deliverExpiryEmail(u, "EXPIRED", ctx))) {
           expiredEmailCount++;
         }
       }
@@ -383,7 +418,7 @@ export async function getSubscriptionStatus(
 ): Promise<SubscriptionStatus> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { tier: true, tierExpiresAt: true },
+    select: { tier: true, tierExpiresAt: true, isDemo: true },
   });
   if (!user) {
     return {
@@ -410,7 +445,7 @@ export async function getSubscriptionStatus(
 
   const tier = user.tier!;
   const expiresAt = user.tierExpiresAt;
-  const graceEnd = graceEndsAt(expiresAt);
+  const graceEnd = user.isDemo ? null : graceEndsAt(expiresAt);
   const expiringSoon =
     phase === "active" &&
     expiresAt !== null &&

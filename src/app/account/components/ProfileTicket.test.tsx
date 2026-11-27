@@ -227,6 +227,58 @@ describe("ProfileTicket — five visual variants", () => {
     expect(screen.queryByText(/Renew by/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Gia hạn/i)).not.toBeInTheDocument();
   });
+
+  it("demo user in grace (graceEndsAt=null) shows 24h Free message without renew/grace promise", () => {
+    const data = ticketData({
+      role: "teacher",
+      billing: true,
+      planKey: "ultra",
+      planName: "Ultra",
+      phase: "grace",
+      tierExpiresAt: "2026-12-01T00:00:00.000Z",
+      graceEndsAt: null,
+    });
+    renderTicket(data, "vi");
+
+    const stub = screen.getByTestId("stub-card-stub");
+    expect(stub).toHaveTextContent("sẽ chuyển về Free trong vòng 24 giờ");
+    expect(stub).not.toHaveTextContent("Gia hạn");
+    expect(stub).not.toHaveTextContent("đến hết");
+  });
+
+  it("regular user in grace shows 'Ân hạn đến hết {graceEnd}' instead of past renew date, while active shows 'Gia hạn'", () => {
+    const graceData = ticketData({
+      role: "teacher",
+      billing: true,
+      planKey: "premium",
+      planName: "Premium",
+      phase: "grace",
+      tierExpiresAt: "2026-12-01T00:00:00.000Z",
+      graceEndsAt: "2026-12-08T16:59:59.999Z",
+    });
+    const { rerender } = renderTicket(graceData, "vi");
+
+    const stub = screen.getByTestId("stub-card-stub");
+    expect(stub).toHaveTextContent("Ân hạn đến hết 08/12/2026");
+    expect(stub).not.toHaveTextContent("Gia hạn 01/12/2026");
+
+    rerender(
+      withSnackbar(
+        <ProfileTicket
+          data={ticketData({
+            role: "teacher",
+            billing: true,
+            planKey: "premium",
+            planName: "Premium",
+            phase: "active",
+            tierExpiresAt: "2026-12-31T00:00:00.000Z",
+            graceEndsAt: null,
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByTestId("stub-card-stub")).toHaveTextContent("Gia hạn 31/12/2026");
+  });
 });
 
 describe("ProfileTicket — avatar & meta behavior", () => {

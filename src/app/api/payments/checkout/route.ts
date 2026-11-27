@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       include: { plan: true },
     });
 
-    if (!price) {
+    if (!price || planKey === "free" || price.amount <= 0) {
       return jsonError(400, "INVALID_PLAN");
     }
 
@@ -68,6 +68,9 @@ export async function POST(req: NextRequest) {
       amount: price.amount,
     });
     const finalAmount = resolvedDiscount?.finalAmount ?? price.amount;
+    if (finalAmount <= 0) {
+      return jsonError(400, "INVALID_PLAN");
+    }
 
     // Create unique orderCode and order in DB.
     // VietQR is a manual bank transfer confirmed by an admin — there is no

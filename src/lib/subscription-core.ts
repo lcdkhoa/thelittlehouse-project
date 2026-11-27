@@ -6,6 +6,7 @@
  */
 
 import type { SubscriptionEventType } from "@/lib/status-values";
+import { vnDayStart } from "@/utils/format";
 
 export const DAY_MS = 86_400_000;
 export const GRACE_DAYS = 7;
@@ -115,12 +116,17 @@ export function remainingDays(expiresAt: Date | null, now: Date): number {
   return ms <= 0 ? 0 : Math.floor(ms / DAY_MS);
 }
 
-/** End of the post-expiry grace period; null when the tier has no expiry. */
+/** End of the post-expiry grace period (23:59:59.999 VN time on day +GRACE_DAYS); null when no expiry. */
 export function graceEndsAt(expiresAt: Date | null | undefined): Date | null {
-  return expiresAt ? addDays(expiresAt, GRACE_DAYS) : null;
+  return expiresAt ? new Date(vnDayStart(addDays(expiresAt, GRACE_DAYS + 1)).getTime() - 1) : null;
 }
 
-/** free | active (now < expiresAt) | grace (expiresAt <= now < expiresAt + GRACE_DAYS). */
+/** DB cutoff invariant: `subscriptionPhase(t, e, now) === "free"` iff `e < graceCutoff(now)`. */
+export function graceCutoff(now: Date): Date {
+  return addDays(vnDayStart(now), -GRACE_DAYS);
+}
+
+/** free | active (now < expiresAt) | grace (expiresAt <= now <= graceEndsAt(expiresAt)). */
 export function subscriptionPhase(
   tier: string | null | undefined,
   expiresAt: Date | null | undefined,
@@ -131,7 +137,8 @@ export function subscriptionPhase(
   if (!expiresAt) return "active"; // defensive: perpetual/admin grant
   const nowMs = now.getTime();
   if (nowMs < expiresAt.getTime()) return "active";
-  if (nowMs < expiresAt.getTime() + GRACE_DAYS * DAY_MS) return "grace";
+  const graceEnd = graceEndsAt(expiresAt);
+  if (graceEnd && nowMs <= graceEnd.getTime()) return "grace";
   return "free";
 }
 
@@ -203,7 +210,8 @@ export function reminderStageFor(expiresAt: Date, now: Date): ExpiryReminderStag
   if (left > 3 * DAY_MS) return "T7";
   if (left > 1 * DAY_MS) return "T3";
   if (left > 0) return "T1";
-  const graceLeft = expiresAt.getTime() + GRACE_DAYS * DAY_MS - now.getTime();
+  const graceEnd = graceEndsAt(expiresAt)!;
+  const graceLeft = graceEnd.getTime() + 1 - now.getTime();
   if (graceLeft > 1 * DAY_MS) return "GRACE_START";
   if (graceLeft > 0) return "GRACE_LAST";
   return null;

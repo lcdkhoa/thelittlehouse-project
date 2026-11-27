@@ -11,7 +11,7 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import PricingTable from "./PricingTable";
 
-import { effectiveTier } from "@/lib/subscription-core";
+import { effectiveTier, graceEndsAt, subscriptionPhase } from "@/lib/subscription-core";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
 import { featureDef } from "@/configs/features";
 import { BILLING_INTERVALS } from "@/lib/validation";
@@ -45,7 +45,7 @@ export default async function PricingPage({
   const t = await getT();
   const { highlight } = await searchParams;
   const user = await getCurrentUser();
-  const [plans, features] = await Promise.all([
+  const [plans, features, dbUser] = await Promise.all([
     prisma.plan.findMany({
       where: { isActive: true },
       orderBy: { order: "asc" },
@@ -55,6 +55,9 @@ export default async function PricingPage({
       },
     }),
     prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
+    user
+      ? prisma.user.findUnique({ where: { id: user.id }, select: { isDemo: true } })
+      : Promise.resolve(null),
   ]);
 
   // (planId,featureId) → enabled, plus per-cell values for number/enum features.
@@ -67,7 +70,12 @@ export default async function PricingPage({
     }
 
   const now = new Date();
+  const currentPhase = user ? subscriptionPhase(user.tier, user.tierExpiresAt, now) : "free";
   const currentPlanKey = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
+  const graceEnd =
+    currentPhase === "grace" && user?.tierExpiresAt && !dbUser?.isDemo
+      ? graceEndsAt(user.tierExpiresAt)
+      : null;
 
   // Best auto-applied campaign per plan PER INTERVAL (D-160/D-272). Resolved for
   // every purchasable term, not just MONTH: a campaign may be scoped to certain
@@ -107,6 +115,8 @@ export default async function PricingPage({
       <PricingTable
         isAuthenticated={!!user}
         currentPlanKey={currentPlanKey}
+        currentPhase={currentPhase}
+        graceEndsAt={graceEnd ? graceEnd.toISOString() : null}
         currentExpiresAt={
           user && currentPlanKey !== "free" && user.tierExpiresAt
             ? user.tierExpiresAt.toISOString()

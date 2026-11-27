@@ -5,6 +5,7 @@ import { addDays } from "@/lib/subscription-core";
 import {
   buildExpiryNotification,
   expiryCopy,
+  expiryEmailCopy,
   formatVnDate,
   type ExpiryNoticeStage,
 } from "./subscription-reminder-copy";
@@ -121,5 +122,21 @@ describe("buildExpiryNotification", () => {
     expect(note.title).toMatch(/^Gói PREMIUM sắp hết hạn \/ .+PREMIUM/);
     expect(note.body).toContain(" / ");
     expect(note.body).toContain("40");
+  });
+});
+
+describe("expiryEmailCopy", () => {
+  it("uses localized renewEmailCta in both vi and en for active/grace reminders", () => {
+    const input = {
+      stage: "T3" as const,
+      tierName: "PREMIUM",
+      expiresAt: E,
+      graceEndsAt: GRACE_END,
+    };
+    const viCopy = expiryEmailCopy(input, vi.notifications.expiry);
+    const enCopy = expiryEmailCopy(input, en.notifications.expiry);
+
+    expect(viCopy.ctaLabel).toBe("Gia hạn gói");
+    expect(enCopy.ctaLabel).toBe("Renew plan");
   });
 });

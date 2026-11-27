@@ -9,7 +9,7 @@ import { reportError } from "@/lib/observability";
 import { prisma } from "@/lib/prisma";
 import {
   addDays,
-  GRACE_DAYS,
+  graceCutoff,
   graceEndsAt,
   reminderStageFor,
   renewalPath,
@@ -52,6 +52,13 @@ export interface ExpiryContext {
   usage: ExpiryUsage | null;
 }
 
+/** Decide whether a user should receive expiry notifications and emails (never blocks DB downgrade). */
+export function shouldNotifyExpiry(
+  user: Pick<ExpiryRecipient, "banned" | "role" | "brandId">,
+): boolean {
+  return !user.banned && user.role !== "admin" && getBrand(user.brandId).flags.billing;
+}
+
 /** userId → interval of newest PAID order matching current tier (P2). Single query. */
 export async function latestRenewIntervals(
   users: { id: string; tier: string | null }[],
@@ -79,57 +86,68 @@ export async function loadExpiryContext(
 ): Promise<Map<string, ExpiryContext>> {
   if (users.length === 0) return new Map();
 
-  const teacherIds = [...new Set(users.filter((u) => u.role === "teacher").map((u) => u.id))];
-  const hasTeachers = teacherIds.length > 0;
+  try {
+    const teacherIds = [...new Set(users.filter((u) => u.role === "teacher").map((u) => u.id))];
+    const hasTeachers = teacherIds.length > 0;
 
-  const [intervals, seatsByOwner, privateCounts, freeSeatLimit] = await Promise.all([
-    latestRenewIntervals(users),
-    hasTeachers ? countSeatsByOwner(teacherIds) : Promise.resolve(new Map<string, number>()),
-    hasTeachers
-      ? prisma.course.groupBy({
-          by: ["ownerId"],
-          where: { visibility: "PRIVATE", ownerId: { in: teacherIds } },
-          _count: { _all: true },
-        })
-      : Promise.resolve([]),
-    hasTeachers ? getLimitForTier("free", FEATURES.MAX_ACTIVE_STUDENTS) : Promise.resolve(0),
-  ]);
+    const [intervals, seatsByOwner, privateCounts, freeSeatLimit] = await Promise.all([
+      latestRenewIntervals(users),
+      hasTeachers ? countSeatsByOwner(teacherIds) : Promise.resolve(new Map<string, number>()),
+      hasTeachers
+        ? prisma.course.groupBy({
+            by: ["ownerId"],
+            where: { visibility: "PRIVATE", ownerId: { in: teacherIds } },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      hasTeachers ? getLimitForTier("free", FEATURES.MAX_ACTIVE_STUDENTS) : Promise.resolve(0),
+    ]);
 
-  const privateByOwner = new Map<string, number>();
-  for (const row of privateCounts) {
-    if (row.ownerId) privateByOwner.set(row.ownerId, row._count._all);
+    const privateByOwner = new Map<string, number>();
+    for (const row of privateCounts) {
+      if (row.ownerId) privateByOwner.set(row.ownerId, row._count._all);
+    }
+
+    const out = new Map<string, ExpiryContext>();
+    for (const u of users) {
+      const planKey = u.tier ?? "free";
+      out.set(u.id, {
+        renewPath: renewalPath(planKey, intervals.get(u.id)),
+        usage:
+          u.role === "teacher"
+            ? {
+                seatsUsed: seatsByOwner.get(u.id) ?? 0,
+                freeSeatLimit,
+                privateCourses: privateByOwner.get(u.id) ?? 0,
+              }
+            : null,
+      });
+    }
+    return out;
+  } catch (err) {
+    reportError(err, { source: "cron", route: "GET /api/cron/subscriptions" });
+    return new Map();
   }
-
-  const out = new Map<string, ExpiryContext>();
-  for (const u of users) {
-    const planKey = u.tier ?? "free";
-    out.set(u.id, {
-      renewPath: renewalPath(planKey, intervals.get(u.id)),
-      usage:
-        u.role === "teacher"
-          ? {
-              seatsUsed: seatsByOwner.get(u.id) ?? 0,
-              freeSeatLimit,
-              privateCourses: privateByOwner.get(u.id) ?? 0,
-            }
-          : null,
-    });
-  }
-  return out;
 }
 
-/** Send transactional expiry email; returns false for demo/unverified users or send failure (logs user.id only). */
+/** Send transactional expiry email; returns false for demo/unverified/excluded users or send failure (logs user.id only). */
 export async function deliverExpiryEmail(
   user: ExpiryRecipient,
   stage: ExpiryNoticeStage,
   ctx: ExpiryContext,
 ): Promise<boolean> {
-  if (user.isDemo || !user.emailVerified || user.banned || !user.tierExpiresAt) return false;
+  if (user.isDemo || !user.emailVerified || !shouldNotifyExpiry(user) || !user.tierExpiresAt) {
+    return false;
+  }
 
   const graceEnd = graceEndsAt(user.tierExpiresAt);
   if (!graceEnd) return false;
 
-  const origin = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const brand = getBrand(user.brandId);
+  const origin = brand.hostnames[0]
+    ? `https://${brand.hostnames[0]}`
+    : (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const path = stage === "EXPIRED" ? "/account/subscription" : ctx.renewPath;
   const msg = subscriptionExpiryEmail(
     user.email,
     {
@@ -139,9 +157,9 @@ export async function deliverExpiryEmail(
       graceEndsAt: graceEnd,
       usage: ctx.usage,
       name: user.name,
-      url: `${origin}${ctx.renewPath}`,
+      url: `${origin}${path}`,
     },
-    getBrand(user.brandId),
+    brand,
   );
 
   try {
@@ -161,7 +179,7 @@ export async function sendExpiryReminders(
     where: {
       tier: { not: "free" },
       OR: [{ banned: false }, { banned: null }],
-      tierExpiresAt: { gt: addDays(now, -GRACE_DAYS), lte: addDays(now, 7) },
+      tierExpiresAt: { gte: graceCutoff(now), lte: addDays(now, 7) },
     },
     select: {
       ...EXPIRY_RECIPIENT_SELECT,
@@ -171,9 +189,10 @@ export async function sendExpiryReminders(
   });
 
   const due = candidates.flatMap((u) => {
-    if (!u.tierExpiresAt || u.banned) return [];
+    if (!u.tierExpiresAt || !shouldNotifyExpiry(u)) return [];
     const stage = reminderStageFor(u.tierExpiresAt, now);
     if (!stage) return [];
+    if (u.isDemo && (stage === "GRACE_START" || stage === "GRACE_LAST")) return [];
     if (
       !shouldSendReminder(stage, u.tierExpiresAt, {
         for: u.expiryReminderFor,

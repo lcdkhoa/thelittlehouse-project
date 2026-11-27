@@ -630,16 +630,38 @@ describe("subscriptionExpiryEmail", () => {
     expect(withoutUsage.html).not.toContain("học sinh trong lớp");
   });
 
-  it("renders EXPIRED copy", () => {
+  it("renders EXPIRED email as status-only without renew button, usage line, or renew wording", () => {
     const msg = subscriptionExpiryEmail("t@example.com", {
       stage: "EXPIRED",
       tierName: "PREMIUM",
       expiresAt: E,
       graceEndsAt: GRACE_END,
       name: "Lan",
-      url: URL,
+      url: "https://app.test/account/subscription",
+      usage: { seatsUsed: 40, freeSeatLimit: 15, privateCourses: 2 },
     });
     expect(msg.html).toContain("Tài khoản đã chuyển về gói Free");
+    expect(msg.html).toContain("Gói PREMIUM của bạn đã kết thúc");
+    expect(msg.html).not.toContain("Gia hạn gói");
+    expect(msg.html).not.toContain("Gia hạn bất kỳ lúc nào");
+    expect(msg.html).not.toContain("học sinh trong lớp");
+    expect(msg.html).toContain("Xem gói của bạn");
+    expect(msg.html).toContain("https://app.test/account/subscription");
+    expect(msg.html).toContain("gói dịch vụ trả phí của tài khoản vừa kết thúc");
+    expect(msg.text).not.toContain("học sinh trong lớp");
+  });
+
+  it("renders T3 email with renew CTA and active-plan footer", () => {
+    const msg = subscriptionExpiryEmail("t@example.com", {
+      stage: "T3",
+      tierName: "PREMIUM",
+      expiresAt: E,
+      graceEndsAt: GRACE_END,
+      name: "Lan",
+      url: URL,
+    });
+    expect(msg.html).toContain("Gia hạn gói");
+    expect(msg.html).toContain("đang có gói dịch vụ trả phí");
   });
 
   it.each(["T7", "T3", "T1", "GRACE_START", "GRACE_LAST", "EXPIRED"] as const)(

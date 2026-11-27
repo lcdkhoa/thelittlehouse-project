@@ -21,6 +21,7 @@ vi.mock("@/lib/observability/log-reader", async (importOriginal) => {
 
 import { SIGNAL_ORDER } from "@/lib/admin-overview-core";
 import { getAdminBadges, getAdminOverview } from "@/lib/admin-overview";
+import { addDays, graceCutoff } from "@/lib/subscription-core";
 
 const H = 3_600_000;
 const NOW = new Date("2025-01-10T12:00:00.000Z");
@@ -295,7 +296,7 @@ describe("getAdminOverview", () => {
     expect(overview.deviceOverLimitTop).toEqual([]);
   });
 
-  it("paidPastExpiry signal shifts cutoff by GRACE_DAYS (NOW - 8d)", async () => {
+  it("paidPastExpiry signal uses graceCutoff(NOW) minus paidPastExpiryDays (00:00 VN -8d)", async () => {
     await getAdminOverview(NOW);
 
     const calls = prismaMock.user.count.mock.calls as [
@@ -309,7 +310,7 @@ describe("getAdminOverview", () => {
     );
     expect(paidPastCall?.[0]?.where).toEqual({
       tier: { not: "free" },
-      tierExpiresAt: { lt: new Date(NOW.getTime() - 8 * 24 * 60 * 60 * 1000) },
+      tierExpiresAt: { lt: addDays(graceCutoff(NOW), -1) },
     });
   });
 });
