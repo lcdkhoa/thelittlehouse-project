@@ -72,13 +72,26 @@ describe("GET /api/cron/subscriptions", () => {
     expect(prismaMock.cronRun.create).not.toHaveBeenCalled();
   });
 
-  it("reports error to error.log and returns 500 when subscription cron throws", async () => {
+  it("runs sendExpiryReminders even when expireDueSubscriptions throws, and returns 500 with reminder counts", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-cron-sub-test-"));
     process.env.LOG_DIR = tmpDir;
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       mockedExpire.mockRejectedValue(new Error("db exploded"));
+      mockedRemind.mockResolvedValue({ reminderCount: 2, reminderEmailCount: 1 });
       const res = await GET(makeReq("Bearer sekret"));
+      const body = await res.json();
+
       expect(res.status).toBe(500);
+      expect(mockedRemind).toHaveBeenCalledTimes(1);
+      expect(body).toEqual({
+        success: false,
+        error: "Internal server error",
+        expiredCount: 0,
+        expiredEmailCount: 0,
+        reminderCount: 2,
+        reminderEmailCount: 1,
+      });
 
       const logFile = path.join(tmpDir, "error.log");
       expect(fs.existsSync(logFile)).toBe(true);
@@ -90,6 +103,30 @@ describe("GET /api/cron/subscriptions", () => {
     } finally {
       delete process.env.LOG_DIR;
       fs.rmSync(tmpDir, { recursive: true, force: true });
+      errSpy.mockRestore();
+    }
+  });
+
+  it("returns 500 with expired counts when sendExpiryReminders throws after expireDueSubscriptions succeeds", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mockedExpire.mockResolvedValue({ expiredCount: 3, expiredEmailCount: 2 });
+      mockedRemind.mockRejectedValue(new Error("reminders exploded"));
+
+      const res = await GET(makeReq("Bearer sekret"));
+      const body = await res.json();
+
+      expect(res.status).toBe(500);
+      expect(body).toEqual({
+        success: false,
+        error: "Internal server error",
+        expiredCount: 3,
+        expiredEmailCount: 2,
+        reminderCount: 0,
+        reminderEmailCount: 0,
+      });
+    } finally {
+      errSpy.mockRestore();
     }
   });
 });

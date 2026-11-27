@@ -13,23 +13,19 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/entitlements", () => ({ invalidateEntitlements: vi.fn() }));
 vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
-vi.mock("@/lib/subscription-reminders", () => ({
-  EXPIRY_RECIPIENT_SELECT: {
-    id: true,
-    tier: true,
-    tierExpiresAt: true,
-    email: true,
-    name: true,
-    role: true,
-    brandId: true,
-    isDemo: true,
-    emailVerified: true,
-  },
-  EXPIRY_REMINDER_STAGES: [],
-  loadExpiryContext: vi.fn(),
-  deliverExpiryEmail: vi.fn(),
-  latestRenewIntervals: vi.fn(async () => new Map()),
-}));
+vi.mock("@/brands/registry", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/brands/registry")>();
+  return { ...actual, getBrand: vi.fn(actual.getBrand) };
+});
+vi.mock("@/lib/subscription-reminders", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/subscription-reminders")>();
+  return {
+    ...actual,
+    loadExpiryContext: vi.fn(),
+    deliverExpiryEmail: vi.fn(),
+    latestRenewIntervals: vi.fn(async () => new Map()),
+  };
+});
 // api-helpers (DomainError) transitively imports @/lib/auth → keep it light.
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {}
@@ -45,6 +41,8 @@ import {
   getSubscriptionStatus,
   grantTierByAdmin,
 } from "./subscription";
+import { getBrand } from "@/brands/registry";
+import { nhaNho } from "@/brands/nha-nho";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import {
@@ -69,6 +67,7 @@ function seedPlans() {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.mocked(getBrand).mockReturnValue(nhaNho);
   seedPlans();
   mockedLoadContext.mockImplementation(async (users) => {
     const map = new Map();
@@ -741,6 +740,29 @@ describe("expireDueSubscriptions", () => {
       "EXPIRED",
       expect.any(Object),
     );
+  });
+
+  it("downgrades admin, banned, and billing-off brand users in DB without sending EXPIRED notification or email", async () => {
+    vi.mocked(getBrand).mockImplementation((id) =>
+      id === "whitelabel-nobill"
+        ? { ...nhaNho, flags: { ...nhaNho.flags, billing: false } }
+        : nhaNho,
+    );
+    const past = new Date(graceCutoff(NOW).getTime() - 60_000);
+    const adminUser = { ...makeDueUser("u-admin", "ultra", past), role: "admin" };
+    const bannedUser = { ...makeDueUser("u-banned", "premium", past), banned: true };
+    const noBillUser = { ...makeDueUser("u-nobill", "ultra", past), brandId: "whitelabel-nobill" };
+    prismaMock.user.findMany.mockResolvedValue([adminUser, bannedUser, noBillUser]);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await expireDueSubscriptions(NOW);
+
+    expect(res).toEqual({ expiredCount: 3, expiredEmailCount: 0 });
+    expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(3);
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledTimes(3);
+    expect(refreshUserSessionCache).toHaveBeenCalledTimes(3);
+    expect(prismaMock.notification.create).not.toHaveBeenCalled();
+    expect(mockedDeliverEmail).not.toHaveBeenCalled();
   });
 });
 

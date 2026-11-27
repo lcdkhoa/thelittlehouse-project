@@ -22,6 +22,7 @@ import {
   EXPIRY_RECIPIENT_SELECT,
   latestRenewIntervals,
   loadExpiryContext,
+  shouldNotifyExpiry,
 } from "@/lib/subscription-reminders";
 import type { SubscriptionEventType } from "@/lib/status-values";
 
@@ -303,15 +304,16 @@ export async function expireDueSubscriptions(
       renewPath: renewalPath(u.tier ?? "free", null),
       usage: null,
     };
-    const note = u.isDemo
-      ? null
-      : buildExpiryNotification({
+    const notify = !u.isDemo && shouldNotifyExpiry(u);
+    const note = notify
+      ? buildExpiryNotification({
           stage: "EXPIRED",
           tierName: (u.tier ?? "free").toUpperCase(),
           expiresAt,
           graceEndsAt: graceEnd,
           usage: ctx.usage,
-        });
+        })
+      : null;
 
     try {
       const didExpire = await prisma.$transaction(async (tx) => {
@@ -357,7 +359,7 @@ export async function expireDueSubscriptions(
       if (didExpire) {
         expiredCount++;
         await refreshUserSessionCache(u.id);
-        if (!u.isDemo && (await deliverExpiryEmail(u, "EXPIRED", ctx))) {
+        if (notify && (await deliverExpiryEmail(u, "EXPIRED", ctx))) {
           expiredEmailCount++;
         }
       }
