@@ -15,22 +15,49 @@ export async function GET(req: NextRequest) {
   }
 
   return withCronRun("subscriptions", async () => {
-    try {
-      const now = new Date();
-      const { expiredCount, expiredEmailCount } = await expireDueSubscriptions(now);
-      const { reminderCount, reminderEmailCount } = await sendExpiryReminders(now);
+    const now = new Date();
+    let expiredCount = 0;
+    let expiredEmailCount = 0;
+    let reminderCount = 0;
+    let reminderEmailCount = 0;
+    let failed = false;
 
-      return NextResponse.json({
-        success: true,
-        expiredCount,
-        expiredEmailCount,
-        reminderCount,
-        reminderEmailCount,
-      });
+    try {
+      ({ expiredCount, expiredEmailCount } = await expireDueSubscriptions(now));
     } catch (err) {
-      console.error("[cron:subscription] Error executing subscription cron:", err);
+      failed = true;
+      console.error("[cron:subscription] Error expiring subscriptions:", err);
       reportError(err, { source: "cron", status: 500, route: "GET /api/cron/subscriptions" });
-      return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
+
+    try {
+      ({ reminderCount, reminderEmailCount } = await sendExpiryReminders(now));
+    } catch (err) {
+      failed = true;
+      console.error("[cron:subscription] Error sending expiry reminders:", err);
+      reportError(err, { source: "cron", status: 500, route: "GET /api/cron/subscriptions" });
+    }
+
+    if (failed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Internal server error",
+          expiredCount,
+          expiredEmailCount,
+          reminderCount,
+          reminderEmailCount,
+        },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      expiredCount,
+      expiredEmailCount,
+      reminderCount,
+      reminderEmailCount,
+    });
   });
 }

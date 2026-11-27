@@ -322,6 +322,28 @@ describe("PlanTicket", () => {
     expect(expiresRow).not.toHaveTextContent(/days remaining/i);
   });
 
+  it("phase='grace' with graceEndsAt=null (demo) shows 24h Free-downgrade alert without grace promise", () => {
+    renderWithProviders(
+      <PlanTicket
+        data={makeData({
+          planKey: "ultra",
+          phase: "grace",
+          tierStartedAt: iso(-15),
+          tierExpiresAt: iso(-1),
+          graceEndsAt: null,
+          renewUrl: "/upgrade?plan=ultra&interval=MONTH",
+        })}
+        planName="Ultra"
+        monthlyPrice={null}
+      />,
+      { locale: "vi" },
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("sẽ chuyển về Free trong vòng 24 giờ");
+    expect(alert).not.toHaveTextContent("đến hết");
+  });
+
   it("does not show grace alert when active (>7d), expiring soon (<=7d), or free", () => {
     const { rerender } = renderWithProviders(
       <PlanTicket

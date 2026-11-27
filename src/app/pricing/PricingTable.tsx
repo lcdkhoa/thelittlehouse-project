@@ -31,7 +31,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatDate, formatVnd } from "@/utils/format";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
-import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
+import { resolveSavingPct, TERM_MONTHS, type SubscriptionPhase } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
 import type { PricingPromo } from "./page";
 
@@ -73,6 +73,8 @@ export default function PricingTable({
   isAuthenticated,
   currentPlanKey,
   currentExpiresAt = null,
+  currentPhase = currentPlanKey === "free" ? "free" : "active",
+  graceEndsAt = null,
   highlightKey,
   plans,
   features,
@@ -84,6 +86,8 @@ export default function PricingTable({
   isAuthenticated: boolean;
   currentPlanKey: string;
   currentExpiresAt?: string | null;
+  currentPhase?: SubscriptionPhase;
+  graceEndsAt?: string | null;
   highlightKey: string | null;
   plans: PlanCol[];
   features: FeatureRow[];
@@ -484,6 +488,29 @@ export default function PricingTable({
                   >
                     {t("pricing.currentFree")}
                   </Button>
+                ) : p.key === "free" && currentPhase === "grace" ? (
+                  <Button
+                    variant="outlined"
+                    fullWidth
+                    disabled
+                    startIcon={<CheckIcon size={16} />}
+                    sx={{
+                      borderRadius: "var(--lh-radius-sm)",
+                      py: 1.2,
+                      fontWeight: 600,
+                      textTransform: "none",
+                    }}
+                  >
+                    {graceEndsAt
+                      ? t("pricing.autoFreeAfter", {
+                          date: formatDate(new Date(graceEndsAt), locale),
+                        })
+                      : currentExpiresAt
+                        ? t("account.payment.graceExpiredSoon", {
+                            date: formatDate(new Date(currentExpiresAt), locale),
+                          })
+                        : t("pricing.currentFree")}
+                  </Button>
                 ) : (
                   <Button
                     variant={isHighlighted ? "contained" : "outlined"}
@@ -511,14 +538,22 @@ export default function PricingTable({
                     }}
                   >
                     {p.key === currentPlanKey
-                      ? currentExpiresAt
-                        ? t("pricing.renewUntil", {
-                            date: formatDate(new Date(currentExpiresAt), locale),
-                          })
-                        : t("pricing.renew")
+                      ? currentPhase === "grace"
+                        ? graceEndsAt
+                          ? t("pricing.renewGraceUntil", {
+                              date: formatDate(new Date(graceEndsAt), locale),
+                            })
+                          : t("pricing.renew")
+                        : currentExpiresAt
+                          ? t("pricing.renewUntil", {
+                              date: formatDate(new Date(currentExpiresAt), locale),
+                            })
+                          : t("pricing.renew")
                       : targetRank > currentRank
                         ? t("pricing.upgrade")
-                        : t("pricing.downgrade")}
+                        : currentPhase === "grace"
+                          ? t("pricing.switchToPlan")
+                          : t("pricing.downgrade")}
                   </Button>
                 )}
               </Box>

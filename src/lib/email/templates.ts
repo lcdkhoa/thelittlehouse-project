@@ -3,7 +3,7 @@ import type { BrandConfig } from "@/brands/types";
 import { vi } from "@/i18n/messages/vi";
 import { deriveStatus } from "@/lib/observability/issue-status";
 import type { ErrorGroup } from "@/lib/observability/log-reader";
-import { expiryCopy, type ExpiryCopyInput } from "@/lib/subscription-reminder-copy";
+import { expiryEmailCopy, type ExpiryCopyInput } from "@/lib/subscription-reminder-copy";
 import { tokens } from "@/styles/color";
 import type { EmailMessage } from "./types";
 
@@ -618,6 +618,49 @@ export function adminOrderAutoActivatedEmail(
 }
 
 /**
+ * Admin alert (D-472) when a VietQR transfer arrives for an order already
+ * CANCELED (superseded by another plan), requiring manual reconciliation/refund.
+ */
+export function adminCanceledOrderPaymentEmail(
+  to: string,
+  order: { orderCode: string; receivedAmount: number; planKey: string; interval: string },
+  user: { name?: string | null; email: string },
+): EmailMessage {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const adminUrl = `${appUrl}/admin/orders?q=${encodeURIComponent(order.orderCode)}`;
+  const safeCode = escapeHtml(order.orderCode);
+  const safePlan = escapeHtml(order.planKey.toUpperCase());
+  const subject = `[${BRAND}] Đơn đã huỷ ${order.orderCode} vẫn nhận chuyển khoản`;
+  const heading = "Đơn đã huỷ vẫn nhận được chuyển khoản";
+  const safeName = escapeHtml(user.name || "Chưa đặt tên");
+  const safeEmail = escapeHtml(user.email);
+  const amountText = `${order.receivedAmount.toLocaleString("vi-VN")} ₫`;
+  const intro = `Đơn <code style="background-color: ${C.borderFaint}; padding: 2px 6px; border-radius: 4px; font-family: monospace;">${safeCode}</code> của khách hàng <strong>${safeName}</strong> (${safeEmail}) đã bị huỷ (bị thay bằng gói khác) nhưng vẫn nhận <strong>${amountText}</strong> — cần đối soát/hoàn tiền tay.`;
+
+  const detailsHtml = `
+    <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.5; color: ${C.strong};">
+      <div style="margin-bottom: 8px;"><strong>Mã đơn hàng:</strong> <code style="background-color: ${C.borderFaint}; padding: 2px 6px; border-radius: 4px; font-family: monospace;">${safeCode}</code></div>
+      <div style="margin-bottom: 8px;"><strong>Gói học:</strong> ${safePlan} (${order.interval === "MONTH" ? "Tháng" : "Năm"})</div>
+      <div style="margin-bottom: 8px;"><strong>Số tiền nhận:</strong> ${amountText}</div>
+    </div>
+  `;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro: intro + detailsHtml,
+      cta: { label: "Xem Đơn Hàng", url: adminUrl },
+      outro: "Vui lòng kiểm tra lịch sử gói của khách hàng để đối soát hoặc hoàn tiền tay.",
+      footnote: `© ${BRAND} Admin System`,
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
+    }),
+    text: `Đơn ${order.orderCode} đã bị huỷ (bị thay bằng gói khác) nhưng vẫn nhận ${amountText} — cần đối soát/hoàn tiền tay.\nKhách hàng: ${user.email}\nGói: ${order.planKey}\nXem chi tiết tại: ${adminUrl}`,
+  };
+}
+
+/**
  * Ownership-transfer invite (D-263). Unlike the co-teacher invite (bell only),
  * a transfer is irreversible, so it also leaves a trace outside the app.
  * Brand is the RECIPIENT's, so the link host matches where they signed up.
@@ -647,13 +690,13 @@ export function ownerTransferInviteEmail(
   };
 }
 
-/** Transactional subscription expiry / grace reminder email (D-471). */
+/** Transactional subscription expiry / grace reminder email (D-471, D-472). */
 export function subscriptionExpiryEmail(
   to: string,
   input: ExpiryCopyInput & { name: string; url: string },
   brand: BrandConfig = getBrand(),
 ): EmailMessage {
-  const copy = expiryCopy(input, vi.notifications.expiry);
+  const copy = expiryEmailCopy(input, vi.notifications.expiry);
   const safeName = escapeHtml(input.name || "bạn");
   const usageHtml = copy.usage ? `<br><br>${escapeHtml(copy.usage)}` : "";
   const intro = `Chào <strong>${safeName}</strong>,<br>${escapeHtml(copy.body)}${usageHtml}`;
@@ -664,8 +707,8 @@ export function subscriptionExpiryEmail(
     html: layout({
       heading: escapeHtml(copy.title),
       intro,
-      cta: { label: "Gia hạn gói", url: input.url },
-      outro: "Bạn nhận email này vì tài khoản của bạn có gói dịch vụ trả phí.",
+      cta: { label: copy.ctaLabel, url: input.url },
+      outro: copy.footer,
       footnote: `© ${brand.email.name}`,
       fallbackLabel: "Hoặc mở liên kết này:",
       brandName: brand.email.name,

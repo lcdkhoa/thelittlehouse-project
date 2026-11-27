@@ -7,7 +7,10 @@ import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { logAdminAction } from "@/lib/admin-audit";
 import { sendEmail } from "@/lib/email";
-import { adminOrderAutoActivatedEmail } from "@/lib/email/templates";
+import {
+  adminCanceledOrderPaymentEmail,
+  adminOrderAutoActivatedEmail,
+} from "@/lib/email/templates";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { logEvent } from "@/lib/observability";
 import { vietqrWebhookSchema } from "@/lib/validation";
@@ -52,6 +55,21 @@ function verifySignature(header: string | null, rawBody: string, secret: string)
   const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest();
   const provided = Buffer.from(match[2], "hex");
   return expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
+}
+
+async function notifyAdminBestEffort(
+  buildEmail: (adminEmail: string) => Parameters<typeof sendEmail>[0],
+): Promise<void> {
+  try {
+    const adminEmail = process.env.ADMIN_EMAIL;
+    if (adminEmail) {
+      await sendEmail(buildEmail(adminEmail));
+    } else {
+      console.warn("[vietqr-webhook] process.env.ADMIN_EMAIL is not configured");
+    }
+  } catch (emailErr) {
+    console.error("[vietqr-webhook] failed to send admin email alert:", emailErr);
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -126,6 +144,25 @@ export async function POST(req: NextRequest) {
       return noMatch("ALREADY_PAID", { orderCode });
     }
     if (order.status !== "PENDING") {
+      if (order.status === "CANCELED") {
+        logEvent("warn", "payment", "vietqr canceled order received payment", {
+          orderCode,
+          provider: "VIETQR",
+          status: order.status,
+        });
+        await notifyAdminBestEffort((adminEmail) =>
+          adminCanceledOrderPaymentEmail(
+            adminEmail,
+            {
+              orderCode: order.orderCode,
+              receivedAmount: amount,
+              planKey: order.planKey,
+              interval: order.interval,
+            },
+            { name: order.user.name, email: order.user.email },
+          ),
+        );
+      }
       return noMatch("ORDER_NOT_PENDING", { orderCode, status: order.status });
     }
     if (order.amount !== amount) {
@@ -181,21 +218,12 @@ export async function POST(req: NextRequest) {
 
     // Tripwire: the admin hears about every auto-activation. Best-effort —
     // an email failure must not undo a correct activation.
-    try {
-      const adminEmail = process.env.ADMIN_EMAIL;
-      if (adminEmail) {
-        await sendEmail(
-          adminOrderAutoActivatedEmail(adminEmail, order, {
-            name: order.user.name,
-            email: order.user.email,
-          }),
-        );
-      } else {
-        console.warn("[vietqr-webhook] process.env.ADMIN_EMAIL is not configured");
-      }
-    } catch (emailErr) {
-      console.error("[vietqr-webhook] failed to send admin email alert:", emailErr);
-    }
+    await notifyAdminBestEffort((adminEmail) =>
+      adminOrderAutoActivatedEmail(adminEmail, order, {
+        name: order.user.name,
+        email: order.user.email,
+      }),
+    );
 
     return jsonOk({ matched: true, orderCode });
   } catch (err) {

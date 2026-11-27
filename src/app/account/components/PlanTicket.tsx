@@ -54,12 +54,16 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
   if (variant === "paid") {
     stub = (
       <>
-        {data.phase === "grace" && expiresAt && graceEnd ? (
+        {data.phase === "grace" && expiresAt ? (
           <ModernAlert severity="warning">
-            {t("account.payment.graceAlert", {
-              date: formatDate(expiresAt, locale),
-              graceEnd: formatDate(graceEnd, locale),
-            })}
+            {graceEnd
+              ? t("account.payment.graceAlert", {
+                  date: formatDate(expiresAt, locale),
+                  graceEnd: formatDate(graceEnd, locale),
+                })
+              : t("account.payment.graceExpiredSoon", {
+                  date: formatDate(expiresAt, locale),
+                })}
           </ModernAlert>
         ) : null}
         <Typography

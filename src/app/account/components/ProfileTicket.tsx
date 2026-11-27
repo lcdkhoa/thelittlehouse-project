@@ -124,9 +124,17 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
             )}
             {data.tierExpiresAt && (
               <Typography sx={{ fontSize: "var(--lh-text-xs)", opacity: 0.85, mt: 0.5 }}>
-                {t("account.ticket.renewBy", {
-                  date: mounted ? formatDate(data.tierExpiresAt, locale) : "",
-                })}
+                {data.phase === "grace"
+                  ? data.graceEndsAt
+                    ? t("account.ticket.graceUntil", {
+                        date: mounted ? formatDate(data.graceEndsAt, locale) : "",
+                      })
+                    : t("account.payment.graceExpiredSoon", {
+                        date: mounted ? formatDate(data.tierExpiresAt, locale) : "",
+                      })
+                  : t("account.ticket.renewBy", {
+                      date: mounted ? formatDate(data.tierExpiresAt, locale) : "",
+                    })}
               </Typography>
             )}
           </Box>

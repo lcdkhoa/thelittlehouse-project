@@ -227,6 +227,38 @@ describe("MoMo IPN (POST)", () => {
     expect(body).toEqual({ success: false, error: "Invalid signature" });
     expect(mockedApply).not.toHaveBeenCalled();
   });
+
+  it("logs a warn event without PII and keeps gateway ack when claim finds count=0 on a CANCELED order", async () => {
+    armVerify({
+      valid: true,
+      orderCode: "OC-CANCELED",
+      amount: 100000,
+      success: true,
+      gatewayTxnRef: "gw-2",
+      raw: {},
+    });
+    prismaMock.order.findUnique.mockResolvedValue({
+      id: "o-canceled",
+      orderCode: "OC-CANCELED",
+      amount: 100000,
+      provider: "MOMO",
+      status: "CANCELED",
+      appliedAt: null,
+      userId: "u1",
+    });
+    prismaMock.order.updateMany.mockResolvedValue({ count: 0 });
+
+    const res = await POST(makePostReq({ orderId: "OC-CANCELED" }), params("momo"));
+
+    expect(res.status).toBe(204);
+    expect(mockedApply).not.toHaveBeenCalled();
+    expect(mockedRefresh).not.toHaveBeenCalled();
+    expect(mockLogEvent).toHaveBeenCalledWith("warn", "payment", expect.any(String), {
+      orderCode: "OC-CANCELED",
+      provider: "MOMO",
+      status: "CANCELED",
+    });
+  });
 });
 
 describe("Unknown provider", () => {

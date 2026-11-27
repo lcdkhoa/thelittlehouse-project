@@ -9,11 +9,17 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
 vi.mock("@/lib/class-seats", () => ({ countSeatsByOwner: vi.fn() }));
+vi.mock("@/brands/registry", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/brands/registry")>();
+  return { ...actual, getBrand: vi.fn(actual.getBrand) };
+});
 
+import { getBrand } from "@/brands/registry";
+import { nhaNho } from "@/brands/nha-nho";
 import { countSeatsByOwner } from "@/lib/class-seats";
 import { sendEmail } from "@/lib/email";
 import { getLimitForTier } from "@/lib/entitlements";
-import { addDays } from "@/lib/subscription-core";
+import { addDays, graceCutoff } from "@/lib/subscription-core";
 import {
   deliverExpiryEmail,
   loadExpiryContext,
@@ -54,6 +60,7 @@ function makeUser(
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.mocked(getBrand).mockReturnValue(nhaNho);
   mockedGetLimit.mockResolvedValue(15);
   mockedCountSeats.mockResolvedValue(new Map());
   mockedSendEmail.mockResolvedValue(undefined);
@@ -136,10 +143,38 @@ describe("deliverExpiryEmail", () => {
     expect(ok).toBe(false);
     expect(mockedSendEmail).not.toHaveBeenCalled();
   });
+
+  it("uses brand hostname when present and points EXPIRED email to /account/subscription", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://fallback.test/");
+    vi.mocked(getBrand).mockReturnValue({
+      ...nhaNho,
+      hostnames: ["x.example"],
+    });
+
+    const okT3 = await deliverExpiryEmail(makeUser({ brandId: "x-brand" }), "T3", {
+      renewPath: "/upgrade?plan=premium&interval=YEAR",
+      usage: null,
+    });
+    expect(okT3).toBe(true);
+    expect(mockedSendEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining("https://x.example/upgrade?plan=premium&interval=YEAR"),
+      }),
+    );
+
+    const okExpired = await deliverExpiryEmail(makeUser({ brandId: "x-brand" }), "EXPIRED", {
+      renewPath: "/upgrade?plan=premium&interval=YEAR",
+      usage: null,
+    });
+    expect(okExpired).toBe(true);
+    const expiredCall = mockedSendEmail.mock.calls.at(-1)![0];
+    expect(expiredCall.text).toContain("https://x.example/account/subscription");
+    expect(expiredCall.text).not.toContain("/upgrade?plan=premium");
+  });
 });
 
 describe("sendExpiryReminders", () => {
-  it("queries non-banned paid users inside the (-7d, +7d] expiry window", async () => {
+  it("queries non-banned paid users inside the [graceCutoff(now), +7d] expiry window", async () => {
     prismaMock.user.findMany.mockResolvedValue([]);
 
     const res = await sendExpiryReminders(NOW);
@@ -150,7 +185,7 @@ describe("sendExpiryReminders", () => {
         where: {
           tier: { not: "free" },
           OR: [{ banned: false }, { banned: null }],
-          tierExpiresAt: { gt: addDays(NOW, -7), lte: addDays(NOW, 7) },
+          tierExpiresAt: { gte: graceCutoff(NOW), lte: addDays(NOW, 7) },
         },
       }),
     );
@@ -354,6 +389,95 @@ describe("sendExpiryReminders", () => {
       expect(last.userId).toBe("u1");
       expect(last.msg).toContain("s***@x.com");
       expect(last.msg).not.toContain("secret@x.com");
+    } finally {
+      delete process.env.LOG_DIR;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      errSpy.mockRestore();
+    }
+  });
+
+  it("includes user with tierExpiresAt === graceCutoff(now) (GRACE_LAST day) via gte window", async () => {
+    const cutoff = graceCutoff(NOW);
+    prismaMock.user.findMany.mockResolvedValue([makeUser({ id: "u-last", tierExpiresAt: cutoff })]);
+
+    const res = await sendExpiryReminders(NOW);
+
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tierExpiresAt: { gte: cutoff, lte: addDays(NOW, 7) },
+        }),
+      }),
+    );
+    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { expiryReminderFor: cutoff, expiryReminderStage: "GRACE_LAST" },
+      }),
+    );
+  });
+
+  it("skips GRACE_START and GRACE_LAST reminders for demo users, while keeping T3 in-app", async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      makeUser({ id: "demo-grace-start", isDemo: true, tierExpiresAt: addDays(NOW, -2) }),
+      makeUser({ id: "demo-grace-last", isDemo: true, tierExpiresAt: graceCutoff(NOW) }),
+      makeUser({ id: "demo-t3", isDemo: true, tierExpiresAt: addDays(NOW, 2) }),
+    ]);
+
+    const res = await sendExpiryReminders(NOW);
+
+    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 0 });
+    expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: "demo-t3" }),
+    });
+    expect(mockedSendEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips admin and billing-off brand recipients (no notification, no email)", async () => {
+    vi.mocked(getBrand).mockImplementation((id) =>
+      id === "whitelabel-nobill"
+        ? { ...nhaNho, flags: { ...nhaNho.flags, billing: false } }
+        : nhaNho,
+    );
+    prismaMock.user.findMany.mockResolvedValue([
+      makeUser({ id: "u-admin", role: "admin" }),
+      makeUser({ id: "u-nobill", brandId: "whitelabel-nobill" }),
+      makeUser({ id: "u-teacher", role: "teacher" }),
+    ]);
+
+    const res = await sendExpiryReminders(NOW);
+
+    expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
+    expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: "u-teacher" }),
+    });
+    expect(mockedSendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports error and falls back to empty context map when loadExpiryContext queries fail", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-ctx-err-"));
+    process.env.LOG_DIR = tmpDir;
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      prismaMock.order.findMany.mockRejectedValueOnce(new Error("orders down"));
+      prismaMock.user.findMany.mockResolvedValue([makeUser({ id: "u1", tier: "premium" })]);
+
+      const res = await sendExpiryReminders(NOW);
+
+      expect(res).toEqual({ reminderCount: 1, reminderEmailCount: 1 });
+      expect(prismaMock.notification.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: "u1",
+          ctaUrl: "/upgrade?plan=premium&interval=MONTH",
+        }),
+      });
+      const logFile = path.join(tmpDir, "error.log");
+      expect(fs.existsSync(logFile)).toBe(true);
+      const last = JSON.parse(fs.readFileSync(logFile, "utf8").trim().split("\n").at(-1)!);
+      expect(last.source).toBe("cron");
+      expect(last.route).toBe("GET /api/cron/subscriptions");
     } finally {
       delete process.env.LOG_DIR;
       fs.rmSync(tmpDir, { recursive: true, force: true });

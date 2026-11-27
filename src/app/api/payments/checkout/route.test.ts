@@ -187,7 +187,68 @@ describe("POST /api/payments/checkout", () => {
     expect(prismaMock.order.create).not.toHaveBeenCalled();
   });
 
-  it("returns 400 INVALID_TRANSITION on a downgrade attempt", async () => {
+  it("returns 400 INVALID_PLAN when planKey is 'free' (even with a 0-amount PlanPrice)", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      email: "u@x.com",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() - 2 * 86_400_000),
+    } as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 0, plan: { key: "free" } });
+
+    const res = await POST(makeReq({ planKey: "free", interval: "MONTH", provider: "VIETQR" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ success: false, error: "INVALID_PLAN" });
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 INVALID_PLAN when planKey is 'free' even with a positive PlanPrice amount", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 99000, plan: { key: "free" } });
+    mockedResolveDiscount.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ planKey: "free", interval: "MONTH", provider: "VIETQR" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ success: false, error: "INVALID_PLAN" });
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 INVALID_PLAN when active PlanPrice has amount <= 0", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 0, plan: { key: "premium" } });
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "VIETQR" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ success: false, error: "INVALID_PLAN" });
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 INVALID_PLAN when finalAmount after discount is <= 0", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 99000, plan: { key: "premium" } });
+    mockedResolveDiscount.mockResolvedValue({
+      discount: { id: "d1" },
+      originalAmount: 99000,
+      discountAmount: 99000,
+      finalAmount: 0,
+    } as never);
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "VIETQR" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ success: false, error: "INVALID_PLAN" });
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 INVALID_PLAN when an active user requests planKey='free'", async () => {
     mockedRequireAuth.mockResolvedValue({
       id: "u1",
       email: "u@x.com",
@@ -201,7 +262,7 @@ describe("POST /api/payments/checkout", () => {
     const body = await res.json();
 
     expect(res.status).toBe(400);
-    expect(body.error).toBe("INVALID_TRANSITION");
+    expect(body.error).toBe("INVALID_PLAN");
     expect(prismaMock.order.create).not.toHaveBeenCalled();
   });
 

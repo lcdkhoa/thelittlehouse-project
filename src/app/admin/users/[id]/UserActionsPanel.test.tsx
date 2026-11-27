@@ -1113,4 +1113,79 @@ describe("UserActionsPanel", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Jane Doe");
     expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
   });
+
+  it("shows grace continuation hint only when user is in grace and selected tier matches user.tier", async () => {
+    const u = userEvent.setup();
+    const expired2d = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    currentParams = new URLSearchParams("tab=plan");
+
+    renderWithProviders(
+      withSnackbar(
+        <UserActionsPanel
+          user={user({ tier: "premium", tierExpiresAt: expired2d })}
+          sessions={[]}
+          audit={[]}
+          isSelf={false}
+        />,
+      ),
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/Đang ân hạn: số tháng được cộng tiếp từ hạn cũ/)).toBeInTheDocument();
+
+    // Switch tier select to Ultra (Gói Cao Cấp in vi) → hint disappears.
+    await u.click(screen.getByLabelText("Gói"));
+    await u.click(await screen.findByRole("option", { name: "Gói Cao Cấp" }));
+    expect(
+      screen.queryByText(/Đang ân hạn: số tháng được cộng tiếp từ hạn cũ/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not show grace continuation hint when user is active", () => {
+    const activeExpiry = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    currentParams = new URLSearchParams("tab=plan");
+
+    renderWithProviders(
+      withSnackbar(
+        <UserActionsPanel
+          user={user({ tier: "premium", tierExpiresAt: activeExpiry })}
+          sessions={[]}
+          audit={[]}
+          isSelf={false}
+        />,
+      ),
+      { locale: "vi" },
+    );
+
+    expect(
+      screen.queryByText(/Đang ân hạn: số tháng được cộng tiếp từ hạn cũ/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("defers the grace continuation hint until after mount to prevent hydration mismatch", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const { ThemeProvider } = await import("@mui/material/styles");
+    const { LocaleProvider } = await import("@/contexts/LocaleContext");
+    const { appTheme } = await import("@/styles/theme");
+
+    const expired2d = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    currentParams = new URLSearchParams("tab=plan");
+
+    const html = renderToString(
+      <ThemeProvider theme={appTheme}>
+        <LocaleProvider initialLocale="vi">
+          <SnackbarProvider>
+            <UserActionsPanel
+              user={user({ tier: "premium", tierExpiresAt: expired2d })}
+              sessions={[]}
+              audit={[]}
+              isSelf={false}
+            />
+          </SnackbarProvider>
+        </LocaleProvider>
+      </ThemeProvider>,
+    );
+
+    expect(html).not.toContain("Đang ân hạn: số tháng được cộng tiếp từ hạn cũ");
+  });
 });

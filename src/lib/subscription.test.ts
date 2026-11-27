@@ -13,29 +13,26 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/entitlements", () => ({ invalidateEntitlements: vi.fn() }));
 vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
-vi.mock("@/lib/subscription-reminders", () => ({
-  EXPIRY_RECIPIENT_SELECT: {
-    id: true,
-    tier: true,
-    tierExpiresAt: true,
-    email: true,
-    name: true,
-    role: true,
-    brandId: true,
-    isDemo: true,
-    emailVerified: true,
-  },
-  EXPIRY_REMINDER_STAGES: [],
-  loadExpiryContext: vi.fn(),
-  deliverExpiryEmail: vi.fn(),
-  latestRenewIntervals: vi.fn(async () => new Map()),
-}));
+vi.mock("@/brands/registry", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/brands/registry")>();
+  return { ...actual, getBrand: vi.fn(actual.getBrand) };
+});
+vi.mock("@/lib/subscription-reminders", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/subscription-reminders")>();
+  return {
+    ...actual,
+    loadExpiryContext: vi.fn(),
+    deliverExpiryEmail: vi.fn(),
+    latestRenewIntervals: vi.fn(async () => new Map()),
+  };
+});
 // api-helpers (DomainError) transitively imports @/lib/auth → keep it light.
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {}
   return { AuthError };
 });
 
+import { graceCutoff } from "./subscription-core";
 import {
   applySubscriptionForOrder,
   downgradeByCredit,
@@ -44,6 +41,8 @@ import {
   getSubscriptionStatus,
   grantTierByAdmin,
 } from "./subscription";
+import { getBrand } from "@/brands/registry";
+import { nhaNho } from "@/brands/nha-nho";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import {
@@ -68,6 +67,7 @@ function seedPlans() {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.mocked(getBrand).mockReturnValue(nhaNho);
   seedPlans();
   mockedLoadContext.mockImplementation(async (users) => {
     const map = new Map();
@@ -301,6 +301,99 @@ describe("applySubscriptionForOrder", () => {
     );
   });
 
+  it("cancels only VIETQR PENDING lower-ranked orders of the same user in the same transaction", async () => {
+    const orders = [
+      { id: "o-applied", userId: "u1", planKey: "ultra", status: "PAID", provider: "VIETQR" },
+      { id: "o-lower", userId: "u1", planKey: "premium", status: "PENDING", provider: "VIETQR" },
+      { id: "o-momo-lower", userId: "u1", planKey: "premium", status: "PENDING", provider: "MOMO" },
+      { id: "o-same", userId: "u1", planKey: "ultra", status: "PENDING", provider: "VIETQR" },
+      {
+        id: "o-other-user",
+        userId: "u2",
+        planKey: "premium",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+      { id: "o-paid-lower", userId: "u1", planKey: "premium", status: "PAID", provider: "VIETQR" },
+      { id: "o-unranked", userId: "u1", planKey: "legacy", status: "PENDING", provider: "VIETQR" },
+    ];
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o-applied",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "ultra",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+    prismaMock.order.updateMany.mockImplementation(
+      async ({
+        where,
+        data,
+      }: {
+        where: {
+          userId: string;
+          status: string;
+          provider?: string;
+          id: { not: string };
+          planKey: { in: string[] };
+        };
+        data: { status: string };
+      }) => {
+        let count = 0;
+        for (const o of orders) {
+          if (
+            o.userId === where.userId &&
+            o.status === where.status &&
+            (!where.provider || o.provider === where.provider) &&
+            o.id !== where.id.not &&
+            where.planKey.in.includes(o.planKey)
+          ) {
+            o.status = data.status;
+            count++;
+          }
+        }
+        return { count };
+      },
+    );
+
+    await applySubscriptionForOrder("o-applied", prismaMock);
+
+    expect(orders.find((o) => o.id === "o-lower")?.status).toBe("CANCELED");
+    expect(orders.find((o) => o.id === "o-momo-lower")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-same")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-other-user")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-paid-lower")?.status).toBe("PAID");
+    expect(orders.find((o) => o.id === "o-unranked")?.status).toBe("PENDING");
+  });
+
+  it("does not throw when applying premium with no lower pending orders", async () => {
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o-p1",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+    prismaMock.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(applySubscriptionForOrder("o-p1", prismaMock)).resolves.toBeUndefined();
+  });
+
   describe("grace phase branches (D-471)", () => {
     const EXPIRY = new Date("2026-12-01T00:00:00.000Z");
     const STARTED = new Date("2026-11-01T00:00:00.000Z");
@@ -518,12 +611,20 @@ describe("expireDueSubscriptions", () => {
 
   it("only expires users past the 7-day grace window and sends EXPIRED notification + email", async () => {
     const userA = makeDueUser("uA", "premium", new Date(NOW.getTime() - 3 * DAY));
-    const userB = makeDueUser("uB", "ultra", new Date(NOW.getTime() - 7 * DAY - 60_000));
+    const userB = makeDueUser("uB", "ultra", new Date(graceCutoff(NOW).getTime() - 60_000));
     const allUsers = [userA, userB];
 
     prismaMock.user.findMany.mockImplementation(
-      async ({ where }: { where: { tierExpiresAt: { lt: Date } } }) =>
-        allUsers.filter((u) => u.tierExpiresAt < where.tierExpiresAt.lt),
+      async ({
+        where,
+      }: {
+        where: { OR: Array<{ isDemo?: boolean; tierExpiresAt: { lt: Date } }> };
+      }) =>
+        allUsers.filter((u) =>
+          where.OR.some(
+            (c) => (c.isDemo ? u.isDemo : true) && u.tierExpiresAt < c.tierExpiresAt.lt,
+          ),
+        ),
     );
     prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
     mockedLoadContext.mockResolvedValueOnce(
@@ -537,7 +638,10 @@ describe("expireDueSubscriptions", () => {
       where: {
         id: "uB",
         tier: { not: "free" },
-        tierExpiresAt: { lt: new Date(NOW.getTime() - 7 * DAY) },
+        OR: [
+          { tierExpiresAt: { lt: graceCutoff(NOW) } },
+          { isDemo: true, tierExpiresAt: { lt: NOW } },
+        ],
       },
       data: {
         tier: "free",
@@ -659,6 +763,100 @@ describe("expireDueSubscriptions", () => {
       errSpy.mockRestore();
     }
   });
+
+  it("demo user expired 1h ago is downgraded with EXPIRE event, no EXPIRED notification or email", async () => {
+    const demoUser = {
+      ...makeDueUser("u-demo", "ultra", new Date(NOW.getTime() - 3_600_000)),
+      isDemo: true,
+    };
+    const regularGraceSameVnDay = makeDueUser(
+      "u-reg-grace",
+      "premium",
+      new Date(NOW.getTime() - 7 * DAY - 3_600_000),
+    );
+    const regularPastGrace = makeDueUser(
+      "u-reg-past",
+      "premium",
+      new Date(graceCutoff(NOW).getTime() - 1),
+    );
+    const allUsers = [demoUser, regularGraceSameVnDay, regularPastGrace];
+
+    prismaMock.user.findMany.mockImplementation(
+      async ({ where }: { where: Record<string, unknown> }) => {
+        const orClauses = where.OR as Array<{ isDemo?: boolean; tierExpiresAt: { lt: Date } }>;
+        return allUsers.filter((u) =>
+          orClauses.some(
+            (c) => (c.isDemo ? u.isDemo : true) && u.tierExpiresAt < c.tierExpiresAt.lt,
+          ),
+        );
+      },
+    );
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await expireDueSubscriptions(NOW);
+
+    expect(res).toEqual({ expiredCount: 2, expiredEmailCount: 1 });
+    // Regular user in grace until 23:59:59.999 VN must not be expired even at 7d + 1h past expiry.
+    expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.user.updateMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        id: "u-demo",
+        tier: { not: "free" },
+        OR: [
+          { tierExpiresAt: { lt: graceCutoff(NOW) } },
+          { isDemo: true, tierExpiresAt: { lt: NOW } },
+        ],
+      },
+      data: {
+        tier: "free",
+        tierExpiresAt: null,
+        tierStartedAt: null,
+        expiryReminderFor: null,
+        expiryReminderStage: null,
+      },
+    });
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledTimes(2);
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: "u-demo", type: "EXPIRE" }),
+      }),
+    );
+    // Demo user gets NO EXPIRED notification and NO email; regular past-grace user gets both.
+    expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: "u-reg-past" }),
+    });
+    expect(mockedDeliverEmail).toHaveBeenCalledTimes(1);
+    expect(mockedDeliverEmail).toHaveBeenCalledWith(
+      regularPastGrace,
+      "EXPIRED",
+      expect.any(Object),
+    );
+  });
+
+  it("downgrades admin, banned, and billing-off brand users in DB without sending EXPIRED notification or email", async () => {
+    vi.mocked(getBrand).mockImplementation((id) =>
+      id === "whitelabel-nobill"
+        ? { ...nhaNho, flags: { ...nhaNho.flags, billing: false } }
+        : nhaNho,
+    );
+    const past = new Date(graceCutoff(NOW).getTime() - 60_000);
+    const adminUser = { ...makeDueUser("u-admin", "ultra", past), role: "admin" };
+    const bannedUser = { ...makeDueUser("u-banned", "premium", past), banned: true };
+    const noBillUser = { ...makeDueUser("u-nobill", "ultra", past), brandId: "whitelabel-nobill" };
+    prismaMock.user.findMany.mockResolvedValue([adminUser, bannedUser, noBillUser]);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await expireDueSubscriptions(NOW);
+
+    expect(res).toEqual({ expiredCount: 3, expiredEmailCount: 0 });
+    expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(3);
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledTimes(3);
+    expect(refreshUserSessionCache).toHaveBeenCalledTimes(3);
+    expect(prismaMock.notification.create).not.toHaveBeenCalled();
+    expect(mockedDeliverEmail).not.toHaveBeenCalled();
+  });
 });
 
 describe("grantTierByAdmin", () => {
@@ -774,6 +972,76 @@ describe("grantTierByAdmin", () => {
     expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ fromTier: "free" }) }),
     );
+  });
+
+  it("cancels only VIETQR PENDING lower-ranked orders of the same user in the same transaction", async () => {
+    const orders = [
+      {
+        id: "o-vietqr-lower",
+        userId: "u1",
+        planKey: "premium",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+      { id: "o-momo-lower", userId: "u1", planKey: "premium", status: "PENDING", provider: "MOMO" },
+      {
+        id: "o-vietqr-same",
+        userId: "u1",
+        planKey: "ultra",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+      {
+        id: "o-other-user",
+        userId: "u2",
+        planKey: "premium",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+    ];
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+    prismaMock.order.updateMany.mockImplementation(
+      async ({
+        where,
+        data,
+      }: {
+        where: {
+          userId: string;
+          status: string;
+          provider?: string;
+          id?: { not: string };
+          planKey: { in: string[] };
+        };
+        data: { status: string };
+      }) => {
+        let count = 0;
+        for (const o of orders) {
+          if (
+            o.userId === where.userId &&
+            o.status === where.status &&
+            (!where.provider || o.provider === where.provider) &&
+            (!where.id?.not || o.id !== where.id.not) &&
+            where.planKey.in.includes(o.planKey)
+          ) {
+            o.status = data.status;
+            count++;
+          }
+        }
+        return { count };
+      },
+    );
+
+    await grantTierByAdmin("u1", "ultra", 1);
+
+    expect(orders.find((o) => o.id === "o-vietqr-lower")?.status).toBe("CANCELED");
+    expect(orders.find((o) => o.id === "o-momo-lower")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-vietqr-same")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-other-user")?.status).toBe("PENDING");
   });
 });
 
@@ -894,7 +1162,7 @@ describe("getSubscriptionStatus", () => {
       phase: "grace",
       tier: "premium",
       expiresAt: expiresAt.toISOString(),
-      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      graceEndsAt: "2026-12-08T16:59:59.999Z",
       expiringSoon: false,
       renewUrl: "/upgrade?plan=premium&interval=YEAR",
     });
@@ -910,7 +1178,7 @@ describe("getSubscriptionStatus", () => {
       phase: "active",
       tier: "premium",
       expiresAt: expiresAt.toISOString(),
-      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      graceEndsAt: "2026-12-16T16:59:59.999Z",
       expiringSoon: true,
       renewUrl: "/upgrade?plan=premium&interval=MONTH",
     });
@@ -957,6 +1225,26 @@ describe("getSubscriptionStatus", () => {
       renewUrl: null,
     });
     expect(latestRenewIntervals).not.toHaveBeenCalled();
+  });
+
+  it("demo user in grace (expired 1h ago) returns phase='grace' and graceEndsAt=null", async () => {
+    const expiresAt = new Date(NOW.getTime() - 3_600_000);
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "ultra",
+      tierExpiresAt: expiresAt,
+      isDemo: true,
+    });
+
+    const status = await getSubscriptionStatus("u-demo", NOW);
+
+    expect(status).toEqual({
+      phase: "grace",
+      tier: "ultra",
+      expiresAt: expiresAt.toISOString(),
+      graceEndsAt: null,
+      expiringSoon: false,
+      renewUrl: "/upgrade?plan=ultra&interval=MONTH",
+    });
   });
 
   it("missing user returns free status without throwing", async () => {

@@ -130,7 +130,7 @@ describe("UpgradePage — grace phase flow (D-471 P1)", () => {
     expect(resolveCheckoutDiscount).not.toHaveBeenCalled();
   });
 
-  it("extends from old expiry on same-tier renewal during grace", async () => {
+  it("extends from old expiry on same-tier renewal during grace and sets renewFromExpiry + fromDate", async () => {
     getCurrentUser.mockResolvedValue({
       id: "u1",
       tier: "premium",
@@ -146,7 +146,21 @@ describe("UpgradePage — grace phase flow (D-471 P1)", () => {
       targetPlanName: "Premium",
       bonusDays: 0,
       newExpiresAt: new Date("2026-12-31T00:00:00.000Z").toISOString(),
+      renewFromExpiry: true,
+      fromDate: GRACE_EXPIRY.toISOString(),
     });
+  });
+
+  it("does not set renewFromExpiry on same-tier renewal when user is active", async () => {
+    getCurrentUser.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: ACTIVE_EXPIRY,
+    });
+
+    renderWithProviders(await UpgradePage({ searchParams: Promise.resolve({ plan: "premium" }) }));
+
+    expect(capturedProps?.prorationPreview?.renewFromExpiry).toBeFalsy();
   });
 
   it("redirects to /pricing instead of rendering a 0-VND VietQR checkout when plan=free in grace", async () => {

@@ -8,6 +8,7 @@ import {
   effectiveTier,
   EXPIRY_REMINDER_STAGES,
   GRACE_DAYS,
+  graceCutoff,
   graceEndsAt,
   remainingDays,
   reminderStageFor,
@@ -284,8 +285,9 @@ describe("computeGrant with a termDays override (admin grant)", () => {
   });
 });
 
-const E = new Date("2026-12-01T00:00:00.000Z");
+const E = new Date("2026-12-01T00:00:00.000Z"); // 07:00 giờ VN ngày 01/12
 const D = DAY_MS;
+const GRACE_END_OFFSET = new Date("2026-12-08T16:59:59.999Z").getTime() - E.getTime();
 
 describe("subscriptionPhase / effectiveTier — biên ân hạn", () => {
   it("GRACE_DAYS is 7", () => {
@@ -295,8 +297,8 @@ describe("subscriptionPhase / effectiveTier — biên ân hạn", () => {
   it.each([
     [-1, "active", "premium"], // E − 1ms
     [0, "grace", "premium"], // E
-    [7 * D - 1, "grace", "premium"], // E + 7 ngày − 1ms
-    [7 * D, "free", "free"], // E + 7 ngày
+    [GRACE_END_OFFSET, "grace", "premium"], // 23:59:59.999 VN ngày 08/12
+    [GRACE_END_OFFSET + 1, "free", "free"], // 00:00:00.000 VN ngày 09/12
   ] as const)("offset %d ms ⇒ %s", (offset, phase, eff) => {
     const now = new Date(E.getTime() + offset);
     expect(subscriptionPhase("premium", E, now)).toBe(phase);
@@ -312,7 +314,7 @@ describe("subscriptionPhase / effectiveTier — biên ân hạn", () => {
   });
 
   it("graceEndsAt", () => {
-    expect(graceEndsAt(E)).toEqual(new Date(E.getTime() + 7 * D));
+    expect(graceEndsAt(E)).toEqual(new Date("2026-12-08T16:59:59.999Z"));
     expect(graceEndsAt(null)).toBeNull();
     expect(graceEndsAt(undefined)).toBeNull();
   });
@@ -374,8 +376,8 @@ describe("computeGrant — bảng 3.1", () => {
     });
   });
 
-  it("hết ân hạn (now = E + 7 ngày), caller vẫn truyền tier trả phí ⇒ GRANT now + 30", () => {
-    const now = new Date(E.getTime() + 7 * D);
+  it("hết ân hạn (sau 23:59:59.999 VN ngày +7), caller vẫn truyền tier trả phí ⇒ GRANT now + 30", () => {
+    const now = new Date("2026-12-08T17:00:00.000Z"); // 00:00 VN ngày 09/12
     const r = computeGrant({
       ...base,
       now,
@@ -417,10 +419,10 @@ describe("reminderStageFor — cả hai biên", () => {
     [-1 * D, "T1"],
     [-1, "T1"],
     [0, "GRACE_START"],
-    [6 * D - 1, "GRACE_START"],
-    [6 * D, "GRACE_LAST"],
-    [7 * D - 1, "GRACE_LAST"],
-    [7 * D, null],
+    [GRACE_END_OFFSET - D, "GRACE_START"], // 23:59:59.999 VN ngày 07/12
+    [GRACE_END_OFFSET - D + 1, "GRACE_LAST"], // 00:00:00.000 VN ngày 08/12
+    [GRACE_END_OFFSET, "GRACE_LAST"], // 23:59:59.999 VN ngày 08/12
+    [GRACE_END_OFFSET + 1, null], // 00:00:00.000 VN ngày 09/12
   ] as const)("now = E %+d ms ⇒ %s", (offset, stage) => {
     expect(reminderStageFor(E, new Date(E.getTime() + offset))).toBe(stage);
   });
@@ -456,5 +458,54 @@ describe("renewalPath", () => {
     expect(renewalPath("ultra", undefined)).toBe("/upgrade?plan=ultra&interval=MONTH");
     expect(renewalPath("ultra", "WEEK")).toBe("/upgrade?plan=ultra&interval=MONTH");
     expect(renewalPath("ultra", "toString")).toBe("/upgrade?plan=ultra&interval=MONTH");
+  });
+});
+
+describe("ân hạn cuối ngày giờ VN (D-472)", () => {
+  const GRACE_END_DEC08 = new Date("2026-12-08T16:59:59.999Z"); // 23:59:59.999 VN ngày 08/12
+  const EXPIRES_SAMPLES = [
+    new Date("2026-11-30T17:30:00.000Z"), // 00:30 VN ngày 01/12
+    new Date("2026-12-01T05:00:00.000Z"), // 12:00 VN ngày 01/12
+    new Date("2026-12-01T16:30:00.000Z"), // 23:30 VN ngày 01/12
+  ];
+
+  it.each(EXPIRES_SAMPLES)("graceEndsAt(%s) = 23:59:59.999 VN ngày +7", (exp) => {
+    expect(graceEndsAt(exp)).toEqual(GRACE_END_DEC08);
+  });
+
+  it("subscriptionPhase tại biên 23:59:59.999 và 00:00:00.000 giờ VN", () => {
+    const exp = EXPIRES_SAMPLES[1]; // 12:00 VN 01/12
+    const afterGrace = new Date(GRACE_END_DEC08.getTime() + 1); // 00:00:00.000 VN 09/12
+    expect(subscriptionPhase("ultra", exp, GRACE_END_DEC08)).toBe("grace");
+    expect(subscriptionPhase("ultra", exp, afterGrace)).toBe("free");
+    expect(effectiveTier("ultra", exp, GRACE_END_DEC08)).toBe("ultra");
+    expect(effectiveTier("ultra", exp, afterGrace)).toBe("free");
+  });
+
+  it("bất biến subscriptionPhase === 'free' ⇔ expiresAt < graceCutoff(now)", () => {
+    expect(graceCutoff(GRACE_END_DEC08)).toEqual(new Date("2026-11-30T17:00:00.000Z")); // 00:00 VN 01/12
+    expect(graceCutoff(new Date(GRACE_END_DEC08.getTime() + 1))).toEqual(
+      new Date("2026-12-01T17:00:00.000Z"), // 00:00 VN 02/12
+    );
+
+    const afterGrace = new Date(GRACE_END_DEC08.getTime() + 1);
+    for (const exp of EXPIRES_SAMPLES) {
+      const checkTimes = [new Date(exp.getTime() - 1), exp, GRACE_END_DEC08, afterGrace];
+      for (const now of checkTimes) {
+        const isFree = subscriptionPhase("ultra", exp, now) === "free";
+        const pastCutoff = exp.getTime() < graceCutoff(now).getTime();
+        expect(isFree).toBe(pastCutoff);
+      }
+    }
+  });
+
+  it("reminderStageFor dùng graceEndsAt + 1ms theo giờ VN", () => {
+    const exp = EXPIRES_SAMPLES[1]; // 12:00 VN 01/12
+    const vn0900Dec07 = new Date("2026-12-07T02:00:00.000Z"); // 09:00 VN 07/12
+    const vn0900Dec08 = new Date("2026-12-08T02:00:00.000Z"); // 09:00 VN 08/12
+    const afterGrace = new Date(GRACE_END_DEC08.getTime() + 1);
+    expect(reminderStageFor(exp, vn0900Dec07)).toBe("GRACE_START");
+    expect(reminderStageFor(exp, vn0900Dec08)).toBe("GRACE_LAST");
+    expect(reminderStageFor(exp, afterGrace)).toBeNull();
   });
 });

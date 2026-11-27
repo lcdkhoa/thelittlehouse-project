@@ -21,7 +21,7 @@ import type { Locale } from "@/contexts/LocaleContext";
 // trúc dữ liệu làm được cả hai, HTML rời thì không kiểm được.
 
 /** Ngày hiệu lực in trên cả hai văn bản. Đổi khi nội dung đổi. */
-export const LEGAL_EFFECTIVE_DATE = "2026-08-15";
+export const LEGAL_EFFECTIVE_DATE = "2026-11-27";
 
 export interface LegalSection {
   /** Số điều, in trước tiêu đề. */
@@ -140,6 +140,7 @@ const VI_TERMS: LegalDocument = {
         "Giá, số ghế và công cụ của từng gói được công bố trên trang bảng giá tại thời điểm đăng ký. Ghế được tính theo số Học viên đang hoạt động trong các lớp có sổ điểm của Giáo viên.",
         "Học viên không phải trả bất kỳ khoản phí nào cho nền tảng. Nếu Giáo viên thu học phí riêng của Học viên, đó là giao dịch giữa hai bên và nền tảng không tham gia.",
         "Thanh toán được thực hiện qua các kênh công bố trên trang thanh toán. Gói đã thanh toán không được hoàn lại, trừ trường hợp pháp luật bắt buộc hoặc lỗi kỹ thuật thuộc về chúng tôi khiến dịch vụ không sử dụng được trong thời gian đáng kể.",
+        "Khi gói hết hạn mà chưa gia hạn, bạn có thời gian ân hạn đến hết ngày thứ 7 sau ngày hết hạn (giờ Việt Nam). Trong thời gian này quyền lợi của gói được giữ nguyên. Gia hạn cùng gói trong thời gian ân hạn được tính tiếp từ ngày hết hạn cũ. Hết ân hạn, tài khoản tự chuyển về gói Free; dữ liệu của bạn được giữ nguyên. Chúng tôi gửi thông báo nhắc trước và sau ngày hết hạn. Tài khoản dùng thử do chúng tôi cấp không có thời gian ân hạn.",
         "Chúng tôi có thể thay đổi giá. Thay đổi giá chỉ áp dụng cho kỳ thanh toán tiếp theo và được thông báo trước.",
       ],
     },
@@ -397,6 +398,7 @@ const EN_TERMS: LegalDocument = {
         "Prices, seats and tools for each plan are the ones published on the pricing page at the time you subscribe. A seat is counted per active Learner in a Teacher's classes that have a gradebook.",
         "Learners pay the platform nothing. If a Teacher charges their own students, that is a transaction between them and the platform is not involved.",
         "Payment goes through the channels shown on the payment page. Paid plans are non-refundable, except where the law requires a refund or where a fault on our side left the service unusable for a significant period.",
+        "When a plan expires without renewal, you have a grace period until the end of the 7th day after the expiry date (Vietnam time). During this period your plan benefits remain intact. Renewing the same plan during the grace period continues from your previous expiry date. Once the grace period ends, your account moves automatically to the Free plan; your data stays intact. We send reminder notices before and after the expiry date. Trial accounts issued by us do not have a grace period.",
         "We may change prices. A price change applies from the next billing period and is announced beforehand.",
       ],
     },
