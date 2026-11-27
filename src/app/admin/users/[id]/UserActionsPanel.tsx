@@ -261,6 +261,9 @@ export default function UserActionsPanel({
     resetError: reset,
   } = useAdminUserActions({ id: user.id, banned: user.banned, isSelf });
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [tier, setTier] = useState(user.tier);
@@ -391,6 +394,7 @@ export default function UserActionsPanel({
   // (grantTierByAdmin) rather than the profile PATCH.
   const saveTier = () => changeTier(tier, tier === "free" ? undefined : months);
   const isUserInGrace =
+    mounted &&
     subscriptionPhase(
       user.tier,
       user.tierExpiresAt ? new Date(user.tierExpiresAt) : null,

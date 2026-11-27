@@ -1161,4 +1161,31 @@ describe("UserActionsPanel", () => {
       screen.queryByText(/Đang ân hạn: số tháng được cộng tiếp từ hạn cũ/),
     ).not.toBeInTheDocument();
   });
+
+  it("defers the grace continuation hint until after mount to prevent hydration mismatch", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const { ThemeProvider } = await import("@mui/material/styles");
+    const { LocaleProvider } = await import("@/contexts/LocaleContext");
+    const { appTheme } = await import("@/styles/theme");
+
+    const expired2d = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    currentParams = new URLSearchParams("tab=plan");
+
+    const html = renderToString(
+      <ThemeProvider theme={appTheme}>
+        <LocaleProvider initialLocale="vi">
+          <SnackbarProvider>
+            <UserActionsPanel
+              user={user({ tier: "premium", tierExpiresAt: expired2d })}
+              sessions={[]}
+              audit={[]}
+              isSelf={false}
+            />
+          </SnackbarProvider>
+        </LocaleProvider>
+      </ThemeProvider>,
+    );
+
+    expect(html).not.toContain("Đang ân hạn: số tháng được cộng tiếp từ hạn cũ");
+  });
 });
