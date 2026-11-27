@@ -914,6 +914,11 @@ export const en: Messages = {
       expiredTitle: "Your account has moved to Free",
       expiredBody:
         "Your account has moved to Free. Your data, courses, and current students stay intact. Renew anytime to restore features.",
+      expiredEmailBody:
+        "Your {tier} plan has ended and your account has moved to Free. Your data, courses, and current students stay intact.",
+      expiredEmailCta: "View your plan",
+      footerActive: "You received this email because your account has an active paid plan.",
+      footerEnded: "You received this email because your account's paid plan has just ended.",
       usage:
         "You currently have {seatsUsed} students in classes (Free allows {freeSeatLimit}) and {privateCourses} private courses. On Free, existing students stay, but you cannot add more.",
     },

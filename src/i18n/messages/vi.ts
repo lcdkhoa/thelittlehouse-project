@@ -916,6 +916,11 @@ export const vi = {
       expiredTitle: "Tài khoản đã chuyển về gói Free",
       expiredBody:
         "Tài khoản đã chuyển về Free. Dữ liệu, khoá học và học sinh hiện có vẫn giữ nguyên. Gia hạn bất kỳ lúc nào để mở lại tính năng.",
+      expiredEmailBody:
+        "Gói {tier} của bạn đã kết thúc và tài khoản đã chuyển về Free. Dữ liệu, khoá học và học sinh hiện có vẫn giữ nguyên.",
+      expiredEmailCta: "Xem gói của bạn",
+      footerActive: "Bạn nhận email này vì tài khoản của bạn đang có gói dịch vụ trả phí.",
+      footerEnded: "Bạn nhận email này vì gói dịch vụ trả phí của tài khoản vừa kết thúc.",
       usage:
         "Hiện bạn có {seatsUsed} học sinh trong lớp (gói Free cho {freeSeatLimit}) và {privateCourses} khoá riêng tư. Khi về Free, học sinh hiện có vẫn ở lại nhưng bạn không nhận thêm được.",
     },

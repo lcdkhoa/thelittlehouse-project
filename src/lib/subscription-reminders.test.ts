@@ -143,6 +143,34 @@ describe("deliverExpiryEmail", () => {
     expect(ok).toBe(false);
     expect(mockedSendEmail).not.toHaveBeenCalled();
   });
+
+  it("uses brand hostname when present and points EXPIRED email to /account/subscription", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://fallback.test/");
+    vi.mocked(getBrand).mockReturnValue({
+      ...nhaNho,
+      hostnames: ["x.example"],
+    });
+
+    const okT3 = await deliverExpiryEmail(makeUser({ brandId: "x-brand" }), "T3", {
+      renewPath: "/upgrade?plan=premium&interval=YEAR",
+      usage: null,
+    });
+    expect(okT3).toBe(true);
+    expect(mockedSendEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining("https://x.example/upgrade?plan=premium&interval=YEAR"),
+      }),
+    );
+
+    const okExpired = await deliverExpiryEmail(makeUser({ brandId: "x-brand" }), "EXPIRED", {
+      renewPath: "/upgrade?plan=premium&interval=YEAR",
+      usage: null,
+    });
+    expect(okExpired).toBe(true);
+    const expiredCall = mockedSendEmail.mock.calls.at(-1)![0];
+    expect(expiredCall.text).toContain("https://x.example/account/subscription");
+    expect(expiredCall.text).not.toContain("/upgrade?plan=premium");
+  });
 });
 
 describe("sendExpiryReminders", () => {

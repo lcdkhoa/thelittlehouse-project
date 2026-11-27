@@ -143,7 +143,11 @@ export async function deliverExpiryEmail(
   const graceEnd = graceEndsAt(user.tierExpiresAt);
   if (!graceEnd) return false;
 
-  const origin = (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const brand = getBrand(user.brandId);
+  const origin = brand.hostnames[0]
+    ? `https://${brand.hostnames[0]}`
+    : (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const path = stage === "EXPIRED" ? "/account/subscription" : ctx.renewPath;
   const msg = subscriptionExpiryEmail(
     user.email,
     {
@@ -153,9 +157,9 @@ export async function deliverExpiryEmail(
       graceEndsAt: graceEnd,
       usage: ctx.usage,
       name: user.name,
-      url: `${origin}${ctx.renewPath}`,
+      url: `${origin}${path}`,
     },
-    getBrand(user.brandId),
+    brand,
   );
 
   try {
