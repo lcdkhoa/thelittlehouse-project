@@ -543,11 +543,7 @@ export default function PricingTable({
                           ? t("pricing.renewGraceUntil", {
                               date: formatDate(new Date(graceEndsAt), locale),
                             })
-                          : currentExpiresAt
-                            ? t("account.payment.graceExpiredSoon", {
-                                date: formatDate(new Date(currentExpiresAt), locale),
-                              })
-                            : t("pricing.renew")
+                          : t("pricing.renew")
                         : currentExpiresAt
                           ? t("pricing.renewUntil", {
                               date: formatDate(new Date(currentExpiresAt), locale),

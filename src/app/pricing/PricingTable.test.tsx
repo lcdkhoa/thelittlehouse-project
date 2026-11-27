@@ -192,8 +192,8 @@ describe("PricingTable — current plan and CTA affordances", () => {
 
     const expected =
       "Gói đã hết hạn ngày 01/12/2026. Tài khoản sẽ chuyển về Free trong vòng 24 giờ.";
-    const matchingButtons = screen.getAllByRole("button", { name: expected });
-    expect(matchingButtons).toHaveLength(2);
+    expect(screen.getByRole("button", { name: expected })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Gia hạn gói" })).toBeEnabled();
     expect(screen.queryByText(/đến hết/)).not.toBeInTheDocument();
   });
 });
