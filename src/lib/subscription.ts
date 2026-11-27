@@ -24,7 +24,7 @@ import {
   loadExpiryContext,
   shouldNotifyExpiry,
 } from "@/lib/subscription-reminders";
-import type { SubscriptionEventType } from "@/lib/status-values";
+import type { OrderStatus, SubscriptionEventType } from "@/lib/status-values";
 
 /** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
 export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
@@ -122,6 +122,20 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
       orderId: order.id,
     },
   });
+  const appliedRank = ranks[result.tier];
+  const lowerPlanKeys =
+    appliedRank !== undefined ? Object.keys(ranks).filter((k) => ranks[k] < appliedRank) : [];
+  if (lowerPlanKeys.length > 0) {
+    await tx.order.updateMany({
+      where: {
+        userId: user.id,
+        status: "PENDING" satisfies OrderStatus,
+        id: { not: order.id },
+        planKey: { in: lowerPlanKeys },
+      },
+      data: { status: "CANCELED" satisfies OrderStatus },
+    });
+  }
   invalidateEntitlements();
 }
 

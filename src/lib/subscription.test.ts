@@ -301,6 +301,84 @@ describe("applySubscriptionForOrder", () => {
     );
   });
 
+  it("cancels only PENDING lower-ranked orders of the same user in the same transaction", async () => {
+    const orders = [
+      { id: "o-applied", userId: "u1", planKey: "ultra", status: "PAID" },
+      { id: "o-lower", userId: "u1", planKey: "premium", status: "PENDING" },
+      { id: "o-same", userId: "u1", planKey: "ultra", status: "PENDING" },
+      { id: "o-other-user", userId: "u2", planKey: "premium", status: "PENDING" },
+      { id: "o-paid-lower", userId: "u1", planKey: "premium", status: "PAID" },
+      { id: "o-unranked", userId: "u1", planKey: "legacy", status: "PENDING" },
+    ];
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o-applied",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "ultra",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+    prismaMock.order.updateMany.mockImplementation(
+      async ({
+        where,
+        data,
+      }: {
+        where: { userId: string; status: string; id: { not: string }; planKey: { in: string[] } };
+        data: { status: string };
+      }) => {
+        let count = 0;
+        for (const o of orders) {
+          if (
+            o.userId === where.userId &&
+            o.status === where.status &&
+            o.id !== where.id.not &&
+            where.planKey.in.includes(o.planKey)
+          ) {
+            o.status = data.status;
+            count++;
+          }
+        }
+        return { count };
+      },
+    );
+
+    await applySubscriptionForOrder("o-applied", prismaMock);
+
+    expect(orders.find((o) => o.id === "o-lower")?.status).toBe("CANCELED");
+    expect(orders.find((o) => o.id === "o-same")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-other-user")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-paid-lower")?.status).toBe("PAID");
+    expect(orders.find((o) => o.id === "o-unranked")?.status).toBe("PENDING");
+  });
+
+  it("does not throw when applying premium with no lower pending orders", async () => {
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o-p1",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+    prismaMock.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(applySubscriptionForOrder("o-p1", prismaMock)).resolves.toBeUndefined();
+  });
+
   describe("grace phase branches (D-471)", () => {
     const EXPIRY = new Date("2026-12-01T00:00:00.000Z");
     const STARTED = new Date("2026-11-01T00:00:00.000Z");
