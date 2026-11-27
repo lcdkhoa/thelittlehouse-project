@@ -147,12 +147,16 @@ export default async function UpgradePage({
     const purchasedDays = TERM_DAYS[interval] ?? 30;
     const bonusDays = Math.max(0, totalDays - purchasedDays);
 
+    const renewFromExpiry = phase === "grace" && planKey === curTier && user.tierExpiresAt != null;
     prorationPreview = {
       isDowngrade: false,
       currentPlanName: currentPlan?.name ?? curTier,
       targetPlanName: targetPlan.name,
       bonusDays,
       newExpiresAt: preview.expiresAt.toISOString(),
+      ...(renewFromExpiry
+        ? { renewFromExpiry: true, fromDate: user.tierExpiresAt!.toISOString() }
+        : {}),
     };
   }
 

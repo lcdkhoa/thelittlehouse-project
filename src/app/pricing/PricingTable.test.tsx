@@ -139,6 +139,44 @@ describe("PricingTable — current plan and CTA affordances", () => {
       expect(button.querySelector("svg")).not.toBeNull();
     }
   });
+
+  it("shows grace-period CTAs on Free (disabled), current plan, and lower paid plan (vi)", () => {
+    renderWithProviders(
+      <PricingTable
+        {...baseProps}
+        currentPlanKey="ultra"
+        currentExpiresAt="2026-12-01T00:00:00.000Z"
+        currentPhase="grace"
+        graceEndsAt="2026-12-08T16:59:59.999Z"
+      />,
+      { locale: "vi" },
+    );
+
+    const freeBtn = screen.getByRole("button", { name: "Tự chuyển về Free sau 08/12/2026" });
+    expect(freeBtn).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Gia hạn · ân hạn đến hết 08/12/2026" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Chuyển sang gói này" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Chuyển xuống gói này" })).not.toBeInTheDocument();
+  });
+
+  it("keeps active-phase CTAs unchanged when currentPhase='active' (vi)", () => {
+    renderWithProviders(
+      <PricingTable
+        {...baseProps}
+        currentPlanKey="ultra"
+        currentExpiresAt="2026-12-15T00:00:00.000Z"
+        currentPhase="active"
+        graceEndsAt={null}
+      />,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByRole("button", { name: "Gia hạn · hết hạn 15/12/2026" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Chuyển xuống gói này" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Tự chuyển về Free/ })).not.toBeInTheDocument();
+  });
 });
 
 describe("PricingTable — plan cards", () => {

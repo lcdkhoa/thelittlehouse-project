@@ -673,4 +673,56 @@ describe("UpgradeForm — receipt layout & payment methods", () => {
     );
     expect(screen.getByText(/SUMMER20/)).toBeInTheDocument();
   });
+
+  it("shows old expiry → new expiry and continuation caption when renewFromExpiry is true", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        prorationPreview={{
+          isDowngrade: false,
+          currentPlanName: "Premium",
+          targetPlanName: "Premium",
+          bonusDays: 0,
+          newExpiresAt: "2026-12-31T00:00:00.000Z",
+          renewFromExpiry: true,
+          fromDate: "2026-12-01T00:00:00.000Z",
+        }}
+      />,
+      { locale: "vi" },
+    );
+
+    const expectedFrom = new Date("2026-12-01T00:00:00.000Z").toLocaleDateString("vi-VN", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    const expectedTo = new Date("2026-12-31T00:00:00.000Z").toLocaleDateString("vi-VN", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+
+    expect(screen.getByText(`${expectedFrom} → ${expectedTo}`)).toBeInTheDocument();
+    expect(screen.getByText(`Cộng tiếp từ hạn cũ ${expectedFrom}`)).toBeInTheDocument();
+  });
+
+  it("omits continuation caption when buying a different plan without renewFromExpiry", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        planKey="ultra"
+        planName="Ultra"
+        prorationPreview={{
+          isDowngrade: false,
+          currentPlanName: "Premium",
+          targetPlanName: "Ultra",
+          bonusDays: 0,
+          newExpiresAt: "2027-01-03T00:00:00.000Z",
+        }}
+      />,
+      { locale: "vi" },
+    );
+
+    expect(screen.queryByText(/Cộng tiếp từ hạn cũ/)).not.toBeInTheDocument();
+  });
 });

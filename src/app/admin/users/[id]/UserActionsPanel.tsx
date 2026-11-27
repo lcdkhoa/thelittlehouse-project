@@ -49,6 +49,7 @@ import type { Translator } from "@/i18n";
 import { describeUserAgent } from "@/lib/user-agent";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
+import { subscriptionPhase } from "@/lib/subscription-core";
 import { formatDate } from "@/utils/format";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
@@ -389,6 +390,12 @@ export default function UserActionsPanel({
   // A paid tier must always carry an expiry, so it goes through its own endpoint
   // (grantTierByAdmin) rather than the profile PATCH.
   const saveTier = () => changeTier(tier, tier === "free" ? undefined : months);
+  const isUserInGrace =
+    subscriptionPhase(
+      user.tier,
+      user.tierExpiresAt ? new Date(user.tierExpiresAt) : null,
+      new Date(),
+    ) === "grace";
 
   const setRole = (role: "teacher" | "student") =>
     run(
@@ -797,6 +804,13 @@ export default function UserActionsPanel({
                 </ModernTextField>
               )}
             </Stack>
+            {isUserInGrace && tier === user.tier && user.tierExpiresAt ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+                {t("admin.detail.graceExtendHint", {
+                  date: formatDate(user.tierExpiresAt, locale),
+                })}
+              </Typography>
+            ) : null}
             <Box sx={{ mt: 2 }}>
               <ModernButton
                 buttonVariant="primary"

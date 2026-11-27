@@ -22,6 +22,8 @@ interface ProrationPreview {
   bonusDays?: number;
   convertedDays?: number;
   newExpiresAt: string;
+  renewFromExpiry?: boolean;
+  fromDate?: string;
 }
 
 export interface AutoDiscount {
@@ -466,9 +468,24 @@ export default function UpgradeForm({
             {prorationPreview?.newExpiresAt ? (
               <MarginRow margin={t("upgrade.validity")}>
                 <Typography variant="body2">
-                  {mounted ? formatDate(new Date().toISOString()) : ""} →{" "}
-                  {formatDate(prorationPreview.newExpiresAt)}
+                  {prorationPreview.renewFromExpiry && prorationPreview.fromDate
+                    ? formatDate(prorationPreview.fromDate)
+                    : mounted
+                      ? formatDate(new Date().toISOString())
+                      : ""}{" "}
+                  → {formatDate(prorationPreview.newExpiresAt)}
                 </Typography>
+                {prorationPreview.renewFromExpiry && prorationPreview.fromDate ? (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", mt: 0.5 }}
+                  >
+                    {t("upgrade.renewFromExpiryNote", {
+                      date: formatDate(prorationPreview.fromDate),
+                    })}
+                  </Typography>
+                ) : null}
               </MarginRow>
             ) : null}
           </StubCard>
