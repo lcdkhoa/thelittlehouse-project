@@ -196,8 +196,15 @@ describe("getAccountTicketData", () => {
     });
   });
 
-  it("grace phase (expired 3d ago) returns phase='grace', graceEndsAt=+7d, and renewUrl with latest PAID order interval", async () => {
+  it("grace phase (expired 3d ago) returns phase='grace', graceEndsAt=23:59:59.999 VN +7d, and renewUrl with latest PAID order interval", async () => {
     const expiresAt = new Date(Date.now() - 3 * DAY);
+    const vnShift = 7 * 60 * 60 * 1000;
+    const vnNextDay = new Date(expiresAt.getTime() + 8 * DAY + vnShift);
+    const expectedGraceEnd = new Date(
+      Date.UTC(vnNextDay.getUTCFullYear(), vnNextDay.getUTCMonth(), vnNextDay.getUTCDate()) -
+        vnShift -
+        1,
+    ).toISOString();
     prismaMock.user.findUnique.mockResolvedValue(
       dbUser({ tier: "premium", tierExpiresAt: expiresAt }),
     );
@@ -212,7 +219,7 @@ describe("getAccountTicketData", () => {
     expect(data).toMatchObject({
       phase: "grace",
       planKey: "premium",
-      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      graceEndsAt: expectedGraceEnd,
       renewUrl: "/upgrade?plan=premium&interval=YEAR",
     });
   });

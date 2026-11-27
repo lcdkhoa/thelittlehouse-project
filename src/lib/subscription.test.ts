@@ -894,7 +894,7 @@ describe("getSubscriptionStatus", () => {
       phase: "grace",
       tier: "premium",
       expiresAt: expiresAt.toISOString(),
-      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      graceEndsAt: "2026-12-08T16:59:59.999Z",
       expiringSoon: false,
       renewUrl: "/upgrade?plan=premium&interval=YEAR",
     });
@@ -910,7 +910,7 @@ describe("getSubscriptionStatus", () => {
       phase: "active",
       tier: "premium",
       expiresAt: expiresAt.toISOString(),
-      graceEndsAt: new Date(expiresAt.getTime() + 7 * DAY).toISOString(),
+      graceEndsAt: "2026-12-16T16:59:59.999Z",
       expiringSoon: true,
       renewUrl: "/upgrade?plan=premium&interval=MONTH",
     });
