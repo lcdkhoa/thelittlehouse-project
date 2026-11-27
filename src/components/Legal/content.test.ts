@@ -73,6 +73,23 @@ describe("LEGAL_COPY", () => {
     expect(JSON.stringify(LEGAL_COPY.en.terms)).toMatch(/Learners pay the platform nothing/);
   });
 
+  it("discloses the 7-day grace period in clause 9 in both languages with matching paragraph counts", () => {
+    const vi9 = LEGAL_COPY.vi.terms.sections.find((s) => s.number === 9);
+    const en9 = LEGAL_COPY.en.terms.sections.find((s) => s.number === 9);
+    expect(vi9).toBeDefined();
+    expect(en9).toBeDefined();
+    expect(vi9!.paragraphs.length).toBe(en9!.paragraphs.length);
+    const viText = vi9!.paragraphs.join(" ");
+    const enText = en9!.paragraphs.join(" ");
+    expect(viText).toMatch(/ân hạn/);
+    expect(viText).toMatch(/ngày thứ 7/);
+    expect(enText).toMatch(/grace period/i);
+  });
+
+  it("bumps LEGAL_EFFECTIVE_DATE past 2026-08-15 for the D-472 update", () => {
+    expect(LEGAL_EFFECTIVE_DATE).not.toBe("2026-08-15");
+  });
+
   it("states that we do not sell personal data, in both languages", () => {
     expect(JSON.stringify(LEGAL_COPY.vi.privacy)).toMatch(/không bán dữ liệu cá nhân/i);
     expect(JSON.stringify(LEGAL_COPY.en.privacy)).toMatch(/do not sell personal data/i);
