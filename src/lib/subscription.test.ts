@@ -973,6 +973,76 @@ describe("grantTierByAdmin", () => {
       expect.objectContaining({ data: expect.objectContaining({ fromTier: "free" }) }),
     );
   });
+
+  it("cancels only VIETQR PENDING lower-ranked orders of the same user in the same transaction", async () => {
+    const orders = [
+      {
+        id: "o-vietqr-lower",
+        userId: "u1",
+        planKey: "premium",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+      { id: "o-momo-lower", userId: "u1", planKey: "premium", status: "PENDING", provider: "MOMO" },
+      {
+        id: "o-vietqr-same",
+        userId: "u1",
+        planKey: "ultra",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+      {
+        id: "o-other-user",
+        userId: "u2",
+        planKey: "premium",
+        status: "PENDING",
+        provider: "VIETQR",
+      },
+    ];
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+    prismaMock.order.updateMany.mockImplementation(
+      async ({
+        where,
+        data,
+      }: {
+        where: {
+          userId: string;
+          status: string;
+          provider?: string;
+          id?: { not: string };
+          planKey: { in: string[] };
+        };
+        data: { status: string };
+      }) => {
+        let count = 0;
+        for (const o of orders) {
+          if (
+            o.userId === where.userId &&
+            o.status === where.status &&
+            (!where.provider || o.provider === where.provider) &&
+            (!where.id?.not || o.id !== where.id.not) &&
+            where.planKey.in.includes(o.planKey)
+          ) {
+            o.status = data.status;
+            count++;
+          }
+        }
+        return { count };
+      },
+    );
+
+    await grantTierByAdmin("u1", "ultra", 1);
+
+    expect(orders.find((o) => o.id === "o-vietqr-lower")?.status).toBe("CANCELED");
+    expect(orders.find((o) => o.id === "o-momo-lower")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-vietqr-same")?.status).toBe("PENDING");
+    expect(orders.find((o) => o.id === "o-other-user")?.status).toBe("PENDING");
+  });
 });
 
 describe("tierStartedAt bookkeeping", () => {

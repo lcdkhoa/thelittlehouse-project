@@ -53,6 +53,31 @@ export async function getPlanContext(db: Db = prisma): Promise<{
   return { ranks, monthly };
 }
 
+/** Cancel same-user VIETQR PENDING orders whose plan ranks strictly below the granted tier. */
+async function cancelLowerPendingOrders(
+  tx: PrismaTx,
+  userId: string,
+  appliedTier: string,
+  ranks: Record<string, number>,
+  excludeOrderId?: string,
+): Promise<void> {
+  const appliedRank = ranks[appliedTier];
+  const lowerPlanKeys =
+    appliedRank !== undefined ? Object.keys(ranks).filter((k) => ranks[k] < appliedRank) : [];
+  if (lowerPlanKeys.length === 0) return;
+
+  await tx.order.updateMany({
+    where: {
+      userId,
+      status: "PENDING" satisfies OrderStatus,
+      provider: "VIETQR",
+      ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
+      planKey: { in: lowerPlanKeys },
+    },
+    data: { status: "CANCELED" satisfies OrderStatus },
+  });
+}
+
 /**
  * Grant the tier for a PAID order. MUST be called only after the caller has
  * atomically claimed the PENDING→PAID transition (Phase 2 IPN route), inside the
@@ -122,21 +147,7 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
       orderId: order.id,
     },
   });
-  const appliedRank = ranks[result.tier];
-  const lowerPlanKeys =
-    appliedRank !== undefined ? Object.keys(ranks).filter((k) => ranks[k] < appliedRank) : [];
-  if (lowerPlanKeys.length > 0) {
-    await tx.order.updateMany({
-      where: {
-        userId: user.id,
-        status: "PENDING" satisfies OrderStatus,
-        provider: "VIETQR",
-        id: { not: order.id },
-        planKey: { in: lowerPlanKeys },
-      },
-      data: { status: "CANCELED" satisfies OrderStatus },
-    });
-  }
+  await cancelLowerPendingOrders(tx, user.id, result.tier, ranks, order.id);
   invalidateEntitlements();
 }
 
@@ -237,10 +248,12 @@ export async function grantTierByAdmin(
     const now = new Date();
 
     let next: { tier: string; tierExpiresAt: Date | null; tierStartedAt: Date | null };
+    let planRanks: Record<string, number> | undefined;
     if (planKey === "free") {
       next = { tier: "free", tierExpiresAt: null, tierStartedAt: null };
     } else {
       const { ranks, monthly } = await getPlanContext(tx);
+      planRanks = ranks;
       const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
       const termDays = (months as number) * 30;
 
@@ -285,6 +298,7 @@ export async function grantTierByAdmin(
         toExpiresAt: next.tierExpiresAt,
       },
     });
+    if (planRanks) await cancelLowerPendingOrders(tx, user.id, next.tier, planRanks);
     invalidateEntitlements();
     return next;
   });
