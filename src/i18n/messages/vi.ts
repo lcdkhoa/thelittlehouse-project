@@ -922,6 +922,7 @@ export const vi = {
       expiredEmailBody:
         "Gói {tier} của bạn đã kết thúc và tài khoản đã chuyển về Free. Dữ liệu, khoá học và học sinh hiện có vẫn giữ nguyên.",
       expiredEmailCta: "Xem gói của bạn",
+      renewEmailCta: "Gia hạn gói",
       footerActive: "Bạn nhận email này vì tài khoản của bạn đang có gói dịch vụ trả phí.",
       footerEnded: "Bạn nhận email này vì gói dịch vụ trả phí của tài khoản vừa kết thúc.",
       usage:

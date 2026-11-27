@@ -106,7 +106,7 @@ export function expiryEmailCopy(
   const copy = expiryCopy(input, m);
   return {
     ...copy,
-    ctaLabel: "Gia hạn gói",
+    ctaLabel: m.renewEmailCta,
     footer: m.footerActive,
   };
 }

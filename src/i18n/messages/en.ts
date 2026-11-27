@@ -920,6 +920,7 @@ export const en: Messages = {
       expiredEmailBody:
         "Your {tier} plan has ended and your account has moved to Free. Your data, courses, and current students stay intact.",
       expiredEmailCta: "View your plan",
+      renewEmailCta: "Renew plan",
       footerActive: "You received this email because your account has an active paid plan.",
       footerEnded: "You received this email because your account's paid plan has just ended.",
       usage:
