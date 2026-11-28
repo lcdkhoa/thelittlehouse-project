@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
+import { Box, Checkbox, FormControlLabel, MenuItem, Stack, Typography } from "@mui/material";
 import { CheckSquareIcon, DownloadIcon, XIcon } from "@/components/icons";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import {
   DEFAULT_EXPORT_SHEETS,
@@ -15,6 +16,10 @@ import {
 } from "@/lib/export-sheets";
 
 export const EXPORT_SHEETS_STORAGE_KEY = "lh.gradebookExportSheets";
+export const finalModuleStorageKey = (courseId: string) =>
+  `lh.gradebookExportFinalModule.${courseId}`;
+
+export type ExportModuleOption = { id: string; title: string };
 
 const GRADEBOOK_SHEETS: ExportSheetId[] = ["gradebook", "progress", "attempts"];
 const RESEARCH_SHEETS: ExportSheetId[] = [
@@ -43,25 +48,43 @@ function readStoredSelection(): ExportSheetId[] {
   }
 }
 
+function readStoredFinalModule(courseId: string, modules: readonly ExportModuleOption[]): string {
+  if (typeof window === "undefined" || !courseId) return "";
+  try {
+    const raw = window.localStorage.getItem(finalModuleStorageKey(courseId));
+    if (!raw) return "";
+    return modules.some((m) => m.id === raw) ? raw : "";
+  } catch {
+    return "";
+  }
+}
+
 export default function ExportSheetsDialog({
   open,
   onClose,
   onExport,
   loading,
+  modules = [],
+  courseId = "",
 }: {
   open: boolean;
   onClose(): void;
-  onExport(sheets: ExportSheetId[]): void;
+  onExport(sheets: ExportSheetId[], finalModuleId: string | null): void;
   loading: boolean;
+  modules?: readonly ExportModuleOption[];
+  courseId?: string;
 }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<ExportSheetId[]>([...DEFAULT_EXPORT_SHEETS]);
+  const [finalModuleId, setFinalModuleId] = useState<string>("");
   const [emptyError, setEmptyError] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setSelected(readStoredSelection());
+    setFinalModuleId(readStoredFinalModule(courseId, modules));
     setEmptyError(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const selectedSet = new Set(selected);
@@ -92,10 +115,19 @@ export default function ExportSheetsDialog({
     const ordered = EXPORT_SHEET_IDS.filter((id) => selectedSet.has(id));
     try {
       window.localStorage.setItem(EXPORT_SHEETS_STORAGE_KEY, JSON.stringify(ordered));
+      if (courseId && selectedSet.has("progress")) {
+        if (finalModuleId) {
+          window.localStorage.setItem(finalModuleStorageKey(courseId), finalModuleId);
+        } else {
+          window.localStorage.removeItem(finalModuleStorageKey(courseId));
+        }
+      }
     } catch {
       // Storage can be unavailable (private mode); exporting still works.
     }
-    onExport(ordered);
+    const exportedFinalModuleId =
+      selectedSet.has("progress") && finalModuleId ? finalModuleId : null;
+    onExport(ordered, exportedFinalModuleId);
   }
 
   function renderSheet(id: ExportSheetId) {
@@ -176,6 +208,29 @@ export default function ExportSheetsDialog({
             {t("teach.gradebook.exportDialog.groupGradebook")}
           </Typography>
           <Stack>{GRADEBOOK_SHEETS.map(renderSheet)}</Stack>
+          {selectedSet.has("progress") && modules.length > 0 ? (
+            <Box sx={{ mt: 1.5, pl: 4 }}>
+              <ModernTextField
+                id="export-final-module"
+                label={t("teach.gradebook.exportDialog.finalModule.label")}
+                helperText={t("teach.gradebook.exportDialog.finalModule.helper")}
+                labelPlacement="above"
+                select
+                slotProps={{ select: { displayEmpty: true } }}
+                value={finalModuleId}
+                onChange={(e) => setFinalModuleId(e.target.value)}
+                fullWidth
+                size="small"
+              >
+                <MenuItem value="">{t("teach.gradebook.exportDialog.finalModule.none")}</MenuItem>
+                {modules.map((m, idx) => (
+                  <MenuItem key={m.id} value={m.id}>
+                    {idx + 1}. {m.title}
+                  </MenuItem>
+                ))}
+              </ModernTextField>
+            </Box>
+          ) : null}
         </Box>
 
         <Box>

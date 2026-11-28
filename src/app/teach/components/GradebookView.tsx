@@ -83,6 +83,7 @@ export default function GradebookView({
   gradeTarget,
   missingCodeCount = 0,
   createCodesHref = null,
+  modules = [],
 }: {
   courseId: string;
   items: GradebookItem[];
@@ -129,6 +130,8 @@ export default function GradebookView({
   basePath: string;
   /** Extra query params preserved on pagination links (e.g. `{ class: activeClassId }`). */
   paginationParams?: Record<string, string>;
+  /** Danh sách module của khoá, dùng cho hộp thoại xuất (D-473). */
+  modules?: readonly { id: string; title: string }[];
 }) {
   const { t, locale } = useTranslation();
   const { user } = useAuth();
@@ -144,12 +147,15 @@ export default function GradebookView({
   // Export is per class (§13.8): without a class there is nothing to export.
   const exportClassId = paginationParams?.class;
 
-  async function handleExport(sheets: ExportSheetId[]) {
+  async function handleExport(sheets: ExportSheetId[], finalModuleId: string | null = null) {
     if (!exportClassId || exporting) return;
     setExporting(true);
     try {
+      const finalModuleQuery = finalModuleId
+        ? `&finalModule=${encodeURIComponent(finalModuleId)}`
+        : "";
       const res = await apiFetch(
-        `/api/courses/${courseId}/gradebook/export?format=xlsx&class=${encodeURIComponent(exportClassId)}&sheets=${encodeURIComponent(sheets.join(","))}`,
+        `/api/courses/${courseId}/gradebook/export?format=xlsx&class=${encodeURIComponent(exportClassId)}&sheets=${encodeURIComponent(sheets.join(","))}${finalModuleQuery}`,
       );
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as {
@@ -440,6 +446,8 @@ export default function GradebookView({
         onClose={() => setExportOpen(false)}
         onExport={handleExport}
         loading={exporting}
+        modules={modules}
+        courseId={courseId}
       />
 
       <IntegrityDetailDialog
