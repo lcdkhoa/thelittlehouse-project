@@ -289,4 +289,83 @@ describe("computeStudyTime", () => {
     expect(res.studyFinishedAt).toEqual(new Date("2026-11-20T09:00:00Z"));
     expect(res.studySpanHours).toBe(1.0);
   });
+
+  it("3a. bắt đầu học lúc lấy từ firstOpenedAt khi sớm hơn progress.createdAt", () => {
+    const lessons = [lesson1];
+    const tFirstOpened = new Date("2026-11-20T07:15:00Z");
+    const tProgressCreated = new Date("2026-11-20T08:00:00Z");
+
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: null,
+      activities: [{ lessonId: "l1", firstOpenedAt: tFirstOpened, activeSeconds: 100 }],
+      progress: [
+        { lessonId: "l1", status: "IN_PROGRESS", completedAt: null, createdAt: tProgressCreated },
+      ],
+    });
+    expect(res.studyStartedAt).toEqual(tFirstOpened);
+  });
+
+  it("3b. studySpanHours làm tròn 1 chữ số thập phân: 100 phút => 1.7 giờ", () => {
+    const lessons = [lesson1];
+    const tStart = new Date("2026-11-20T08:00:00Z");
+    const tEnd100Min = new Date(tStart.getTime() + 100 * 60 * 1000);
+
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: null,
+      activities: [{ lessonId: "l1", firstOpenedAt: tStart, activeSeconds: 100 }],
+      progress: [
+        { lessonId: "l1", status: "COMPLETED", completedAt: tEnd100Min, createdAt: tStart },
+      ],
+    });
+    expect(res.studySpanHours).toBe(1.7);
+  });
+
+  it("3c. studyFinishedAt là mốc muộn nhất không phụ thuộc thứ tự: đặt bài muộn nhất ở đầu mảng progress", () => {
+    const lessons = [lesson1, lesson2];
+    const tLater = new Date("2026-11-20T11:00:00Z");
+    const tEarlier = new Date("2026-11-20T09:00:00Z");
+
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: null,
+      activities: [],
+      progress: [
+        { lessonId: "l1", status: "COMPLETED", completedAt: tLater, createdAt: tEarlier },
+        { lessonId: "l2", status: "COMPLETED", completedAt: tEarlier, createdAt: tEarlier },
+      ],
+    });
+    expect(res.studyFinishedAt).toEqual(tLater);
+  });
+
+  it("3d. cột 15 finalTestMinutes làm tròn chứ không cắt: tổng T = 150s (2.5 phút) => 3 phút", () => {
+    const lessons = [lessonFinal];
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: "m_final",
+      activities: [
+        {
+          lessonId: "l_final",
+          firstOpenedAt: new Date("2026-11-20T08:00:00Z"),
+          activeSeconds: 150,
+        },
+      ],
+      progress: [],
+    });
+    expect(res.finalTestMinutes).toBe(3);
+  });
+
+  it("3e. start = finish (khoảng bằng 0) => studySpanHours = 0 (không null)", () => {
+    const lessons = [lesson1];
+    const tSame = new Date("2026-11-20T08:00:00Z");
+
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: null,
+      activities: [{ lessonId: "l1", firstOpenedAt: tSame, activeSeconds: 10 }],
+      progress: [{ lessonId: "l1", status: "COMPLETED", completedAt: tSame, createdAt: tSame }],
+    });
+    expect(res.studySpanHours).toBe(0);
+  });
 });

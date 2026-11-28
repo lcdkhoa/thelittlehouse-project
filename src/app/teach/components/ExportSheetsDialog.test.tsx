@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { DEFAULT_EXPORT_SHEETS, EXPORT_SHEET_IDS } from "@/lib/export-sheets";
-import ExportSheetsDialog, { EXPORT_SHEETS_STORAGE_KEY } from "./ExportSheetsDialog";
+import ExportSheetsDialog, {
+  EXPORT_SHEETS_STORAGE_KEY,
+  finalModuleStorageKey,
+} from "./ExportSheetsDialog";
 
 function checkbox(id: string): HTMLInputElement {
   return document.getElementById(`export-sheet-${id}`) as HTMLInputElement;
@@ -154,6 +157,29 @@ describe("ExportSheetsDialog", () => {
       renderDialog({ modules, courseId: "c1" });
       const combobox = screen.getByRole("combobox");
       expect(combobox).toHaveTextContent("Không tách");
+    });
+
+    it("1a. nhớ lựa chọn module đã lưu khi mở lại; bấm Xuất ⇒ onExport nhận đúng id", () => {
+      localStorage.setItem(finalModuleStorageKey("c1"), "m2");
+      const { onExport } = renderDialog({ modules, courseId: "c1" });
+      const combobox = screen.getByRole("combobox");
+      expect(combobox).toHaveTextContent("Module 2 - Final Test");
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất Excel" }));
+      expect(onExport).toHaveBeenCalledWith(expect.anything(), "m2");
+    });
+
+    it("1b. có id đã lưu, chọn 'Không tách', bấm Xuất ⇒ khoá storage bị xoá (removeItem)", () => {
+      localStorage.setItem(finalModuleStorageKey("c1"), "m2");
+      renderDialog({ modules, courseId: "c1" });
+      const combobox = screen.getByRole("combobox");
+      expect(combobox).toHaveTextContent("Module 2 - Final Test");
+
+      fireEvent.mouseDown(combobox);
+      fireEvent.click(screen.getByRole("option", { name: "Không tách" }));
+      fireEvent.click(screen.getByRole("button", { name: "Xuất Excel" }));
+
+      expect(localStorage.getItem(finalModuleStorageKey("c1"))).toBeNull();
     });
 
     it("modules rỗng ⇒ không có ô chọn", () => {

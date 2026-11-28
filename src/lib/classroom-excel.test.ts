@@ -952,5 +952,72 @@ describe("chọn trang tính (spec 2026-11-24 §7)", () => {
       expect(dataRow[13]).not.toBe("");
       expect(dataRow[13]).toBe(formatDateTime(new Date("2026-09-01T08:30:00Z")));
     });
+
+    it("gom theo từng học sinh: fixture 2 em A 600s, B 1200s trên cùng bài H ⇒ cột 11 dòng A = 10, B = 20", async () => {
+      vi.mocked(getClassMemberIds).mockResolvedValue(["u1", "u2"]);
+      vi.mocked(prisma.user.findMany).mockResolvedValue([
+        { id: "u1", name: "An", email: "an@example.com" },
+        { id: "u2", name: "Binh", email: "binh@example.com" },
+      ]);
+      vi.mocked(prisma.classMembership.findMany).mockResolvedValue([
+        { userId: "u1", joinedAt: new Date("2026-09-01T08:00:00Z") } as never,
+        { userId: "u2", joinedAt: new Date("2026-09-01T08:00:00Z") } as never,
+      ]);
+      vi.mocked(prisma.enrollment.findMany).mockResolvedValue([
+        { userId: "u1", lastLessonId: "l1", completedAt: null } as never,
+        { userId: "u2", lastLessonId: "l1", completedAt: null } as never,
+      ]);
+      vi.mocked(getCodeMap).mockResolvedValue(
+        new Map([
+          ["u1", "12B2-01"],
+          ["u2", "12B2-02"],
+        ]),
+      );
+      vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+        {
+          id: "l1",
+          title: "Lesson 1",
+          type: "READING",
+          moduleId: "m1",
+          optional: false,
+          quiz: null,
+        } as never,
+      ]);
+      vi.mocked(prisma.lessonActivity.findMany).mockResolvedValue([
+        {
+          userId: "u1",
+          lessonId: "l1",
+          firstOpenedAt: new Date("2026-09-01T08:00:00Z"),
+          activeSeconds: 600,
+        } as never,
+        {
+          userId: "u2",
+          lessonId: "l1",
+          firstOpenedAt: new Date("2026-09-01T08:00:00Z"),
+          activeSeconds: 1200,
+        } as never,
+      ]);
+      vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([]);
+
+      const wb = await buildClassroomWorkbook("course-1", "class-1", {
+        ...OPTS,
+        sheets: ["progress"],
+        finalTestModuleId: null,
+      });
+
+      expect(prisma.lessonActivity.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            userId: { in: ["u1", "u2"] },
+          }),
+        }),
+      );
+
+      const sheet = wb.getWorksheet("Tien-do-hoc-tap")!;
+      const rowA = sheet.getRow(2).values as unknown[];
+      const rowB = sheet.getRow(3).values as unknown[];
+      expect(rowA[11]).toBe(10);
+      expect(rowB[11]).toBe(20);
+    });
   });
 });
