@@ -103,6 +103,7 @@ export const vi = {
       classNotFound: "Không tìm thấy lớp học này trong khoá.",
       openClass: "Chỉ lớp học được quản lý (MANAGED) mới có sổ điểm để xuất dữ liệu.",
       noSheets: "Hãy chọn ít nhất một trang tính để xuất.",
+      finalModuleNotFound: "Không tìm thấy chương kiểm tra này trong khoá.",
     },
     studentCodes: {
       openClass: "Lớp tự học không có mã học sinh.",
@@ -3499,6 +3500,11 @@ export const vi = {
         slowHint: "Bài nộp và trang theo mục đọc nội dung từng bài — có thể mất vài chục giây.",
         groupGradebook: "Sổ điểm",
         groupResearch: "Mẫu nghiên cứu",
+        finalModule: {
+          label: "Phần kiểm tra tổng kết (tính thời gian riêng)",
+          helper: "Thời gian các bài trong chương này không cộng vào số phút học.",
+          none: "Không tách",
+        },
         sheet: {
           gradebook: "Bảng điểm",
           progress: "Tiến độ học tập",
@@ -3540,6 +3546,12 @@ export const vi = {
         colTotalLessons: "Tổng số bài",
         colProgress: "Tiến độ (%)",
         colStatus: "Trạng thái hoàn thành",
+        colStudyMinutes: "Số phút học (không tính kiểm tra tổng kết)",
+        colStudyMinutesAll: "Số phút học",
+        colStudyStartedAt: "Bắt đầu học lúc",
+        colStudyFinishedAt: "Xong phần học lúc",
+        colStudySpanHours: "Thời gian hoàn thành (giờ)",
+        colFinalTestMinutes: "Số phút kiểm tra tổng kết",
         colQuiz: "Bài kiểm tra",
         colAttempt: "Lần thi",
         colStartedAt: "Bắt đầu lúc",

@@ -11,6 +11,7 @@ import GradebookView from "@/app/teach/components/GradebookView";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { getT } from "@/i18n/server";
 import { ChartBarIcon } from "@/components/icons";
+import { prisma } from "@/lib/prisma";
 import { requireClassroomAccess } from "../access";
 
 export const runtime = "nodejs";
@@ -49,7 +50,7 @@ export default async function ClassroomGradebookPage({
   const memberIdsPromise = activeClass
     ? getClassMemberIds(activeClass.id)
     : Promise.resolve([] as string[]);
-  const [gb, owner, { catalog }, courseProgress, pending, codeMap] = await Promise.all([
+  const [gb, owner, { catalog }, courseProgress, pending, codeMap, modules] = await Promise.all([
     buildGradebook(courseId, {
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -63,6 +64,11 @@ export default async function ClassroomGradebookPage({
     activeClass
       ? memberIdsPromise.then((ids) => getCodeMap(activeClass.id, ids))
       : Promise.resolve(new Map<string, string>()),
+    prisma.module.findMany({
+      where: { courseId },
+      select: { id: true, title: true },
+      orderBy: { sortOrder: "asc" },
+    }),
   ]);
   const memberIds = await memberIdsPromise;
 
@@ -113,6 +119,7 @@ export default async function ClassroomGradebookPage({
         gradeTarget={gradeTarget}
         missingCodeCount={missingCodeCount}
         createCodesHref={createCodesHref}
+        modules={modules}
       />
     </OwnerEntitlementProvider>
   );

@@ -610,4 +610,36 @@ describe("GradebookView missing student codes (Task 8)", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     vi.restoreAllMocks();
   });
+
+  it("gửi query finalModule khi chọn module kiểm tra tổng kết (D-473)", async () => {
+    flags.ownerGradebookExport = true;
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Blob(["xlsx"]), {
+        headers: { "Content-Disposition": 'attachment; filename="gradebook.xlsx"' },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+
+    renderGradebook(
+      {
+        ...withClass,
+        modules: [{ id: "mod-123", title: "Module Test" }],
+      },
+      "vi",
+    );
+    openExportDialog();
+    const combobox = screen.getByRole("combobox");
+    expect(combobox).toBeInTheDocument();
+    fireEvent.mouseDown(combobox);
+    fireEvent.click(screen.getByRole("option", { name: /Module Test/ }));
+    submitExportDialog();
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const calledUrl = fetchMock.mock.calls[0][0] as string;
+    expect(calledUrl).toContain("finalModule=mod-123");
+    vi.restoreAllMocks();
+  });
 });

@@ -103,6 +103,7 @@ export const en: Messages = {
       classNotFound: "This class was not found in the course.",
       openClass: "Only managed (MANAGED) classes have a gradebook to export.",
       noSheets: "Choose at least one sheet to export.",
+      finalModuleNotFound: "Final test module not found in this course.",
     },
     studentCodes: {
       openClass: "Self-paced classes have no student codes.",
@@ -3504,6 +3505,11 @@ export const en: Messages = {
           "Submissions and per-item sheets read every submission — this can take a few dozen seconds.",
         groupGradebook: "Gradebook",
         groupResearch: "Research template",
+        finalModule: {
+          label: "Final test module (tracked separately)",
+          helper: "Time spent on lessons in this module is excluded from study minutes.",
+          none: "Do not separate",
+        },
         sheet: {
           gradebook: "Gradebook",
           progress: "Learning progress",
@@ -3545,6 +3551,12 @@ export const en: Messages = {
         colTotalLessons: "Total lessons",
         colProgress: "Progress (%)",
         colStatus: "Completion status",
+        colStudyMinutes: "Study minutes (excl. final test)",
+        colStudyMinutesAll: "Study minutes",
+        colStudyStartedAt: "Started studying at",
+        colStudyFinishedAt: "Finished studying at",
+        colStudySpanHours: "Completion time (hours)",
+        colFinalTestMinutes: "Final test minutes",
         colQuiz: "Quiz",
         colAttempt: "Attempt",
         colStartedAt: "Started at",

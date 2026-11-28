@@ -14,6 +14,11 @@ vi.mock("@/lib/entitlements", () => ({ getCatalog: vi.fn() }));
 vi.mock("@/lib/student-code-service", () => ({ getCodeMap: vi.fn() }));
 vi.mock("@/lib/class-roster", () => ({ getClassMemberIds: vi.fn() }));
 vi.mock("@/i18n/server", () => ({ getT: vi.fn(async () => (k: string) => k) }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    module: { findMany: vi.fn(async () => []) },
+  },
+}));
 // Stub the heavy client view: it only reports what the OWNER gate resolves to,
 // which class the export would use, and the new progress/grade-target props.
 vi.mock("@/app/teach/components/GradebookView", () => ({
@@ -23,6 +28,7 @@ vi.mock("@/app/teach/components/GradebookView", () => ({
     gradeTarget?: { count: number; href: string } | null;
     missingCodeCount?: number;
     createCodesHref?: string | null;
+    modules?: { id: string; title: string }[];
   }) {
     const ownerCanExport = useOwnerFeature("gradebook_export");
     return (
@@ -33,12 +39,14 @@ vi.mock("@/app/teach/components/GradebookView", () => ({
         <span>grade-target:{JSON.stringify(props.gradeTarget)}</span>
         <span>missing-code-count:{props.missingCodeCount ?? 0}</span>
         <span>create-codes-href:{props.createCodesHref ?? "null"}</span>
+        <span>modules:{JSON.stringify(props.modules ?? [])}</span>
       </div>
     );
   },
 }));
 
 import ClassroomGradebookPage from "./page";
+import { prisma } from "@/lib/prisma";
 import { requireClassroomAccess } from "../access";
 import { buildGradebook, getClassPendingGrading } from "@/lib/gradebook";
 import { getCourseProgress } from "@/lib/course-progress";
@@ -285,5 +293,25 @@ describe("ClassroomGradebookPage — missing student codes (Task 8)", () => {
     expect(getClassMemberIds).not.toHaveBeenCalled();
     expect(getCodeMap).not.toHaveBeenCalled();
     expect(screen.getByText("missing-code-count:0")).toBeInTheDocument();
+  });
+
+  it("nạp modules theo thứ tự sortOrder và truyền xuống GradebookView (D-473)", async () => {
+    access("MANAGED");
+    owner("ultra");
+    vi.mocked(prisma.module.findMany).mockResolvedValue([
+      { id: "m1", title: "Module 1" },
+      { id: "m2", title: "Module 2" },
+    ] as never);
+
+    await renderPage();
+
+    expect(prisma.module.findMany).toHaveBeenCalledWith({
+      where: { courseId: "c1" },
+      select: { id: true, title: true },
+      orderBy: { sortOrder: "asc" },
+    });
+    expect(
+      screen.getByText('modules:[{"id":"m1","title":"Module 1"},{"id":"m2","title":"Module 2"}]'),
+    ).toBeInTheDocument();
   });
 });

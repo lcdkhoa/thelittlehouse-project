@@ -9,6 +9,12 @@ import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
 import { addResearchExportSheets } from "./research-export";
 import { getCodeMap } from "./student-code-service";
+import {
+  computeStudyTime,
+  type StudyTimeActivity,
+  type StudyTimeLesson,
+  type StudyTimeProgress,
+} from "./study-time";
 
 /**
  * Teachers read every timestamp in Vietnam time. The production container runs
@@ -126,6 +132,8 @@ export type ClassroomWorkbookOptions = {
   sheets?: readonly ExportSheetId[];
   /** Gốc URL tuyệt đối của request, dùng cho liên kết tải tệp (spec 2026-11-24 §7.3). */
   origin?: string;
+  /** Module kiểm tra tổng kết để tính thời gian riêng (D-473). */
+  finalTestModuleId?: string | null;
 };
 
 /**
@@ -139,7 +147,7 @@ export type ClassroomWorkbookOptions = {
 export async function buildClassroomWorkbook(
   courseId: string,
   classId: string,
-  { t, creator, sheets, origin }: ClassroomWorkbookOptions,
+  { t, creator, sheets, origin, finalTestModuleId }: ClassroomWorkbookOptions,
 ): Promise<ExcelJS.Workbook> {
   const selected = sheets ?? DEFAULT_EXPORT_SHEETS;
   const memberIds = await getClassMemberIds(classId);
@@ -174,7 +182,9 @@ export async function buildClassroomWorkbook(
         id: true,
         title: true,
         type: true,
-        quiz: { select: { passingScore: true } },
+        moduleId: true,
+        optional: true,
+        quiz: { select: { passingScore: true, required: true } },
       },
     }),
     getCodeMap(classId, memberIds),
@@ -232,6 +242,72 @@ export async function buildClassroomWorkbook(
           orderBy: [{ userId: "asc" }, { lessonId: "asc" }, { createdAt: "asc" }],
         })
       : [];
+
+  const [activities, progressRows] =
+    selected.includes("progress") && memberIds.length > 0
+      ? await Promise.all([
+          prisma.lessonActivity.findMany({
+            where: {
+              userId: { in: memberIds },
+              lessonId: { in: lessons.map((l) => l.id) },
+            },
+            select: {
+              userId: true,
+              lessonId: true,
+              firstOpenedAt: true,
+              activeSeconds: true,
+            },
+          }),
+          prisma.lessonProgress.findMany({
+            where: {
+              userId: { in: memberIds },
+              lessonId: { in: lessons.map((l) => l.id) },
+            },
+            select: {
+              userId: true,
+              lessonId: true,
+              status: true,
+              completedAt: true,
+              createdAt: true,
+            },
+          }),
+        ])
+      : [[], []];
+
+  const activitiesByUser = new Map<string, StudyTimeActivity[]>();
+  for (const a of activities ?? []) {
+    let list = activitiesByUser.get(a.userId);
+    if (!list) {
+      list = [];
+      activitiesByUser.set(a.userId, list);
+    }
+    list.push({
+      lessonId: a.lessonId,
+      firstOpenedAt: a.firstOpenedAt,
+      activeSeconds: a.activeSeconds,
+    });
+  }
+
+  const progressByUser = new Map<string, StudyTimeProgress[]>();
+  for (const p of progressRows ?? []) {
+    let list = progressByUser.get(p.userId);
+    if (!list) {
+      list = [];
+      progressByUser.set(p.userId, list);
+    }
+    list.push({
+      lessonId: p.lessonId,
+      status: p.status,
+      completedAt: p.completedAt,
+      createdAt: p.createdAt,
+    });
+  }
+
+  const studyLessons: StudyTimeLesson[] = lessons.map((l) => ({
+    id: l.id,
+    moduleId: l.moduleId,
+    required: !(l.optional || l.quiz?.required === false),
+  }));
 
   const userById = new Map(users.map((u) => [u.id, u]));
 
@@ -296,6 +372,7 @@ export async function buildClassroomWorkbook(
       views: [{ state: "frozen", ySplit: 1, xSplit: 4 }],
     });
 
+    const col11Key = finalTestModuleId ? "colStudyMinutes" : "colStudyMinutesAll";
     sheet2.addRow([
       k("colIndex"),
       k("colStudentCode"),
@@ -307,6 +384,11 @@ export async function buildClassroomWorkbook(
       k("colTotalLessons"),
       k("colProgress"),
       k("colStatus"),
+      k(col11Key),
+      k("colStudyStartedAt"),
+      k("colStudyFinishedAt"),
+      k("colStudySpanHours"),
+      k("colFinalTestMinutes"),
     ]);
 
     users.forEach((u, idx) => {
@@ -325,6 +407,13 @@ export async function buildClassroomWorkbook(
           ? k("statusNotStarted")
           : k("statusInProgress");
 
+      const studyTime = computeStudyTime({
+        lessons: studyLessons,
+        finalTestModuleId: finalTestModuleId ?? null,
+        activities: activitiesByUser.get(u.id) ?? [],
+        progress: progressByUser.get(u.id) ?? [],
+      });
+
       const row = sheet2.addRow([
         idx + 1,
         sanitizeExcelText(codeByUser.get(u.id) ?? ""),
@@ -336,9 +425,14 @@ export async function buildClassroomWorkbook(
         total,
         percent,
         statusText,
+        studyTime.studyMinutes != null ? studyTime.studyMinutes : "",
+        studyTime.studyStartedAt ? formatDateTime(studyTime.studyStartedAt) : "",
+        studyTime.studyFinishedAt ? formatDateTime(studyTime.studyFinishedAt) : "",
+        studyTime.studySpanHours != null ? studyTime.studySpanHours : "",
+        studyTime.finalTestMinutes != null ? studyTime.finalTestMinutes : "",
       ]);
 
-      for (const c of [1, 5, 7, 8, 9, 10]) {
+      for (const c of [1, 5, 7, 8, 9, 10, 11, 14, 15]) {
         row.getCell(c).alignment = { horizontal: "center" };
       }
     });
