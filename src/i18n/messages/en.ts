@@ -103,6 +103,7 @@ export const en: Messages = {
       classNotFound: "This class was not found in the course.",
       openClass: "Only managed (MANAGED) classes have a gradebook to export.",
       noSheets: "Choose at least one sheet to export.",
+      finalModuleNotFound: "Final test module not found in this course.",
     },
     studentCodes: {
       openClass: "Self-paced classes have no student codes.",

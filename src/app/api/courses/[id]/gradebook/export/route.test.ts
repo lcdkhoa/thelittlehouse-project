@@ -275,4 +275,53 @@ describe("GET …/export — chọn trang tính bằng sheets= (spec 2026-11-24 
     expect((await res.json()).error).toBe("errors.gradebookExport.noSheets");
     expect(mockedBuildWorkbook).not.toHaveBeenCalled();
   });
+
+  describe("module kiểm tra tổng kết bằng finalModule= (D-473)", () => {
+    it("vắng finalModule ⇒ builder nhận finalTestModuleId: null", async () => {
+      asStaff(OWNER);
+      const res = await GET(makeReq("?class=cls1&format=xlsx"), params);
+      expect(res.status).toBe(200);
+      expect(mockedBuildWorkbook.mock.calls[0][2].finalTestModuleId).toBeNull();
+    });
+
+    it("finalModule rỗng ⇒ builder nhận finalTestModuleId: null", async () => {
+      asStaff(OWNER);
+      const res = await GET(makeReq("?class=cls1&format=xlsx&finalModule="), params);
+      expect(res.status).toBe(200);
+      expect(mockedBuildWorkbook.mock.calls[0][2].finalTestModuleId).toBeNull();
+    });
+
+    it("finalModule thuộc khoá ⇒ builder nhận đúng id", async () => {
+      asStaff(OWNER);
+      prismaMock.module.findFirst.mockResolvedValue({ id: "mod-final" });
+      const res = await GET(makeReq("?class=cls1&format=xlsx&finalModule=mod-final"), params);
+      expect(res.status).toBe(200);
+      expect(prismaMock.module.findFirst).toHaveBeenCalledWith({
+        where: { id: "mod-final", courseId: "c1" },
+        select: { id: true },
+      });
+      expect(mockedBuildWorkbook.mock.calls[0][2].finalTestModuleId).toBe("mod-final");
+    });
+
+    it("finalModule khoá khác (findFirst trả null) ⇒ 400 errors.gradebookExport.finalModuleNotFound", async () => {
+      asStaff(OWNER);
+      prismaMock.module.findFirst.mockResolvedValue(null);
+      const res = await GET(makeReq("?class=cls1&format=xlsx&finalModule=mod-other"), params);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("errors.gradebookExport.finalModuleNotFound");
+      expect(mockedBuildWorkbook).not.toHaveBeenCalled();
+    });
+
+    it("học sinh vẫn 403 trước khi tới bước kiểm tra module (không query module)", async () => {
+      mockedRequireAuth.mockResolvedValue({
+        id: "u-student",
+        role: "student",
+        tier: "free",
+      } as never);
+      mockedGetAccess.mockResolvedValue({ isOwnerOrAdmin: false } as never);
+      const res = await GET(makeReq("?class=cls1&format=xlsx&finalModule=mod-final"), params);
+      expect(res.status).toBe(403);
+      expect(prismaMock.module.findFirst).not.toHaveBeenCalled();
+    });
+  });
 });

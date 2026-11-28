@@ -52,6 +52,17 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       const sheets = parseSheetSelection(req.nextUrl.searchParams.get("sheets"));
       if (!sheets) return jsonError(400, "errors.gradebookExport.noSheets");
 
+      const finalModuleParam = req.nextUrl.searchParams.get("finalModule");
+      let finalTestModuleId: string | null = null;
+      if (finalModuleParam) {
+        const found = await prisma.module.findFirst({
+          where: { id: finalModuleParam, courseId },
+          select: { id: true },
+        });
+        if (!found) return jsonError(400, "errors.gradebookExport.finalModuleNotFound");
+        finalTestModuleId = found.id;
+      }
+
       const t = getRequestT(req);
       const { origin } = await getRequestBrandOrigin();
       const [course, brand] = await Promise.all([
@@ -63,6 +74,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
         creator: brand.siteName,
         sheets,
         origin: origin ?? appBaseUrl(),
+        finalTestModuleId,
       });
       const buffer = await wb.xlsx.writeBuffer();
       // so-diem-[slug]-[className]-[YYYYMMDD].xlsx (spec §2.4.6).

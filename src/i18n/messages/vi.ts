@@ -103,6 +103,7 @@ export const vi = {
       classNotFound: "Không tìm thấy lớp học này trong khoá.",
       openClass: "Chỉ lớp học được quản lý (MANAGED) mới có sổ điểm để xuất dữ liệu.",
       noSheets: "Hãy chọn ít nhất một trang tính để xuất.",
+      finalModuleNotFound: "Không tìm thấy module kiểm tra này trong khoá.",
     },
     studentCodes: {
       openClass: "Lớp tự học không có mã học sinh.",
