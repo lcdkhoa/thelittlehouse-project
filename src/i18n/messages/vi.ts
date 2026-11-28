@@ -3500,6 +3500,11 @@ export const vi = {
         slowHint: "Bài nộp và trang theo mục đọc nội dung từng bài — có thể mất vài chục giây.",
         groupGradebook: "Sổ điểm",
         groupResearch: "Mẫu nghiên cứu",
+        finalModule: {
+          label: "Phần kiểm tra tổng kết (tính thời gian riêng)",
+          helper: "Thời gian các bài trong module này không cộng vào số phút học.",
+          none: "Không tách",
+        },
         sheet: {
           gradebook: "Bảng điểm",
           progress: "Tiến độ học tập",

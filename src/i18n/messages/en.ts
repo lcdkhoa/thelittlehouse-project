@@ -3505,6 +3505,11 @@ export const en: Messages = {
           "Submissions and per-item sheets read every submission — this can take a few dozen seconds.",
         groupGradebook: "Gradebook",
         groupResearch: "Research template",
+        finalModule: {
+          label: "Final test module (tracked separately)",
+          helper: "Time spent on lessons in this module is excluded from study minutes.",
+          none: "Do not separate",
+        },
         sheet: {
           gradebook: "Gradebook",
           progress: "Learning progress",
