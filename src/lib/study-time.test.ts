@@ -115,6 +115,32 @@ describe("computeStudyTime", () => {
     expect(res.studyStartedAt).toEqual(d2);
   });
 
+  it("5b. bài thuộc module kiểm tra (T) có progress.createdAt sớm hơn mọi mốc của H => studyStartedAt không lấy mốc đó (M2)", () => {
+    const lessons = [lesson1, lessonFinal];
+    const dH = new Date("2026-11-20T08:00:00Z");
+    const dTEarlier = new Date("2026-11-20T06:00:00Z");
+
+    const activities: StudyTimeActivity[] = [
+      { lessonId: "l1", firstOpenedAt: dH, activeSeconds: 60 },
+    ];
+    const progress: StudyTimeProgress[] = [
+      {
+        lessonId: "l_final",
+        status: "COMPLETED",
+        completedAt: dTEarlier,
+        createdAt: dTEarlier,
+      },
+    ];
+
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: "m_final",
+      activities,
+      progress,
+    });
+    expect(res.studyStartedAt).toEqual(dH);
+  });
+
   it("6. studyFinishedAt = max completedAt trên H* khi đủ; thiếu bài bắt buộc => null; tuỳ chọn không chặn; completedAt null => null; H* rỗng => null", () => {
     const lessons = [lesson1, lesson2, lessonOptional, lessonFinal];
     const c1 = new Date("2026-11-20T09:00:00Z");
@@ -172,6 +198,23 @@ describe("computeStudyTime", () => {
       progress: [{ lessonId: "l_opt", status: "COMPLETED", completedAt: c1, createdAt: c1 }],
     });
     expect(resEmptyHStar.studyFinishedAt).toBeNull();
+  });
+
+  it("6b. bài bắt buộc có progress status='IN_PROGRESS' nhưng completedAt khác null => studyFinishedAt phải là null (M1)", () => {
+    const lessons = [lesson1, lesson2];
+    const c1 = new Date("2026-11-20T09:00:00Z");
+    const c2 = new Date("2026-11-20T10:00:00Z");
+    const progress: StudyTimeProgress[] = [
+      { lessonId: "l1", status: "COMPLETED", completedAt: c1, createdAt: c1 },
+      { lessonId: "l2", status: "IN_PROGRESS", completedAt: c2, createdAt: c2 },
+    ];
+    const res = computeStudyTime({
+      lessons,
+      finalTestModuleId: null,
+      activities: [],
+      progress,
+    });
+    expect(res.studyFinishedAt).toBeNull();
   });
 
   it("7. studySpanHours = hiệu giờ làm tròn 1 chữ số; một đầu null => null; hiệu âm => null", () => {

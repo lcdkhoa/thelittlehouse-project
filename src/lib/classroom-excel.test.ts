@@ -904,5 +904,53 @@ describe("chọn trang tính (spec 2026-11-24 §7)", () => {
       expect(prisma.lessonActivity.findMany).not.toHaveBeenCalled();
       expect(prisma.lessonProgress.findMany).not.toHaveBeenCalled();
     });
+
+    it("bài QUIZ có quiz.required: false mà học sinh chưa làm, mọi bài bắt buộc khác đã COMPLETED ⇒ ô 'Xong phần học lúc' (cột 13) có giá trị, không rỗng (M4)", async () => {
+      vi.mocked(prisma.lesson.findMany).mockResolvedValue([
+        {
+          id: "l1",
+          title: "Lesson 1",
+          type: "READING",
+          moduleId: "m1",
+          optional: false,
+          quiz: null,
+        } as never,
+        {
+          id: "l_quiz_opt",
+          title: "Optional Quiz",
+          type: "QUIZ",
+          moduleId: "m1",
+          optional: false,
+          quiz: { passingScore: 80, required: false },
+        } as never,
+      ]);
+      vi.mocked(prisma.lessonActivity.findMany).mockResolvedValue([
+        {
+          userId: "u1",
+          lessonId: "l1",
+          firstOpenedAt: new Date("2026-09-01T08:00:00Z"),
+          activeSeconds: 120,
+        } as never,
+      ]);
+      vi.mocked(prisma.lessonProgress.findMany).mockResolvedValue([
+        {
+          userId: "u1",
+          lessonId: "l1",
+          status: "COMPLETED",
+          completedAt: new Date("2026-09-01T08:30:00Z"),
+          createdAt: new Date("2026-09-01T08:00:00Z"),
+        } as never,
+      ]);
+
+      const wb = await buildClassroomWorkbook("course-1", "class-1", {
+        ...OPTS,
+        sheets: ["progress"],
+        finalTestModuleId: null,
+      });
+      const sheet = wb.getWorksheet("Tien-do-hoc-tap")!;
+      const dataRow = sheet.getRow(2).values as unknown[];
+      expect(dataRow[13]).not.toBe("");
+      expect(dataRow[13]).toBe(formatDateTime(new Date("2026-09-01T08:30:00Z")));
+    });
   });
 });
