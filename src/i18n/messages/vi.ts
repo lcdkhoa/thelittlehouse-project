@@ -103,7 +103,7 @@ export const vi = {
       classNotFound: "Không tìm thấy lớp học này trong khoá.",
       openClass: "Chỉ lớp học được quản lý (MANAGED) mới có sổ điểm để xuất dữ liệu.",
       noSheets: "Hãy chọn ít nhất một trang tính để xuất.",
-      finalModuleNotFound: "Không tìm thấy module kiểm tra này trong khoá.",
+      finalModuleNotFound: "Không tìm thấy chương kiểm tra này trong khoá.",
     },
     studentCodes: {
       openClass: "Lớp tự học không có mã học sinh.",
@@ -3502,7 +3502,7 @@ export const vi = {
         groupResearch: "Mẫu nghiên cứu",
         finalModule: {
           label: "Phần kiểm tra tổng kết (tính thời gian riêng)",
-          helper: "Thời gian các bài trong module này không cộng vào số phút học.",
+          helper: "Thời gian các bài trong chương này không cộng vào số phút học.",
           none: "Không tách",
         },
         sheet: {
