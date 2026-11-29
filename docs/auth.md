@@ -147,10 +147,15 @@ So the route does one `prisma.user.update` (both `role` and `roleChosenAt`; admi
 
 - `databaseHooks.session.create.before` (`src/lib/auth-server.ts`, delegating to
   `decideTempPasswordSession` in `src/lib/temp-password.ts`) inspects `User.mustChangePassword`,
-  `tempPasswordExpiresAt`, and `isDemo` **only** when `ctx.path === "/sign-in/email"` and
-  `session.impersonatedBy` is absent. Because `signInEmail` (`better-auth/dist/api/routes/sign-in.mjs:331-352`)
-  verifies the password and `emailVerified` before calling `createSession`, an unauthenticated caller
-  with a wrong password gets the generic invalid-credentials error and cannot probe expiry status.
+  `tempPasswordExpiresAt`, and `isDemo` **only** on the two password-proven paths
+  (`isPasswordSessionPath`): `/sign-in/email`, and `/verify-email` — the email-verification auto
+  sign-in (`autoSignInAfterVerification: true`), which `/api/account/verify-email` reaches only after
+  checking the password (D-466) — and only when `session.impersonatedBy` is absent. Because
+  `signInEmail` (`better-auth/dist/api/routes/sign-in.mjs:331-352`) verifies the password and
+  `emailVerified` before calling `createSession`, an unauthenticated caller with a wrong password gets
+  the generic invalid-credentials error and cannot probe expiry status. On `/verify-email`, Better
+  Auth marks the email verified before `createSession`, so an expired temp password still verifies the
+  email but yields no session; `/api/account/verify-email` forwards `TEMP_PASSWORD_EXPIRED`.
 - If `tempPasswordExpiresAt <= now`, `create.before` throws `FORBIDDEN` (`TEMP_PASSWORD_EXPIRED`),
   which `LoginForm` maps to `errors.domain.TEMP_PASSWORD_EXPIRED`. Otherwise it returns
   `{ data: { forcePasswordChange: true } }` to stamp the session (persisted through Redis snapshots).
