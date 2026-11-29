@@ -29,6 +29,8 @@ const MIN_PASSWORD_LENGTH = 8;
  */
 export default function ChangePasswordSection({
   hasPassword = true,
+  onChanged,
+  description,
 }: {
   /**
    * false = tài khoản không có hàng `credential` nào (đăng nhập bằng Google
@@ -38,6 +40,10 @@ export default function ChangePasswordSection({
    * nó báo lỗi là UX tồi — ẩn hẳn.
    */
   hasPassword?: boolean;
+  /** Callback chạy sau khi đổi mật khẩu thành công (sau snackbar) — dùng ở cổng /onboarding/password. */
+  onChanged?: () => void;
+  /** Ghi đè mô tả mặc định của panel khi dùng lại ở ngữ cảnh khác. */
+  description?: string;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -129,6 +135,7 @@ export default function ChangePasswordSection({
       if (result.ok) {
         snackbar.success(t("account.password.changed"));
         setForm({ currentPassword: "", newPassword: "", confirm: "" });
+        onChanged?.();
       }
     } finally {
       setChanging(false);
@@ -150,7 +157,7 @@ export default function ChangePasswordSection({
   return (
     <ModernPanel
       title={t("account.password.title")}
-      description={t("account.password.hint")}
+      description={description ?? t("account.password.hint")}
       bodyPadding={false}
     >
       {/* Its own <form>, separate from the profile form above, so Chrome cannot

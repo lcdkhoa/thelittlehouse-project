@@ -206,6 +206,7 @@ export const vi = {
         "Đã quá thời gian làm bài nên lượt này không được tính. Hãy liên hệ giáo viên nếu bạn gặp sự cố kỹ thuật.",
       TEMP_PASSWORD_EXPIRED: "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
       CANNOT_SET_ADMIN_PASSWORD: "Không thể cấp mật khẩu tạm cho tài khoản quản trị.",
+      PASSWORD_UNCHANGED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
@@ -430,6 +431,16 @@ export const vi = {
       loadFailed: "Không thể tải danh sách thiết bị.",
       revoked: "Thiết bị đã bị đăng xuất.",
       revokeFailed: "Đăng xuất thất bại.",
+    },
+  },
+  onboarding: {
+    password: {
+      title: "Đặt mật khẩu mới",
+      intro:
+        "Quản trị viên vừa cấp cho bạn mật khẩu tạm. Hãy đặt mật khẩu của riêng bạn để tiếp tục.",
+      noTempPassword: "Không có mật khẩu tạm? Đăng xuất và liên hệ quản trị viên, hoặc dùng",
+      forgotLink: "Quên mật khẩu",
+      signOut: "Đăng xuất",
     },
   },
   account: {

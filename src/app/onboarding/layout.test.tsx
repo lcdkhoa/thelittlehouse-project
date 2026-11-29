@@ -82,4 +82,16 @@ describe("OnboardingLayout", () => {
     expectConsentQuery("u3");
     expect(mockedRedirect).not.toHaveBeenCalled();
   });
+
+  it("does not block or redirect a user with forcePasswordChange + needsConsent", async () => {
+    mockedUser.mockResolvedValue({
+      id: "u4",
+      roleChosenAt: null,
+      forcePasswordChange: true,
+    } as never);
+    mockedFindUnique.mockResolvedValue({ termsAcceptedAt: null } as never);
+
+    await expect(renderLayout()).resolves.toBe("true");
+    expect(mockedRedirect).not.toHaveBeenCalled();
+  });
 });

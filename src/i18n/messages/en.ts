@@ -207,6 +207,7 @@ export const en: Messages = {
       TEMP_PASSWORD_EXPIRED:
         "Your temporary password has expired. Please contact an administrator for a new one.",
       CANNOT_SET_ADMIN_PASSWORD: "Cannot issue a temporary password for an administrator account.",
+      PASSWORD_UNCHANGED: "New password must be different from your current password.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",
@@ -423,6 +424,17 @@ export const en: Messages = {
       loadFailed: "Could not load the device list.",
       revoked: "Device signed out.",
       revokeFailed: "Could not revoke.",
+    },
+  },
+  onboarding: {
+    password: {
+      title: "Set a new password",
+      intro:
+        "An administrator issued a temporary password for your account. Set your own password to continue.",
+      noTempPassword:
+        "Don't have the temporary password? Sign out and contact an administrator, or use",
+      forgotLink: "Forgot password",
+      signOut: "Sign out",
     },
   },
   account: {
