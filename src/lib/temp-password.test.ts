@@ -9,6 +9,28 @@ const FUTURE = new Date("2026-12-02T12:00:00.000Z");
 const PAST = new Date("2026-11-28T12:00:00.000Z");
 
 describe("decideTempPasswordSession", () => {
+  it("returns 'flag' on /verify-email when mustChangePassword is true and expiry is in the future", () => {
+    expect(
+      decideTempPasswordSession({
+        path: "/verify-email",
+        impersonatedBy: null,
+        user: { mustChangePassword: true, tempPasswordExpiresAt: FUTURE, isDemo: false },
+        now: NOW,
+      }),
+    ).toBe("flag");
+  });
+
+  it("returns 'expired' on /verify-email when tempPasswordExpiresAt is in the past", () => {
+    expect(
+      decideTempPasswordSession({
+        path: "/verify-email",
+        impersonatedBy: null,
+        user: { mustChangePassword: true, tempPasswordExpiresAt: PAST, isDemo: false },
+        now: NOW,
+      }),
+    ).toBe("expired");
+  });
+
   it("returns 'flag' on /sign-in/email when mustChangePassword is true and expiry is in the future", () => {
     expect(
       decideTempPasswordSession({

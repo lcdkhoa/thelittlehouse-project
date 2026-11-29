@@ -135,6 +135,20 @@ describe("VerifyEmailConfirmPage", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
   });
 
+  it("shows localized TEMP_PASSWORD_EXPIRED alert when the temporary password has expired", async () => {
+    fetchMock.mockReturnValueOnce(
+      jsonResponse({ success: false, error: "TEMP_PASSWORD_EXPIRED" }, 403),
+    );
+    render();
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "temp1234" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify and sign in" }));
+    expect(
+      await screen.findByText(
+        "Your temporary password has expired. Please contact an administrator for a new one.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("posts the token, password and next path then navigates to the server-provided next", async () => {
     fetchMock.mockReturnValueOnce(
       jsonResponse({ success: true, data: { next: "/courses/abc/learn?share=t" } }),

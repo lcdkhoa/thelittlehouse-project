@@ -1802,4 +1802,30 @@ describe("databaseHooks.session.create.before — temp password check (D-474)", 
     ).toBeUndefined();
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
   });
+
+  it("treats /verify-email (password-backed verification, D-466) as password login: flags active temp password", async () => {
+    const before = await loadBeforeHook();
+    prismaMock.user.findUnique.mockResolvedValue({
+      mustChangePassword: true,
+      tempPasswordExpiresAt: new Date(Date.now() + 86_400_000),
+      isDemo: false,
+    });
+
+    const res = await before({ userId: "u1" }, { path: "/verify-email" });
+    expect(res).toEqual({ data: { forcePasswordChange: true } });
+  });
+
+  it("treats /verify-email as password login: throws TEMP_PASSWORD_EXPIRED when expired", async () => {
+    const before = await loadBeforeHook();
+    prismaMock.user.findUnique.mockResolvedValue({
+      mustChangePassword: true,
+      tempPasswordExpiresAt: new Date(Date.now() - 1_000),
+      isDemo: false,
+    });
+
+    await expect(before({ userId: "u1" }, { path: "/verify-email" })).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "TEMP_PASSWORD_EXPIRED", message: "TEMP_PASSWORD_EXPIRED" },
+    });
+  });
 });

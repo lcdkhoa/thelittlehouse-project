@@ -18,12 +18,11 @@ import { logEvent } from "./observability";
 import { recordImpersonationAudit } from "./impersonation-audit";
 import {
   DEVICE_COOKIE,
-  LOGIN_PATHS,
   loginMethodFromPath,
   parseDeviceId,
   recordLoginEvent,
 } from "./login-events";
-import { decideTempPasswordSession } from "./temp-password";
+import { decideTempPasswordSession, isPasswordSessionPath } from "./temp-password";
 import {
   accountExistsEmail,
   magicLinkEmail,
@@ -442,15 +441,18 @@ export const auth = betterAuth({
         // Kiểm tra mật khẩu tạm khi tạo session (D-474). Chạy trong
         // `createWithHooks` (node_modules/better-auth/dist/db/with-hooks.mjs:10-24):
         // trả `{ data }` để gộp field vào session, ném `APIError` để huỷ tạo
-        // session và đẩy lỗi lên endpoint. Trong `/sign-in/email`
-        // (node_modules/better-auth/dist/api/routes/sign-in.mjs:331-352),
-        // `password.verify` (331-337) và `emailVerified` (338-351) chạy TRƯỚC
-        // `createSession` (352), nên người không biết mật khẩu không thể suy ra
-        // trạng thái hết hạn.
+        // session và đẩy lỗi lên endpoint. Áp cho CẢ hai đường xác thực bằng mật
+        // khẩu (`isPasswordSessionPath`):
+        // 1. `/sign-in/email` (sign-in.mjs:331-352): `password.verify` chạy
+        //    TRƯỚC `createSession`, nên người không biết mật khẩu không thể suy
+        //    ra trạng thái hết hạn.
+        // 2. `/verify-email` (email-verification.mjs:218,253,300): bước xác minh
+        //    trên `/api/account/verify-email` đòi đúng mật khẩu (D-466) trước
+        //    khi `auth.api.verifyEmail` autoSignIn tạo phiên trên path này.
         before: async (session, ctx) => {
           const endpointPath = (ctx as { path?: string } | undefined)?.path;
           const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
-          if (endpointPath !== LOGIN_PATHS.EMAIL_PASSWORD || impersonatedBy) {
+          if (!isPasswordSessionPath(endpointPath) || impersonatedBy) {
             return;
           }
           const user = await prisma.user.findUnique({
