@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -153,5 +154,50 @@ describe("TempPasswordDialog", () => {
 
     resolveReq({ password: "Pwd", expiresAt: null });
     expect(await screen.findByText("Pwd")).toBeInTheDocument();
+  });
+
+  it("resets back to step 1 when parent closes the dialog after a failed confirm at step 2 and reopens it", async () => {
+    const u = userEvent.setup();
+    const onConfirm = vi.fn(async () => null);
+
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Reopen
+          </button>
+          <TempPasswordDialog
+            open={open}
+            user={{ emailVerified: false, isDemo: false, hasGoogle: false }}
+            onConfirm={async () => {
+              const res = await onConfirm();
+              if (!res) setOpen(false);
+              return res;
+            }}
+            onClose={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+
+    renderWithProviders(
+      <SnackbarProvider>
+        <Harness />
+      </SnackbarProvider>,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/chưa từng được xác minh/i)).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(screen.getByText(/sửa email trước/i)).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Cấp mật khẩu tạm" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await u.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(await screen.findByText(/chưa từng được xác minh/i)).toBeInTheDocument();
+    expect(screen.queryByText(/sửa email trước/i)).not.toBeInTheDocument();
   });
 });

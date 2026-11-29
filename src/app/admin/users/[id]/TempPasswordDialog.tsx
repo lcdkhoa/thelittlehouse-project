@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Stack, Typography } from "@mui/material";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
@@ -40,6 +40,15 @@ export default function TempPasswordDialog({
   const inFlightRef = useRef(false);
 
   const needsTwoSteps = !user.isDemo && !user.emailVerified;
+
+  // Mọi đường đóng từ parent (vd. setTempPasswordDialog(false) khi onConfirm
+  // thất bại) đều phải xoá mật khẩu tạm khỏi state và đưa wizard về bước 1.
+  useEffect(() => {
+    if (!open) {
+      setStep(1);
+      setResult(null);
+    }
+  }, [open]);
 
   const handleClose = () => {
     setStep(1);
