@@ -94,6 +94,10 @@ model User {
   // = chưa ai đăng nhập, đồng hồ tự-khoá-sau-14-ngày chưa bắt đầu. Set đúng 1
   // lần trong databaseHooks.session.create.after, không bị ghi đè lại.
   demoFirstLoginAt       DateTime?
+  // Mật khẩu tạm do admin cấp (D-474): user phải đổi ở lần đăng nhập bằng
+  // mật khẩu tiếp theo, và mật khẩu tạm hết hạn sau TEMP_PASSWORD_TTL_DAYS ngày.
+  mustChangePassword     Boolean                 @default(false)
+  tempPasswordExpiresAt  DateTime?
   accounts               Account[]
   sessions               Session[]
   courses                Course[]
@@ -350,6 +354,7 @@ model Session {
   ipAddress      String?
   userAgent      String?
   impersonatedBy String?
+  forcePasswordChange Boolean @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

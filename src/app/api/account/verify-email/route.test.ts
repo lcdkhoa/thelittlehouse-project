@@ -296,4 +296,21 @@ describe("POST /api/account/verify-email", () => {
     expect(body.error).toBe("VERIFY_LINK_INVALID");
     expect(res.headers.get("set-cookie")).toBeNull();
   });
+
+  it("propagates 403 TEMP_PASSWORD_EXPIRED when Better Auth rejects session creation due to expired temp password", async () => {
+    mocks.verifyEmail.mockResolvedValue(
+      Response.json(
+        { code: "TEMP_PASSWORD_EXPIRED", message: "TEMP_PASSWORD_EXPIRED" },
+        { status: 403 },
+      ),
+    );
+    const token = await makeToken({ email: "an@x.com" });
+
+    const res = await POST(makeReq({ token, password: "pw" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("TEMP_PASSWORD_EXPIRED");
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
 });

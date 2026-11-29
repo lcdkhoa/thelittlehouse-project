@@ -204,6 +204,9 @@ export const vi = {
       CLASS_ALREADY_ENDED: "Lớp này đã kết thúc.",
       QUIZ_TIME_EXPIRED:
         "Đã quá thời gian làm bài nên lượt này không được tính. Hãy liên hệ giáo viên nếu bạn gặp sự cố kỹ thuật.",
+      TEMP_PASSWORD_EXPIRED: "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
+      CANNOT_SET_ADMIN_PASSWORD: "Không thể cấp mật khẩu tạm cho tài khoản quản trị.",
+      PASSWORD_UNCHANGED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
@@ -428,6 +431,16 @@ export const vi = {
       loadFailed: "Không thể tải danh sách thiết bị.",
       revoked: "Thiết bị đã bị đăng xuất.",
       revokeFailed: "Đăng xuất thất bại.",
+    },
+  },
+  onboarding: {
+    password: {
+      title: "Đặt mật khẩu mới",
+      intro:
+        "Quản trị viên vừa cấp cho bạn mật khẩu tạm. Hãy đặt mật khẩu của riêng bạn để tiếp tục.",
+      noTempPassword: "Không có mật khẩu tạm? Đăng xuất và liên hệ quản trị viên, hoặc dùng",
+      forgotLink: "Quên mật khẩu",
+      signOut: "Đăng xuất",
     },
   },
   account: {
@@ -1251,7 +1264,7 @@ export const vi = {
       create: "Tạo",
       hint: "Email theo mẫu giaovien<NN>@ hoặc hocsinh<NN>@ngoinhanho.com.vn, tiếp số tự động. Giáo viên demo được dùng gói Ultra 14 ngày kể từ lần đăng nhập đầu tiên, hết hạn thì về gói Miễn phí; học sinh demo không cấp gói. Tài khoản demo không bị khoá.",
       oneTimeWarning:
-        "Mật khẩu chỉ hiện đúng một lần này. Hãy copy trước khi đóng — đóng lại sẽ không xem lại được (dùng nút đặt lại mật khẩu ở trang chi tiết nếu lỡ mất).",
+        "Mật khẩu chỉ hiện đúng một lần này. Hãy copy trước khi đóng — đóng lại sẽ không xem lại được (dùng nút “Cấp mật khẩu tạm” ở trang chi tiết nếu lỡ mất).",
     },
     courses: {
       title: "Khoá học",
@@ -1362,7 +1375,8 @@ export const vi = {
       methodOneTimeToken: "Mã một lần",
       methodOther: "Khác",
       password: "Mật khẩu",
-      passwordHint: "Người dùng tự đặt lại qua email",
+      passwordHint:
+        "Gửi liên kết qua email, hoặc cấp mật khẩu tạm khi người dùng không vào được hộp thư",
       unverified: "Chưa xác minh",
       tabsAria: "Nhóm việc người dùng",
     },
@@ -1379,6 +1393,7 @@ export const vi = {
       confirmBanTitle: "Khoá tài khoản này?",
       confirmBanBody: "Họ sẽ không thể đăng nhập cho đến khi bạn mở khoá lại.",
       sendReset: "Gửi liên kết đổi mật khẩu",
+      setTempPassword: "Cấp mật khẩu tạm",
       resetSent: "Đã gửi email đặt lại mật khẩu",
       impersonate: "Đăng nhập thay",
       impersonateConfirmTitle: "Đăng nhập thay người dùng này?",
@@ -1389,6 +1404,23 @@ export const vi = {
       deleteUserConfirmBody:
         "Hành động này là vĩnh viễn. Mọi dữ liệu liên quan (tiến độ, khoá học, đơn hàng...) sẽ bị xóa bỏ hoàn toàn.",
       deleted: "Đã xóa người dùng thành công",
+    },
+    tempPassword: {
+      title: "Cấp mật khẩu tạm",
+      resultTitle: "Mật khẩu tạm đã được tạo",
+      realConfirmBody:
+        "Mọi phiên đăng nhập của người này sẽ bị đăng xuất; họ phải đổi mật khẩu khi đăng nhập bằng mật khẩu này; mật khẩu hết hạn sau 7 ngày.",
+      demoConfirmBody: "Mật khẩu cũ sẽ không dùng được nữa.",
+      unverifiedStep1Body: "Email của tài khoản này chưa từng được xác minh.",
+      unverifiedStep2Body:
+        "Người này sẽ không đăng nhập được bằng mật khẩu tạm cho tới khi xác minh email (hệ thống bắt buộc xác minh). Nếu họ không còn vào được hộp thư, hãy sửa email trước.",
+      googleHint: "Người này đăng nhập được bằng Google — có thể không cần mật khẩu tạm.",
+      continue: "Tiếp tục",
+      issueAction: "Cấp mật khẩu tạm",
+      oneTimeWarning:
+        "Mật khẩu chỉ hiện đúng một lần. Đóng hộp thoại là mất vĩnh viễn — hãy sao chép trước khi đóng.",
+      expiresAt: "Hết hạn: {date}",
+      done: "Xong",
     },
     impersonating: {
       banner: "Bạn đang thao tác dưới quyền của {email}.",

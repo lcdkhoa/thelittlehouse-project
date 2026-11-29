@@ -22,6 +22,7 @@ import {
   parseDeviceId,
   recordLoginEvent,
 } from "./login-events";
+import { decideTempPasswordSession, isPasswordSessionPath } from "./temp-password";
 import {
   accountExistsEmail,
   magicLinkEmail,
@@ -252,6 +253,18 @@ export const auth = betterAuth({
     },
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // re-issue session metadata every 24h
+    // `options.session.additionalFields` được trải vào bảng `session` của
+    // Better Auth (@better-auth/core/dist/db/get-tables.mjs:145), đi qua
+    // `getSessionDefaultFields` khi `createSession` và giữ nguyên khi
+    // `findSession` đọc lại từ Redis snapshot (`parseSessionOutput`).
+    additionalFields: {
+      forcePasswordChange: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
   },
 
   // Expose custom user columns in the session response so the client can read
@@ -295,6 +308,9 @@ export const auth = betterAuth({
       // ghi, và ghi từ đồng hồ server.
       termsAcceptedAt: { type: "date", required: false, defaultValue: null, input: false },
       termsVersion: { type: "string", required: false, defaultValue: null, input: false },
+      // Mật khẩu tạm do admin cấp (D-474) — chỉ server ghi; input:false chặn client tự tắt cờ.
+      mustChangePassword: { type: "boolean", required: false, defaultValue: false, input: false },
+      tempPasswordExpiresAt: { type: "date", required: false, defaultValue: null, input: false },
     },
   },
 
@@ -422,6 +438,47 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        // Kiểm tra mật khẩu tạm khi tạo session (D-474). Chạy trong
+        // `createWithHooks` (node_modules/better-auth/dist/db/with-hooks.mjs:10-24):
+        // trả `{ data }` để gộp field vào session, ném `APIError` để huỷ tạo
+        // session và đẩy lỗi lên endpoint. Áp cho CẢ hai đường xác thực bằng mật
+        // khẩu (`isPasswordSessionPath`):
+        // 1. `/sign-in/email` (sign-in.mjs:331-352): `password.verify` chạy
+        //    TRƯỚC `createSession`, nên người không biết mật khẩu không thể suy
+        //    ra trạng thái hết hạn.
+        // 2. `/verify-email` (email-verification.mjs:218,253,300): bước xác minh
+        //    trên `/api/account/verify-email` đòi đúng mật khẩu (D-466) trước
+        //    khi `auth.api.verifyEmail` autoSignIn tạo phiên trên path này.
+        before: async (session, ctx) => {
+          const endpointPath = (ctx as { path?: string } | undefined)?.path;
+          const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
+          if (!isPasswordSessionPath(endpointPath) || impersonatedBy) {
+            return;
+          }
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: {
+              mustChangePassword: true,
+              tempPasswordExpiresAt: true,
+              isDemo: true,
+            },
+          });
+          const decision = decideTempPasswordSession({
+            path: endpointPath,
+            impersonatedBy,
+            user,
+            now: new Date(),
+          });
+          if (decision === "expired") {
+            throw new APIError("FORBIDDEN", {
+              code: "TEMP_PASSWORD_EXPIRED",
+              message: "TEMP_PASSWORD_EXPIRED",
+            });
+          }
+          if (decision === "flag") {
+            return { data: { forcePasswordChange: true } };
+          }
+        },
         // Per-tier active-device limit: after a new session is created, evict the
         // oldest sessions beyond the per-plan allowance from FEATURES.DEVICE_LIMIT
         // (values live in the DB PlanFeature table). Uses Better Auth's internal
@@ -559,8 +616,13 @@ export const auth = betterAuth({
     // Sessions were already revoked by revokeSessionsOnPasswordReset, so no
     // session cache refresh is needed.
     onPasswordReset: async ({ user }) => {
-      if (user.emailVerified) return;
-      await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      if (!user.emailVerified) {
+        await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      }
+      await prisma.user.updateMany({
+        where: { id: user.id, mustChangePassword: true },
+        data: { mustChangePassword: false, tempPasswordExpiresAt: null },
+      });
     },
     // Anti-enumeration recovery. With requireEmailVerification on, Better Auth
     // masks duplicate signups: it returns a generic "success" (no error) and

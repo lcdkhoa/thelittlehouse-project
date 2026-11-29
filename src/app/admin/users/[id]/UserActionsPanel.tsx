@@ -35,6 +35,7 @@ import {
   CheckIcon,
   CrownIcon,
   ExternalLinkIcon,
+  KeyIcon,
   LockIcon,
   LogOutIcon,
   PlusIcon,
@@ -55,6 +56,7 @@ import { useFormErrors } from "@/hooks/useFormErrors";
 import { apiFetch } from "@/lib/api-fetch";
 import GrantSeatsDialog from "../GrantSeatsDialog";
 import { useAdminUserActions } from "../useAdminUserActions";
+import TempPasswordDialog from "./TempPasswordDialog";
 
 type Role = "admin" | "teacher" | "student";
 export type UserDetailTab = "profile" | "plan" | "devices" | "audit";
@@ -187,6 +189,7 @@ interface PanelUser {
   emailVerified: boolean;
   createdAt: string;
   isDemo: boolean;
+  hasGoogle?: boolean;
 }
 
 async function call(path: string, method: string, body?: unknown) {
@@ -252,6 +255,7 @@ export default function UserActionsPanel({
     unban,
     sendLoginWarning,
     revokeAll: runRevokeAll,
+    setTempPassword,
     run,
     submit,
     busy,
@@ -275,6 +279,7 @@ export default function UserActionsPanel({
   const [seatsDialog, setSeatsDialog] = useState(false);
   const [warningDialog, setWarningDialog] = useState(false);
   const [revokeAllDialog, setRevokeAllDialog] = useState(false);
+  const [tempPasswordDialog, setTempPasswordDialog] = useState(false);
   const [loginsData, setLoginsData] = useState<{
     stats: {
       deviceCount24h: number;
@@ -727,16 +732,30 @@ export default function UserActionsPanel({
             <MarginRow
               margin={t("admin.detail.password")}
               action={
-                <ModernButton
-                  buttonVariant="secondary"
-                  size="small"
-                  disabled={busy}
-                  loading={busyAction === "sendReset"}
-                  startIcon={<LockIcon size={16} />}
-                  onClick={sendReset}
-                >
-                  {t("admin.actions.sendReset")}
-                </ModernButton>
+                <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
+                  <ModernButton
+                    buttonVariant="secondary"
+                    size="small"
+                    disabled={busy}
+                    loading={busyAction === "sendReset"}
+                    startIcon={<LockIcon size={16} />}
+                    onClick={sendReset}
+                  >
+                    {t("admin.actions.sendReset")}
+                  </ModernButton>
+                  {user.role !== "admin" ? (
+                    <ModernButton
+                      buttonVariant="secondary"
+                      size="small"
+                      disabled={busy}
+                      loading={busyAction === "setTempPassword"}
+                      startIcon={<KeyIcon size={16} />}
+                      onClick={() => setTempPasswordDialog(true)}
+                    >
+                      {t("admin.actions.setTempPassword")}
+                    </ModernButton>
+                  ) : null}
+                </Stack>
               }
             >
               <Typography variant="body2" color="text.secondary">
@@ -1434,6 +1453,21 @@ export default function UserActionsPanel({
         email={user.email}
         currentBonusSeats={user.bonusSeats}
         currentExpiresAt={user.bonusSeatsExpiresAt}
+      />
+
+      <TempPasswordDialog
+        open={tempPasswordDialog}
+        user={{
+          emailVerified: user.emailVerified,
+          isDemo: user.isDemo,
+          hasGoogle: Boolean(user.hasGoogle),
+        }}
+        onConfirm={async () => {
+          const res = await setTempPassword();
+          if (!res) setTempPasswordDialog(false);
+          return res;
+        }}
+        onClose={() => setTempPasswordDialog(false)}
       />
     </AppPage>
   );

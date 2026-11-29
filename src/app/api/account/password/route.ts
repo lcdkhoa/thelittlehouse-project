@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth-server";
 import { DomainError, handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { refreshUserSessionCache } from "@/lib/session-cache";
 import { changePasswordSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -47,10 +49,14 @@ function rethrowWithErrorCode(error: unknown): never {
 // Delegates verification + update to Better Auth's changePassword API.
 export async function POST(req: NextRequest) {
   try {
-    await requireAuth(req);
+    const user = await requireAuth(req);
 
     const body = await req.json();
     const { currentPassword, newPassword } = changePasswordSchema.parse(body);
+
+    if (newPassword === currentPassword) {
+      throw new DomainError("PASSWORD_UNCHANGED", 400, "newPassword");
+    }
 
     // Better Auth 1.7 deletes EVERY session of this user (including the caller's),
     // then creates a fresh session for the caller and sets its cookie through the
@@ -62,6 +68,14 @@ export async function POST(req: NextRequest) {
       });
     } catch (error) {
       rethrowWithErrorCode(error);
+    }
+
+    const cleared = await prisma.user.updateMany({
+      where: { id: user.id, mustChangePassword: true },
+      data: { mustChangePassword: false, tempPasswordExpiresAt: null },
+    });
+    if (cleared.count > 0) {
+      await refreshUserSessionCache(user.id);
     }
 
     return jsonOk({ message: "Password updated successfully" });

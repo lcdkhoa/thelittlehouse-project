@@ -129,6 +129,30 @@ describe("getAuthContext", () => {
     expect(ctx.user?.tierExpiresAt).toBeNull();
     expect(ctx.user?.themePreset).toBeNull();
   });
+
+  it("sets forcePasswordChange=true when session carries forcePasswordChange without impersonatedBy", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser(),
+      session: { forcePasswordChange: true },
+    });
+    const ctx = await getAuthContext(makeReq());
+    expect(ctx.user?.forcePasswordChange).toBe(true);
+  });
+
+  it("sets forcePasswordChange=false when session is impersonated even if forcePasswordChange=true", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser(),
+      session: { forcePasswordChange: true, impersonatedBy: "admin-1" },
+    });
+    const ctx = await getAuthContext(makeReq());
+    expect(ctx.user?.forcePasswordChange).toBe(false);
+  });
+
+  it("defaults forcePasswordChange to false when absent on session", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser() });
+    const ctx = await getAuthContext(makeReq());
+    expect(ctx.user?.forcePasswordChange).toBe(false);
+  });
 });
 
 describe("requirePermission — reads stay public", () => {
@@ -512,5 +536,29 @@ describe("getCurrentUser (Server Component / server action, no NextRequest)", ()
     expect(user?.tier).toBe("free");
     expect(user?.tierExpiresAt).toBeNull();
     expect(user?.themePreset).toBeNull();
+  });
+
+  it("sets forcePasswordChange=true when session carries forcePasswordChange without impersonatedBy", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser(),
+      session: { forcePasswordChange: true },
+    });
+    const user = await getCurrentUser();
+    expect(user?.forcePasswordChange).toBe(true);
+  });
+
+  it("sets forcePasswordChange=false when session is impersonated even if forcePasswordChange=true", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser(),
+      session: { forcePasswordChange: true, impersonatedBy: "admin-1" },
+    });
+    const user = await getCurrentUser();
+    expect(user?.forcePasswordChange).toBe(false);
+  });
+
+  it("defaults forcePasswordChange to false when absent on session", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser() });
+    const user = await getCurrentUser();
+    expect(user?.forcePasswordChange).toBe(false);
   });
 });

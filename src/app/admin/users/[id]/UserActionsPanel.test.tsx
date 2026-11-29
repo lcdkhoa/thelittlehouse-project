@@ -1188,4 +1188,66 @@ describe("UserActionsPanel", () => {
 
     expect(html).not.toContain("Đang ân hạn: số tháng được cộng tiếp từ hạn cũ");
   });
+
+  it("renders Issue temporary password button for student/teacher, hides it for admin", () => {
+    const { unmount } = renderPanel({ user: user({ role: "student" }) });
+    expect(screen.getByRole("button", { name: "Issue temporary password" })).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountTeacher } = renderPanel({ user: user({ role: "teacher" }) });
+    expect(screen.getByRole("button", { name: "Issue temporary password" })).toBeInTheDocument();
+    unmountTeacher();
+
+    renderPanel({ user: user({ role: "admin" }) });
+    expect(
+      screen.queryByRole("button", { name: "Issue temporary password" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("issues temporary password through the dialog and displays the password once", async () => {
+    const u = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            success: true,
+            data: {
+              id: "u1",
+              password: "OneTimePwd99",
+              expiresAt: "2026-12-06T00:00:00.000Z",
+            },
+          },
+          { status: 200 },
+        ),
+      ),
+    );
+    renderPanel({ user: user({ role: "student", emailVerified: true }) });
+
+    await u.click(screen.getByRole("button", { name: "Issue temporary password" }));
+    await u.click(screen.getByRole("button", { name: "Issue temporary password" }));
+
+    expect(await screen.findByText("OneTimePwd99")).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/users/u1/set-password",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("shows 403 error in the panel ModernAlert banner when set-password fails", async () => {
+    const u = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "CANNOT_SET_ADMIN_PASSWORD" }, { status: 403 }),
+      ),
+    );
+    renderPanel({ user: user({ role: "student", emailVerified: true }) });
+
+    await u.click(screen.getByRole("button", { name: "Issue temporary password" }));
+    await u.click(screen.getByRole("button", { name: "Issue temporary password" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Cannot issue a temporary password for an administrator/i);
+  });
 });
