@@ -32,11 +32,14 @@
   (`src/lib/auth.ts`). `User.tier` is a string for the same reason (it is a `Plan.key`).
 - Session-carried extras declared in `user.additionalFields` (`src/lib/auth-server.ts`): `role`,
   `roleChosenAt`, `tier`, `tierExpiresAt`, `brandId`, `isDemo`, `demoFirstLoginAt`,
-  `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `phone`, `dateOfBirth`,
-  `gender`. All are `input: false` except the profile fields and the two theme fields.
+  `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `mustChangePassword`,
+  `tempPasswordExpiresAt`, `phone`, `dateOfBirth`, `gender`. All are `input: false` except the
+  profile fields and the two theme fields. `session.additionalFields` declares
+  `forcePasswordChange` (`boolean`, `input: false`, default `false`).
 - `User.email` is unique across the whole table — one account per email for every brand.
-- `Session.impersonatedBy` marks an admin impersonation; `banned` / `banReason` / `banExpires`
-  come from the admin plugin.
+- `Session.impersonatedBy` marks an admin impersonation; `Session.forcePasswordChange` marks a
+  password sign-in created with an admin-issued temporary password; `banned` / `banReason` /
+  `banExpires` come from the admin plugin.
 - `DeviceLoginRequest` (QR login) and `LoginEvent` (sign-in history) are ours.
 
 ## 3. RBAC
@@ -80,8 +83,15 @@ Capability matrix (enforced server-side). "Owner" and "co-teacher" are positions
   (throws `AuthError(403)` unless `role === "admin"`); the Better Auth admin endpoints they call via `auth.api.*`
   re-check the admin role from forwarded headers (defense in depth). Every action is recorded in `AdminAuditLog`
   (`src/lib/admin-audit.ts`). Guardrails: no self role-change/ban, no demoting the last admin, no impersonating an admin.
-  - **Password resets are sent, not set:** the admin triggers `auth.api.requestPasswordReset` (reuses the email
-    adapter) — admins never see or set a password (`setUserPassword` is intentionally unused).
+  - **Password resets vs. admin-issued temporary passwords (D-474):** the admin can trigger
+    `auth.api.requestPasswordReset` (reuses the email adapter), **or** issue a 7-day temporary
+    password via `POST /api/admin/users/[id]/set-password` (`auth.api.setUserPassword`, shown once
+    to the admin, never logged or stored in audit details). Target `role === "admin"` (including
+    self) returns `403 CANNOT_SET_ADMIN_PASSWORD`. For real users (`isDemo: false`), issuing sets
+    `User.mustChangePassword = true` + `tempPasswordExpiresAt = now + 7 days` (`TEMP_PASSWORD_TTL_DAYS`)
+    and revokes all existing sessions; for demo accounts (`isDemo: true`), it only updates the
+    password with no flags or session revocation. Issuing a temporary password never modifies
+    `emailVerified`.
   - **Impersonation runs client-side** (`authClient.admin.impersonateUser`): the impersonation cookie is only set
     when the call flows through the Better Auth Next handler (`nextCookies`). The UI records `impersonate.start`
     via `POST /api/admin/audit` first (while still admin), then swaps the session; `<ImpersonationBanner>` (global)
@@ -132,6 +142,27 @@ With Upstash secondary storage configured, Better Auth serves `getSession` from 
 So the route does one `prisma.user.update` (both `role` and `roleChosenAt`; admin gets the stamp only) and then calls `refreshUserSessionCache(user.id)` — mandatory and in that order, because `findSession` serves the cached `user` and a Prisma-only write would leave `roleChosenAt: null` in the snapshot, i.e. an infinite redirect back to the gate. Tests lock both the field set and the ordering.
 
 **Rollout caveat (the same Redis snapshot, from the other side).** The migration backfills `roleChosenAt = createdAt` for existing rows, but that does **not** help sessions already in Redis: `findSession` serves the cached `user` object and `filterOutputFields` never adds a missing key, so pre-deploy snapshots yield `undefined` and every signed-in user would be pushed into the gate. Fix: after deploying, run `npx tsx scripts/purge-auth-sessions.ts --apply` (dry-run by default) — it walks Better Auth's own `active-sessions-<userId>` index and **never touches `idem:*`** (payment idempotency keys, 24h TTL, `src/lib/rate-limit.ts`) or `rl:*`. Never flush the whole Redis database.
+
+### Forced temporary-password gate (D-474)
+
+- `databaseHooks.session.create.before` (`src/lib/auth-server.ts`, delegating to
+  `decideTempPasswordSession` in `src/lib/temp-password.ts`) inspects `User.mustChangePassword`,
+  `tempPasswordExpiresAt`, and `isDemo` **only** when `ctx.path === "/sign-in/email"` and
+  `session.impersonatedBy` is absent. Because `signInEmail` (`better-auth/dist/api/routes/sign-in.mjs:331-352`)
+  verifies the password and `emailVerified` before calling `createSession`, an unauthenticated caller
+  with a wrong password gets the generic invalid-credentials error and cannot probe expiry status.
+- If `tempPasswordExpiresAt <= now`, `create.before` throws `FORBIDDEN` (`TEMP_PASSWORD_EXPIRED`),
+  which `LoginForm` maps to `errors.domain.TEMP_PASSWORD_EXPIRED`. Otherwise it returns
+  `{ data: { forcePasswordChange: true } }` to stamp the session (persisted through Redis snapshots).
+  Google OAuth, magic link, QR device-link, and admin impersonation sessions are never flagged.
+- `<AuthGuard>` checks `needsPasswordChange(user)` (`src/components/AuthGuard/needsPasswordChange.ts`,
+  false whenever `impersonatedBy` is set) **after** the session check and **before** `needsRoleChoice`,
+  redirecting to `/onboarding/password?next=<x-pathname>`.
+- `/onboarding/password` (`ForcedPasswordForm`, reusing `ChangePasswordSection` inside `AuthShell`)
+  submits `POST /api/account/password`, which rejects `newPassword === currentPassword` (`400
+PASSWORD_UNCHANGED`), delegates to `auth.api.changePassword` (minting a fresh unflagged session),
+  clears `mustChangePassword` + `tempPasswordExpiresAt`, and calls `refreshUserSessionCache(userId)`.
+  Completing an email password reset (`emailAndPassword.onPasswordReset`) also clears both columns.
 
 ## 4. Flows
 
