@@ -73,8 +73,12 @@ export default function TempPasswordDialog({
 
   const handleCopy = async () => {
     if (!result) return;
-    await navigator.clipboard.writeText(result.password);
-    snackbar.success(t("common.copied"));
+    try {
+      await navigator.clipboard.writeText(result.password);
+      snackbar.success(t("common.copied"));
+    } catch {
+      snackbar.error(t("common.copyFailed"));
+    }
   };
 
   const renderFooter = () => {

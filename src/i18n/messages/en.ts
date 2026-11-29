@@ -1411,7 +1411,6 @@ export const en: Messages = {
         "This user will not be able to sign in with the temporary password until they verify their email (verification is required). If they can no longer access their mailbox, update their email first.",
       googleHint: "This user can sign in with Google — a temporary password may not be needed.",
       continue: "Continue",
-      back: "Back",
       issueAction: "Issue temporary password",
       oneTimeWarning:
         "This password is shown only once. Closing this dialog loses it for good — copy it before closing.",

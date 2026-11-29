@@ -1416,7 +1416,6 @@ export const vi = {
         "Người này sẽ không đăng nhập được bằng mật khẩu tạm cho tới khi xác minh email (hệ thống bắt buộc xác minh). Nếu họ không còn vào được hộp thư, hãy sửa email trước.",
       googleHint: "Người này đăng nhập được bằng Google — có thể không cần mật khẩu tạm.",
       continue: "Tiếp tục",
-      back: "Quay lại",
       issueAction: "Cấp mật khẩu tạm",
       oneTimeWarning:
         "Mật khẩu chỉ hiện đúng một lần. Đóng hộp thoại là mất vĩnh viễn — hãy sao chép trước khi đóng.",

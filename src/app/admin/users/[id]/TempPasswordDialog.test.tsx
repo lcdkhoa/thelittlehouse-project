@@ -200,4 +200,16 @@ describe("TempPasswordDialog", () => {
     expect(await screen.findByText(/chưa từng được xác minh/i)).toBeInTheDocument();
     expect(screen.queryByText(/sửa email trước/i)).not.toBeInTheDocument();
   });
+
+  it("shows copyFailed toast when navigator.clipboard.writeText rejects", async () => {
+    const u = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    renderDialog();
+
+    await u.click(screen.getByRole("button", { name: "Cấp mật khẩu tạm" }));
+    expect(await screen.findByText("TmpPwd123456")).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Sao chép" }));
+    expect(await screen.findByText("Sao chép thất bại")).toBeInTheDocument();
+  });
 });
