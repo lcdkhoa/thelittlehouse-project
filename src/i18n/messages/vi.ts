@@ -204,6 +204,7 @@ export const vi = {
       CLASS_ALREADY_ENDED: "Lớp này đã kết thúc.",
       QUIZ_TIME_EXPIRED:
         "Đã quá thời gian làm bài nên lượt này không được tính. Hãy liên hệ giáo viên nếu bạn gặp sự cố kỹ thuật.",
+      TEMP_PASSWORD_EXPIRED: "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",

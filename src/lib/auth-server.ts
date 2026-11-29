@@ -18,10 +18,12 @@ import { logEvent } from "./observability";
 import { recordImpersonationAudit } from "./impersonation-audit";
 import {
   DEVICE_COOKIE,
+  LOGIN_PATHS,
   loginMethodFromPath,
   parseDeviceId,
   recordLoginEvent,
 } from "./login-events";
+import { decideTempPasswordSession } from "./temp-password";
 import {
   accountExistsEmail,
   magicLinkEmail,
@@ -437,6 +439,44 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        // Kiểm tra mật khẩu tạm khi tạo session (D-474). Chạy trong
+        // `createWithHooks` (node_modules/better-auth/dist/db/with-hooks.mjs:10-24):
+        // trả `{ data }` để gộp field vào session, ném `APIError` để huỷ tạo
+        // session và đẩy lỗi lên endpoint. Trong `/sign-in/email`
+        // (node_modules/better-auth/dist/api/routes/sign-in.mjs:331-352),
+        // `password.verify` (331-337) và `emailVerified` (338-351) chạy TRƯỚC
+        // `createSession` (352), nên người không biết mật khẩu không thể suy ra
+        // trạng thái hết hạn.
+        before: async (session, ctx) => {
+          const endpointPath = (ctx as { path?: string } | undefined)?.path;
+          const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
+          if (endpointPath !== LOGIN_PATHS.EMAIL_PASSWORD || impersonatedBy) {
+            return;
+          }
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: {
+              mustChangePassword: true,
+              tempPasswordExpiresAt: true,
+              isDemo: true,
+            },
+          });
+          const decision = decideTempPasswordSession({
+            path: endpointPath,
+            impersonatedBy,
+            user,
+            now: new Date(),
+          });
+          if (decision === "expired") {
+            throw new APIError("FORBIDDEN", {
+              code: "TEMP_PASSWORD_EXPIRED",
+              message: "TEMP_PASSWORD_EXPIRED",
+            });
+          }
+          if (decision === "flag") {
+            return { data: { forcePasswordChange: true } };
+          }
+        },
         // Per-tier active-device limit: after a new session is created, evict the
         // oldest sessions beyond the per-plan allowance from FEATURES.DEVICE_LIMIT
         // (values live in the DB PlanFeature table). Uses Better Auth's internal
@@ -574,8 +614,13 @@ export const auth = betterAuth({
     // Sessions were already revoked by revokeSessionsOnPasswordReset, so no
     // session cache refresh is needed.
     onPasswordReset: async ({ user }) => {
-      if (user.emailVerified) return;
-      await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      if (!user.emailVerified) {
+        await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      }
+      await prisma.user.updateMany({
+        where: { id: user.id, mustChangePassword: true },
+        data: { mustChangePassword: false, tempPasswordExpiresAt: null },
+      });
     },
     // Anti-enumeration recovery. With requireEmailVerification on, Better Auth
     // masks duplicate signups: it returns a generic "success" (no error) and

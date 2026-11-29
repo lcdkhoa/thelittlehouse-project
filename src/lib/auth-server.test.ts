@@ -1717,5 +1717,89 @@ describe("emailAndPassword.onPasswordReset — reset proves mailbox ownership (H
     await onPasswordReset({ user: { id: "u1", emailVerified: true } });
 
     expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", mustChangePassword: true },
+      data: { mustChangePassword: false, tempPasswordExpiresAt: null },
+    });
+  });
+
+  it("onPasswordReset clears mustChangePassword and tempPasswordExpiresAt via updateMany", async () => {
+    const onPasswordReset = await loadHook();
+    await onPasswordReset({ user: { id: "u1", emailVerified: false } });
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", mustChangePassword: true },
+      data: { mustChangePassword: false, tempPasswordExpiresAt: null },
+    });
+  });
+});
+
+describe("databaseHooks.session.create.before — temp password check (D-474)", () => {
+  async function loadBeforeHook() {
+    const options = await loadAuthOptions();
+    return (
+      options.databaseHooks as {
+        session: {
+          create: {
+            before: (
+              session: { userId: string; impersonatedBy?: string | null },
+              ctx?: { path?: string },
+            ) => Promise<unknown>;
+          };
+        };
+      }
+    ).session.create.before;
+  }
+
+  it("returns { data: { forcePasswordChange: true } } when password sign-in has active temp password", async () => {
+    const before = await loadBeforeHook();
+    prismaMock.user.findUnique.mockResolvedValue({
+      mustChangePassword: true,
+      tempPasswordExpiresAt: new Date(Date.now() + 86_400_000),
+      isDemo: false,
+    });
+
+    const res = await before({ userId: "u1" }, { path: "/sign-in/email" });
+    expect(res).toEqual({ data: { forcePasswordChange: true } });
+    expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      select: { mustChangePassword: true, tempPasswordExpiresAt: true, isDemo: true },
+    });
+  });
+
+  it("throws FORBIDDEN TEMP_PASSWORD_EXPIRED when temp password is expired", async () => {
+    const before = await loadBeforeHook();
+    prismaMock.user.findUnique.mockResolvedValue({
+      mustChangePassword: true,
+      tempPasswordExpiresAt: new Date(Date.now() - 1_000),
+      isDemo: false,
+    });
+
+    await expect(before({ userId: "u1" }, { path: "/sign-in/email" })).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "TEMP_PASSWORD_EXPIRED", message: "TEMP_PASSWORD_EXPIRED" },
+    });
+  });
+
+  it("returns undefined without flagging when mustChangePassword is false", async () => {
+    const before = await loadBeforeHook();
+    prismaMock.user.findUnique.mockResolvedValue({
+      mustChangePassword: false,
+      tempPasswordExpiresAt: null,
+      isDemo: false,
+    });
+
+    const res = await before({ userId: "u1" }, { path: "/sign-in/email" });
+    expect(res).toBeUndefined();
+  });
+
+  it("skips DB lookup and returns undefined for non-password paths and impersonation", async () => {
+    const before = await loadBeforeHook();
+
+    expect(await before({ userId: "u1" }, { path: "/callback/google" })).toBeUndefined();
+    expect(await before({ userId: "u1" }, { path: "/magic-link/verify" })).toBeUndefined();
+    expect(
+      await before({ userId: "u1", impersonatedBy: "admin-1" }, { path: "/sign-in/email" }),
+    ).toBeUndefined();
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
   });
 });
