@@ -206,6 +206,7 @@ export const en: Messages = {
         "The time limit for this attempt has passed, so it was not graded. Contact your teacher if you hit a technical problem.",
       TEMP_PASSWORD_EXPIRED:
         "Your temporary password has expired. Please contact an administrator for a new one.",
+      CANNOT_SET_ADMIN_PASSWORD: "Cannot issue a temporary password for an administrator account.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",
