@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../../../test/render";
@@ -134,7 +134,6 @@ describe("TempPasswordDialog", () => {
   });
 
   it("double-clicking confirm quickly invokes onConfirm only once", async () => {
-    const u = userEvent.setup();
     let resolveReq!: (v: { password: string; expiresAt: string | null } | null) => void;
     const onConfirm = vi.fn(
       () =>
@@ -145,7 +144,11 @@ describe("TempPasswordDialog", () => {
     renderDialog({ onConfirm });
 
     const btn = screen.getByRole("button", { name: "Cấp mật khẩu tạm" });
-    await u.dblClick(btn);
+    // Gộp 2 click vào cùng một batch trước khi React flush `pending` (loading=disabled).
+    act(() => {
+      fireEvent.click(btn);
+      fireEvent.click(btn);
+    });
     expect(onConfirm).toHaveBeenCalledTimes(1);
 
     resolveReq({ password: "Pwd", expiresAt: null });
