@@ -124,6 +124,26 @@ export function useAdminUserActions(user: AdminUserTarget) {
       onSuccess,
     );
 
+  const setTempPassword = async (): Promise<{
+    password: string;
+    expiresAt: string | null;
+  } | null> => {
+    setBusyAction("setTempPassword");
+    resetError();
+    try {
+      const result = await submit<{ password: string; expiresAt: string | null }>(() =>
+        call(`/api/admin/users/${user.id}/set-password`, "POST"),
+      );
+      if (result.ok) {
+        router.refresh();
+        return result.data;
+      }
+      return null;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   return {
     changeTier,
     sendReset,
@@ -131,6 +151,7 @@ export function useAdminUserActions(user: AdminUserTarget) {
     unban,
     sendLoginWarning,
     revokeAll,
+    setTempPassword,
     run,
     submit,
     busy: busyAction !== null,

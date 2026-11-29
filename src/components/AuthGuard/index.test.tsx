@@ -111,6 +111,47 @@ describe("AuthGuard", () => {
     expect(mockedRedirect).toHaveBeenCalledWith("/onboarding/role");
   });
 
+  it("đá sang /onboarding/password kèm ?next= khi phiên bị đánh dấu forcePasswordChange", async () => {
+    mockedUser.mockResolvedValue({
+      id: "u1",
+      role: "student",
+      roleChosenAt: new Date(),
+      forcePasswordChange: true,
+    } as never);
+    mockedHeaders.mockResolvedValue(new Map([["x-pathname", "/my-learning?tab=1"]]) as never);
+    await expect(AuthGuard({ children: "x" })).rejects.toThrow(/REDIRECT:\/onboarding\/password/);
+    expect(mockedRedirect).toHaveBeenCalledWith(
+      "/onboarding/password?next=%2Fmy-learning%3Ftab%3D1",
+    );
+  });
+
+  it("ưu tiên /onboarding/password TRƯỚC /onboarding/role khi vừa forcePasswordChange vừa roleChosenAt=null", async () => {
+    mockedUser.mockResolvedValue({
+      id: "u1",
+      role: "student",
+      roleChosenAt: null,
+      forcePasswordChange: true,
+    } as never);
+    mockedHeaders.mockResolvedValue(new Map([["x-pathname", "/teach"]]) as never);
+    await expect(AuthGuard({ children: "x", roles: ["teacher", "admin"] })).rejects.toThrow(
+      /REDIRECT:\/onboarding\/password\?next=%2Fteach/,
+    );
+    expect(mockedRedirect).toHaveBeenCalledTimes(1);
+    expect(mockedRedirect).toHaveBeenCalledWith("/onboarding/password?next=%2Fteach");
+  });
+
+  it("allowAnonymous vẫn đá người đã đăng nhập đang forcePasswordChange về /onboarding/password", async () => {
+    mockedUser.mockResolvedValue({
+      id: "u1",
+      role: "student",
+      roleChosenAt: new Date(),
+      forcePasswordChange: true,
+    } as never);
+    await expect(AuthGuard({ children: "x", allowAnonymous: true })).rejects.toThrow(
+      /REDIRECT:\/onboarding\/password/,
+    );
+  });
+
   describe("allowAnonymous", () => {
     it("renders children without redirect when viewer is anonymous and allowAnonymous is true", async () => {
       mockedUser.mockResolvedValue(null as never);

@@ -316,4 +316,22 @@ describe("LoginForm", () => {
     expect(screen.queryByText(/Email này chưa có tài khoản/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Tạo tài khoản/i })).not.toBeInTheDocument();
   });
+
+  it("shows localized TEMP_PASSWORD_EXPIRED message when sign-in fails with expired temp password", async () => {
+    signInEmail.mockResolvedValueOnce({
+      error: { code: "TEMP_PASSWORD_EXPIRED", message: "TEMP_PASSWORD_EXPIRED" },
+    });
+    const u = userEvent.setup();
+    renderWithProviders(<LoginForm />, { locale: "vi" });
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^mật khẩu/i), "temp1234");
+    await u.click(screen.getByRole("button", { name: /^đăng nhập$/i }));
+
+    expect(
+      await screen.findByText(
+        "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
+      ),
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
 });

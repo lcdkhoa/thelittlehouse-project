@@ -167,4 +167,60 @@ describe("useAdminUserActions", () => {
     );
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("setTempPassword calls POST /api/admin/users/[id]/set-password and returns credentials", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            success: true,
+            data: { id: "u1", password: "TempPass1234", expiresAt: "2026-12-06T00:00:00.000Z" },
+          },
+          { status: 200 },
+        ),
+      ),
+    );
+    const { result } = renderHook(
+      () => useAdminUserActions({ id: "u1", banned: false, isSelf: false }),
+      { wrapper },
+    );
+
+    let creds: unknown = null;
+    await act(async () => {
+      creds = await result.current.setTempPassword();
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/admin/users/u1/set-password",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(creds).toEqual({
+      id: "u1",
+      password: "TempPass1234",
+      expiresAt: "2026-12-06T00:00:00.000Z",
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("setTempPassword returns null and populates error on 403", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ success: false, error: "CANNOT_SET_ADMIN_PASSWORD" }, { status: 403 }),
+      ),
+    );
+    const { result } = renderHook(
+      () => useAdminUserActions({ id: "u1", banned: false, isSelf: false }),
+      { wrapper },
+    );
+
+    let creds: unknown = "unset";
+    await act(async () => {
+      creds = await result.current.setTempPassword();
+    });
+
+    expect(creds).toBeNull();
+    expect(result.current.error).toBe("Không thể cấp mật khẩu tạm cho tài khoản quản trị.");
+  });
 });

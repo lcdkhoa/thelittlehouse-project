@@ -14,6 +14,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser, type Role } from "@/lib/auth";
+import { needsPasswordChange, ONBOARDING_PASSWORD_PATH } from "./needsPasswordChange";
 import { needsRoleChoice, ONBOARDING_ROLE_PATH } from "./needsRoleChoice";
 import SessionSentinel from "./SessionSentinel";
 
@@ -45,6 +46,15 @@ export default async function AuthGuard({
     const path = (await headers()).get("x-pathname");
     const next = path ? `?next=${encodeURIComponent(path)}` : "";
     redirect(`${signInPath}${next}`);
+  }
+
+  // Cổng buộc đổi mật khẩu tạm (D-474). Đặt TRƯỚC `needsRoleChoice`: nếu
+  // ngược lại, user chưa chọn vai sẽ vào `/onboarding/role` trước khi thay mật
+  // khẩu admin biết.
+  if (needsPasswordChange(user)) {
+    const path = (await headers()).get("x-pathname");
+    const next = path ? `?next=${encodeURIComponent(path)}` : "";
+    redirect(`${ONBOARDING_PASSWORD_PATH}${next}`);
   }
 
   // Cổng chọn vai trò (D-326). Đặt TRƯỚC khối `roles` có chủ đích: một tài khoản

@@ -49,6 +49,10 @@ export default async function AdminUserDetailPage({ params }: Params) {
   });
   if (!user) notFound();
 
+  const googleAccountCount = await prisma.account.count({
+    where: { userId: id, providerId: "google" },
+  });
+
   // Active sessions via the admin plugin (storage-agnostic: DB or Redis).
   let sessions: { token: string; userAgent: string | null; createdAt: string }[] = [];
   try {
@@ -87,6 +91,7 @@ export default async function AdminUserDetailPage({ params }: Params) {
           emailVerified: Boolean(user.emailVerified),
           createdAt: user.createdAt.toISOString(),
           isDemo: Boolean(user.isDemo),
+          hasGoogle: googleAccountCount > 0,
         }}
         sessions={sessions}
         audit={audit.map((a) => ({

@@ -108,6 +108,9 @@ export default function LoginForm() {
           router.push(`${AUTH.routes.verify}?email=${encodeURIComponent(email)}`);
           return;
         }
+        if (error.code === "TEMP_PASSWORD_EXPIRED") {
+          throw new Error(t("errors.domain.TEMP_PASSWORD_EXPIRED"));
+        }
         throw new Error(error.message ?? t("auth.login.signInFailed"));
       }
       // Success: stay in the pending state through the navigation. Resetting

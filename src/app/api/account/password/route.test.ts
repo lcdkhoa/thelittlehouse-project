@@ -1,10 +1,14 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
 /**
  * Tests for POST /api/account/password — self-service password change delegated
  * to Better Auth's `changePassword`. Mocks auth + the Better Auth server API.
  */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
 
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
@@ -25,17 +29,21 @@ import { APIError } from "better-auth/api";
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
+import { refreshUserSessionCache } from "@/lib/session-cache";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedChange = vi.mocked(auth.api.changePassword);
+const mockedRefreshCache = vi.mocked(refreshUserSessionCache);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
 }
 
 beforeEach(() => {
+  resetPrismaMock();
   vi.clearAllMocks();
   mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
+  prismaMock.user.updateMany.mockResolvedValue({ count: 0 });
 });
 
 describe("POST /api/account/password", () => {
@@ -68,6 +76,40 @@ describe("POST /api/account/password", () => {
     const res = await POST(makeReq({ currentPassword: "o", newPassword: "newpass123" }));
     expect(res.status).toBe(401);
     expect(mockedChange).not.toHaveBeenCalled();
+  });
+
+  it("rejects newPassword === currentPassword with 400 PASSWORD_UNCHANGED on newPassword without calling changePassword", async () => {
+    const res = await POST(makeReq({ currentPassword: "samepass123", newPassword: "samepass123" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("PASSWORD_UNCHANGED");
+    expect(body.field).toBe("newPassword");
+    expect(mockedChange).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("clears mustChangePassword + tempPasswordExpiresAt and refreshes session cache when user had temp password flag", async () => {
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+    const res = await POST(makeReq({ currentPassword: "temp1234", newPassword: "newpass123" }));
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", mustChangePassword: true },
+      data: { mustChangePassword: false, tempPasswordExpiresAt: null },
+    });
+    expect(mockedRefreshCache).toHaveBeenCalledWith("u1");
+  });
+
+  it("does not clear temp password flags or refresh cache when current password is wrong", async () => {
+    mockedChange.mockRejectedValue(
+      new APIError("BAD_REQUEST", { message: "Invalid password", code: "INVALID_PASSWORD" }),
+    );
+    const res = await POST(makeReq({ currentPassword: "wrong", newPassword: "newpass123" }));
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+    expect(mockedRefreshCache).not.toHaveBeenCalled();
   });
 });
 

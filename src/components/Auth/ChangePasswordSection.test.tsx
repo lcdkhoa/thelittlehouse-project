@@ -440,3 +440,48 @@ describe("ChangePasswordSection — accounts without a password", () => {
     expect(screen.getByText(/đăng nhập bằng Google/i)).toBeInTheDocument();
   });
 });
+
+describe("ChangePasswordSection — optional description and onChanged props (D-474)", () => {
+  it("renders custom description instead of the default hint when provided", () => {
+    renderWithProviders(
+      withSnackbar(<ChangePasswordSection description="Custom onboarding description" />),
+    );
+    expect(screen.getByText("Custom onboarding description")).toBeInTheDocument();
+  });
+
+  it("calls onChanged after snackbar.success when password update succeeds", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    mockPassword({});
+    renderWithProviders(withSnackbar(<ChangePasswordSection onChanged={onChanged} />));
+
+    await fill(user, "temp-pass", "new-pass-long", "new-pass-long");
+    await user.click(submit());
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(snackbar.success).toHaveBeenCalledWith("Password updated.");
+    expect(snackbar.success.mock.invocationCallOrder[0]).toBeLessThan(
+      onChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not call onChanged when the password update fails", async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    mockPassword({
+      status: 400,
+      success: false,
+      error: "PASSWORD_UNCHANGED",
+      field: "newPassword",
+    });
+    renderWithProviders(withSnackbar(<ChangePasswordSection onChanged={onChanged} />));
+
+    await fill(user, "same-pass-long", "same-pass-long", "same-pass-long");
+    await user.click(submit());
+
+    expect(
+      await screen.findByText("New password must be different from your current password."),
+    ).toBeInTheDocument();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});

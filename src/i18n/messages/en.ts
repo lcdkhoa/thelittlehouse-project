@@ -204,6 +204,10 @@ export const en: Messages = {
       CLASS_ALREADY_ENDED: "This class has ended.",
       QUIZ_TIME_EXPIRED:
         "The time limit for this attempt has passed, so it was not graded. Contact your teacher if you hit a technical problem.",
+      TEMP_PASSWORD_EXPIRED:
+        "Your temporary password has expired. Please contact an administrator for a new one.",
+      CANNOT_SET_ADMIN_PASSWORD: "Cannot issue a temporary password for an administrator account.",
+      PASSWORD_UNCHANGED: "New password must be different from your current password.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",
@@ -420,6 +424,17 @@ export const en: Messages = {
       loadFailed: "Could not load the device list.",
       revoked: "Device signed out.",
       revokeFailed: "Could not revoke.",
+    },
+  },
+  onboarding: {
+    password: {
+      title: "Set a new password",
+      intro:
+        "An administrator issued a temporary password for your account. Set your own password to continue.",
+      noTempPassword:
+        "Don't have the temporary password? Sign out and contact an administrator, or use",
+      forgotLink: "Forgot password",
+      signOut: "Sign out",
     },
   },
   account: {
@@ -1246,7 +1261,7 @@ export const en: Messages = {
       create: "Create",
       hint: "Emails follow giaovien<NN>@ / hocsinh<NN>@ngoinhanho.com.vn, auto-numbered. Teacher demo accounts get Ultra for 14 days from their first login, then return to the Free plan; student demo accounts get no plan. Demo accounts are never locked.",
       oneTimeWarning:
-        "Passwords are shown only once. Copy them before closing — closing loses them for good (use the reset-password action on the detail page if you do).",
+        "Passwords are shown only once. Copy them before closing — closing loses them for good (use “Issue temporary password” on the detail page if you do).",
     },
     courses: {
       title: "Courses",
@@ -1355,7 +1370,8 @@ export const en: Messages = {
       methodOneTimeToken: "One-time code",
       methodOther: "Other",
       password: "Password",
-      passwordHint: "The user resets it via email",
+      passwordHint:
+        "Send a reset link by email, or issue a temporary password when they cannot access their mailbox",
       unverified: "Unverified",
       tabsAria: "User detail sections",
     },
@@ -1372,6 +1388,7 @@ export const en: Messages = {
       confirmBanTitle: "Ban this user?",
       confirmBanBody: "They won't be able to sign in until you unban them.",
       sendReset: "Send password reset",
+      setTempPassword: "Issue temporary password",
       resetSent: "Password-reset email sent",
       impersonate: "Impersonate",
       impersonateConfirmTitle: "Impersonate this user?",
@@ -1382,6 +1399,23 @@ export const en: Messages = {
       deleteUserConfirmBody:
         "This action is permanent and cannot be undone. All data related to this user (lesson progress, enrollments, orders, etc.) will be deleted.",
       deleted: "User deleted successfully",
+    },
+    tempPassword: {
+      title: "Issue temporary password",
+      resultTitle: "Temporary password created",
+      realConfirmBody:
+        "All active sessions for this user will be signed out; they must set a new password when signing in with this one; the password expires after 7 days.",
+      demoConfirmBody: "The previous password will stop working.",
+      unverifiedStep1Body: "This account's email address has never been verified.",
+      unverifiedStep2Body:
+        "This user will not be able to sign in with the temporary password until they verify their email (verification is required). If they can no longer access their mailbox, update their email first.",
+      googleHint: "This user can sign in with Google — a temporary password may not be needed.",
+      continue: "Continue",
+      issueAction: "Issue temporary password",
+      oneTimeWarning:
+        "This password is shown only once. Closing this dialog loses it for good — copy it before closing.",
+      expiresAt: "Expires: {date}",
+      done: "Done",
     },
     impersonating: {
       banner: "You are impersonating {email}.",

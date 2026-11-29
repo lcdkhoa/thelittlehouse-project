@@ -108,7 +108,16 @@ export async function POST(req: Request) {
       headers: safeHeaders,
       asResponse: true,
     });
-    if (!baResponse.ok) throw new DomainError("VERIFY_LINK_INVALID", 400);
+    if (!baResponse.ok) {
+      // session.create.before ném APIError("FORBIDDEN", { code: "TEMP_PASSWORD_EXPIRED" })
+      // được better-call chuyển thành Response 403; giữ nguyên mã lỗi thay vì
+      // gộp vào VERIFY_LINK_INVALID.
+      const baBody = (await baResponse.json().catch(() => null)) as { code?: string } | null;
+      if (baBody?.code === "TEMP_PASSWORD_EXPIRED") {
+        throw new DomainError("TEMP_PASSWORD_EXPIRED", 403);
+      }
+      throw new DomainError("VERIFY_LINK_INVALID", 400);
+    }
 
     const res = jsonOk({ next: safeNextPath(body.next) ?? "/" });
     // nextCookies có thể đã ghi cùng cookie; Set-Cookie trùng là vô hại và bản
