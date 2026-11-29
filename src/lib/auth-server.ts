@@ -252,6 +252,18 @@ export const auth = betterAuth({
     },
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // re-issue session metadata every 24h
+    // `options.session.additionalFields` được trải vào bảng `session` của
+    // Better Auth (@better-auth/core/dist/db/get-tables.mjs:145), đi qua
+    // `getSessionDefaultFields` khi `createSession` và giữ nguyên khi
+    // `findSession` đọc lại từ Redis snapshot (`parseSessionOutput`).
+    additionalFields: {
+      forcePasswordChange: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
   },
 
   // Expose custom user columns in the session response so the client can read
@@ -295,6 +307,9 @@ export const auth = betterAuth({
       // ghi, và ghi từ đồng hồ server.
       termsAcceptedAt: { type: "date", required: false, defaultValue: null, input: false },
       termsVersion: { type: "string", required: false, defaultValue: null, input: false },
+      // Mật khẩu tạm do admin cấp (D-474) — chỉ server ghi; input:false chặn client tự tắt cờ.
+      mustChangePassword: { type: "boolean", required: false, defaultValue: false, input: false },
+      tempPasswordExpiresAt: { type: "date", required: false, defaultValue: null, input: false },
     },
   },
 

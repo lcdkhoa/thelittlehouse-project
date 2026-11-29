@@ -33,6 +33,8 @@ export interface AuthUser {
   patternIntensity: string | null;
   /** null = chưa bao giờ được hỏi vai trò (tài khoản tạo qua OAuth) — D-326. */
   roleChosenAt: Date | null;
+  /** Phiên đăng nhập bằng mật khẩu tạm bị buộc đổi (D-474); impersonate luôn false. */
+  forcePasswordChange: boolean;
 }
 
 export interface AuthContext {
@@ -113,6 +115,13 @@ function noteSessionUser(rid: string | null, user: AuthUser, impBy?: string | nu
   }
 }
 
+function readForcePasswordChange(session: unknown, impBy: string | null | undefined): boolean {
+  if (impBy) return false;
+  return Boolean(
+    (session as { forcePasswordChange?: boolean | null } | undefined)?.forcePasswordChange,
+  );
+}
+
 /** Resolve the auth context for a request from the Better Auth session. */
 export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -120,6 +129,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
   if ((session.user as { banned?: boolean | null }).banned) return { user: null };
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
   const role = normalizeRole((session.user as { role?: string }).role);
+  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
   const user: AuthUser = {
     id: session.user.id,
     email: session.user.email,
@@ -130,8 +140,8 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
     patternIntensity:
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
+    forcePasswordChange: readForcePasswordChange(session.session, impBy),
   };
-  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
   noteSessionUser(req.headers.get("x-lh-rid"), user, impBy);
   return { user };
 }
@@ -294,6 +304,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   if (!session?.user) return null;
   if ((session.user as { banned?: boolean | null }).banned) return null;
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
+  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
   const user: AuthUser = {
     id: session.user.id,
     email: session.user.email,
@@ -304,8 +315,8 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     patternIntensity:
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
+    forcePasswordChange: readForcePasswordChange(session.session, impBy),
   };
-  const impBy = (session.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy;
   noteSessionUser(h.get("x-lh-rid"), user, impBy);
   return user;
 });
