@@ -11,3 +11,8 @@
 # chuẩn hoá lại toàn bộ ~873 file của repo và chôn vùi mọi diff thật.
 *.sh text eol=lf
 Dockerfile text eol=lf
+
+# Fixture của scripts/orca là BYTES thật chụp từ OrcaRouter (luồng SSE, câu trả lời model).
+# autocrlf=true đổi chúng sang CRLF lúc checkout ⇒ test "luồng không kết thúc bằng \n" đỏ oan
+# (đo 2026-11-30, D-475). Khoá LF cho riêng thư mục này.
+scripts/orca/fixtures/** text eol=lf
