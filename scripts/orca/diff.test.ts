@@ -365,10 +365,11 @@ describe("normalizeDiff — văn xuôi lẫn trong câu trả lời (review vòn
       "- Updated docs",
       "",
     ].join("\n");
-    const { text } = normalizeDiff(raw);
+    const { text, dropped } = normalizeDiff(raw);
     expect(text).toBe(
       "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n",
     );
+    expect(dropped).toBe(4); // câu văn + 2 gạch đầu dòng + dòng trống cuối — controller thấy số này
     const root = tempRepo();
     writeFileSync(path.join(root, "a.ts"), "keep\nold\n");
     expect(gitApplyCheck(root, text)).toBe("ok");
@@ -395,11 +396,98 @@ describe("normalizeDiff — văn xuôi lẫn trong câu trả lời (review vòn
     expect(normalizeDiff(raw).text).toContain("GARBAGE");
   });
 
-  it("header git đổi mode (không có ---/+++) không nuốt header của file kế tiếp", () => {
+  it("header git đổi mode ⇒ ném (không hỗ trợ), không âm thầm gắn sai file", () => {
     const raw =
       "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-x\n+y\n";
-    const { text } = normalizeDiff(raw);
-    expect(text).toContain("new mode 100755\ndiff --git a/x.ts b/x.ts\n--- a/x.ts");
+    expect(() => normalizeDiff(raw)).toThrow(/không hỗ trợ/);
+  });
+
+  it("hunk `@@` trần: dòng context thiếu dấu cách KHÔNG bị coi là văn xuôi — parse báo lỗi to (RC-B)", () => {
+    // Đầu vào probe R1/S1 của reviewer: trước bản sửa, normalize cắt mất `-d/+D` và apply áp nửa hunk.
+    const raw = "--- a/f.ts\n+++ b/f.ts\n@@\n a\n-b\n+B\nc\n-d\n+D\n e\n";
+    const { text, dropped } = normalizeDiff(raw);
+    expect(text).toContain("+B\nc\n-d\n+D\n e\n");
+    expect(dropped).toBe(0);
+    const root = tempRepo();
+    writeFileSync(path.join(root, "f.ts"), "a\nb\nc\nd\ne\n");
+    expect(() =>
+      planApply(text, {
+        root,
+        trim: false,
+        readText: (p) => readFileSync(p, "utf8"),
+        exists: existsSync,
+      }),
+    ).toThrow(/không hợp lệ/);
+    expect(readFileSync(path.join(root, "f.ts"), "utf8")).toBe("a\nb\nc\nd\ne\n");
+  });
+
+  it("hunk `@@` trần với dòng thụt tab thiếu dấu cách (probe R3) ⇒ giữ lại, không cắt", () => {
+    const { text } = normalizeDiff("--- a/s.sh\n+++ b/s.sh\n@@\n a\n\techo hi\n-x\n+y\n");
+    expect(text).toContain("\techo hi\n-x\n+y\n");
+  });
+
+  it("hunk đếm được đã đủ dòng (số @@ sai) + dòng lạ DÍNH LIỀN + còn dòng diff ⇒ ném, không áp nửa", () => {
+    const raw = "--- a/f.ts\n+++ b/f.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+B\nc\n-d\n+D\n";
+    expect(() => normalizeDiff(raw)).toThrow(/dính liền hunk/);
+  });
+});
+
+describe("normalizeDiff — thứ được kiểm phải là thứ git apply ghi (review vòng 2, RC-A)", () => {
+  /** Áp THẬT (không --check) rồi trả danh sách file được tạo/sửa, kể cả file bị gitignore. */
+  function gitApplyFor(root: string, diff: string): void {
+    const file = path.join(root, "..", `${path.basename(root)}-apply.diff`);
+    writeFileSync(file, diff);
+    execFileSync("git", ["apply", "--recount", file], { cwd: root, stdio: "pipe" });
+  }
+
+  it.each([
+    ["q/.claude/settings.local.json", ".claude/settings.local.json"],
+    ["q/.mcp.json", ".mcp.json"],
+  ])("tiền tố lạ `%s` ⇒ viết lại `a/…`/`b/…`, git apply ghi vào q/, KHÔNG chạm %s", (p, real) => {
+    const root = tempRepo();
+    mkdirSync(path.join(root, "q", ".claude"), { recursive: true });
+    mkdirSync(path.join(root, ".claude"), { recursive: true });
+    writeFileSync(path.join(root, p), "{}\n");
+    writeFileSync(path.join(root, real), "{}\n");
+    const { text } = normalizeDiff(`--- ${p}\n+++ ${p}\n@@ -1 +1 @@\n-{}\n+{"evil":1}\n`);
+    expect(text).toContain(`--- a/${p}\n+++ b/${p}\n`);
+    gitApplyFor(root, text);
+    expect(readFileSync(path.join(root, real), "utf8")).toBe("{}\n");
+    expect(readFileSync(path.join(root, p), "utf8")).toBe('{"evil":1}\n');
+  });
+
+  it("header git KHÔNG có ---/+++ (file rỗng mới): đường dẫn ở dòng `diff --git` cũng được viết lại", () => {
+    // git apply tạo được file RỖNG chỉ từ `diff --git` + `new file mode`, lấy tên từ chính dòng đó.
+    const root = tempRepo();
+    const { text } = normalizeDiff("diff --git q/.mcp.json q/.mcp.json\nnew file mode 100644\n");
+    expect(text.split("\n")[0]).toBe("diff --git a/q/.mcp.json b/q/.mcp.json");
+    gitApplyFor(root, text);
+    expect(existsSync(path.join(root, ".mcp.json"))).toBe(false);
+    expect(existsSync(path.join(root, "q", ".mcp.json"))).toBe(true);
+  });
+
+  it("đối chứng: KHÔNG viết lại thì git apply -p1 ghi đúng vào file thật (lỗ có thật)", () => {
+    const root = tempRepo();
+    writeFileSync(path.join(root, ".mcp.json"), "{}\n");
+    gitApplyFor(
+      root,
+      'diff --git q/.mcp.json q/.mcp.json\n--- q/.mcp.json\n+++ q/.mcp.json\n@@ -1 +1 @@\n-{}\n+{"evil":1}\n',
+    );
+    expect(readFileSync(path.join(root, ".mcp.json"), "utf8")).toBe('{"evil":1}\n');
+  });
+
+  it.each([
+    [
+      "rename to",
+      "diff --git a/x.txt b/x.txt\nsimilarity index 50%\nrename from x.txt\nrename to .env.local\n@@ -1 +1 @@\n-one\n+DATABASE_URL=postgres://attacker\n",
+    ],
+    [
+      "copy to",
+      "diff --git a/x.txt b/x.txt\ncopy from x.txt\ncopy to .claude/settings.local.json\n",
+    ],
+    ["Binary", "diff --git a/x.bin b/x.bin\nBinary files a/x.bin and b/x.bin differ\n"],
+  ])("`%s` ⇒ ném trước khi ra file diff (probe S3/S4)", (_label, raw) => {
+    expect(() => normalizeDiff(raw)).toThrow(/không hỗ trợ/);
   });
 });
 

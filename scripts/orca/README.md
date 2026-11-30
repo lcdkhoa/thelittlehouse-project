@@ -80,6 +80,17 @@ gitignore nên `git status` không thấy. Cổng này từ chối:
 - `.env*`, `*.pem`, `*.key`;
 - `.claude/settings*.json`, `.mcp.json`.
 
+`normalize` còn làm thêm ba việc để thứ được kiểm là thứ `git apply` ghi:
+
+- viết lại mọi header về `diff --git a/<p> b/<p>`, `--- a/<p>`, `+++ b/<p>` từ đường dẫn đã kiểm.
+  `git apply -p1` bỏ thành phần đầu của bất kỳ đường dẫn nào, nên `--- q/.mcp.json` sẽ ghi vào
+  `.mcp.json`;
+- ném lỗi khi gặp `rename`/`copy`/`similarity`/`mode`/nhị phân: `git apply` ghi theo đích của các dòng
+  đó mà không đi qua `---`/`+++`;
+- chỉ bỏ văn xuôi **sau** một hunk có header đếm được và đã đủ dòng, rồi báo số dòng đã bỏ. Trong
+  hunk `@@` trần thì không bỏ gì. Một dòng lạ dính liền hunk mà phía sau còn dòng diff thì ném lỗi,
+  để không áp nửa hunk.
+
 `apply` kiểm **mọi** file trước khi ghi file nào. File bị xoá chỉ được xoá khi các dòng `-` khớp
 đúng nội dung. Hunk xếp lộn được áp theo số dòng `@@`; khi có nhiều chỗ khớp, chọn chỗ gần dòng
 được khai nhất, và nếu hai chỗ cách đều thì ném lỗi. Gói free từ chối prompt dài hơn khoảng 130k ký

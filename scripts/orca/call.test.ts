@@ -239,8 +239,9 @@ describe("callOrca", () => {
     }) as unknown as typeof fetch;
 
   it("luồng có dữ liệu đều đặn DÀI hơn ngưỡng im lặng vẫn chạy xong (đồng hồ được đặt lại mỗi chunk)", async () => {
-    // 7 chunk × 40 ms ≈ 280 ms tổng, ngưỡng im lặng 120 ms: chỉ xong được nếu mỗi chunk đặt lại đồng hồ.
-    const r = await callOrca({ ...base, idleTimeoutMs: 120, fetchImpl: pacedFetch(SSE_STOP, 40) });
+    // 7 chunk × 30 ms ≈ 210 ms tổng > ngưỡng im lặng 150 ms: chỉ xong được nếu mỗi chunk đặt lại
+    // đồng hồ. Khoảng cách 30 ms so với 150 ms ⇒ dư 5 lần cho máy CI chậm.
+    const r = await callOrca({ ...base, idleTimeoutMs: 150, fetchImpl: pacedFetch(SSE_STOP, 30) });
     expect(r.content).toBe("OK diff");
   });
 

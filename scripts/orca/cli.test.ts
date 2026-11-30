@@ -164,6 +164,18 @@ describe("orca normalize / split / merge / apply — chuỗi việc thật", () 
     expect(out).toContain("DELETED gone.ts");
   });
 
+  it("normalize báo số dòng văn xuôi đã bỏ (controller phải thấy, không bỏ im lặng)", async () => {
+    const repo = tmp();
+    writeFileSync(
+      path.join(repo, "o.md"),
+      "--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n\nDone.\n- Ran tests\n",
+    );
+    const { d, out } = deps(repo);
+    expect(await runCli(["normalize", "o.md", "n.diff"], d)).toBe(0);
+    // "Done." + "- Ran tests" + dòng trống cuối file
+    expect(out.at(-1)).toBe("files: 1, bỏ 3 dòng văn xuôi ngoài hunk");
+  });
+
   it("merge gộp khối trùng", async () => {
     const repo = tmp();
     const blk = (n: number) =>

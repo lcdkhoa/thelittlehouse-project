@@ -103,7 +103,7 @@ function headerPath(raw: string): string {
   return p.replace(/^[ab]\//, "");
 }
 
-/** `diff --git a/X b/Y` ⇒ [X, Y]. Tên có dấu cách / có ngoặc kép bị cổng chặn từ trước. */
+/** `diff --git a/X b/Y` ⇒ [X, Y]. Tên có dấu cách / ngoặc kép thì regex không khớp ⇒ ném. */
 function gitHeaderPaths(line: string): [string, string] {
   const m = line.match(/^diff --git (\S+) (\S+)\s*$/);
   if (!m) throw new Error(`Không đọc được header: ${line.slice(0, 120)}`);
@@ -120,31 +120,53 @@ function isFileHeader(lines: string[], i: number): boolean {
 }
 
 /** Dòng hợp lệ của khung git, ngoài thân hunk. */
-const GIT_META =
-  /^(index |new file mode|deleted file mode|old mode|new mode|similarity index|rename (from|to) |copy (from|to) |Binary files |GIT binary patch)/;
+/** Dòng khung git được giữ (không mang đường dẫn). */
+const GIT_META = /^(index |new file mode|deleted file mode)/;
+/**
+ * Khung git mà `git apply` dùng làm ĐÍCH ghi mà không qua `---`/`+++` (`rename to .env.local`,
+ * `copy to .claude/settings.local.json` — review vòng 2 tái hiện được), cộng đổi mode / nhị phân.
+ * `orca apply` vốn không hỗ trợ ⇒ ném luôn, cần thì owner áp tay.
+ */
+const UNSUPPORTED_META =
+  /^(old mode|new mode|similarity index|dissimilarity index|rename (from|to)|copy (from|to)|Binary files|GIT binary patch)/;
 
 const checkPath = (p: string) => {
   if (p !== "/dev/null") assertSafeRelPath(p);
 };
+/**
+ * Header VIẾT LẠI về dạng chuẩn từ đường dẫn đã kiểm: `git apply -p1` bỏ thành phần đầu của BẤT KỲ
+ * đường dẫn nào, nên `--- q/.mcp.json` sẽ ghi `.mcp.json` trong khi phép kiểm thấy `q/.mcp.json`.
+ * Viết lại thành `a/q/.mcp.json` ⇒ thứ được kiểm và thứ được ghi là MỘT (review vòng 2, RC-A).
+ */
+const side = (prefix: "a" | "b", p: string) => (p === "/dev/null" ? p : `${prefix}/${p}`);
 
-export function normalizeDiff(raw: string): { text: string; files: number } {
+export function normalizeDiff(raw: string): { text: string; files: number; dropped: number } {
   const lines = toLines(raw).filter((l) => !l.startsWith("```"));
   const out: string[] = [];
   // `diff --git` model tự viết mà chưa gặp cặp `---`/`+++` của nó ⇒ đừng chèn thêm header.
   let openGit: [string, string] | null = null;
-  // Hunk có header đếm được: còn bao nhiêu dòng cũ/mới. Hết ⇒ văn xuôi phía sau bị bỏ.
+  // Hunk có header đếm được: còn bao nhiêu dòng cũ/mới. Hết ⇒ văn xuôi phía sau có thể bỏ.
   let oldLeft = 0;
   let newLeft = 0;
+  // Header `@@` trần (không đếm được) ⇒ KHÔNG BAO GIỜ bỏ dòng: để parse/git apply báo lỗi to
+  // thay vì áp nửa hunk (review vòng 2, RC-B).
+  let bareHunk = false;
   let prose = false;
+  let proseAfterBlank = false;
   let seenDiff = false;
+  let dropped = 0;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
+    if (UNSUPPORTED_META.test(l))
+      throw new Error(
+        `Dòng ${i + 1}: "${l.slice(0, 60)}" — đổi tên/sao chép/đổi mode/nhị phân không hỗ trợ (git apply ghi theo đích của nó mà không qua cổng đường dẫn). Áp tay sau khi đọc diff.`,
+      );
     if (l.startsWith("diff --git ")) {
       openGit = gitHeaderPaths(l);
       openGit.forEach(checkPath);
-      out.push(l);
+      out.push(`diff --git ${side("a", openGit[0])} ${side("b", openGit[1])}`);
       seenDiff = true;
-      prose = false;
+      prose = bareHunk = false;
       oldLeft = newLeft = 0;
       continue;
     }
@@ -154,16 +176,15 @@ export function normalizeDiff(raw: string): { text: string; files: number } {
       checkPath(from);
       checkPath(to);
       const target = to === "/dev/null" ? from : to;
-      // Header git của model có thể thuộc một file KHÁC (đổi mode, không có ---/+++) ⇒ chèn mới.
       if (!openGit || !openGit.includes(target)) {
         out.push(`diff --git a/${target} b/${target}`);
         if (from === "/dev/null") out.push("new file mode 100644");
         if (to === "/dev/null") out.push("deleted file mode 100644");
       }
       openGit = null;
-      prose = false;
+      prose = bareHunk = false;
       seenDiff = true;
-      out.push(l, lines[i + 1]);
+      out.push(`--- ${side("a", from)}`, `+++ ${side("b", to)}`);
       i++;
       // File MỚI có `@@` trống ⇒ `git apply` tạo file RỖNG mà không báo lỗi (gặp 2026-11-09).
       if (from === "/dev/null" && !HUNK_HEADER.test(lines[i + 1] ?? "")) {
@@ -185,6 +206,7 @@ export function normalizeDiff(raw: string): { text: string; files: number } {
       const m = l.match(HUNK_HEADER);
       oldLeft = m ? Number(m[2] ?? 1) : 0;
       newLeft = m ? Number(m[3] ?? 1) : 0;
+      bareHunk = !m;
       prose = false;
       out.push(l);
       continue;
@@ -199,10 +221,24 @@ export function normalizeDiff(raw: string): { text: string; files: number } {
       out.push(l);
       continue;
     }
-    // Ngoài hunk đếm được: dòng không thuộc khung diff là văn xuôi ⇒ bỏ nó và mọi dòng sau nó tới
-    // header kế tiếp (gồm cả gạch đầu dòng `- Ran tests`, vốn trông như dòng xoá).
-    if (prose || (seenDiff && l !== "" && !GIT_META.test(l) && !/^[ +\-\\]/.test(l))) {
+    if (bareHunk) {
+      out.push(l);
+      continue;
+    }
+    // Sau hunk đếm được đã đủ dòng: dòng không thuộc khung diff là văn xuôi ⇒ bỏ nó và mọi dòng
+    // sau nó tới header kế tiếp (gồm cả gạch đầu dòng `- Ran tests`, vốn trông như dòng xoá).
+    if (!prose && seenDiff && l !== "" && !GIT_META.test(l) && !/^[ +\-\\]/.test(l)) {
       prose = true;
+      proseAfterBlank = (lines[i - 1] ?? "") === "";
+    }
+    if (prose) {
+      // Văn xuôi DÍNH LIỀN hunk (không có dòng trống ngăn) mà sau nó còn dòng diff ⇒ nhiều khả năng
+      // là số dòng `@@` sai + một dòng context thiếu dấu cách. Bỏ đi là áp nửa hunk ⇒ ném.
+      if (!proseAfterBlank && /^[ +-]/.test(l))
+        throw new Error(
+          `Dòng ${i + 1}: dòng lạ dính liền hunk mà sau nó còn dòng diff (${JSON.stringify(l.slice(0, 60))}) — số dòng @@ có thể sai. Sửa diff tay rồi chạy lại.`,
+        );
+      dropped++;
       continue;
     }
     out.push(l);
@@ -214,6 +250,7 @@ export function normalizeDiff(raw: string): { text: string; files: number } {
   return {
     text: body.join("\n").replace(/\n*$/, "\n"),
     files: body.filter((l) => l.startsWith("diff --git ")).length,
+    dropped,
   };
 }
 

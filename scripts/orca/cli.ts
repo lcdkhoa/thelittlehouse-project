@@ -119,7 +119,8 @@ function cmdNormalize(args: string[], deps: CliDeps): number {
   if (!inp || !out) return usage(deps);
   const r = normalizeDiff(readFileSync(io(deps, inp), "utf8"));
   writeFileSync(io(deps, out), r.text);
-  deps.log(`files: ${r.files}`);
+  // Số dòng văn xuôi bị bỏ phải hiện ra cho controller soát — bỏ im lặng là thứ review vòng 2 bắt.
+  deps.log(`files: ${r.files}${r.dropped ? `, bỏ ${r.dropped} dòng văn xuôi ngoài hunk` : ""}`);
   return 0;
 }
 
