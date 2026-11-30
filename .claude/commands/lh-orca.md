@@ -23,7 +23,8 @@ File này chỉ là trình tự. Công cụ và cách đặt khoá: `scripts/orc
 4. **Gọi.** Chạy `npm run orca -- call <brief> <out> <file...>`, với file là đường dẫn tương đối
    gốc repo. Mã thoát `5` ⇒ tăng `ORCA_MAX_TOKENS`. Mã `6` ⇒ gọi lại kèm "MUST output diffs". HTTP
    429 kéo dài ⇒ chuyển sang agy. Gọi tuần tự, vì gói free có hạn mức theo thời gian.
-5. **Áp (máy làm, không sửa tay).** Chạy `npm run orca -- normalize`, rồi
+5. **Áp (máy làm, không sửa tay).** Chạy `npm run orca -- normalize`. Nếu nó báo `bỏ N dòng văn xuôi`
+   với N > 0, đọc bằng mắt các dòng bị bỏ trước khi đi tiếp: với câu trả lời thật, N luôn bằng 0. Sau đó
    `git apply --check --recount`, rồi `git apply --recount`. Nếu `git apply` từ chối ⇒
    `npm run orca -- apply <diff> --check`, sau đó bỏ `--check` (thêm `--trim` nếu cần). Cuối cùng
    chạy `npx prettier --write` trên đúng các file đã đổi. Diff vẫn không áp được ⇒ gửi lỗi lại

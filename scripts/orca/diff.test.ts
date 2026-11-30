@@ -430,6 +430,30 @@ describe("normalizeDiff — văn xuôi lẫn trong câu trả lời (review vòn
     const raw = "--- a/f.ts\n+++ b/f.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+B\nc\n-d\n+D\n";
     expect(() => normalizeDiff(raw)).toThrow(/dính liền hunk/);
   });
+
+  it("số @@ hết đúng ở dòng trống + dòng context thiếu dấu cách (probe 9, N5) ⇒ ném, không bỏ 5 dòng", () => {
+    const raw = "--- a/f.ts\n+++ b/f.ts\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n x\n\nc\n-d\n+D\n e\n";
+    expect(() => normalizeDiff(raw)).toThrow(/chứa dòng context/);
+  });
+
+  it("văn xuôi ngay sau rào ``` đóng là vách ngăn hợp lệ, không bị chặn nhầm (N4)", () => {
+    const raw =
+      "```diff\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n```\nSummary:\n- Updated a.ts\n";
+    const { text, dropped } = normalizeDiff(raw);
+    expect(text).toBe("diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n");
+    expect(dropped).toBe(3);
+  });
+
+  it.each([
+    ["---/+++ khác tên", "--- a/x.ts\n+++ b/y.ts\n@@ -1 +1 @@\n-one\n+ONE\n"],
+    [
+      // Không có ---/+++: chỉ dòng `diff --git` mang hai tên khác nhau.
+      "diff --git khác tên",
+      "diff --git a/x.ts b/y.ts\nnew file mode 100644\n",
+    ],
+  ])("%s ⇒ ném (git apply sẽ âm thầm đổi tên x thành y, N1)", (_l, raw) => {
+    expect(() => normalizeDiff(raw)).toThrow(/đổi tên không hỗ trợ/);
+  });
 });
 
 describe("normalizeDiff — thứ được kiểm phải là thứ git apply ghi (review vòng 2, RC-A)", () => {

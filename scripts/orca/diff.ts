@@ -141,7 +141,20 @@ const checkPath = (p: string) => {
 const side = (prefix: "a" | "b", p: string) => (p === "/dev/null" ? p : `${prefix}/${p}`);
 
 export function normalizeDiff(raw: string): { text: string; files: number; dropped: number } {
-  const lines = toLines(raw).filter((l) => !l.startsWith("```"));
+  // Bỏ rào markdown, nhưng nhớ chỗ có rào: rào đóng cũng là một vách ngăn như dòng trống, văn
+  // xuôi ngay sau nó không "dính liền hunk" (review vòng 3, N4).
+  const lines: string[] = [];
+  const afterFence: boolean[] = [];
+  let fence = false;
+  for (const l of toLines(raw)) {
+    if (l.startsWith("```")) {
+      fence = true;
+      continue;
+    }
+    lines.push(l);
+    afterFence.push(fence);
+    fence = false;
+  }
   const out: string[] = [];
   // `diff --git` model tự viết mà chưa gặp cặp `---`/`+++` của nó ⇒ đừng chèn thêm header.
   let openGit: [string, string] | null = null;
@@ -164,6 +177,10 @@ export function normalizeDiff(raw: string): { text: string; files: number; dropp
     if (l.startsWith("diff --git ")) {
       openGit = gitHeaderPaths(l);
       openGit.forEach(checkPath);
+      if (openGit[0] !== openGit[1])
+        throw new Error(
+          `Dòng ${i + 1}: hai phía khác tên (${openGit[0]} → ${openGit[1]}) — đổi tên không hỗ trợ.`,
+        );
       out.push(`diff --git ${side("a", openGit[0])} ${side("b", openGit[1])}`);
       seenDiff = true;
       prose = bareHunk = false;
@@ -175,6 +192,10 @@ export function normalizeDiff(raw: string): { text: string; files: number; dropp
       const to = headerPath(lines[i + 1].slice(4));
       checkPath(from);
       checkPath(to);
+      // `--- a/x` + `+++ b/y` ⇒ git apply ĐỔI TÊN x thành y (xoá x, ghi đè y) không báo gì — model gõ
+      // nhầm `.ts`/`.tsx` là đủ (review vòng 3, N1).
+      if (from !== "/dev/null" && to !== "/dev/null" && from !== to)
+        throw new Error(`Dòng ${i + 1}: --- ${from} khác +++ ${to} — đổi tên không hỗ trợ.`);
       const target = to === "/dev/null" ? from : to;
       if (!openGit || !openGit.includes(target)) {
         out.push(`diff --git a/${target} b/${target}`);
@@ -229,9 +250,15 @@ export function normalizeDiff(raw: string): { text: string; files: number; dropp
     // sau nó tới header kế tiếp (gồm cả gạch đầu dòng `- Ran tests`, vốn trông như dòng xoá).
     if (!prose && seenDiff && l !== "" && !GIT_META.test(l) && !/^[ +\-\\]/.test(l)) {
       prose = true;
-      proseAfterBlank = (lines[i - 1] ?? "") === "";
+      proseAfterBlank = (lines[i - 1] ?? "") === "" || afterFence[i];
     }
     if (prose) {
+      // Dòng bắt đầu bằng MỘT dấu cách là dòng context; văn xuôi/digest không có dạng đó. Gặp nó
+      // trong đoạn bị bỏ ⇒ đang cắt mất phần sau của hunk (review vòng 3, N5) ⇒ ném.
+      if (/^ /.test(l))
+        throw new Error(
+          `Dòng ${i + 1}: đoạn văn xuôi bị bỏ lại chứa dòng context (${JSON.stringify(l.slice(0, 60))}) — số dòng @@ có thể sai. Sửa diff tay rồi chạy lại.`,
+        );
       // Văn xuôi DÍNH LIỀN hunk (không có dòng trống ngăn) mà sau nó còn dòng diff ⇒ nhiều khả năng
       // là số dòng `@@` sai + một dòng context thiếu dấu cách. Bỏ đi là áp nửa hunk ⇒ ném.
       if (!proseAfterBlank && /^[ +-]/.test(l))
