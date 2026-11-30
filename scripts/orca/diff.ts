@@ -1,23 +1,24 @@
 /**
  * Công cụ xử lý diff do OrcaRouter trả về (D-475). Output của model là DỮ LIỆU KHÔNG TIN ĐƯỢC:
- * khung diff hay hỏng, và đường dẫn trong `+++ b/<path>` có thể trỏ ra ngoài repo.
+ * khung diff hay hỏng, và đường dẫn trong `+++ b/<path>` có thể trỏ ra ngoài repo hoặc vào file
+ * được bảo vệ.
  *
- * - `normalizeDiff` — bóc diff khỏi câu trả lời (digest, rào markdown), thêm dòng `diff --git`
- *   khi model KHÔNG viết, giữ nguyên khi model ĐÃ viết (bug 1 của bản D-455 cũ), điền header `@@`
- *   trống của file mới. Chỉ sửa KHUNG, không đổi một dòng +/-/context nào.
+ * - `normalizeDiff` — bóc diff khỏi câu trả lời (digest, rào markdown, văn xuôi giữa/cuối), thêm
+ *   dòng `diff --git` khi model KHÔNG viết, giữ nguyên khi model ĐÃ viết (bug 1 của D-455), điền
+ *   header `@@` trống của file mới, và **ném nếu có đường dẫn bị cấm** — vì đường chính sau bước
+ *   này là `git apply`, vốn ghi được `.env.local` hay `.claude/settings.local.json` (review vòng 1).
  * - `splitDiff` / `mergeDiff` — tách theo loại file, gộp nhiều khối cùng một file.
- * - `planApply` — dự phòng khi `git apply` từ chối: tìm khối cũ theo NGUYÊN VĂN (bắt buộc khớp
- *   DUY NHẤT), rồi theo khoảng trắng hai đầu, rồi (với `trim`) cắt bớt dòng context. Kiểm tra hết
- *   mọi file TRƯỚC khi ghi file nào; mọi đường dẫn đi qua `resolveRepoPath` (bug 2 của D-455).
+ * - `planApply` — dự phòng khi `git apply` từ chối. Kiểm tra hết mọi file TRƯỚC khi ghi file nào.
+ * - `assertSafeRelPath` / `resolveRepoPath` — cổng đường dẫn chung cho đọc (gửi đi) và ghi.
  */
-import { existsSync, realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 export type DiffHunk = { header: string; lines: string[] };
 export type DiffFile =
   | { kind: "create"; path: string; hunks: DiffHunk[] }
   | { kind: "modify"; path: string; hunks: DiffHunk[] }
-  | { kind: "delete"; path: string };
+  | { kind: "delete"; path: string; hunks: DiffHunk[] };
 
 export type PlannedWrite = { path: string; abs: string; content: string; created: boolean };
 export type ApplyPlan = {
@@ -26,15 +27,87 @@ export type ApplyPlan = {
   notes: string[];
 };
 
-const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/;
+const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 
 const toLines = (text: string) => text.replace(/\r\n/g, "\n").split("\n");
+
+// ─── Cổng đường dẫn ──────────────────────────────────────────────────────────
+
+/**
+ * Allowlist ASCII cho TỪNG đoạn đường dẫn (đo 2026-11-30: repo chỉ dùng `[A-Za-z0-9_.-@[]]`; thêm
+ * `()` cho route group của Next). Allowlist chứ không denylist vì NTFS có alias nằm DƯỚI phép so
+ * chuỗi: `.git::$INDEX_ALLOCATION`, `settings.json::$DATA` (stream), `GIT~1` (tên 8.3) — review
+ * vòng 1 đã ghi được `.git/hooks/pre-commit` bằng chúng.
+ */
+const SAFE_SEGMENT = /^[A-Za-z0-9_.\-@[\]()]+$/;
+const SHORT_NAME = /~\d/;
+const DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
+const DENIED_SEGMENTS = new Set([".git", "node_modules"]);
+const DENIED_FILES = new Set([".mcp.json", ".claude/settings.json", ".claude/settings.local.json"]);
+
+/** Kiểm thuần chuỗi (không chạm đĩa). Trả đường dẫn POSIX đã chuẩn hoá, hoặc NÉM. */
+export function assertSafeRelPath(rel: string): string {
+  const raw = rel.trim();
+  if (!raw) throw new Error("Đường dẫn rỗng.");
+  if (path.isAbsolute(raw) || path.win32.isAbsolute(raw) || /^[a-zA-Z]:/.test(raw))
+    throw new Error(`Từ chối đường dẫn tuyệt đối: ${raw}`);
+  const norm = path.posix.normalize(raw.replace(/\\/g, "/"));
+  if (norm === ".." || norm.startsWith("../"))
+    throw new Error(`Từ chối đường dẫn ra ngoài repo: ${raw}`);
+  const segs = norm.split("/");
+  for (const s of segs)
+    if (!SAFE_SEGMENT.test(s) || s.endsWith(".") || SHORT_NAME.test(s) || DEVICE_NAME.test(s))
+      throw new Error(
+        `Từ chối tên không an toàn "${s}" trong ${raw} (chỉ nhận A-Z a-z 0-9 _ . - @ [ ] ( ); ` +
+          "không `:`, không `~số`, không chấm cuối). File hợp lệ có tên lạ ⇒ áp tay sau khi đọc diff.",
+      );
+  const lower = norm.toLowerCase();
+  const lowerSegs = lower.split("/");
+  const base = lowerSegs.at(-1) ?? "";
+  if (lowerSegs.some((s) => DENIED_SEGMENTS.has(s)))
+    throw new Error(`Từ chối đường dẫn được bảo vệ: ${raw}`);
+  if (base.startsWith(".env") || /\.(pem|key)$/.test(base) || DENIED_FILES.has(lower))
+    throw new Error(`Từ chối file nhạy cảm: ${raw}`);
+  return norm;
+}
+
+/**
+ * `assertSafeRelPath` + kiểm đĩa: tổ tiên gần nhất có thật (kể cả symlink hỏng — `lstat`) phải có
+ * realpath nằm trong repo. Symlink hỏng thì `realpath` ném ⇒ từ chối (nếu không, `writeFileSync`
+ * sẽ đi theo link ra ngoài).
+ */
+export function resolveRepoPath(root: string, rel: string): string {
+  const norm = assertSafeRelPath(rel);
+  const rootReal = realpathSync(root);
+  const abs = path.resolve(rootReal, norm);
+  let probe = abs;
+  while (!lstatSync(probe, { throwIfNoEntry: false })) probe = path.dirname(probe);
+  let real: string;
+  try {
+    real = realpathSync(probe);
+  } catch {
+    throw new Error(`Từ chối đường dẫn đi qua symlink hỏng: ${rel}`);
+  }
+  const inside = path.relative(rootReal, real);
+  if (inside.startsWith("..") || path.isAbsolute(inside))
+    throw new Error(`Từ chối đường dẫn đi qua symlink ra ngoài repo: ${rel}`);
+  return abs;
+}
+
+// ─── normalize ───────────────────────────────────────────────────────────────
 
 /** `a/src/x.ts\t2024-01-01` ⇒ `src/x.ts`; `/dev/null` giữ nguyên. */
 function headerPath(raw: string): string {
   const p = raw.split("\t")[0].trim();
   if (p === "/dev/null") return p;
   return p.replace(/^[ab]\//, "");
+}
+
+/** `diff --git a/X b/Y` ⇒ [X, Y]. Tên có dấu cách / có ngoặc kép bị cổng chặn từ trước. */
+function gitHeaderPaths(line: string): [string, string] {
+  const m = line.match(/^diff --git (\S+) (\S+)\s*$/);
+  if (!m) throw new Error(`Không đọc được header: ${line.slice(0, 120)}`);
+  return [headerPath(m[1]), headerPath(m[2])];
 }
 
 /** `--- X` + `+++ Y` + `@@…` — cần cả dòng `@@` để không nhầm dòng xoá `-- comment` (SQL). */
@@ -46,28 +119,50 @@ function isFileHeader(lines: string[], i: number): boolean {
   );
 }
 
+/** Dòng hợp lệ của khung git, ngoài thân hunk. */
+const GIT_META =
+  /^(index |new file mode|deleted file mode|old mode|new mode|similarity index|rename (from|to) |copy (from|to) |Binary files |GIT binary patch)/;
+
+const checkPath = (p: string) => {
+  if (p !== "/dev/null") assertSafeRelPath(p);
+};
+
 export function normalizeDiff(raw: string): { text: string; files: number } {
   const lines = toLines(raw).filter((l) => !l.startsWith("```"));
   const out: string[] = [];
-  // Đã gặp `diff --git` mà chưa gặp cặp `---`/`+++` của nó ⇒ model tự viết khung git, đừng chèn.
-  let gitHeaderOpen = false;
+  // `diff --git` model tự viết mà chưa gặp cặp `---`/`+++` của nó ⇒ đừng chèn thêm header.
+  let openGit: [string, string] | null = null;
+  // Hunk có header đếm được: còn bao nhiêu dòng cũ/mới. Hết ⇒ văn xuôi phía sau bị bỏ.
+  let oldLeft = 0;
+  let newLeft = 0;
+  let prose = false;
+  let seenDiff = false;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (l.startsWith("diff --git ")) {
+      openGit = gitHeaderPaths(l);
+      openGit.forEach(checkPath);
       out.push(l);
-      gitHeaderOpen = true;
+      seenDiff = true;
+      prose = false;
+      oldLeft = newLeft = 0;
       continue;
     }
     if (isFileHeader(lines, i)) {
       const from = headerPath(l.slice(4));
       const to = headerPath(lines[i + 1].slice(4));
-      if (!gitHeaderOpen) {
-        const target = to === "/dev/null" ? from : to;
+      checkPath(from);
+      checkPath(to);
+      const target = to === "/dev/null" ? from : to;
+      // Header git của model có thể thuộc một file KHÁC (đổi mode, không có ---/+++) ⇒ chèn mới.
+      if (!openGit || !openGit.includes(target)) {
         out.push(`diff --git a/${target} b/${target}`);
         if (from === "/dev/null") out.push("new file mode 100644");
         if (to === "/dev/null") out.push("deleted file mode 100644");
       }
-      gitHeaderOpen = false;
+      openGit = null;
+      prose = false;
+      seenDiff = true;
       out.push(l, lines[i + 1]);
       i++;
       // File MỚI có `@@` trống ⇒ `git apply` tạo file RỖNG mà không báo lỗi (gặp 2026-11-09).
@@ -81,7 +176,33 @@ export function normalizeDiff(raw: string): { text: string; files: number } {
           if (lines[k].startsWith("+")) n++;
         out.push(`@@ -0,0 +1,${n} @@`);
         i++;
+        oldLeft = 0;
+        newLeft = n;
       }
+      continue;
+    }
+    if (l.startsWith("@@")) {
+      const m = l.match(HUNK_HEADER);
+      oldLeft = m ? Number(m[2] ?? 1) : 0;
+      newLeft = m ? Number(m[3] ?? 1) : 0;
+      prose = false;
+      out.push(l);
+      continue;
+    }
+    if (oldLeft > 0 || newLeft > 0) {
+      // Trong hunk đếm được: giữ nguyên mọi dòng (kể cả dòng lạ — để git apply báo lỗi to).
+      if (l === "" || l[0] === " ") {
+        oldLeft--;
+        newLeft--;
+      } else if (l[0] === "-") oldLeft--;
+      else if (l[0] === "+") newLeft--;
+      out.push(l);
+      continue;
+    }
+    // Ngoài hunk đếm được: dòng không thuộc khung diff là văn xuôi ⇒ bỏ nó và mọi dòng sau nó tới
+    // header kế tiếp (gồm cả gạch đầu dòng `- Ran tests`, vốn trông như dòng xoá).
+    if (prose || (seenDiff && l !== "" && !GIT_META.test(l) && !/^[ +\-\\]/.test(l))) {
+      prose = true;
       continue;
     }
     out.push(l);
@@ -95,6 +216,8 @@ export function normalizeDiff(raw: string): { text: string; files: number } {
     files: body.filter((l) => l.startsWith("diff --git ")).length,
   };
 }
+
+// ─── split / merge ───────────────────────────────────────────────────────────
 
 function splitBlocks(text: string): string[] {
   return text
@@ -141,6 +264,8 @@ export function mergeDiff(text: string): { text: string; files: number } {
     files: order.length,
   };
 }
+
+// ─── parse + apply ───────────────────────────────────────────────────────────
 
 /** Đọc diff ĐÃ normalize. Trong hunk, `--- `/`+++ ` là NỘI DUNG; chỉ `diff --git` mở file mới. */
 export function parseDiff(text: string): DiffFile[] {
@@ -191,46 +316,11 @@ export function parseDiff(text: string): DiffFile[] {
     if (from === "/dev/null" && to === "/dev/null")
       throw new Error(`${lines[start]}: cả hai phía là /dev/null.`);
     if (from === "/dev/null") files.push({ kind: "create", path: to, hunks });
-    else if (to === "/dev/null") files.push({ kind: "delete", path: from });
+    else if (to === "/dev/null") files.push({ kind: "delete", path: from, hunks });
     else if (from !== to) throw new Error(`${lines[start]}: đổi tên ${from} → ${to} không hỗ trợ.`);
     else files.push({ kind: "modify", path: to, hunks });
   }
   return files;
-}
-
-const DENIED_SEGMENTS = new Set([".git", "node_modules"]);
-const DENIED_FILES = new Set([".mcp.json", ".claude/settings.json", ".claude/settings.local.json"]);
-
-/**
- * Đường dẫn tương đối trong repo ⇒ đường dẫn tuyệt đối, hoặc NÉM. Chặn: tuyệt đối, `..` ra ngoài,
- * symlink trỏ ra ngoài, `.git/`, `node_modules/`, `.env*`, khoá (`*.pem`, `*.key`) và file cấu
- * hình quyền của agent. So không phân biệt hoa thường (NTFS).
- */
-export function resolveRepoPath(root: string, rel: string): string {
-  const raw = rel.trim();
-  if (!raw) throw new Error("Đường dẫn rỗng.");
-  if (path.isAbsolute(raw) || path.win32.isAbsolute(raw) || /^[a-zA-Z]:/.test(raw))
-    throw new Error(`Từ chối đường dẫn tuyệt đối: ${raw}`);
-  const norm = path.posix.normalize(raw.replace(/\\/g, "/"));
-  if (norm === ".." || norm.startsWith("../"))
-    throw new Error(`Từ chối đường dẫn ra ngoài repo: ${raw}`);
-  const lower = norm.toLowerCase();
-  const segs = lower.split("/");
-  const base = segs.at(-1) ?? "";
-  if (segs.some((s) => DENIED_SEGMENTS.has(s)))
-    throw new Error(`Từ chối đường dẫn được bảo vệ: ${raw}`);
-  if (base.startsWith(".env") || /\.(pem|key)$/.test(base) || DENIED_FILES.has(lower))
-    throw new Error(`Từ chối file nhạy cảm: ${raw}`);
-
-  const rootReal = realpathSync(root);
-  const abs = path.resolve(rootReal, norm);
-  // Symlink: đi lên tới tổ tiên đầu tiên có thật, realpath của nó phải còn nằm trong repo.
-  let probe = abs;
-  while (!existsSync(probe)) probe = path.dirname(probe);
-  const inside = path.relative(rootReal, realpathSync(probe));
-  if (inside.startsWith("..") || path.isAbsolute(inside))
-    throw new Error(`Từ chối đường dẫn đi qua symlink ra ngoài repo: ${raw}`);
-  return abs;
 }
 
 function findAll(
@@ -264,7 +354,31 @@ function replacement(fileLines: string[], at: number, hunkLines: string[]): stri
   return out;
 }
 
+/** Dòng bắt đầu (0-based) mà header `@@ -N` khai, hoặc `undefined` nếu header hỏng. */
+function headerStart(h: DiffHunk): number | undefined {
+  const m = h.header.match(HUNK_HEADER);
+  return m ? Math.max(0, Number(m[1]) - 1) : undefined;
+}
+
+/**
+ * Chọn một chỗ khớp. Một chỗ ⇒ lấy. Nhiều chỗ ⇒ chỉ chọn khi header `@@ -N` đọc được và có đúng
+ * một chỗ GẦN NHẤT với dòng nó khai (cộng độ lệch của các hunk trước) — như git apply.
+ */
+function pick(hits: number[], expected: number | undefined): number | undefined {
+  if (hits.length === 1) return hits[0];
+  if (hits.length === 0 || expected === undefined) return undefined;
+  const dist = hits.map((h) => Math.abs(h - expected));
+  const best = Math.min(...dist);
+  return dist.filter((d) => d === best).length === 1 ? hits[dist.indexOf(best)] : undefined;
+}
+
 type ReadText = (abs: string) => string;
+
+const fileLinesOf = (raw: string) => {
+  const ls = raw.replace(/\r\n/g, "\n").split("\n");
+  if (ls.at(-1) === "") ls.pop();
+  return ls;
+};
 
 export function planApply(
   text: string,
@@ -281,13 +395,22 @@ export function planApply(
 
     if (f.kind === "delete") {
       if (!opts.exists(abs)) throw new Error(`${f.path}: file cần xoá không tồn tại.`);
+      // Chỉ xoá khi các dòng `-` đúng là nội dung file — chặn xoá nhầm file theo một diff sai.
+      const removed = f.hunks.flatMap((h) => h.lines.map((l) => l.slice(1)));
+      if (removed.join("\n") !== fileLinesOf(opts.readText(abs)).join("\n"))
+        throw new Error(`${f.path}: nội dung trong diff xoá không khớp file — không xoá.`);
       plan.deletes.push({ path: f.path, abs });
       continue;
     }
     if (f.kind === "create") {
       if (opts.exists(abs)) throw new Error(`${f.path}: file mới đã tồn tại.`);
       const body = f.hunks.flatMap((h) =>
-        h.lines.filter((l) => l[0] === "+").map((l) => l.slice(1)),
+        h.lines.map((l) => {
+          if (l[0] === "+") return l.slice(1);
+          // Dòng trống thiếu `+` (model hay làm) vẫn là dòng trống của file mới — đừng làm rơi.
+          if (l[0] === " " && l.slice(1).trim() === "") return "";
+          throw new Error(`${f.path}: file mới có dòng không phải "+": ${l.slice(0, 60)}`);
+        }),
       );
       plan.writes.push({ path: f.path, abs, content: `${body.join("\n")}\n`, created: true });
       continue;
@@ -296,38 +419,51 @@ export function planApply(
     const raw = opts.readText(abs);
     const eol = raw.includes("\r\n") ? "\r\n" : "\n";
     let fl = raw.replace(/\r\n/g, "\n").split("\n");
+    // Header đọc được hết ⇒ áp theo thứ tự dòng (model hay xếp hunk lộn xộn).
+    const ordered = f.hunks.every((h) => headerStart(h) !== undefined)
+      ? [...f.hunks].sort((a, b) => headerStart(a)! - headerStart(b)!)
+      : f.hunks;
     let from = 0;
-    f.hunks.forEach((h, idx) => {
+    let delta = 0;
+    ordered.forEach((h) => {
       const lines = [...h.lines];
-      const label = `${f.path} hunk #${idx + 1}`;
+      const label = `${f.path} hunk ${h.header.trim() || "@@"} (#${f.hunks.indexOf(h) + 1})`;
       const oldOf = (ls: string[]) => ls.filter((l) => l[0] !== "+").map((l) => l.slice(1));
       if (oldOf(lines).length === 0)
         throw new Error(`${label}: không có dòng context/xoá — không định vị được.`);
+      const declared = headerStart(h);
+      const expected = declared === undefined ? undefined : declared + delta;
 
       let hits = findAll(fl, oldOf(lines), from, (a, b) => a === b);
-      if (hits.length === 0) {
+      let at = pick(hits, expected);
+      if (at === undefined && hits.length === 0) {
         hits = findAll(fl, oldOf(lines), from, (a, b) => a.trim() === b.trim());
-        if (hits.length === 1)
+        at = pick(hits, expected);
+        if (at !== undefined)
           plan.notes.push(`${label}: khớp sau khi bỏ khoảng trắng hai đầu — chạy prettier.`);
       }
       let trimmed = 0;
-      while (opts.trim && hits.length !== 1) {
+      while (opts.trim && at === undefined) {
         if (lines.at(-1)?.[0] === " ") lines.pop();
         else if (lines[0]?.[0] === " ") lines.shift();
         else break;
         trimmed++;
         if (oldOf(lines).length === 0) break;
         hits = findAll(fl, oldOf(lines), from, (a, b) => a === b);
+        at = pick(hits, expected);
       }
-      if (hits.length !== 1 || oldOf(lines).length === 0)
+      if (at === undefined || oldOf(lines).length === 0)
         throw new Error(
           `${label}: ${hits.length} chỗ khớp (cần đúng 1). Dòng cũ đầu tiên: ${JSON.stringify(oldOf(h.lines)[0])}`,
         );
+      if (hits.length > 1)
+        plan.notes.push(`${label}: ${hits.length} chỗ khớp, chọn theo số dòng @@.`);
       if (trimmed) plan.notes.push(`${label}: đã cắt ${trimmed} dòng context.`);
-      const at = hits[0];
+      const oldLen = oldOf(lines).length;
       const neu = replacement(fl, at, lines);
-      fl = [...fl.slice(0, at), ...neu, ...fl.slice(at + oldOf(lines).length)];
+      fl = [...fl.slice(0, at), ...neu, ...fl.slice(at + oldLen)];
       from = at + neu.length;
+      delta += neu.length - oldLen;
     });
     plan.writes.push({ path: f.path, abs, content: fl.join(eol), created: false });
   }

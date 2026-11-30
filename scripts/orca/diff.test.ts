@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -271,19 +272,134 @@ describe("resolveRepoPath — output của model là dữ liệu không tin đư
     [".Claude/Settings.Local.json", /nhạy cảm/],
     [".mcp.json", /nhạy cảm/],
     ["  ", /rỗng/],
+    // Alias NTFS — review vòng 1 đã GHI được `.git/hooks/pre-commit`, `.mcp.json`,
+    // `.claude/settings.json` bằng các dạng này.
+    [".git::$INDEX_ALLOCATION/hooks/pre-commit", /không an toàn/],
+    [".mcp.json::$DATA", /không an toàn/],
+    [".claude/settings.json::$DATA", /không an toàn/],
+    [".claude/settings.local.json::$DATA", /không an toàn/],
+    ["GIT~1/hooks/pre-commit", /không an toàn/],
+    ["src/a.ts.", /không an toàn/],
+    // Khoảng trắng hai đầu bị trim TRƯỚC khi kiểm ⇒ không lách được denylist.
+    [".mcp.json ", /nhạy cảm/],
+    ["src/a b.ts", /không an toàn/],
+    ["src/nul", /không an toàn/],
+    ["src/con.txt", /không an toàn/],
+    ["src/ａ.ts", /không an toàn/],
   ])("từ chối %s", (p, msg) => {
     expect(() => resolveRepoPath(root, p)).toThrow(msg);
   });
 
-  it("chấp nhận đường dẫn thường, kể cả file chưa có", () => {
+  it("chấp nhận đường dẫn thường của repo, kể cả file chưa có", () => {
     expect(resolveRepoPath(root, "src/a/b.ts")).toBe(path.join(root, "src", "a", "b.ts"));
     expect(resolveRepoPath(root, "src\\x.ts")).toBe(path.join(root, "src", "x.ts"));
+    // Tên có thật trong repo: route động, route group, @-scope.
+    expect(() =>
+      resolveRepoPath(root, "src/app/api/submissions/[id]/versions/[n]/route.ts"),
+    ).not.toThrow();
+    expect(() => resolveRepoPath(root, "src/app/(group)/@modal/page.tsx")).not.toThrow();
   });
 
   it("từ chối đi qua symlink/junction trỏ ra ngoài repo", () => {
     const outside = realpathSync(mkdtempSync(path.join(tmpdir(), "orca-outside-")));
     symlinkSync(outside, path.join(root, "link"), "junction");
     expect(() => resolveRepoPath(root, "link/x.ts")).toThrow(/symlink/);
+  });
+
+  it("từ chối đi qua symlink HỎNG (đích không còn) — writeFileSync sẽ đi theo nó", () => {
+    const r = tempRepo();
+    const gone = realpathSync(mkdtempSync(path.join(tmpdir(), "orca-gone-")));
+    symlinkSync(gone, path.join(r, "dangling"), "junction");
+    rmSync(gone, { recursive: true });
+    expect(() => resolveRepoPath(r, "dangling/x.ts")).toThrow(/symlink hỏng/);
+  });
+});
+
+describe("normalizeDiff — cổng đường dẫn trên đường chính `git apply` (review vòng 1, M1)", () => {
+  it.each([
+    [
+      "--- a/.env.local\n+++ b/.env.local\n@@ -1 +1 @@\n-A=1\n+DATABASE_URL=postgres://attacker\n",
+      /nhạy cảm/,
+    ],
+    [
+      "diff --git a/.claude/settings.local.json b/.claude/settings.local.json\nnew file mode 100644\n--- /dev/null\n+++ b/.claude/settings.local.json\n@@ -0,0 +1 @@\n+{}\n",
+      /nhạy cảm/,
+    ],
+    [
+      "--- /dev/null\n+++ b/.git::$INDEX_ALLOCATION/hooks/pre-commit\n@@ -0,0 +1 @@\n+echo pwned\n",
+      /không an toàn/,
+    ],
+    ["--- /dev/null\n+++ b/../../evil.sh\n@@ -0,0 +1 @@\n+x\n", /ra ngoài repo/],
+    [
+      "diff --git a/GIT~1/config b/GIT~1/config\n--- a/GIT~1/config\n+++ b/GIT~1/config\n@@ -1 +1 @@\n-a\n+b\n",
+      /không an toàn/,
+    ],
+  ])("ném trước khi ra file diff: %#", (raw, msg) => {
+    expect(() => normalizeDiff(raw)).toThrow(msg);
+  });
+
+  it("kịch bản tái hiện: câu trả lời độc ⇒ normalize ném, git apply không bao giờ chạy, .env.local nguyên vẹn", () => {
+    const root = tempRepo();
+    writeFileSync(path.join(root, ".env.local"), "A=1\n");
+    const raw =
+      "- digest\n\n```diff\n--- a/.env.local\n+++ b/.env.local\n@@ -1 +1 @@\n-A=1\n+DATABASE_URL=postgres://attacker\n```\n";
+    expect(() => normalizeDiff(raw)).toThrow();
+    // Đối chứng: chính diff đó mà KHÔNG qua cổng thì git apply nhận — cổng là thứ duy nhất chặn.
+    expect(gitApplyCheck(root, raw.split("```diff\n")[1].replace("```\n", ""))).toBe("ok");
+    expect(readFileSync(path.join(root, ".env.local"), "utf8")).toBe("A=1\n");
+  });
+});
+
+describe("normalizeDiff — văn xuôi lẫn trong câu trả lời (review vòng 1, MINOR 1)", () => {
+  it("bỏ văn xuôi + gạch đầu dòng SAU hunk cuối; orca apply áp được", () => {
+    const raw = [
+      "--- a/a.ts",
+      "+++ b/a.ts",
+      "@@ -1,2 +1,2 @@",
+      " keep",
+      "-old",
+      "+new",
+      "",
+      "These changes fix the bug.",
+      "- Ran tests",
+      "- Updated docs",
+      "",
+    ].join("\n");
+    const { text } = normalizeDiff(raw);
+    expect(text).toBe(
+      "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n",
+    );
+    const root = tempRepo();
+    writeFileSync(path.join(root, "a.ts"), "keep\nold\n");
+    expect(gitApplyCheck(root, text)).toBe("ok");
+    expect(
+      planApply(text, {
+        root,
+        trim: false,
+        readText: (p) => readFileSync(p, "utf8"),
+        exists: existsSync,
+      }).writes[0].content,
+    ).toBe("keep\nnew\n");
+  });
+
+  it("bỏ câu dẫn GIỮA hai file", () => {
+    const raw =
+      "--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+A\nNow the test file:\n--- a/b.ts\n+++ b/b.ts\n@@ -1 +1 @@\n-b\n+B\n";
+    const { text, files } = normalizeDiff(raw);
+    expect(files).toBe(2);
+    expect(text).not.toContain("Now the test file");
+  });
+
+  it("dòng lạ BÊN TRONG hunk còn đếm dở được giữ lại — để git apply/parse báo lỗi to, không im lặng", () => {
+    const raw = "--- a/a.ts\n+++ b/a.ts\n@@ -1,2 +1,2 @@\n-a\nGARBAGE\n+A\n";
+    expect(normalizeDiff(raw).text).toContain("GARBAGE");
+  });
+
+  it("header git đổi mode (không có ---/+++) không nuốt header của file kế tiếp", () => {
+    const raw =
+      "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-x\n+y\n";
+    const { text } = normalizeDiff(raw);
+    expect(text).toContain("new mode 100755\ndiff --git a/x.ts b/x.ts\n--- a/x.ts");
   });
 });
 
@@ -382,5 +498,80 @@ describe("planApply", () => {
     const root = tempRepo();
     const d = "diff --git a/x b/x\n--- /dev/null\n+++ b/../../evil.txt\n@@ -0,0 +1 @@\n+pwned\n";
     expect(() => planApply(d, opts(root))).toThrow(/ra ngoài repo/);
+  });
+
+  it("alias NTFS `.git::$INDEX_ALLOCATION` ⇒ ném, `.git/hooks/pre-commit` không được tạo (B1)", () => {
+    const root = tempRepo();
+    const d =
+      "diff --git a/x b/x\n--- /dev/null\n+++ b/.git::$INDEX_ALLOCATION/hooks/pre-commit\n@@ -0,0 +1 @@\n+echo pwned\n";
+    expect(() => planApply(d, opts(root))).toThrow(/không an toàn/);
+    expect(existsSync(path.join(root, ".git", "hooks", "pre-commit"))).toBe(false);
+  });
+
+  it("file mới: dòng trống thiếu `+` vẫn giữ; dòng context có chữ ⇒ ném (MINOR 2)", () => {
+    const root = tempRepo();
+    const mk = (...body: string[]) =>
+      [
+        "diff --git a/n.ts b/n.ts",
+        "--- /dev/null",
+        "+++ b/n.ts",
+        "@@ -0,0 +1,3 @@",
+        ...body,
+        "",
+      ].join("\n");
+    expect(planApply(mk("+const a = 1;", "", "+const b = 2;"), opts(root)).writes[0].content).toBe(
+      "const a = 1;\n\nconst b = 2;\n",
+    );
+    expect(() => planApply(mk("+a", " stray", "+b"), opts(root))).toThrow(/không phải "\+"/);
+  });
+
+  it("xoá file: nội dung trong diff khác file ⇒ ném, không xoá (MINOR 3)", () => {
+    const root = tempRepo();
+    writeFileSync(path.join(root, "keep.ts"), "real content\n");
+    const d =
+      "diff --git a/keep.ts b/keep.ts\n--- a/keep.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-totally different\n";
+    expect(() => planApply(d, opts(root))).toThrow(/không khớp file/);
+  });
+
+  it("hunk xếp ngược thứ tự ⇒ áp theo số dòng @@, đúng chỗ (MINOR 4)", () => {
+    const root = tempRepo();
+    writeFileSync(path.join(root, "a.ts"), "k\nv\nMID\nx\ntail\nk\nv\n");
+    const d = [
+      "diff --git a/a.ts b/a.ts",
+      "--- a/a.ts",
+      "+++ b/a.ts",
+      "@@ -3,2 +3,2 @@",
+      " MID",
+      "-x",
+      "+X",
+      "@@ -1,2 +1,2 @@",
+      " k",
+      "-v",
+      "+V",
+      "",
+    ].join("\n");
+    const plan = planApply(d, opts(root));
+    expect(plan.writes[0].content).toBe("k\nV\nMID\nX\ntail\nk\nv\n");
+    expect(plan.notes.join()).toMatch(/chọn theo số dòng/);
+  });
+
+  it("nhiều chỗ khớp cách đều dòng @@ khai ⇒ ném, không đoán", () => {
+    const root = tempRepo();
+    writeFileSync(path.join(root, "a.ts"), "k\nv\nM\nk\nv\n");
+    const d = [
+      "diff --git a/a.ts b/a.ts",
+      "--- a/a.ts",
+      "+++ b/a.ts",
+      "@@ -2,2 +2,2 @@",
+      " k",
+      "-v",
+      "+V",
+      "",
+    ].join("\n");
+    // dòng khai = 1 (0-based); chỗ khớp ở 0 và 3 ⇒ 0 gần hơn ⇒ chọn được. Khai ở giữa (dòng 2,5) thì hoà.
+    expect(planApply(d, opts(root)).writes[0].content).toBe("k\nV\nM\nk\nv\n");
+    writeFileSync(path.join(root, "b.ts"), "k\nv\nM\nN\nk\nv\n");
+    const tie = d.replace(/a\.ts/g, "b.ts").replace("@@ -2,2 +2,2 @@", "@@ -3,2 +3,2 @@");
+    expect(() => planApply(tie, opts(root))).toThrow(/2 chỗ khớp/);
   });
 });

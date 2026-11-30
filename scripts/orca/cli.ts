@@ -7,7 +7,8 @@
  *   merge <in> <out>               gộp nhiều khối cùng một file
  *   apply <diff> [--check] [--trim]  dự phòng khi `git apply` từ chối
  *
- * Mã thoát: 0 xong · 1 lỗi · 2 sai cú pháp · 5 model cạn `max_tokens` · 6 câu trả lời rỗng.
+ * Mã thoát: 0 xong · 1 lỗi · 2 sai cú pháp · 5 model cạn `max_tokens` · 6 câu trả lời rỗng ·
+ * 7 luồng kết thúc không phải `stop` (thiếu finish_reason, content_filter…).
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -42,8 +43,12 @@ const USAGE = `Dùng: npm run orca -- <lệnh>
   apply <diff> [--check] [--trim]   áp diff khi git apply từ chối
 Biến: ORCAROUTER_API_KEY, ORCA_MODELS, ORCA_MAX_TOKENS, ORCA_IDLE_TIMEOUT_SECONDS`;
 
-/** Đường dẫn I/O của controller (brief, out) — tương đối theo cwd, được phép nằm ngoài repo. */
-const io = (deps: CliDeps, p: string) => path.resolve(deps.cwd, p);
+/**
+ * Đường dẫn I/O của controller (brief, out, file diff) — được phép nằm ngoài repo, tương đối theo
+ * thư mục người gọi (`INIT_CWD` của npm; `npm run` luôn chuyển cwd về gốc repo). File repo
+ * (`call <file...>`, đường dẫn trong diff) thì luôn tương đối gốc repo.
+ */
+const io = (deps: CliDeps, p: string) => path.resolve(deps.env.INIT_CWD || deps.cwd, p);
 
 async function cmdCall(args: string[], deps: CliDeps): Promise<number> {
   const [brief, out, ...files] = args;
@@ -99,6 +104,12 @@ async function cmdCall(args: string[], deps: CliDeps): Promise<number> {
   if (!r.content.trim()) {
     deps.warn('✗ Câu trả lời rỗng (model chỉ suy luận). Gọi lại, thêm câu "MUST output diffs".');
     return 6;
+  }
+  if (r.finish !== "stop") {
+    deps.warn(
+      `✗ Luồng kết thúc với finish_reason=${JSON.stringify(r.finish ?? null)} (không phải "stop") — câu trả lời có thể dở dang. Đọc kỹ hoặc gọi lại.`,
+    );
+    return 7;
   }
   return 0;
 }

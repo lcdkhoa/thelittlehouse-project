@@ -217,6 +217,39 @@ describe("callOrca", () => {
     );
   });
 
+  /** Luồng thật, mỗi chunk cách nhau `gapMs`; dừng hẳn sau `stallAfter` chunk (nếu có). */
+  const pacedFetch = (bytes: Buffer, gapMs: number, stallAfter?: number) =>
+    ((_u: string, init: RequestInit) => {
+      const parts: Buffer[] = [];
+      for (let i = 0; i < bytes.length; i += 300) parts.push(bytes.subarray(i, i + 300));
+      const body = new ReadableStream<Uint8Array>({
+        async start(c) {
+          // Như fetch thật: huỷ request thì luồng body lỗi theo.
+          init.signal!.addEventListener("abort", () => c.error(init.signal!.reason));
+          for (let i = 0; i < parts.length; i++) {
+            if (stallAfter !== undefined && i === stallAfter) return; // treo, không đóng
+            await new Promise((r) => setTimeout(r, gapMs));
+            if (init.signal!.aborted) return;
+            c.enqueue(new Uint8Array(parts[i]));
+          }
+          c.close();
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    }) as unknown as typeof fetch;
+
+  it("luồng có dữ liệu đều đặn DÀI hơn ngưỡng im lặng vẫn chạy xong (đồng hồ được đặt lại mỗi chunk)", async () => {
+    // 7 chunk × 40 ms ≈ 280 ms tổng, ngưỡng im lặng 120 ms: chỉ xong được nếu mỗi chunk đặt lại đồng hồ.
+    const r = await callOrca({ ...base, idleTimeoutMs: 120, fetchImpl: pacedFetch(SSE_STOP, 40) });
+    expect(r.content).toBe("OK diff");
+  });
+
+  it("luồng treo GIỮA chừng (đã có header + vài chunk) ⇒ huỷ với thông báo timeout", async () => {
+    await expect(
+      callOrca({ ...base, idleTimeoutMs: 60, fetchImpl: pacedFetch(SSE_STOP, 5, 2) }),
+    ).rejects.toThrow(/Luồng bị ngắt: Không nhận được dữ liệu/);
+  });
+
   it("sự kiện lỗi trong luồng ⇒ ném", async () => {
     const bytes = Buffer.from(`data: {"error":{"message":"upstream 503"}}\n\n`);
     const fetchImpl = (async () =>

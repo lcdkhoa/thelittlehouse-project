@@ -61,7 +61,9 @@ version in the avatar menu).
 **Release order (D-475).** Write the session's Decision Log + memory first, then on `master` run
 `npm run release:prep`: it packs memory into `.memory-backup/` and commits the snapshot, so another
 machine's `npm run memory:restore` gets it. Then merge `master` → `deploy/oracle`, tag the merge
-commit, and push **master + deploy/oracle + the tag** together. Never tag without the pack.
+commit, and push **master + deploy/oracle + the tag** together. Never tag without the pack. This
+is the one sanctioned commit made directly on `master` (the work-branch rule in Conventions does not
+apply): `release:prep` commits only `.memory-backup/{memory.zip,manifest.json}` by pathspec.
 
 ## Commands
 

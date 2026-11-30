@@ -23,7 +23,7 @@
    - controller tự chạy mọi cổng và đột biến; diff hoặc test hỏng ⇒ gửi lỗi lại cho OrcaRouter;
    - **không gửi** `.env*`, khoá, dữ liệu học sinh thật;
    - công cụ nằm trong repo (D-475): `npm run orca -- call | normalize | apply | split | merge`, MCP
-     cấp project trong `.mcp.json`, lệnh `/orca-dev`. Cách đặt khoá ở máy mới, mã thoát và ranh
+     cấp project trong `.mcp.json`, lệnh `/lh-orca`. Cách đặt khoá ở máy mới, mã thoát và ranh
      giới an toàn: `scripts/orca/README.md`.
 3. **agy** — dùng `bin/agy-delegate` của plugin `antigravity@antigravity-for-claude-code`
    (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`).

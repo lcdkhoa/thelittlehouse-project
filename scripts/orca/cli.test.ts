@@ -61,6 +61,33 @@ describe("orca call", () => {
     expect(await runCli(["call", "brief.md", "out.md", "new.ts"], d)).toBe(6);
   });
 
+  it.each([
+    ["không có finish_reason", 'data: {"choices":[{"delta":{"content":"half"}}]}\n\n'],
+    [
+      "content_filter",
+      'data: {"choices":[{"delta":{"content":"x"},"finish_reason":"content_filter"}]}\n\n',
+    ],
+  ])("%s ⇒ thoát 7, vẫn ghi phần đã nhận", async (_label, sse) => {
+    const repo = tmp();
+    writeFileSync(path.join(repo, "brief.md"), "B");
+    const { d, err } = deps(repo, { fetchImpl: sseFetch(Buffer.from(sse)) });
+    expect(await runCli(["call", "brief.md", "out.md", "new.ts"], d)).toBe(7);
+    expect(readFileSync(path.join(repo, "out.md"), "utf8").length).toBeGreaterThan(0);
+    expect(err.join()).toMatch(/finish_reason/);
+  });
+
+  it("brief/out tương đối theo INIT_CWD (thư mục người gọi), file repo theo gốc repo", async () => {
+    const repo = tmp();
+    const caller = tmp();
+    writeFileSync(path.join(caller, "brief.md"), "B");
+    writeFileSync(path.join(repo, "a.ts"), "x\n");
+    const fetchImpl = sseFetch(readFileSync(path.join(FIX, "sse-stop.txt")));
+    const { d } = deps(repo, { fetchImpl, env: { ORCAROUTER_API_KEY: KEY, INIT_CWD: caller } });
+    expect(await runCli(["call", "brief.md", "out.md", "a.ts"], d)).toBe(0);
+    expect(readFileSync(path.join(caller, "out.md"), "utf8")).toBe("OK diff");
+    expect(existsSync(path.join(repo, "out.md"))).toBe(false);
+  });
+
   it("từ chối gửi .env.local — không gọi mạng", async () => {
     const repo = tmp();
     writeFileSync(path.join(repo, "brief.md"), "B");
