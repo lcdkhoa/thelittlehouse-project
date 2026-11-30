@@ -58,6 +58,11 @@ the auth split-panel and the landings; `src/components/Header/visibility.ts` is 
 SSHes in and runs `deploy/deploy.sh <ref>`, which passes the ref as `NEXT_PUBLIC_APP_VERSION` (the
 version in the avatar menu).
 
+**Release order (D-475).** Write the session's Decision Log + memory first, then on `master` run
+`npm run release:prep`: it packs memory into `.memory-backup/` and commits the snapshot, so another
+machine's `npm run memory:restore` gets it. Then merge `master` → `deploy/oracle`, tag the merge
+commit, and push **master + deploy/oracle + the tag** together. Never tag without the pack.
+
 ## Commands
 
 Scripts live in `package.json`. Two traps it doesn't confess:
