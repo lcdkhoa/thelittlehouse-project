@@ -46,6 +46,8 @@
     "db:backfill:media-refs": "tsx --conditions=react-server scripts/backfill-media-body-refs.ts",
     "memory:pack": "tsx scripts/memory-pack.ts",
     "memory:restore": "tsx scripts/memory-restore.ts",
+    "release:prep": "tsx scripts/release-prep.ts",
+    "orca": "tsx scripts/orca/cli.ts",
     "db:backfill:audio-ready": "tsx --conditions=react-server --env-file=.env.local scripts/backfill-audio-ready.ts"
   },
   "dependencies": {
