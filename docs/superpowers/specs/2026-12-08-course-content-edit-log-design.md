@@ -248,7 +248,7 @@ thấy (O4: cấp "người sửa cuối" thì trợ giảng thấy). Sau khi l�
   chỉ admin thấy tên quản trị viên) · **Thao tác** (i18n theo `action` + `targetType`) · **Mục**
   (`targetLabel`) · **Trường đã đổi** (i18n `teach.editLog.fields.<name>`; thiếu key ⇒ dùng tên
   thô).
-- Rỗng ⇒ empty state: "Chưa có lịch sử. Nhật ký bắt đầu từ {ngày deploy}."
+- Rỗng ⇒ empty state: "Chưa có lịch sử. Nhật ký bắt đầu từ khi tính năng này được bật." (không cứng hoá ngày deploy).
 
 ### 6.4 API đọc
 
