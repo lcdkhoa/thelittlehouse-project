@@ -233,7 +233,13 @@ export default function LessonEditor({
     });
   };
 
-  const handleMainBlockStateChange = (next: BlockSaveState) => {
+  // Hai handler dưới đây truyền vào BlockEditor (đã memo) nên PHẢI giữ danh tính
+  // ổn định: hàm mới mỗi render vừa phá memo (giật khi gõ) vừa từng gây lặp vô hạn
+  // (React #185, 2026-12-08). markEditedNow đọc giá trị render mới nhất qua ref.
+  const markEditedNowRef = useRef(markEditedNow);
+  markEditedNowRef.current = markEditedNow;
+
+  const handleMainBlockStateChange = useCallback((next: BlockSaveState) => {
     setMainBlockState(next);
     if (
       next.savedAt &&
@@ -242,11 +248,11 @@ export default function LessonEditor({
       next.savedAt !== prevMainSavedAtRef.current
     ) {
       prevMainSavedAtRef.current = next.savedAt;
-      markEditedNow();
+      markEditedNowRef.current();
     }
-  };
+  }, []);
 
-  const handleInstructionsBlockStateChange = (next: BlockSaveState) => {
+  const handleInstructionsBlockStateChange = useCallback((next: BlockSaveState) => {
     setInstructionsBlockState(next);
     if (
       next.savedAt &&
@@ -255,9 +261,9 @@ export default function LessonEditor({
       next.savedAt !== prevInstructionsSavedAtRef.current
     ) {
       prevInstructionsSavedAtRef.current = next.savedAt;
-      markEditedNow();
+      markEditedNowRef.current();
     }
-  };
+  }, []);
 
   const toggleOutline = () => {
     setOutlineOpen((prev) => {
