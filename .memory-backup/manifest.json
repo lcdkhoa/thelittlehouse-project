@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-11-20T06:33:34.367Z",
-  "fileCount": 166,
-  "totalBytes": 762183,
-  "zipBytes": 420790,
-  "zipSha256": "4630f1ba0c666fc83dec2e005a4c509d383594fc00bc170c17d82b9a3e22911f",
+  "packedAt": "2026-12-08T03:30:35.752Z",
+  "fileCount": 181,
+  "totalBytes": 820958,
+  "zipBytes": 455307,
+  "zipSha256": "9e002b6f342c4f1e00969d1ea1211f46fad9878fbcb230771ea23f5aabe08f0c",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 21145
+      "bytes": 17403
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -106,6 +106,10 @@
       "bytes": 7601
     },
     {
+      "name": "class-student-code-d461.md",
+      "bytes": 2656
+    },
+    {
       "name": "classroom-multi-sheet-excel-export-d406.md",
       "bytes": 5227
     },
@@ -134,6 +138,10 @@
       "bytes": 4127
     },
     {
+      "name": "course-content-audit-decisions.md",
+      "bytes": 2163
+    },
+    {
       "name": "course-overview-series-epic.md",
       "bytes": 3007
     },
@@ -158,8 +166,16 @@
       "bytes": 2523
     },
     {
+      "name": "d468-followups.md",
+      "bytes": 2033
+    },
+    {
       "name": "decision-log-moved-to-html.md",
       "bytes": 1852
+    },
+    {
+      "name": "demo-accounts-no-ban-d470.md",
+      "bytes": 2308
     },
     {
       "name": "design-system-v2-epic.md",
@@ -214,12 +230,28 @@
       "bytes": 13361
     },
     {
+      "name": "guest-mode-removal-epic.md",
+      "bytes": 7932
+    },
+    {
       "name": "hardening-wave-2-d457.md",
       "bytes": 4080
     },
     {
       "name": "hardening-wave-3-d460.md",
-      "bytes": 2715
+      "bytes": 3238
+    },
+    {
+      "name": "hardening-wave-4-d462.md",
+      "bytes": 4232
+    },
+    {
+      "name": "hardening-wave-5-scope.md",
+      "bytes": 6140
+    },
+    {
+      "name": "hardening-wave-6-scope.md",
+      "bytes": 9879
     },
     {
       "name": "help-guide-mdx-redesign.md",
@@ -227,7 +259,7 @@
     },
     {
       "name": "help-guide-rsc-boundary-gotcha.md",
-      "bytes": 4830
+      "bytes": 5436
     },
     {
       "name": "hoc-vui-brand-removed.md",
@@ -254,8 +286,12 @@
       "bytes": 11214
     },
     {
+      "name": "index-archive-2026-11-22.md",
+      "bytes": 7385
+    },
+    {
       "name": "inline-execution-and-qa-discipline.md",
-      "bytes": 2165
+      "bytes": 2789
     },
     {
       "name": "interactive-chart-question-epic.md",
@@ -284,6 +320,10 @@
     {
       "name": "lead-with-best-practice-before-asking.md",
       "bytes": 1796
+    },
+    {
+      "name": "legal-compliance-register-d463.md",
+      "bytes": 2441
     },
     {
       "name": "lesson-attachments-epic-d329.md",
@@ -394,8 +434,12 @@
       "bytes": 5515
     },
     {
+      "name": "orca-in-repo-d475.md",
+      "bytes": 3638
+    },
+    {
       "name": "orcarouter-implementer-d440.md",
-      "bytes": 4389
+      "bytes": 4539
     },
     {
       "name": "ordering-question-epic.md",
@@ -498,8 +542,20 @@
       "bytes": 999
     },
     {
+      "name": "release-push-tag-too.md",
+      "bytes": 1317
+    },
+    {
       "name": "repo-status-2026-09-22.md",
       "bytes": 2761
+    },
+    {
+      "name": "research-export-full-d469.md",
+      "bytes": 3202
+    },
+    {
+      "name": "research-export-video-discussion.md",
+      "bytes": 4482
     },
     {
       "name": "rich-content-editor-epic.md",
@@ -620,6 +676,10 @@
     {
       "name": "todo-google-oauth-onboarding.md",
       "bytes": 18716
+    },
+    {
+      "name": "trust-owner-said-done.md",
+      "bytes": 806
     },
     {
       "name": "ui-must-match-mockup.md",
