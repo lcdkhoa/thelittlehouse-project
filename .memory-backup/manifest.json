@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-12-08T03:30:35.752Z",
-  "fileCount": 181,
-  "totalBytes": 820958,
-  "zipBytes": 455307,
-  "zipSha256": "9e002b6f342c4f1e00969d1ea1211f46fad9878fbcb230771ea23f5aabe08f0c",
+  "packedAt": "2026-12-08T09:08:37.247Z",
+  "fileCount": 182,
+  "totalBytes": 823123,
+  "zipBytes": 456755,
+  "zipSha256": "02314be0f92b39c63c9fdc854fc4b8fda8013d5180b1df038de7d3de23fd1085",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 17403
+      "bytes": 17613
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -92,6 +92,10 @@
     {
       "name": "breadcrumb-navigation-epic.md",
       "bytes": 1376
+    },
+    {
+      "name": "callback-in-effect-deps-loop-d477.md",
+      "bytes": 1955
     },
     {
       "name": "catalog-browse-surface-epic.md",
