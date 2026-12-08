@@ -43,10 +43,25 @@ function sanitizeFields(fields: string[]): string[] {
   return out;
 }
 
+function canonicalizeForCompare(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  if (Array.isArray(value)) return value.map(canonicalizeForCompare);
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      sorted[key] = canonicalizeForCompare(record[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 function normalizeCompareValue(value: unknown): unknown {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
-  if (typeof value === "object") return JSON.stringify(value);
+  if (typeof value === "object") return JSON.stringify(canonicalizeForCompare(value));
   return value;
 }
 

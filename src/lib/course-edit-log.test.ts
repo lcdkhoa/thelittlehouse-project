@@ -238,6 +238,33 @@ describe("changedFields", () => {
     expect(changedFields({ title: "a" }, { title: "b", slug: "s" })).toEqual(["title", "slug"]);
     expect(changedFields({ tags: ["a"] }, { tags: ["b"] })).toEqual(["tags"]);
   });
+
+  it("ignores object key order in JSON columns and nested objects while preserving array order", () => {
+    expect(
+      changedFields(
+        { discussionFields: [{ id: "a", kind: "TEXT", label: "x" }] },
+        { discussionFields: [{ id: "a", label: "x", kind: "TEXT" }] },
+      ),
+    ).toEqual([]);
+    expect(
+      changedFields(
+        { meta: { outer: { b: 2, a: 1 }, at: new Date(0) } },
+        { meta: { at: new Date(0).toISOString(), outer: { a: 1, b: 2 } } },
+      ),
+    ).toEqual([]);
+    expect(
+      changedFields(
+        { discussionFields: [{ id: "a", kind: "TEXT", label: "x" }] },
+        { discussionFields: [{ id: "a", label: "y", kind: "TEXT" }] },
+      ),
+    ).toEqual(["discussionFields"]);
+    expect(
+      changedFields(
+        { discussionFields: [{ id: "a" }, { id: "b" }] },
+        { discussionFields: [{ id: "b" }, { id: "a" }] },
+      ),
+    ).toEqual(["discussionFields"]);
+  });
 });
 
 describe("isReorderOnly", () => {
