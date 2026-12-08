@@ -4,15 +4,14 @@ on:
   pull_request:
     branches: [master]
   push:
-    # `master`: cổng tự động DUY NHẤT giữa hai lần đánh tag. Repo này merge cục
-    # bộ chứ không qua Pull Request (đo 2026-08-16: `git log --pretty=%s master
-    # | grep -c "pull request"` = 0), nên nhánh `pull_request:` ở trên gần như
-    # không bao giờ nổ — đừng gỡ dòng `master` vì tưởng đã có PR canh.
-    # `deploy/**`: nhánh môi trường, chạy lại cùng bộ cổng sau khi merge xuống.
+    # Từ 2026-12-08 (luật owner): mọi thay đổi đi qua Pull Request (owner bấm
+    # Merge), nên `pull_request` ở trên là cổng chính. `master` vẫn giữ làm
+    # cổng hậu-merge; `deploy/**` là nhánh môi trường, chạy lại cùng bộ cổng
+    # sau khi merge xuống.
     branches: [master, "deploy/**"]
 
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
     # Đặt ở mức JOB chứ không riêng bước test: postinstall = "prisma generate"
     # chạy ngay trong `npm ci`, mà prisma.config.ts:18 dùng `env("DIRECT_URL")`
@@ -42,6 +41,36 @@ jobs:
       # chỉ có bước này bắt được. Bỏ qua file test (khoá giả + translator giả).
       - run: npm run test:i18n
 
+      # Chặn lỗ hổng mức high trong dependency runtime (R-19, D-466). Chỉ đặt
+      # ở CI của master, KHÔNG gắn vào deploy-oracle.yml: advisory mới công bố
+      # không được chặn deploy khẩn.
+      - run: npm audit --omit=dev --audit-level=high
+
+  test:
+    name: test (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # Đặt ở mức JOB chứ không riêng bước test: postinstall = "prisma generate"
+    # chạy ngay trong `npm ci`, mà prisma.config.ts:18 dùng `env("DIRECT_URL")`
+    # — thiếu biến là PrismaConfigEnvError, hỏng ngay bước cài. Giá trị giả,
+    # KHÔNG dùng DB thật trong CI.
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      # postinstall = "prisma generate" nên bước này cũng sinh luôn Prisma Client.
+      - run: npm ci
+
       # src/lib/prisma.ts ném lỗi lúc import nếu thiếu DATABASE_URL — biến giả đã
       # khai ở mức job phía trên, dùng chung cho cả `npm ci` lẫn bước này.
       #
@@ -50,11 +79,9 @@ jobs:
       # AGENTS.md/CLAUDE.md — ngưỡng 70% cho code mới, floor 90% ở
       # vitest.config.ts, coverage-baseline.json, D-213 phủ đủ vai — không còn
       # chỗ nào thi hành tự động; `Stop` hook chỉ soi file CHƯA commit nên không
-      # thay thế được. Suite mất ~6 phút, đó là giá của cái cổng này.
-      - run: npm test
-        timeout-minutes: 30
-
-      # Chặn lỗ hổng mức high trong dependency runtime (R-19, D-466). Chỉ đặt
-      # ở CI của master, KHÔNG gắn vào deploy-oracle.yml: advisory mới công bố
-      # không được chặn deploy khẩn.
-      - run: npm audit --omit=dev --audit-level=high
+      # thay thế được.
+      # 2026-12-08: job đơn chạy 23–33 phút và liên tục chạm ngưỡng timeout
+      # 30 phút (975 file test) → tách thành 4 shard song song.
+      # Local shard timings: TODO-controller
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
+        timeout-minutes: 20
