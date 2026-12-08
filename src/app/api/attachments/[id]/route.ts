@@ -3,6 +3,7 @@ import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { changedFields, isReorderOnly, recordCourseEdit } from "@/lib/course-edit-log";
 import { deleteAttachmentObject } from "@/utils/attachment-content";
 
 export const runtime = "nodejs";
@@ -31,12 +32,12 @@ const patchSchema = z.object({
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const row = await prisma.lessonAttachment.findUnique({
+    const scope = await prisma.lessonAttachment.findUnique({
       where: { id },
-      select: { courseId: true, r2Key: true },
+      select: { courseId: true },
     });
-    if (!row) return jsonError(404, "Attachment not found");
-    await requirePermission(req, "update", "lesson", { courseId: row.courseId });
+    if (!scope) return jsonError(404, "Attachment not found");
+    const perm = await requirePermission(req, "update", "lesson", { courseId: scope.courseId });
 
     const body = patchSchema.parse(await req.json());
 
@@ -59,16 +60,63 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         where: { id: data.lessonId },
         select: { module: { select: { courseId: true } } },
       });
-      if (lesson?.module.courseId !== row.courseId) {
+      if (lesson?.module.courseId !== scope.courseId) {
         return jsonError(400, "errors.validation", { field: "lessonId" });
       }
     }
+
+    const row = await prisma.lessonAttachment.findUnique({
+      where: { id },
+      select: { name: true, sortOrder: true, lessonId: true },
+    });
+    if (!row) return jsonError(404, "Attachment not found");
 
     const attachment = await prisma.lessonAttachment.update({
       where: { id },
       data,
       select: { id: true, name: true, lessonId: true, sortOrder: true },
     });
+    if (perm?.user) {
+      if (isReorderOnly(data as Record<string, unknown>)) {
+        await recordCourseEdit({
+          courseId: scope.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "COURSE",
+          targetId: scope.courseId,
+          targetLabel: async () =>
+            (
+              await prisma.course.findUnique({
+                where: { id: scope.courseId },
+                select: { title: true },
+              })
+            )?.title,
+          action: "REORDER",
+          fields: [],
+        });
+      } else {
+        const fields = changedFields(
+          { name: row.name, sortOrder: row.sortOrder, lessonId: row.lessonId },
+          data as Record<string, unknown>,
+        );
+        if (fields.length > 0) {
+          const targetLessonId = attachment.lessonId ?? row.lessonId;
+          try {
+            await recordCourseEdit({
+              courseId: scope.courseId,
+              actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+              targetType: "ATTACHMENT",
+              targetId: id,
+              targetLabel: attachment.name,
+              action: "UPDATE",
+              fields,
+              ...(targetLessonId ? { lessonId: targetLessonId } : {}),
+            });
+          } catch {
+            /* best-effort */
+          }
+        }
+      }
+    }
     return jsonOk({ attachment });
   } catch (error) {
     return handleApiError(error, "PATCH /api/attachments/[id]", req);
@@ -83,12 +131,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
+    const scope = await prisma.lessonAttachment.findUnique({
+      where: { id },
+      select: { courseId: true },
+    });
+    if (!scope) return jsonError(404, "Attachment not found");
+    const perm = await requirePermission(req, "delete", "lesson", { courseId: scope.courseId });
+
     const row = await prisma.lessonAttachment.findUnique({
       where: { id },
-      select: { courseId: true, r2Key: true },
+      select: { r2Key: true, name: true, lessonId: true },
     });
     if (!row) return jsonError(404, "Attachment not found");
-    await requirePermission(req, "delete", "lesson", { courseId: row.courseId });
 
     try {
       await deleteAttachmentObject(row.r2Key);
@@ -96,6 +150,21 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       console.error("[attachments] R2 delete failed, removing row anyway", row.r2Key, err);
     }
     await prisma.lessonAttachment.delete({ where: { id } });
+    if (perm?.user) {
+      try {
+        await recordCourseEdit({
+          courseId: scope.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "ATTACHMENT",
+          targetId: id,
+          targetLabel: row.name,
+          action: "DELETE",
+          ...(row.lessonId ? { lessonId: row.lessonId } : {}),
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk({ deleted: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/attachments/[id]", req);

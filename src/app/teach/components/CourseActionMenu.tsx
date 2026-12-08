@@ -6,6 +6,7 @@ import ModernButton from "@/components/ModernButton";
 import {
   ChatIcon,
   ChevronIcon,
+  ClockIcon,
   GearIcon,
   LockIcon,
   MedalIcon,
@@ -51,6 +52,7 @@ export default function CourseActionMenu({
   onOpenCert,
   onOpenProctor,
   onOpenBackup,
+  onOpenEditLog,
 }: {
   isOwner: boolean;
   summary: CourseOpsSummary | null;
@@ -61,6 +63,7 @@ export default function CourseActionMenu({
   onOpenCert: () => void;
   onOpenProctor: () => void;
   onOpenBackup: () => void;
+  onOpenEditLog: () => void;
 }) {
   const { t } = useTranslation();
   // Neo Popover vào span bọc ngoài, không vào nút — xem ghi chú ở JSX bên dưới.
@@ -248,6 +251,12 @@ export default function CourseActionMenu({
                 // vào DB, nên "sao lưu gần nhất" hiện không tồn tại (D-330).
                 state={t("teach.courseMenu.backupHint")}
                 onClick={pick(onOpenBackup)}
+              />
+              <Tile
+                icon={<ClockIcon size={18} />}
+                name={t("teach.editLog.title")}
+                state={null}
+                onClick={pick(onOpenEditLog)}
               />
             </Box>
           </>

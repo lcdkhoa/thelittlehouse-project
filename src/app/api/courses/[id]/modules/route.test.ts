@@ -25,6 +25,10 @@ vi.mock("@/lib/auth", () => {
 
 vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 vi.mock("@/utils/get-course", () => ({
   serializeModule: (m: { passwordHash: string | null }) => {
     const { passwordHash, ...rest } = m;
@@ -36,10 +40,12 @@ import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { getCourseOwner } from "@/lib/course-access";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedRequireFeature = vi.mocked(requireFeatureForTier);
 const mockedGetCourseOwner = vi.mocked(getCourseOwner);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -107,5 +113,24 @@ describe("POST /api/courses/[id]/modules", () => {
     mockedGetCourseOwner.mockResolvedValue(null as never);
     const res = await POST(makeReq({ title: "x" }), params);
     expect(res.status).toBe(404);
+  });
+
+  it("records CREATE MODULE edit log", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-teacher", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.module.create.mockResolvedValue({ id: "m1", title: "Chương 1", passwordHash: null });
+
+    const res = await POST(makeReq({ title: "Chương 1" }), params);
+    expect(res.status).toBe(201);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-teacher", impersonatedBy: null },
+      targetType: "MODULE",
+      targetId: "m1",
+      targetLabel: "Chương 1",
+      action: "CREATE",
+    });
   });
 });

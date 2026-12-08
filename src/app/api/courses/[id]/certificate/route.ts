@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { certConfigSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
-    await requireCertOwner(req, courseId);
+    const { user } = await requireCertOwner(req, courseId);
     const { anchors, ...rest } = certConfigSchema.parse(await req.json());
     // Prisma requires Prisma.JsonNull (not JS null) to store SQL NULL in a Json
     // column; only include `anchors` when the client actually sent it.
@@ -43,6 +44,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
       where: { courseId },
       update: payload,
       create: { courseId, ...payload },
+    });
+    await recordCourseEdit({
+      courseId,
+      actor: { id: user.id, impersonatedBy: user.impersonatedBy },
+      targetType: "COURSE",
+      targetId: courseId,
+      targetLabel: async () =>
+        (await prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }))
+          ?.title,
+      action: "UPDATE",
+      fields: ["certificate"],
     });
     return jsonOk(saved);
   } catch (error) {

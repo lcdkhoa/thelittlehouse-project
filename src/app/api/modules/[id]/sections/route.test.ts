@@ -25,14 +25,20 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 
 vi.mock("@/lib/course-access", () => ({ getModuleContext: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getModuleContext } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetModuleContext = vi.mocked(getModuleContext);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -115,5 +121,23 @@ describe("POST /api/modules/[id]/sections — khoá truy cập (D-410)", () => {
     const res = await POST(makeReq({ title: "W" }), params);
     expect(res.status).toBe(201);
     expect(vi.mocked(requireFeatureForTier)).not.toHaveBeenCalled();
+  });
+
+  it("records CREATE SECTION edit log", async () => {
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.section.create.mockResolvedValue({ id: "s1", title: "Nhóm 1", passwordHash: null });
+
+    const res = await POST(makeReq({ title: "Nhóm 1" }), params);
+    expect(res.status).toBe(201);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "SECTION",
+      targetId: "s1",
+      targetLabel: "Nhóm 1",
+      action: "CREATE",
+    });
   });
 });

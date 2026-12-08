@@ -782,5 +782,43 @@ describe("AssignmentConfigPanel", () => {
       await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument());
       titles.forEach((title) => expect(title).not.toHaveAttribute("aria-invalid", "true"));
     });
+
+    it("calls onSaved once on successful PUT and does not call onSaved on failed PUT", async () => {
+      const onSaved = vi.fn();
+      let putOk = false;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === "PUT") {
+            if (!putOk) {
+              return {
+                ok: false,
+                json: async () => ({ success: false, error: "save failed" }),
+              };
+            }
+            const body = JSON.parse(String(init.body));
+            return { ok: true, json: async () => ({ success: true, data: { ...body } }) };
+          }
+          return { ok: true, json: async () => noAssignmentYet };
+        }),
+      );
+
+      renderPanel({ courseId: "c1", onSaved });
+      await screen.findByText("Assignment settings");
+      fireEvent.change(screen.getByLabelText(/max points/i), { target: { value: "50" } });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+      );
+
+      // Failed PUT -> onSaved not called
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(screen.getByText("save failed")).toBeInTheDocument());
+      expect(onSaved).not.toHaveBeenCalled();
+
+      // Successful PUT -> onSaved called once
+      putOk = true;
+      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    });
   });
 });

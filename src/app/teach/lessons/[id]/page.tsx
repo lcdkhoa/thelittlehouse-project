@@ -46,6 +46,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   const lesson = await prisma.lesson.findUnique({
     where: { id },
     include: {
+      lastEditedBy: { select: { id: true, name: true } },
       module: {
         select: {
           title: true,
@@ -96,6 +97,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   const isOwner = Boolean(user.role === "admin" || !course.ownerId || course.ownerId === user.id);
   const outline = buildCourseOutline(course.modules, readiness);
   const flatLessons = flattenOutline(outline);
+  const editedAt = lesson.lastEditedAt ?? lesson.updatedAt;
 
   return (
     <OwnerEntitlementProvider snapshot={ownerSnapshot}>
@@ -142,6 +144,17 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
           lesson.bunnyVideoId ? bunnySignedHlsUrl(lesson.bunnyVideoId) : lesson.videoUrl
         }
         sections={lesson.module.sections}
+        viewerId={user.id}
+        lastEdited={
+          editedAt
+            ? {
+                at: editedAt.toISOString(),
+                by: lesson.lastEditedBy
+                  ? { id: lesson.lastEditedBy.id, name: lesson.lastEditedBy.name }
+                  : null,
+              }
+            : undefined
+        }
       />
     </OwnerEntitlementProvider>
   );

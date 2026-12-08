@@ -1281,4 +1281,95 @@ describe("QuizEditor — GROUP save serializes each child type", () => {
       children[3].data.classification.categories.map((c: { label: string }) => c.label),
     ).toEqual(["Even", "Odd"]);
   }, 60_000);
+
+  it("calls onSaved once on successful PUT and does not call onSaved on failed PUT", async () => {
+    const onSaved = vi.fn();
+    let putOk = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          return putOk
+            ? { ok: true, json: async () => ({ success: true }) }
+            : { ok: false, json: async () => ({ success: false, error: "save failed" }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: null }) };
+      }),
+    );
+
+    renderQuiz({ onSaved });
+    await ensureStarterQuestion();
+    fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
+      target: { value: "Q1" },
+    });
+    const opts = screen.getAllByPlaceholderText(/option \d/i);
+    fireEvent.change(opts[0], { target: { value: "A" } });
+    fireEvent.change(opts[1], { target: { value: "B" } });
+
+    // Failed PUT -> onSaved not called
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(screen.getByText("save failed")).toBeInTheDocument());
+    expect(onSaved).not.toHaveBeenCalled();
+
+    // Successful PUT -> onSaved called once
+    putOk = true;
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(saveBtn()).toBeDisabled());
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("videoMode: calls onSaved once on successful DELETE and does not call onSaved on failed DELETE", async () => {
+    const onSaved = vi.fn();
+    let deleteOk = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "DELETE") {
+          return deleteOk
+            ? { ok: true, json: async () => ({ success: true }) }
+            : { ok: false, json: async () => ({ success: false, error: "delete failed" }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              passingScore: 70,
+              required: true,
+              questions: [
+                {
+                  prompt: "Q1",
+                  type: "SINGLE_CHOICE",
+                  points: 1,
+                  explanation: null,
+                  atSeconds: 10,
+                  options: [
+                    { text: "A", isCorrect: true },
+                    { text: "B", isCorrect: false },
+                  ],
+                  data: null,
+                },
+              ],
+            },
+          }),
+        };
+      }),
+    );
+
+    renderQuiz({ videoMode: true, onSaved });
+    await expandLoadedQuiz();
+    await screen.findByDisplayValue("Q1");
+    fireEvent.click(screen.getByRole("switch", { name: /use in-video questions/i }));
+
+    // Failed DELETE -> onSaved not called
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(screen.getByText("delete failed")).toBeInTheDocument());
+    expect(onSaved).not.toHaveBeenCalled();
+
+    // Successful DELETE -> onSaved called once
+    deleteOk = true;
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(saveBtn()).toBeDisabled());
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
 });

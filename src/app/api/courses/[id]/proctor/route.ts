@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { requireProctorOwner } from "@/lib/proctor-config";
 import { proctorConfigSchema } from "@/lib/validation";
 
@@ -31,11 +32,22 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const body = proctorConfigSchema.parse(await req.json());
-    await requireProctorOwner(req, courseId, { gate: body.enabled });
+    const { user } = await requireProctorOwner(req, courseId, { gate: body.enabled });
     const saved = await prisma.courseProctorConfig.upsert({
       where: { courseId },
       update: body,
       create: { courseId, ...body },
+    });
+    await recordCourseEdit({
+      courseId,
+      actor: { id: user.id, impersonatedBy: user.impersonatedBy },
+      targetType: "COURSE",
+      targetId: courseId,
+      targetLabel: async () =>
+        (await prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }))
+          ?.title,
+      action: "UPDATE",
+      fields: ["proctor"],
     });
     return jsonOk(saved);
   } catch (error) {

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "orcarouter": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@orcarouter/mcp@1.1.5"],
+      "env": {
+        "ORCAROUTER_API_KEY": "${ORCAROUTER_API_KEY}"
+      }
+    }
+  }
+}

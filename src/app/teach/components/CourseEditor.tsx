@@ -93,6 +93,7 @@ import ProctorSettings from "./ProctorSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
 import CourseFileHub from "./CourseFileHub";
 import CourseActionMenu, { type CourseOpsSummary } from "./CourseActionMenu";
+import CourseEditLogDrawer from "./CourseEditLogDrawer";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
@@ -440,6 +441,7 @@ export default function CourseEditor({
   const [certOpen, setCertOpen] = useState(false);
   const [proctorOpen, setProctorOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [editLogOpen, setEditLogOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
 
   // Số liệu cho bảng "Quản lí khoá" (D-330). Tải một lần, KHÔNG chặn render:
@@ -688,6 +690,7 @@ export default function CourseEditor({
             onOpenCert={() => setCertOpen(true)}
             onOpenProctor={() => setProctorOpen(true)}
             onOpenBackup={() => setBackupOpen(true)}
+            onOpenEditLog={() => setEditLogOpen(true)}
           />
           <ModernButton
             buttonVariant="secondary"
@@ -1188,6 +1191,14 @@ export default function CourseEditor({
       >
         <CourseBackupSettings courseId={course.id} />
       </ModernFormDrawer>
+
+      {isOwner ? (
+        <CourseEditLogDrawer
+          courseId={course.id}
+          open={editLogOpen}
+          onClose={() => setEditLogOpen(false)}
+        />
+      ) : null}
 
       {/* ── Trung tâm tệp của khoá (D-329 → D-331) ──
           840px thay vì 520 mặc định: cây chương→bài và lưới thẻ đều cần bề

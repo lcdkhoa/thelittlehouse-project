@@ -7,6 +7,7 @@ import { loadViewerOverrides } from "@/lib/class-schedule";
 import { applyLockOverride } from "@/lib/class-schedule-core";
 import { computeAccessLock, computeModuleLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { changedFields, isReorderOnly, recordCourseEdit } from "@/lib/course-edit-log";
 import { moduleUpdateSchema } from "@/lib/validation";
 import { serializeLockable, serializeModule } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
@@ -107,10 +108,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(id);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "update", "module", { courseId: ctx.courseId });
-    const { password, availableFrom, availableUntil, ...rest } = moduleUpdateSchema.parse(
-      await req.json(),
-    );
+    const perm = await requirePermission(req, "update", "module", { courseId: ctx.courseId });
+    const parsed = moduleUpdateSchema.parse(await req.json());
+    const { password, availableFrom, availableUntil, ...rest } = parsed;
+
+    const reorder = isReorderOnly(parsed as Record<string, unknown>);
+    const diffKeys = reorder
+      ? []
+      : Object.keys(parsed).filter(
+          (k) => k !== "password" && parsed[k as keyof typeof parsed] !== undefined,
+        );
+    const existingForDiff =
+      diffKeys.length > 0
+        ? await prisma.module.findUnique({
+            where: { id },
+            select: Object.fromEntries(diffKeys.map((k) => [k, true])),
+          })
+        : null;
 
     // Luật gác bật/gỡ khoá (module_access_lock, tier CHỦ KHOÁ): xem
     // access-lock-write.ts — tách nguyên văn từ chính route này (D-410).
@@ -130,6 +144,48 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id },
       data: { ...rest, ...lockData },
     });
+    if (perm?.user) {
+      if (reorder) {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "COURSE",
+          targetId: ctx.courseId,
+          targetLabel: async () =>
+            (
+              await prisma.course.findUnique({
+                where: { id: ctx.courseId },
+                select: { title: true },
+              })
+            )?.title,
+          action: "REORDER",
+          fields: [],
+        });
+      } else {
+        const fields = changedFields(
+          (existingForDiff ?? {}) as Record<string, unknown>,
+          parsed as Record<string, unknown>,
+        );
+        if (password !== undefined && !fields.includes("password")) {
+          fields.push("password");
+        }
+        if (fields.length > 0) {
+          try {
+            await recordCourseEdit({
+              courseId: ctx.courseId,
+              actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+              targetType: "MODULE",
+              targetId: id,
+              targetLabel: updated.title,
+              action: "UPDATE",
+              fields,
+            });
+          } catch {
+            /* best-effort */
+          }
+        }
+      }
+    }
     return jsonOk(serializeModule(updated));
   } catch (error) {
     return handleApiError(error, "PATCH /api/modules/[id]", req);
@@ -143,10 +199,26 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(id);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "delete", "module", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "delete", "module", { courseId: ctx.courseId });
 
+    const mod = await prisma.module.findUnique({ where: { id }, select: { title: true } });
     const lessons = await prisma.lesson.findMany({ where: { moduleId: id }, select: { id: true } });
     await prisma.module.delete({ where: { id } });
+
+    if (perm?.user) {
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "MODULE",
+          targetId: id,
+          targetLabel: mod?.title ?? "",
+          action: "DELETE",
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
 
     let filesDeleted = true;
     for (const lesson of lessons) {

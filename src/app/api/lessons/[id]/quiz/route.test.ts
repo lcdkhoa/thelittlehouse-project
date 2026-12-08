@@ -38,12 +38,17 @@ vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureFo
 // The file-level transcript lookup is server-only + hits Prisma; mock it so each
 // test states plainly what the audio ASSET carries (D-251).
 vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { DELETE, GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -1560,5 +1565,101 @@ describe("GET /api/lessons/[id]/quiz — audio transcript (D-251)", () => {
     const body = await (await GET(makeReq(), params)).json();
 
     expect(body.data.questions[0].audioTranscript).toBeUndefined();
+  });
+});
+
+describe("course edit log on /api/lessons/[id]/quiz", () => {
+  const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
+
+  it("PUT records UPDATE QUIZ with lessonId", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Quiz" } as never);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: false,
+        questions: [
+          {
+            prompt: "Q1",
+            type: "MULTIPLE_CHOICE",
+            points: 1,
+            options: [
+              { text: "A", isCorrect: true },
+              { text: "B", isCorrect: false },
+            ],
+          },
+        ],
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "QUIZ",
+      targetId: "l1",
+      targetLabel: expect.any(Function),
+      action: "UPDATE",
+      fields: [],
+      lessonId: "l1",
+    });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Bài Quiz");
+  });
+
+  it("PUT returns 200 when the label lookup fails", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.findUnique.mockRejectedValueOnce(new Error("label lookup failed"));
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: false,
+        questions: [
+          {
+            prompt: "Q1",
+            type: "MULTIPLE_CHOICE",
+            points: 1,
+            options: [
+              { text: "A", isCorrect: true },
+              { text: "B", isCorrect: false },
+            ],
+          },
+        ],
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("DELETE records DELETE QUIZ with lessonId", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Quiz" } as never);
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "QUIZ",
+      targetId: "l1",
+      targetLabel: expect.any(Function),
+      action: "DELETE",
+      lessonId: "l1",
+    });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Bài Quiz");
   });
 });

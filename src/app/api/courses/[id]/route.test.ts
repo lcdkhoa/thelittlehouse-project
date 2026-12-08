@@ -43,6 +43,10 @@ vi.mock("@/lib/rate-limit", () => ({
   },
 }));
 vi.mock("@/lib/client-ip", () => ({ clientIp: vi.fn(() => "198.51.100.55") }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
@@ -52,6 +56,7 @@ import { getCourseViewAccess } from "@/lib/course-access";
 import { getCourseDetailById } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -62,6 +67,7 @@ const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetCourseDetailById = vi.mocked(getCourseDetailById);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown, query = ""): NextRequest {
   return {
@@ -583,6 +589,165 @@ describe("PATCH /api/courses/[id]", () => {
     expect(res.status).toBe(200);
     const updateData = prismaMock.course.update.mock.calls[0][0].data;
     expect(updateData).toHaveProperty("sortOrder", 5);
+  });
+
+  it("logs only the fields that changed", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      title: "A",
+      slug: "a",
+      visibility: "PUBLIC",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free" },
+    } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-teacher", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1", title: "B" } as never);
+
+    const res = await PATCH(makeReq({ title: "B", slug: "a" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledTimes(1);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-teacher", impersonatedBy: null },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: "B",
+      action: "UPDATE",
+      fields: ["title"],
+    });
+  });
+
+  it("identical save logs nothing", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      title: "A",
+      slug: "a",
+      excerpt: "ex",
+      visibility: "PUBLIC",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free" },
+    } as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1", title: "A" } as never);
+
+    const res = await PATCH(makeReq({ title: "A", slug: "a", excerpt: "ex" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
+  });
+
+  it("identical save with full CourseEditor.saveMeta payload logs nothing", async () => {
+    const dbCourse = {
+      ownerId: "u-teacher",
+      title: "Khoá A",
+      slug: "khoa-a",
+      excerpt: "Tóm tắt",
+      description: null,
+      coverImage: null,
+      coverPosition: null,
+      categoryId: null,
+      level: "MOI_CAP",
+      tags: ["math"],
+      visibility: "DRAFT",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      outcomes: ["Nắm vững cơ bản"],
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free" },
+    };
+    prismaMock.course.findUnique.mockResolvedValue(dbCourse as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1", title: "Khoá A" } as never);
+
+    const res = await PATCH(
+      makeReq({
+        title: "Khoá A",
+        slug: "khoa-a",
+        excerpt: "Tóm tắt",
+        description: undefined,
+        coverImage: null,
+        coverPosition: null,
+        categoryId: null,
+        level: "MOI_CAP",
+        tags: ["math"],
+        visibility: "DRAFT",
+        accentKey: null,
+        bgType: "none",
+        bgColor: null,
+        bgImage: null,
+        outcomes: ["Nắm vững cơ bản"],
+        seriesId: null,
+        seriesOrder: 0,
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
+  });
+
+  it("still returns 200 when recordCourseEdit rejects", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      title: "A",
+      slug: "a",
+      visibility: "PUBLIC",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free" },
+    } as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1", title: "B" } as never);
+    mockedRecordCourseEdit.mockRejectedValueOnce(new Error("log db down"));
+
+    const res = await PATCH(makeReq({ title: "B" }), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("records caller id as actor when co-teacher updates course, not ownerId", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-owner",
+      title: "A",
+      slug: "a",
+      visibility: "PUBLIC",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free" },
+    } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-coteacher", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1", title: "B" } as never);
+
+    const res = await PATCH(makeReq({ title: "B" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: { id: "u-coteacher", impersonatedBy: null },
+      }),
+    );
   });
 });
 
