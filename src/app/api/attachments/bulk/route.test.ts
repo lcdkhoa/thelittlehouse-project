@@ -188,4 +188,30 @@ describe("POST /api/attachments/bulk", () => {
       action: "DELETE",
     });
   });
+
+  it("move: chỉ ghi nhật ký cho tệp thật sự đổi bài (3 tệp, 1 đã ở bài đích ⇒ gọi 2 lần)", async () => {
+    asMock(prisma.lesson.findUnique).mockResolvedValue({ module: { courseId: "c1" } });
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { id: "a1", courseId: "c1", r2Key: "k1", name: "Tệp 1", lessonId: "l1" },
+      { id: "a2", courseId: "c1", r2Key: "k2", name: "Tệp 2", lessonId: "l2" }, // đã ở bài đích
+      { id: "a3", courseId: "c1", r2Key: "k3", name: "Tệp 3", lessonId: null },
+    ]);
+
+    const res = await POST(req({ ids: ["a1", "a2", "a3"], action: "move", lessonId: "l2" }));
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledTimes(2);
+    expect(mockedRecordCourseEdit.mock.calls.map((c) => c[0].targetId)).toEqual(["a1", "a3"]);
+  });
+
+  it("move: tất cả tệp đã ở bài đích ⇒ không ghi nhật ký", async () => {
+    asMock(prisma.lesson.findUnique).mockResolvedValue({ module: { courseId: "c1" } });
+    asMock(prisma.lessonAttachment.findMany).mockResolvedValue([
+      { id: "a1", courseId: "c1", r2Key: "k1", name: "Tệp 1", lessonId: "l2" },
+      { id: "a2", courseId: "c1", r2Key: "k2", name: "Tệp 2", lessonId: "l2" },
+    ]);
+
+    const res = await POST(req({ ids: ["a1", "a2"], action: "move", lessonId: "l2" }));
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
+  });
 });

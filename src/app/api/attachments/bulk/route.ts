@@ -63,12 +63,14 @@ export async function POST(req: NextRequest) {
           return jsonError(400, "errors.validation", { field: "lessonId" });
         }
       }
+      const targetLessonId = lessonId ?? null;
       const res = await prisma.lessonAttachment.updateMany({
         where: { id: { in: ids } },
-        data: { lessonId: lessonId ?? null },
+        data: { lessonId: targetLessonId },
       });
       if (perm?.user) {
         for (const file of rows) {
+          if (file.lessonId === targetLessonId) continue;
           await recordCourseEdit({
             courseId,
             actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
@@ -77,7 +79,7 @@ export async function POST(req: NextRequest) {
             targetLabel: file.name,
             action: "UPDATE",
             fields: ["lessonId"],
-            ...(lessonId ? { lessonId } : {}),
+            ...(targetLessonId ? { lessonId: targetLessonId } : {}),
           });
         }
       }
