@@ -45,10 +45,26 @@ vi.mock("@/components/BlockEditor/BlockEditor", () => ({
 }));
 
 vi.mock("./QuizEditor", () => ({
-  default: () => <div data-testid="quiz-editor" />,
+  default: ({ onSaved }: { onSaved?: () => void }) => (
+    <div data-testid="quiz-editor">
+      {onSaved ? (
+        <button type="button" onClick={onSaved}>
+          mock-quiz-save
+        </button>
+      ) : null}
+    </div>
+  ),
 }));
 vi.mock("./AssignmentConfigPanel", () => ({
-  default: () => <div data-testid="assignment-config" />,
+  default: ({ onSaved }: { onSaved?: () => void }) => (
+    <div data-testid="assignment-config">
+      {onSaved ? (
+        <button type="button" onClick={onSaved}>
+          mock-assignment-save
+        </button>
+      ) : null}
+    </div>
+  ),
 }));
 vi.mock("./AttachmentManager", () => ({
   default: () => <div data-testid="attachment-manager" />,
@@ -207,5 +223,55 @@ describe("LessonEditor workbench (Task 6)", () => {
     await user.click(screen.getByRole("button", { name: /^lưu$/i }));
 
     await waitFor(() => expect(screen.getByText(/Sửa lần cuối .*bởi bạn/)).toBeInTheDocument());
+  });
+
+  it("updates lastEdited when QuizEditor/AssignmentConfigPanel calls onSaved and syncs when lastEdited prop changes", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithProviders(
+      withProviders(
+        <LessonEditor
+          lesson={lessonFixture({ type: "QUIZ" })}
+          sections={[]}
+          viewerId="u1"
+          lastEdited={{ at: "2026-12-07T17:30:00Z", by: { id: "u2", name: "Lan" } }}
+        />,
+      ),
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/Sửa lần cuối .*bởi Lan/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "mock-quiz-save" }));
+    expect(screen.getByText(/Sửa lần cuối .*bởi bạn/)).toBeInTheDocument();
+
+    rerender(
+      withProviders(
+        <LessonEditor
+          lesson={lessonFixture({ type: "QUIZ" })}
+          sections={[]}
+          viewerId="u1"
+          lastEdited={{ at: "2026-12-08T01:00:00Z", by: { id: "u3", name: "Hùng" } }}
+        />,
+      ),
+    );
+    expect(screen.getByText(/Sửa lần cuối .*bởi Hùng/)).toBeInTheDocument();
+  });
+
+  it("updates lastEdited when AssignmentConfigPanel calls onSaved", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      withProviders(
+        <LessonEditor
+          lesson={lessonFixture({ type: "ASSIGNMENT" })}
+          sections={[]}
+          viewerId="u1"
+          lastEdited={{ at: "2026-12-07T17:30:00Z", by: { id: "u2", name: "Lan" } }}
+        />,
+      ),
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/Sửa lần cuối .*bởi Lan/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "mock-assignment-save" }));
+    expect(screen.getByText(/Sửa lần cuối .*bởi bạn/)).toBeInTheDocument();
   });
 });

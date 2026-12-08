@@ -165,6 +165,9 @@ export default function LessonEditor({
   const { user } = useAuth();
   const effectiveViewerId = viewerId ?? user?.id ?? "";
   const [lastEditedState, setLastEditedState] = useState<LastEdited | undefined>(lastEdited);
+  useEffect(() => {
+    setLastEditedState(lastEdited);
+  }, [lastEdited]);
   const [title, setTitle] = useState(lesson.title);
   const [type, setType] = useState(lesson.type);
   const [optional, setOptional] = useState(lesson.optional);
@@ -1724,6 +1727,7 @@ export default function LessonEditor({
             lessonId={lesson.id}
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
+            onSaved={markEditedNow}
             passingScore={passingScore}
             onPassingScoreChange={setPassingScore}
             maxAttempts={maxAttempts}
@@ -1787,6 +1791,7 @@ export default function LessonEditor({
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
             onRequiredChange={handleQuizRequired}
+            onSaved={markEditedNow}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
@@ -1855,6 +1860,7 @@ export default function LessonEditor({
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
             onRequiredChange={handleQuizRequired}
+            onSaved={markEditedNow}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
@@ -1923,6 +1929,7 @@ export default function LessonEditor({
             courseId={lesson.courseId}
             lessonId={lesson.id}
             onDirtyChange={setConfigDirty}
+            onSaved={markEditedNow}
           />
         </Stack>
       ) : /* v8 ignore stop */ null}
