@@ -1133,7 +1133,7 @@ describe("GradingDesk Component", () => {
     renderDesk();
     const aliceBtn = await screen.findByRole("button", { name: /Alice Early/i });
     expect(aliceBtn).not.toHaveAttribute("aria-selected");
-    expect(aliceBtn).toHaveAttribute("aria-current", "true");
+    await waitFor(() => expect(aliceBtn).toHaveAttribute("aria-current", "true"));
 
     const bobBtn = screen.getByRole("button", { name: /Bob Late/i });
     expect(bobBtn).not.toHaveAttribute("aria-selected");

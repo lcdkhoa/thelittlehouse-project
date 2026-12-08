@@ -50,6 +50,7 @@ tsconfig.tsbuildinfo
 /test-results
 /blob-report
 /.playwright
+/.vitest/
 # dummy files
 next-env.d.ts
 

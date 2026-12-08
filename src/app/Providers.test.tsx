@@ -64,7 +64,28 @@ describe("Providers", () => {
     renderProviders();
     const shell = screen.getByTestId("app-scroll").parentElement as HTMLElement;
     const cs = getComputedStyle(shell);
-    // jsdom 31 resolves 100dvh to 100% of window.innerHeight (768px).
+    // jsdom 31 resolves both 100dvh and 100vh to `${window.innerHeight}px` (768px),
+    // so read the Emotion rule text directly to pin `100dvh` (D-393).
+    const ruleTexts: string[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of Array.from(rules)) {
+        if ("selectorText" in rule && typeof rule.selectorText === "string") {
+          const r = rule as CSSStyleRule;
+          try {
+            if (shell.matches(r.selectorText)) ruleTexts.push(r.cssText);
+          } catch {
+            // ignore pseudo/non-matching selectors
+          }
+        }
+      }
+    }
+    expect(ruleTexts.join("\n")).toContain("100dvh");
     expect(cs.height).toBe(`${window.innerHeight}px`);
     expect(cs.display).toBe("flex");
     expect(cs.flexDirection).toBe("column");
