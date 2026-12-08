@@ -1,6 +1,6 @@
-# Repo này merge cục bộ, không dùng Pull Request (xem .github/workflows/ci.yml).
-# Owner xử lý PR Dependabot trực tiếp trên GitHub, hoặc kéo nhánh về merge local
-# (D-466). Nhóm minor-and-patch gộp các bản nâng nhỏ vào một PR để đỡ nhiễu.
+# Từ 2026-12-08 (luật owner, D-478): mọi thay đổi đi qua Pull Request, owner bấm
+# Merge. PR Dependabot đi cùng đường đó; CI (`checks` + 4 shard vitest) phải xanh.
+# Nhóm minor-and-patch gộp các bản nâng nhỏ vào một PR để đỡ nhiễu (D-466).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,6 +8,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Major KHÔNG nâng (D-478): runtime là Node 24; TypeScript 7 chờ Next 16 +
+    # typescript-eslint hỗ trợ; Prisma 8 còn là RC.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=7"]
+      - dependency-name: "@types/node"
+        versions: [">=25"]
+      - dependency-name: "prisma"
+        versions: [">=8"]
+      - dependency-name: "@prisma/*"
+        versions: [">=8"]
     groups:
       minor-and-patch:
         update-types:

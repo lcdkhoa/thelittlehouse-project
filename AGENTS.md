@@ -244,9 +244,11 @@ files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
    seams — keep them and their thresholds.
 
 **Deploy gate (D-393):** in `deploy-oracle.yml`, job `deploy` `needs: verify` (lint + typecheck +
-i18n + full vitest), so red tests block deploy. `layout-smoke` runs after deploy and only alarms —
-the real block is running `npm run test:layout` locally before tagging. `ci.yml` runs on
-`push: master`, the only automatic gate between tags (merges are local, no PRs).
+i18n; its full-vitest step is commented out today, so red tests do **not** block deploy — D-478).
+`layout-smoke` runs after deploy and only alarms — the real block is running `npm run test:layout`
+locally before tagging. **Every change reaches `master` through a pull request; the owner presses
+Merge (D-478).** `ci.yml` runs `checks` + 4 parallel vitest shards on every PR to `master`, and
+again on `push: master`.
 
 ## Conventions
 
@@ -297,7 +299,8 @@ the real block is running `npm run test:layout` locally before tagging. `ci.yml`
 - Older docs in `docs/` may describe removed features; the North Star + Decision Log win.
 - **Git commits:** author `lcdkhoa <lcdkhoa@hotmail.com>`, **no `Co-Authored-By:` trailer**. Run
   `git branch --show-current` before committing (the branch has changed mid-session before); on
-  `master` or `deploy/*`, create a work branch first: `git checkout -b <name> master`.
+  `master` or `deploy/*`, create a work branch first: `git checkout -b <name> master`. Push it and
+  open a PR with `gh pr create --base master`; never merge it yourself — the owner merges (D-478).
 - **`deploy/*` are environment pointers, owned by the owner** (today `deploy/oracle`). Code reaches
   them one way only: merge `master` → `deploy/<env>`. Every other operation on them — delete, force
   push, rebase, reset, direct commit, branching or cherry-picking from them — is off limits, and

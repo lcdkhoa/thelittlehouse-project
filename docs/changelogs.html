@@ -4804,6 +4804,15 @@
         "Production `prod-v1.24.0-2026`: mọi bài không phải QUIZ (READING/VIDEO/AUDIO/DISCUSSION/ASSIGNMENT) mở `/teach/lessons/<id>` ⇒ trang `global-error` mặc định của Next (\"This page couldn’t load\", có nút Back, không digest = lỗi client); console: Minified React error #185. Vì sao test xanh: mọi test `LessonEditor` stub `BlockEditor` không có effect đó; spec kiểm D-476 có mở bài READING `qa-layout` nhưng chỉ chờ chữ \"Sửa lần cuối\". Test mới: `LessonEditor.saveStateLoop.test.tsx` (stub mô phỏng hợp đồng effect cũ, 5 loại bài + rerender giữ danh tính) và `BlockEditor.workbench.test.tsx` (BlockEditor thật, callback inline set state). Đột biến: gỡ bản sửa ⇒ 6 đỏ; có bản sửa ⇒ 11/11 xanh; 360 test LessonEditor+BlockEditor xanh; full vitest 12053/12054 (đỏ duy nhất `no-hardcoded-brand` có sẵn, CRLF). Đo trên BẢN BUILD (`next build` + `next start`), bài READING `qa-layout`, chờ 8 s: 0 pageerror, 0 console error. KHÔNG sửa: `onDirtyChange` cùng mẫu deps nhưng không lặp (setState boolean giống cũ bị React bỏ qua).",
       tags: ["Editor", "Teach", "Testing"],
     },
+    {
+      id: "D-478",
+      date: "2026-12-08",
+      decision:
+        "**Mọi thay đổi đi qua Pull Request, owner bấm Merge (đảo nếp \"merge local, không PR\").** Claude mở PR bằng `gh pr create --base master`, review + đo, báo \"sẵn sàng\"; không bao giờ tự merge. Ghi vào CLAUDE.md/AGENTS.md (Deploy gate + Git commits), comment `ci.yml`/`dependabot.yml`. Kèm đợt nâng gói theo spec `2026-12-08-deps-wave-and-pr-workflow-design.md`: PR-0 chia vitest 4 shard → PR-A quy trình → PR-B `overrides` vá exceljs → Dependabot #17/#10 → điều tra #11/#7 → PR-C cụm vitest 5. **KHÔNG nâng** Prisma 8 (RC), TypeScript 7, `@types/node` ≥ 25 (runtime Node 24) — `dependabot.yml` có `ignore` tương ứng.",
+      notes:
+        "Đo 2026-12-08: `npm audit` 6 lỗ (2 high) đều dưới `exceljs` 4.4.0 (phát hành cuối 12-2024); code chỉ GHI xlsx nên Zip Slip của unzipper không chạm được, nhưng máy quét vẫn báo. `npm audit fix --force` hạ exceljs về 1.7.0 — cấm. Thay thư viện (`write-excel-file`) nằm ở backlog. **CI không tin được:** 25 lần chạy gần nhất 23–33 phút, bước `npm test` hết giờ 30 phút là nguyên nhân phần lớn lần đỏ (run 48026409386) ⇒ PR-0 (#18) tách `checks` + 4 shard; đo local mỗi shard 100–127 s, 975 file không trùng (`vitest list --shard` bỏ qua cờ shard ở vitest 4 — phải đếm bằng chạy thật). **Lệch tài liệu đã sửa chữ, chưa sửa máy:** `deploy-oracle.yml` job `verify` đang comment bước `npm test`, nên test đỏ KHÔNG chặn deploy — CLAUDE.md trước đây ghi ngược lại. OrcaRouter trả 401 (khoá hỏng) ⇒ implementer là agy.",
+      tags: ["Process", "CI", "Dependencies"],
+    },
   ];
 
   // <</DECISIONS>>
