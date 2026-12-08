@@ -160,3 +160,93 @@ export async function recordCourseEdit(input: CourseEditInput): Promise<void> {
     reportError(err, { source: "api", route: "recordCourseEdit" });
   }
 }
+
+export type CourseEditLogItem = {
+  id: string;
+  at: string;
+  firstAt: string;
+  count: number;
+  action: CourseEditAction;
+  targetType: CourseEditTarget;
+  targetLabel: string;
+  fields: string[];
+  actor: { id: string; name: string } | null;
+  impersonated: boolean;
+  impersonator: { id: string; name: string } | null;
+};
+
+/** Đọc nhật ký chỉnh sửa khoá có phân trang (chỉ chủ khoá + admin, D-476). */
+export async function listCourseEditLog(
+  courseId: string,
+  page: number,
+  opts: { viewerIsAdmin: boolean },
+): Promise<{ items: CourseEditLogItem[]; total: number; page: number; pageSize: number }> {
+  const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
+  const skip = (safePage - 1) * EDIT_LOG_PAGE_SIZE;
+
+  const [rows, total] = await Promise.all([
+    prisma.courseEditLog.findMany({
+      where: { courseId },
+      orderBy: [{ lastAt: "desc" }, { id: "asc" }],
+      take: EDIT_LOG_PAGE_SIZE,
+      skip,
+      select: {
+        id: true,
+        lastAt: true,
+        firstAt: true,
+        count: true,
+        action: true,
+        targetType: true,
+        targetLabel: true,
+        fields: true,
+        impersonatorId: true,
+        actor: { select: { id: true, name: true } },
+        impersonator: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.courseEditLog.count({ where: { courseId } }),
+  ]);
+
+  const items: CourseEditLogItem[] = rows.map((row) => ({
+    id: row.id,
+    at: row.lastAt.toISOString(),
+    firstAt: row.firstAt.toISOString(),
+    count: row.count,
+    action: row.action,
+    targetType: row.targetType,
+    targetLabel: row.targetLabel,
+    fields: row.fields,
+    actor: row.actor ? { id: row.actor.id, name: row.actor.name } : null,
+    impersonated: Boolean(row.impersonatorId),
+    impersonator:
+      opts.viewerIsAdmin && row.impersonator
+        ? { id: row.impersonator.id, name: row.impersonator.name }
+        : null,
+  }));
+
+  return { items, total, page: safePage, pageSize: EDIT_LOG_PAGE_SIZE };
+}
+
+/** Xoá nhật ký chỉnh sửa cũ hơn 12 tháng theo lô 5000 (D-476). */
+export async function purgeCourseEditLog(now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - EDIT_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  let totalDeleted = 0;
+
+  while (true) {
+    const batch = await prisma.courseEditLog.findMany({
+      where: { lastAt: { lt: cutoff } },
+      select: { id: true },
+      take: EDIT_LOG_PURGE_BATCH,
+    });
+    if (batch.length === 0) break;
+
+    const res = await prisma.courseEditLog.deleteMany({
+      where: { id: { in: batch.map((r) => r.id) } },
+    });
+    totalDeleted += res.count;
+
+    if (batch.length < EDIT_LOG_PURGE_BATCH) break;
+  }
+
+  return totalDeleted;
+}

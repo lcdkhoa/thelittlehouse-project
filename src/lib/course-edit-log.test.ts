@@ -11,7 +11,12 @@ import {
   EDIT_LOG_FIELD_MAX_LEN,
   EDIT_LOG_LABEL_MAX,
   EDIT_LOG_MAX_FIELDS,
+  EDIT_LOG_PAGE_SIZE,
+  EDIT_LOG_PURGE_BATCH,
+  EDIT_LOG_RETENTION_DAYS,
   isReorderOnly,
+  listCourseEditLog,
+  purgeCourseEditLog,
   recordCourseEdit,
 } from "./course-edit-log";
 
@@ -272,5 +277,131 @@ describe("isReorderOnly", () => {
     expect(isReorderOnly({ sortOrder: 1 })).toBe(true);
     expect(isReorderOnly({ sortOrder: 1, title: "x" })).toBe(false);
     expect(isReorderOnly({})).toBe(false);
+  });
+});
+
+describe("listCourseEditLog", () => {
+  it("queries with pagination, tiebreaker orderBy, and no email in select", async () => {
+    const firstAt = new Date("2026-12-08T01:00:00.000Z");
+    const lastAt = new Date("2026-12-08T01:05:00.000Z");
+    prismaMock.courseEditLog.findMany.mockResolvedValue([
+      {
+        id: "log1",
+        lastAt,
+        firstAt,
+        count: 2,
+        action: "UPDATE",
+        targetType: "COURSE",
+        targetLabel: "Khoá A",
+        fields: ["title"],
+        impersonatorId: null,
+        actor: { id: "u1", name: "Lan" },
+        impersonator: null,
+      },
+    ] as never);
+    prismaMock.courseEditLog.count.mockResolvedValue(25);
+
+    const res = await listCourseEditLog("c1", 2, { viewerIsAdmin: true });
+
+    expect(prismaMock.courseEditLog.findMany).toHaveBeenCalledWith({
+      where: { courseId: "c1" },
+      orderBy: [{ lastAt: "desc" }, { id: "asc" }],
+      take: EDIT_LOG_PAGE_SIZE,
+      skip: EDIT_LOG_PAGE_SIZE,
+      select: {
+        id: true,
+        lastAt: true,
+        firstAt: true,
+        count: true,
+        action: true,
+        targetType: true,
+        targetLabel: true,
+        fields: true,
+        impersonatorId: true,
+        actor: { select: { id: true, name: true } },
+        impersonator: { select: { id: true, name: true } },
+      },
+    });
+    expect(prismaMock.courseEditLog.count).toHaveBeenCalledWith({ where: { courseId: "c1" } });
+    const selectStr = JSON.stringify(prismaMock.courseEditLog.findMany.mock.calls[0][0].select);
+    expect(selectStr).not.toContain("email");
+    expect(res).toEqual({
+      items: [
+        {
+          id: "log1",
+          at: lastAt.toISOString(),
+          firstAt: firstAt.toISOString(),
+          count: 2,
+          action: "UPDATE",
+          targetType: "COURSE",
+          targetLabel: "Khoá A",
+          fields: ["title"],
+          actor: { id: "u1", name: "Lan" },
+          impersonated: false,
+          impersonator: null,
+        },
+      ],
+      total: 25,
+      page: 2,
+      pageSize: EDIT_LOG_PAGE_SIZE,
+    });
+  });
+
+  it("hides impersonator identity for non-admin while keeping impersonated=true", async () => {
+    const t = new Date("2026-12-08T01:00:00.000Z");
+    prismaMock.courseEditLog.findMany.mockResolvedValue([
+      {
+        id: "log2",
+        lastAt: t,
+        firstAt: t,
+        count: 1,
+        action: "UPDATE",
+        targetType: "LESSON",
+        targetLabel: "Bài 1",
+        fields: ["title"],
+        impersonatorId: "adm1",
+        actor: { id: "u1", name: "Lan" },
+        impersonator: { id: "adm1", name: "Admin A" },
+      },
+    ] as never);
+    prismaMock.courseEditLog.count.mockResolvedValue(1);
+
+    const ownerView = await listCourseEditLog("c1", 1, { viewerIsAdmin: false });
+    expect(ownerView.items[0].impersonated).toBe(true);
+    expect(ownerView.items[0].impersonator).toBeNull();
+
+    const adminView = await listCourseEditLog("c1", 1, { viewerIsAdmin: true });
+    expect(adminView.items[0].impersonated).toBe(true);
+    expect(adminView.items[0].impersonator).toEqual({ id: "adm1", name: "Admin A" });
+  });
+});
+
+describe("purgeCourseEditLog", () => {
+  it("deletes logs older than 365 days in batches of 5000", async () => {
+    const batch1 = Array.from({ length: EDIT_LOG_PURGE_BATCH }, (_, i) => ({ id: `b1_${i}` }));
+    const batch2 = [{ id: "b2_0" }, { id: "b2_1" }, { id: "b2_2" }];
+    prismaMock.courseEditLog.findMany
+      .mockResolvedValueOnce(batch1 as never)
+      .mockResolvedValueOnce(batch2 as never);
+    prismaMock.courseEditLog.deleteMany
+      .mockResolvedValueOnce({ count: EDIT_LOG_PURGE_BATCH })
+      .mockResolvedValueOnce({ count: 3 });
+
+    const deleted = await purgeCourseEditLog(NOW);
+
+    const expectedCutoff = new Date(NOW.getTime() - EDIT_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    expect(prismaMock.courseEditLog.findMany).toHaveBeenCalledTimes(2);
+    expect(prismaMock.courseEditLog.findMany).toHaveBeenNthCalledWith(1, {
+      where: { lastAt: { lt: expectedCutoff } },
+      select: { id: true },
+      take: EDIT_LOG_PURGE_BATCH,
+    });
+    expect(prismaMock.courseEditLog.deleteMany).toHaveBeenNthCalledWith(1, {
+      where: { id: { in: batch1.map((r) => r.id) } },
+    });
+    expect(prismaMock.courseEditLog.deleteMany).toHaveBeenNthCalledWith(2, {
+      where: { id: { in: ["b2_0", "b2_1", "b2_2"] } },
+    });
+    expect(deleted).toBe(5003);
   });
 });

@@ -9,6 +9,8 @@ SHELL=/bin/bash
 # Xoá tài khoản email chưa xác minh sau 72 giờ (H4, D-464).
 30 4 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh unverified-accounts >> /home/ubuntu/cron.log 2>&1
 0 5 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh media-purge >> /home/ubuntu/cron.log 2>&1
+# Dọn nhật ký chỉnh sửa khoá > 12 tháng (D-476).
+15 5 * * * /home/ubuntu/littlehouse/deploy/run-cron.sh course-edit-log-purge >> /home/ubuntu/cron.log 2>&1
 # Nhặt lại job transcript tự động bị kẹt (D-394). 10 phút một lượt, tối đa 3 job mỗi
 # lượt. Job kẹt chỉ xảy ra khi tiến trình chết giữa chừng — deploy thay container là
 # trường hợp thường gặp nhất.
