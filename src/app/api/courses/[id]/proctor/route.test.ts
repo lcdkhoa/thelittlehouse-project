@@ -20,14 +20,20 @@ vi.mock("@/lib/auth", () => {
 // requireFeatureForTier is the real gate; we drive it per-test. FeatureError itself
 // comes from entitlements-core (unmocked) so handleApiError still maps it to 403.
 vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { GET, PUT } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FeatureError } from "@/lib/entitlements-core";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown): NextRequest {
   return {
@@ -117,6 +123,28 @@ describe("PUT /api/courses/[id]/proctor", () => {
 
     expect(res.status).toBe(200);
     expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "quiz_proctoring");
+  });
+
+  it("records UPDATE proctor edit log", async () => {
+    prismaMock.course.findUnique
+      .mockResolvedValueOnce({
+        ownerId: "u-teacher",
+        owner: { tier: "premium" },
+      } as never)
+      .mockResolvedValueOnce({ title: "Khóa Proctor" } as never);
+    prismaMock.courseProctorConfig.upsert.mockResolvedValue({ ...validBody } as never);
+
+    const res = await PUT(makeReq(validBody), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-teacher", impersonatedBy: undefined },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: "Khóa Proctor",
+      action: "UPDATE",
+      fields: ["proctor"],
+    });
   });
 });
 

@@ -5,6 +5,7 @@ import { parseCourseBackupUpload } from "@/lib/course-backup-upload";
 import { restoreCourseBackup } from "@/lib/course-backup-restore";
 import { summarizeDiff } from "@/lib/course-backup-diff";
 import { logAdminAction } from "@/lib/admin-audit";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -41,6 +42,18 @@ export async function POST(req: NextRequest, { params }: Params) {
       targetLabel: course.title,
       detail: summary,
     });
+    try {
+      await recordCourseEdit({
+        courseId,
+        actor: { id: user.id, impersonatedBy: user.impersonatedBy },
+        targetType: "COURSE",
+        targetId: courseId,
+        targetLabel: course.title,
+        action: "RESTORE",
+      });
+    } catch {
+      /* best-effort */
+    }
 
     return jsonOk({ diff, summary });
   } catch (error) {

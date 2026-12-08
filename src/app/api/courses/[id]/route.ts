@@ -5,6 +5,7 @@ import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { requireFeature, requireWithinForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
+import { changedFields, recordCourseEdit } from "@/lib/course-edit-log";
 import { effectiveTier } from "@/lib/subscription-core";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
@@ -64,11 +65,22 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id },
       select: {
         ownerId: true,
+        slug: true,
+        title: true,
+        excerpt: true,
+        description: true,
+        coverImage: true,
+        coverPosition: true,
+        categoryId: true,
+        level: true,
+        tags: true,
         visibility: true,
+        sortOrder: true,
         accentKey: true,
         bgType: true,
         bgColor: true,
         bgImage: true,
+        outcomes: true,
         seriesId: true,
         seriesOrder: true,
         owner: { select: { tier: true, tierExpiresAt: true } },
@@ -155,6 +167,25 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
 
     const updated = await prisma.course.update({ where: { id }, data, select: COURSE_CARD_SELECT });
+    const fields = changedFields(
+      existing as Record<string, unknown>,
+      data as Record<string, unknown>,
+    );
+    if (fields.length > 0) {
+      try {
+        await recordCourseEdit({
+          courseId: id,
+          actor: { id: ctx.user!.id, impersonatedBy: ctx.user!.impersonatedBy },
+          targetType: "COURSE",
+          targetId: id,
+          targetLabel: updated.title ?? existing.title,
+          action: "UPDATE",
+          fields,
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk(updated);
   } catch (error) {
     return handleApiError(error, "PATCH /api/courses/[id]", req);

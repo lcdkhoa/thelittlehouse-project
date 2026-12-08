@@ -18,13 +18,19 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ generateShareToken: () => "tok123456789012345" }));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { DELETE, POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedPerm = vi.mocked(requirePermission);
 const mockedOwner = vi.mocked(getCourseOwner);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown): NextRequest {
   const url = "http://localhost/api/courses/c1/share";
@@ -42,6 +48,7 @@ beforeEach(() => {
   resetPrismaMock();
   mockedPerm.mockReset();
   mockedOwner.mockReset();
+  mockedRecordCourseEdit.mockReset();
   mockedPerm.mockResolvedValue({ user: { id: "u1", email: "o@x.com" } } as never);
   mockedOwner.mockResolvedValue({ courseId: "c1", ownerId: "u1", ownerTier: "free" } as never);
 });
@@ -83,6 +90,29 @@ describe("POST /api/courses/[id]/share", () => {
     expect(prismaMock.course.update).toHaveBeenCalled();
   });
 
+  it("records UPDATE shareToken on POST when token is generated or rotated", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      shareToken: null,
+      slug: "s1",
+      title: "Khóa S",
+    } as never);
+    prismaMock.course.update.mockResolvedValue({
+      slug: "s1",
+      shareToken: "tok123456789012345",
+    } as never);
+    const res = await POST(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u1", impersonatedBy: undefined },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: "Khóa S",
+      action: "UPDATE",
+      fields: ["shareToken"],
+    });
+  });
+
   it("404s when the course does not exist", async () => {
     mockedOwner.mockResolvedValue(null as never);
     const res = await POST(makeReq(), params);
@@ -118,6 +148,36 @@ describe("DELETE /api/courses/[id]/share", () => {
     mockedPerm.mockRejectedValue(new AuthError(403, "forbidden"));
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(403);
+  });
+
+  it("records UPDATE shareToken on DELETE when token existed", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      shareToken: "existing",
+      title: "Khóa S",
+    } as never);
+    prismaMock.course.update.mockResolvedValue({ shareToken: null } as never);
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u1", impersonatedBy: undefined },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: "Khóa S",
+      action: "UPDATE",
+      fields: ["shareToken"],
+    });
+  });
+
+  it("does not record edit log on DELETE when token was already null", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      shareToken: null,
+      title: "Khóa S",
+    } as never);
+    prismaMock.course.update.mockResolvedValue({ shareToken: null } as never);
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
   });
 });
 

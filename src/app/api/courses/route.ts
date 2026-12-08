@@ -4,6 +4,7 @@ import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { requireWithin } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { courseCreateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, courseListWhere } from "@/utils/get-course";
 
@@ -77,6 +78,18 @@ export async function POST(req: NextRequest) {
       await tx.course.update({ where: { id: course.id }, data: { openClassId: openClass.id } });
       return course;
     });
+    try {
+      await recordCourseEdit({
+        courseId: created.id,
+        actor: { id: ctx.user!.id, impersonatedBy: ctx.user!.impersonatedBy },
+        targetType: "COURSE",
+        targetId: created.id,
+        targetLabel: data.title,
+        action: "CREATE",
+      });
+    } catch {
+      /* best-effort */
+    }
     return jsonOk(created, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/courses", req);
