@@ -72,23 +72,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     if (perm?.user) {
       if (isReorderOnly(data as Record<string, unknown>)) {
-        const course = await prisma.course.findUnique({
-          where: { id: row.courseId },
-          select: { title: true },
+        await recordCourseEdit({
+          courseId: row.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "COURSE",
+          targetId: row.courseId,
+          targetLabel: async () =>
+            (
+              await prisma.course.findUnique({
+                where: { id: row.courseId },
+                select: { title: true },
+              })
+            )?.title,
+          action: "REORDER",
+          fields: [],
         });
-        try {
-          await recordCourseEdit({
-            courseId: row.courseId,
-            actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-            targetType: "COURSE",
-            targetId: row.courseId,
-            targetLabel: course?.title ?? "",
-            action: "REORDER",
-            fields: [],
-          });
-        } catch {
-          /* best-effort */
-        }
       } else {
         const fields = changedFields(
           { name: row.name, sortOrder: row.sortOrder, lessonId: row.lessonId },

@@ -109,21 +109,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
       create: { lessonId: id, ...values },
     });
     if (perm?.user) {
-      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
-      try {
-        await recordCourseEdit({
-          courseId: ctx.courseId,
-          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-          targetType: "ASSIGNMENT",
-          targetId: id,
-          targetLabel: lesson?.title ?? "",
-          action: "UPDATE",
-          fields: [],
-          lessonId: id,
-        });
-      } catch {
-        /* best-effort */
-      }
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "ASSIGNMENT",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "UPDATE",
+        fields: [],
+        lessonId: id,
+      });
     }
     return jsonOk(assignment);
   } catch (error) {
@@ -143,20 +139,16 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const perm = await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
     await prisma.assignment.deleteMany({ where: { lessonId: id } });
     if (perm?.user) {
-      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
-      try {
-        await recordCourseEdit({
-          courseId: ctx.courseId,
-          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-          targetType: "ASSIGNMENT",
-          targetId: id,
-          targetLabel: lesson?.title ?? "",
-          action: "DELETE",
-          lessonId: id,
-        });
-      } catch {
-        /* best-effort */
-      }
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "ASSIGNMENT",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "DELETE",
+        lessonId: id,
+      });
     }
     return jsonOk({ ok: true });
   } catch (error) {

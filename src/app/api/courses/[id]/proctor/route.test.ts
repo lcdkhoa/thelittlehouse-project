@@ -141,10 +141,12 @@ describe("PUT /api/courses/[id]/proctor", () => {
       actor: { id: "u-teacher", impersonatedBy: undefined },
       targetType: "COURSE",
       targetId: "c1",
-      targetLabel: "Khóa Proctor",
+      targetLabel: expect.any(Function),
       action: "UPDATE",
       fields: ["proctor"],
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Khóa Proctor");
   });
 });
 

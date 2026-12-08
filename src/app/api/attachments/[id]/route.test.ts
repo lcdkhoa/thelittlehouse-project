@@ -251,10 +251,12 @@ describe("course edit log on /api/attachments/[id]", () => {
       actor: { id: "owner-1", impersonatedBy: undefined },
       targetType: "COURSE",
       targetId: "c1",
-      targetLabel: "Khóa 1",
+      targetLabel: expect.any(Function),
       action: "REORDER",
       fields: [],
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Khóa 1");
   });
 
   it("DELETE records DELETE ATTACHMENT with name and lessonId", async () => {

@@ -400,21 +400,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
     );
 
     if (perm?.user) {
-      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
-      try {
-        await recordCourseEdit({
-          courseId: ctx.courseId,
-          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-          targetType: "QUIZ",
-          targetId: id,
-          targetLabel: lesson?.title ?? "",
-          action: "UPDATE",
-          fields: [],
-          lessonId: id,
-        });
-      } catch {
-        /* best-effort */
-      }
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "QUIZ",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "UPDATE",
+        fields: [],
+        lessonId: id,
+      });
     }
 
     return jsonOk({ ok: true });
@@ -441,20 +437,16 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     // mất, và không còn bề mặt nào gỡ được nó.
     await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
     if (perm?.user) {
-      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
-      try {
-        await recordCourseEdit({
-          courseId: ctx.courseId,
-          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-          targetType: "QUIZ",
-          targetId: id,
-          targetLabel: lesson?.title ?? "",
-          action: "DELETE",
-          lessonId: id,
-        });
-      } catch {
-        /* best-effort */
-      }
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "QUIZ",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "DELETE",
+        lessonId: id,
+      });
     }
     return jsonOk({ ok: true });
   } catch (error) {

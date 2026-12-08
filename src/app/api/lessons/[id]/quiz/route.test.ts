@@ -1603,11 +1603,42 @@ describe("course edit log on /api/lessons/[id]/quiz", () => {
       actor: { id: "u-t", impersonatedBy: null },
       targetType: "QUIZ",
       targetId: "l1",
-      targetLabel: "Bài Quiz",
+      targetLabel: expect.any(Function),
       action: "UPDATE",
       fields: [],
       lessonId: "l1",
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Bài Quiz");
+  });
+
+  it("PUT returns 200 when the label lookup fails", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.findUnique.mockRejectedValueOnce(new Error("label lookup failed"));
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: false,
+        questions: [
+          {
+            prompt: "Q1",
+            type: "MULTIPLE_CHOICE",
+            points: 1,
+            options: [
+              { text: "A", isCorrect: true },
+              { text: "B", isCorrect: false },
+            ],
+          },
+        ],
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
   });
 
   it("DELETE records DELETE QUIZ with lessonId", async () => {
@@ -1624,9 +1655,11 @@ describe("course edit log on /api/lessons/[id]/quiz", () => {
       actor: { id: "u-t", impersonatedBy: null },
       targetType: "QUIZ",
       targetId: "l1",
-      targetLabel: "Bài Quiz",
+      targetLabel: expect.any(Function),
       action: "DELETE",
       lessonId: "l1",
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Bài Quiz");
   });
 });

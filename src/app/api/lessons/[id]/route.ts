@@ -199,23 +199,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }
     if (perm?.user) {
       if (reorder) {
-        const course = await prisma.course.findUnique({
-          where: { id: ctx.courseId },
-          select: { title: true },
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "COURSE",
+          targetId: ctx.courseId,
+          targetLabel: async () =>
+            (
+              await prisma.course.findUnique({
+                where: { id: ctx.courseId },
+                select: { title: true },
+              })
+            )?.title,
+          action: "REORDER",
+          fields: [],
         });
-        try {
-          await recordCourseEdit({
-            courseId: ctx.courseId,
-            actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-            targetType: "COURSE",
-            targetId: ctx.courseId,
-            targetLabel: course?.title ?? "",
-            action: "REORDER",
-            fields: [],
-          });
-        } catch {
-          /* best-effort */
-        }
       } else {
         const fields = changedFields(
           (existingForDiff ?? {}) as Record<string, unknown>,

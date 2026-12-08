@@ -45,23 +45,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
       update: payload,
       create: { courseId, ...payload },
     });
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { title: true },
+    await recordCourseEdit({
+      courseId,
+      actor: { id: user.id, impersonatedBy: user.impersonatedBy },
+      targetType: "COURSE",
+      targetId: courseId,
+      targetLabel: async () =>
+        (await prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }))
+          ?.title,
+      action: "UPDATE",
+      fields: ["certificate"],
     });
-    try {
-      await recordCourseEdit({
-        courseId,
-        actor: { id: user.id, impersonatedBy: user.impersonatedBy },
-        targetType: "COURSE",
-        targetId: courseId,
-        targetLabel: course?.title ?? "",
-        action: "UPDATE",
-        fields: ["certificate"],
-      });
-    } catch {
-      /* best-effort */
-    }
     return jsonOk(saved);
   } catch (error) {
     return handleApiError(error, "PUT /api/courses/[id]/certificate", req);

@@ -107,9 +107,11 @@ describe("PUT /api/courses/[id]/certificate", () => {
       actor: { id: "u-owner", impersonatedBy: undefined },
       targetType: "COURSE",
       targetId: "c1",
-      targetLabel: "Khóa Cert",
+      targetLabel: expect.any(Function),
       action: "UPDATE",
       fields: ["certificate"],
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Khóa Cert");
   });
 });

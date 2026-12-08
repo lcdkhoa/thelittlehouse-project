@@ -225,6 +225,62 @@ describe("recordCourseEdit", () => {
       route: "recordCourseEdit",
     });
   });
+
+  it("resolves lazy targetLabel function and maps null/undefined to empty string", async () => {
+    prismaMock.courseEditLog.findFirst.mockResolvedValue(null);
+
+    await recordCourseEdit({
+      courseId: "c1",
+      actor: { id: "u1" },
+      targetType: "LESSON_BODY",
+      targetId: "l1",
+      targetLabel: async () => ({ en: "Body", vi: "Thân bài" }),
+      action: "UPDATE",
+      lessonId: "l1",
+    });
+
+    expect(prismaMock.courseEditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ targetLabel: "Thân bài" }),
+    });
+
+    await recordCourseEdit({
+      courseId: "c1",
+      actor: { id: "u1" },
+      targetType: "LESSON_BODY",
+      targetId: "l1",
+      targetLabel: async () => null,
+      action: "UPDATE",
+      lessonId: "l1",
+    });
+
+    expect(prismaMock.courseEditLog.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ targetLabel: "" }),
+    });
+  });
+
+  it("never throws when lazy targetLabel rejects", async () => {
+    const labelErr = new Error("lookup failed");
+
+    await expect(
+      recordCourseEdit({
+        courseId: "c1",
+        actor: { id: "u1" },
+        targetType: "QUIZ",
+        targetId: "l1",
+        targetLabel: async () => {
+          throw labelErr;
+        },
+        action: "UPDATE",
+        lessonId: "l1",
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(mockReportError).toHaveBeenCalledTimes(1);
+    expect(mockReportError).toHaveBeenCalledWith(labelErr, {
+      source: "api",
+      route: "recordCourseEdit",
+    });
+  });
 });
 
 describe("changedFields", () => {

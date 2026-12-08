@@ -84,21 +84,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
 
     if (perm?.user) {
-      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
-      try {
-        await recordCourseEdit({
-          courseId: ctx.courseId,
-          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-          targetType: "LESSON_BODY",
-          targetId: id,
-          targetLabel: lesson?.title ?? "",
-          action: "UPDATE",
-          fields: [],
-          lessonId: id,
-        });
-      } catch {
-        /* best-effort */
-      }
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "LESSON_BODY",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "UPDATE",
+        fields: [],
+        lessonId: id,
+      });
     }
 
     return jsonOk({ ok: true });

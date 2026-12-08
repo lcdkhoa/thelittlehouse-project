@@ -505,11 +505,13 @@ describe("course edit log on /api/lessons/[id]/assignment", () => {
       actor: { id: "u-t", impersonatedBy: null },
       targetType: "ASSIGNMENT",
       targetId: "l1",
-      targetLabel: "Bài Tập",
+      targetLabel: expect.any(Function),
       action: "UPDATE",
       fields: [],
       lessonId: "l1",
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Bài Tập");
   });
 
   it("DELETE records DELETE ASSIGNMENT with lessonId", async () => {
@@ -526,9 +528,11 @@ describe("course edit log on /api/lessons/[id]/assignment", () => {
       actor: { id: "u-t", impersonatedBy: null },
       targetType: "ASSIGNMENT",
       targetId: "l1",
-      targetLabel: "Bài Tập",
+      targetLabel: expect.any(Function),
       action: "DELETE",
       lessonId: "l1",
     });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Bài Tập");
   });
 });

@@ -24,7 +24,8 @@ export type CourseEditInput = {
   actor: { id: string; impersonatedBy?: string | null };
   targetType: CourseEditTarget;
   targetId: string | null;
-  targetLabel: string | LocalizedString;
+  targetLabel:
+    string | LocalizedString | (() => Promise<string | LocalizedString | null | undefined>);
   action: CourseEditAction;
   fields?: string[];
   lessonId?: string;
@@ -100,7 +101,9 @@ export async function recordCourseEdit(input: CourseEditInput): Promise<void> {
     const now = new Date();
     const cutoff = new Date(now.getTime() - EDIT_LOG_COALESCE_MS);
     const impersonatorId = input.actor.impersonatedBy || null;
-    const targetLabel = resolveLocale(input.targetLabel, "vi").slice(0, EDIT_LOG_LABEL_MAX);
+    const rawLabel =
+      typeof input.targetLabel === "function" ? await input.targetLabel() : input.targetLabel;
+    const targetLabel = rawLabel ? resolveLocale(rawLabel, "vi").slice(0, EDIT_LOG_LABEL_MAX) : "";
     const nextFields = sanitizeFields(input.fields ?? []);
 
     await prisma.$transaction(async (tx) => {

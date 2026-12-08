@@ -452,19 +452,20 @@ describe("PUT /api/lessons/[id]/content", () => {
         actor: { id: "u-teacher", impersonatedBy: null },
         targetType: "LESSON_BODY",
         targetId: "l1",
-        targetLabel: "Bài Đọc",
+        targetLabel: expect.any(Function),
         action: "UPDATE",
         fields: [],
         lessonId: "l1",
       });
+      const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+      await expect(labelFn()).resolves.toBe("Bài Đọc");
     });
 
-    it("content PUT returns 200 when recordCourseEdit rejects", async () => {
+    it("returns 200 when the label lookup fails", async () => {
       mockedRequirePermission.mockResolvedValue({
         user: { id: "u-teacher", role: "teacher", impersonatedBy: null },
       } as never);
-      prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Đọc" } as never);
-      mockedRecordCourseEdit.mockRejectedValueOnce(new Error("log db down"));
+      prismaMock.lesson.findUnique.mockRejectedValueOnce(new Error("label lookup failed"));
 
       const res = await PUT(
         makeReq({ content: { type: "doc", content: [{ type: "paragraph" }] } }),
