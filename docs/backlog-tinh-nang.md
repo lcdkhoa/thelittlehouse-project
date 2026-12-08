@@ -46,6 +46,26 @@ Xếp theo tỉ lệ giá-trị / công-sức:
 - **AI hỗ trợ soạn bài (Phase 14, D-135)**: đã có spec nhưng **chưa có code** — `src/lib/ai/` không
   tồn tại, `ai_generations_per_month` chưa có trong `FEATURE_REGISTRY`.
 
+## Epic dài — Trình soạn bài kiểu Word (ghi nhận 2026-12-08, chưa chốt hướng)
+
+Nguồn: giáo viên nhắn owner. Họ muốn canh chỉnh ảnh theo ý (responsive web + điện thoại), có
+Layout Options như Word, kéo thả ảnh tự do, bảng biểu, biểu đồ, đồ thị, và import từ Word.
+
+- **Ràng buộc gốc:** lưu toạ độ tự do thì không responsive được. Kéo thả phải **snap** vào vị trí
+  có ngữ nghĩa (trái/phải đoạn văn, giữa hai khối, cột); dữ liệu lưu quan hệ, không lưu toạ độ.
+- **Ánh xạ Layout Options:** In line → ảnh trong dòng (chưa có); Square → float (đã có, nhưng
+  gắn cứng với canh trái/phải); Tight/Through → gộp vào Square; Top and Bottom → ảnh khối (đã
+  có); Behind text → khối có ảnh nền; In front of text → không làm.
+- **Thứ tự đề xuất:** (1) bảng đầy đủ (hiện chỉ có `insertTable` 3×3 ở `Toolbar.tsx`) + ảnh
+  kiểu Word (tay nắm, Layout Options, kéo thả có snap); (2) khối cột + khối ảnh nền; (3) import
+  Word qua `mammoth` (đã có, chỉ giữ cấu trúc ngữ nghĩa), gate bằng khoá `FEATURE_REGISTRY` để
+  free/phí tuỳ gói; (4) biểu đồ số liệu → đồ thị hàm số (repo chưa có thư viện biểu đồ);
+  (5) khối "Bảng vẽ" toạ độ % trong khung tỉ lệ cố định, chỉ khi vẫn cần.
+- **Mỗi khối mới chạm 4 nơi:** node editor, `case` trong `renderDoc.tsx`, backup/restore, các
+  luồng đọc JSON bài học (đếm từ, xuất nghiên cứu). NodeView mới phải test vòng render (D-477).
+- **Trước khi spec:** xin 2–3 file Word bài giảng thật để đo mammoth; làm prototype kéo thả cho
+  giáo viên dùng thử.
+
 ## Món cũ chưa làm (không phải tính năng mới)
 
 - **Trang FAQ / hướng dẫn sử dụng**: i18n `teach.quiz.import.hint` vẫn trỏ tới
@@ -53,6 +73,12 @@ Xếp theo tỉ lệ giá-trị / công-sức:
 - **Khoá cứng thanh tua video**: follow-up còn mở của D-143 (chống tua tới).
 - **Teacher hub đợt 2 (D-257)**: màn **xem lại bài trắc nghiệm của học sinh chưa từng tồn tại**
   (không có route `attempts/[id]`) — giáo viên hiện không xem lại được bài học sinh đã làm.
+- **Thay `exceljs` (2026-12-08)**: 4.4.0 phát hành lần cuối 12-2024, là nguồn của cả 6 lỗ
+  `npm audit` (unzipper Zip Slip, archiver/glob). Tạm vá bằng `overrides`. Thay thế đề xuất:
+  `write-excel-file` (chỉ ghi, MIT, còn bảo trì). Code chỉ GHI xlsx (`addWorksheet`/`addRow`/
+  `getCell`/`alignment`/`font`/`fill`/độ rộng cột/`views` frozen) — spike phải xác nhận cố định
+  CỘT (`xSplit: 4` ở `src/lib/classroom-excel.ts`). Loại: fork `@protobi/exceljs` vẫn kéo
+  unzipper 0.10; `xlsx` (SheetJS) trên npm còn lỗ, tô màu cần bản Pro.
 
 ## Nền móng cho mọi món trên — ĐÃ XONG
 
