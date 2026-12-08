@@ -1,3 +1,4 @@
+import { PassThrough } from "node:stream";
 import { describe, it, expect, vi } from "vitest";
 import ExcelJS from "exceljs";
 
@@ -32,5 +33,25 @@ describe("exceljs zip roundtrip", () => {
     expect(readSheet.getRow(1).getCell(1).font?.bold).toBe(true);
     const fill = readSheet.getCell("A1").fill as ExcelJS.FillPattern;
     expect(fill.fgColor?.argb).toBe("FFF1F5F9");
+  });
+
+  it("streaming WorkbookWriter produces a readable xlsx", async () => {
+    const stream = new PassThrough();
+    const chunks: Buffer[] = [];
+    stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+
+    const writer = new ExcelJS.stream.xlsx.WorkbookWriter({ stream });
+    const sheet = writer.addWorksheet("Stream");
+    const row = sheet.addRow(["Nguyễn Văn Ả", 9.5]);
+    row.commit();
+    await writer.commit();
+
+    const buf = Buffer.concat(chunks);
+    const back = new ExcelJS.Workbook();
+    await back.xlsx.load(buf);
+
+    const readSheet = back.getWorksheet("Stream")!;
+    expect(readSheet.getCell("A1").value).toBe("Nguyễn Văn Ả");
+    expect(readSheet.getCell("B1").value).toBe(9.5);
   });
 });
