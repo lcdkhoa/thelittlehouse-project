@@ -85,6 +85,8 @@ test.describe("lối vào công khai (ẩn danh)", () => {
 
       await expect(mobileMenuBtn).toBeVisible();
       await logBox("header 390 mobileMenuBtn", mobileMenuBtn);
+      // HeaderExploreMenu.tsx:63 dùng display: { xs: "none", md: "block" } (ẩn bằng CSS).
+      await expect(desktopExploreBtn).toHaveCount(1);
       await expect(desktopExploreBtn).toBeHidden();
 
       await mobileMenuBtn.click();
@@ -93,9 +95,12 @@ test.describe("lối vào công khai (ẩn danh)", () => {
       await expect(drawer.getByRole("link", { name: /tiểu học|primary/i })).toBeVisible();
 
       await page.keyboard.press("Escape");
-      await expect(drawer).toBeHidden();
+      // MUI Drawer unmount nội dung khi đóng (không giữ trong DOM).
+      await expect(drawer).toHaveCount(0);
 
       await page.setViewportSize({ width: 1440, height: 900 });
+      // HeaderMobileNav.tsx:44 dùng display: { xs: "inline-flex", md: "none" } (ẩn bằng CSS).
+      await expect(mobileMenuBtn).toHaveCount(1);
       await expect(mobileMenuBtn).toBeHidden();
       await expect(desktopExploreBtn).toBeVisible();
       await logBox("header 1440 desktopExploreBtn", desktopExploreBtn);
@@ -120,9 +125,13 @@ test.describe("lối vào công khai (ẩn danh)", () => {
 
       await expect(mobileTrigger).toBeVisible();
       await logBox("help 390 mobileTrigger", mobileTrigger);
+      // HelpSidebarNav.tsx:32 dùng display: { xs: "none", md: "block" } (ẩn bằng CSS).
+      await expect(desktopNav).toHaveCount(1);
       await expect(desktopNav).toBeHidden();
 
       await page.setViewportSize({ width: 1440, height: 900 });
+      // HelpMobileNav.tsx:32 dùng display: { xs: "block", md: "none" } (ẩn bằng CSS).
+      await expect(mobileTrigger).toHaveCount(1);
       await expect(mobileTrigger).toBeHidden();
       await expect(desktopNav).toBeVisible();
       await logBox("help 1440 desktopNav", desktopNav);
@@ -131,7 +140,7 @@ test.describe("lối vào công khai (ẩn danh)", () => {
     }
   });
 
-  test("3. /pricing: bộ chọn so sánh 2 gói hiện ở 390 + ẩn ở 1440; cột Ultra bảng rộng ngược lại", async ({
+  test("3. /pricing: bộ chọn so sánh 2 gói hiện ở 390 + ẩn ở 1440; cột gói cao nhất bảng rộng ngược lại", async ({
     browser,
   }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -141,16 +150,22 @@ test.describe("lối vào công khai (ẩn danh)", () => {
       const compareGroup = page.getByRole("group", {
         name: /so sánh hai gói|compare two plans/i,
       });
-      const ultraHeader = page.getByRole("columnheader", { name: "Ultra" });
+      // PricingTable.tsx:113-118 defaultPair chọn 2 gói rank thấp nhất; cột cuối
+      // (`thead th[data-plan]`) là gói cao nhất (Ultra), bị ẩn dưới 720px bằng
+      // CSS `& [data-plan="<id>"] { display: none }` (PricingTable.tsx:661-664).
+      const lastPlanHeader = page.locator("thead th[data-plan]").last();
 
       await expect(compareGroup).toBeVisible();
       await logBox("pricing 390 compareGroup", compareGroup);
-      await expect(ultraHeader).toBeHidden();
+      await expect(lastPlanHeader).toHaveCount(1);
+      await expect(lastPlanHeader).toBeHidden();
 
       await page.setViewportSize({ width: 1440, height: 900 });
+      // PricingTable.tsx:618 dùng [theme.breakpoints.up(720)]: { display: "none" } (ẩn bằng CSS).
+      await expect(compareGroup).toHaveCount(1);
       await expect(compareGroup).toBeHidden();
-      await expect(ultraHeader).toBeVisible();
-      await logBox("pricing 1440 ultraHeader", ultraHeader);
+      await expect(lastPlanHeader).toBeVisible();
+      await logBox("pricing 1440 lastPlanHeader", lastPlanHeader);
     } finally {
       await context.close();
     }
@@ -185,14 +200,20 @@ test.describe("lối vào khung giáo viên & soạn bài", () => {
 
       await expect(mobileTopbar).toBeVisible();
       await logBox("teach 390 mobileTopbar", mobileTopbar);
+      // TeachShell.tsx:125 dùng display: { xs: "none", md: "flex" } (ẩn bằng CSS).
+      await expect(desktopRail).toHaveCount(1);
       await expect(desktopRail).toBeHidden();
 
       await mobileTopbar.getByRole("button", { name: /mở menu|open menu/i }).click();
-      await expect(page.getByTestId("teach-rail-drawer")).toBeVisible();
+      const drawer = page.getByTestId("teach-rail-drawer");
+      await expect(drawer).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("teach-rail-drawer")).toBeHidden();
+      // MUI Drawer unmount nội dung khi đóng.
+      await expect(drawer).toHaveCount(0);
 
       await page.setViewportSize({ width: 1440, height: 900 });
+      // ShellTopbar.tsx:49 dùng display: { xs: "flex", md: "none" } (ẩn bằng CSS).
+      await expect(mobileTopbar).toHaveCount(1);
       await expect(mobileTopbar).toBeHidden();
       await expect(desktopRail).toBeVisible();
       await logBox("teach 1440 desktopRail", desktopRail);
@@ -222,9 +243,13 @@ test.describe("lối vào khung giáo viên & soạn bài", () => {
 
       await expect(desktopOutlineBtn).toBeVisible();
       await logBox("lesson-editor 1440 desktopOutlineBtn", desktopOutlineBtn);
+      // LessonEditor.tsx:2100 dùng display: { xs: "inline-flex", lg: "none" } (ẩn bằng CSS).
+      await expect(mobileOutlineBtn).toHaveCount(1);
       await expect(mobileOutlineBtn).toBeHidden();
 
       await page.setViewportSize({ width: 390, height: 844 });
+      // LessonEditor.tsx:2087 dùng display: { xs: "none", lg: "inline-flex" } (ẩn bằng CSS).
+      await expect(desktopOutlineBtn).toHaveCount(1);
       await expect(desktopOutlineBtn).toBeHidden();
       await expect(mobileOutlineBtn).toBeVisible();
       await logBox("lesson-editor 390 mobileOutlineBtn", mobileOutlineBtn);
@@ -262,14 +287,20 @@ test.describe("lối vào khung quản trị", () => {
 
       await expect(mobileTopbar).toBeVisible();
       await logBox("admin 390 mobileTopbar", mobileTopbar);
+      // AdminShell.tsx:123 dùng display: { xs: "none", md: "flex" } (ẩn bằng CSS).
+      await expect(desktopRail).toHaveCount(1);
       await expect(desktopRail).toBeHidden();
 
       await mobileTopbar.getByRole("button", { name: /mở menu|open menu/i }).click();
-      await expect(page.getByTestId("admin-rail-drawer")).toBeVisible();
+      const drawer = page.getByTestId("admin-rail-drawer");
+      await expect(drawer).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("admin-rail-drawer")).toBeHidden();
+      // MUI Drawer unmount nội dung khi đóng.
+      await expect(drawer).toHaveCount(0);
 
       await page.setViewportSize({ width: 1440, height: 900 });
+      // ShellTopbar.tsx:49 dùng display: { xs: "flex", md: "none" } (ẩn bằng CSS).
+      await expect(mobileTopbar).toHaveCount(1);
       await expect(mobileTopbar).toBeHidden();
       await expect(desktopRail).toBeVisible();
       await logBox("admin 1440 desktopRail", desktopRail);
@@ -307,9 +338,13 @@ test.describe("lối vào khung học sinh", () => {
 
       await expect(mobileTopbar).toBeVisible();
       await logBox("learn 390 mobileTopbar", mobileTopbar);
+      // LearnShell.tsx:213 dùng display: { xs: "none", md: "flex" } (ẩn bằng CSS).
+      await expect(desktopRail).toHaveCount(1);
       await expect(desktopRail).toBeHidden();
 
       await page.setViewportSize({ width: 1440, height: 900 });
+      // ShellTopbar.tsx:49 dùng display: { xs: "flex", md: "none" } (ẩn bằng CSS).
+      await expect(mobileTopbar).toHaveCount(1);
       await expect(mobileTopbar).toBeHidden();
       await expect(desktopRail).toBeVisible();
       await logBox("learn 1440 desktopRail", desktopRail);
