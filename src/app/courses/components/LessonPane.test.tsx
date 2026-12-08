@@ -902,25 +902,38 @@ describe("LessonPane", () => {
 });
 
 describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () => {
+  const TYPE_COLOR_STUBS: Record<string, string> = {
+    [LESSON_TYPE_COLOR_VAR.VIDEO]: "rgb(11, 22, 33)",
+    [LESSON_TYPE_COLOR_VAR.DISCUSSION]: "rgb(44, 55, 66)",
+    [LESSON_TYPE_COLOR_VAR.QUIZ]: "rgb(77, 88, 99)",
+    [LESSON_TYPE_COLOR_VAR.AUDIO]: "rgb(111, 122, 133)",
+  };
+
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })));
     Element.prototype.scrollTo = vi.fn();
+    for (const [varName, value] of Object.entries(TYPE_COLOR_STUBS)) {
+      document.documentElement.style.setProperty(varName, value);
+    }
   });
   afterEach(() => {
+    for (const varName of Object.keys(TYPE_COLOR_STUBS)) {
+      document.documentElement.style.removeProperty(varName);
+    }
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  // jsdom KHÔNG giải `var(--x)` thành hex, nhưng nó CÓ áp rule của class Emotion
-  // và trả về đúng chuỗi `var(...)` — đã dò thực nghiệm trước khi viết test này.
-  // Nên assert theo chuỗi var() là thật, không phải xanh rỗng.
+  // jsdom 31 giải `var(--x)` trong getComputedStyle về giá trị của custom property
+  // trên `:root` (nếu không đặt sẽ rơi về `rgb(0, 0, 0)`). Gắn giá trị phân biệt cho
+  // từng `--lh-lesson-*` để xác nhận Emotion áp đúng biến theo loại bài.
   const eyebrowColor = () => getComputedStyle(screen.getByTestId("lesson-type-eyebrow")).color;
 
   it("nhãn loại bài KHÔNG bị ép về primary.main nữa", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "VIDEO" })} module={makeModule()} />,
     );
-    expect(eyebrowColor()).toBe(`var(${LESSON_TYPE_COLOR_VAR.VIDEO})`);
+    expect(eyebrowColor()).toBe(TYPE_COLOR_STUBS[LESSON_TYPE_COLOR_VAR.VIDEO]);
   });
 
   it("hai loại bài khác nhau cho hai màu khác nhau", () => {
@@ -944,7 +957,7 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
       <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "QUIZ" })} module={makeModule()} />,
     );
     const icon = screen.getByTestId("lesson-type-icon");
-    expect(getComputedStyle(icon).color).toBe(`var(${LESSON_TYPE_COLOR_VAR.QUIZ})`);
+    expect(getComputedStyle(icon).color).toBe(TYPE_COLOR_STUBS[LESSON_TYPE_COLOR_VAR.QUIZ]);
   });
 
   // D-213: bề mặt này KHÔNG được rẽ theo vai — mọi vai phải ra CÙNG một màu.
@@ -969,7 +982,7 @@ describe("LessonPane — màu đầu bài theo loại bài (Đ-1, D-383)", () =>
         module={makeModule()}
       />,
     );
-    expect(eyebrowColor()).toBe(`var(${LESSON_TYPE_COLOR_VAR.AUDIO})`);
+    expect(eyebrowColor()).toBe(TYPE_COLOR_STUBS[LESSON_TYPE_COLOR_VAR.AUDIO]);
   });
 
   describe("Footer action buttons & handleCompleteAndNext (M5)", () => {

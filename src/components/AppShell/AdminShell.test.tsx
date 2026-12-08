@@ -144,7 +144,7 @@ describe("AdminShell", () => {
       { locale: "vi" },
     );
 
-    const menuBtn = screen.getByRole("button", { name: /menu|mở/i });
+    const menuBtn = screen.getByRole("button", { name: /menu|mở/i, hidden: true });
     expect(menuBtn).toBeInTheDocument();
 
     fireEvent.click(menuBtn);
@@ -218,7 +218,9 @@ describe("AdminShell", () => {
       { locale: "vi", device: "mobile" },
     );
 
-    const menuBtn = screen.getByRole("button", { name: /mở menu|menu/i });
+    const menuBtn = screen.getByRole("button", { name: /mở menu|menu/i, hidden: true });
+    // jsdom 31 evaluates @media (min-width: 900px) at 1024px; display:none on shell-topbar-mobile blocks focus().
+    screen.getByTestId("shell-topbar-mobile").style.display = "flex";
     menuBtn.focus();
     fireEvent.click(menuBtn);
     const drawer = await screen.findByTestId("admin-rail-drawer");

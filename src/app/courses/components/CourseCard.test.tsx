@@ -186,8 +186,8 @@ describe("CourseCard — ảnh bìa", () => {
     const cover = container.querySelector(".course-cover-image") as HTMLElement;
     const css = getComputedStyle(cover);
     expect(css.backgroundImage).toContain("https://cdn/x.png");
-    // jsdom chuẩn hoá về cặp <x> <y>.
-    expect(css.backgroundPosition).toBe("center top");
+    // jsdom 31 chuẩn hoá cặp <x> <y> về phần trăm.
+    expect(css.backgroundPosition).toBe("50% 0%");
   });
 
   it("không có ảnh bìa thì rơi về nền gradient, không phải url ảnh", () => {
@@ -203,7 +203,7 @@ describe("CourseCard — ảnh bìa", () => {
     });
 
     const cover = container.querySelector(".course-cover-image") as HTMLElement;
-    expect(getComputedStyle(cover).backgroundPosition).toBe("center center");
+    expect(getComputedStyle(cover).backgroundPosition).toBe("50% 50%");
   });
 });
 

@@ -706,9 +706,9 @@ describe("PricingTable — pinned-header chrome", () => {
 describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
   it("offers a two-plan compare picker with exactly two plans selected by default", () => {
     renderWithProviders(<PricingTable {...baseProps} />);
-    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const group = screen.getByRole("group", { name: /compare two plans/i, hidden: true });
     const pressed = within(group)
-      .getAllByRole("button")
+      .getAllByRole("button", { hidden: true })
       .filter((b) => b.getAttribute("aria-pressed") === "true");
     expect(pressed).toHaveLength(2);
     // Defaults to the current plan plus the next tier up — the comparison the
@@ -718,9 +718,9 @@ describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
 
   it("defaults to the current paid plan and the tier above it", () => {
     renderWithProviders(<PricingTable {...baseProps} currentPlanKey="premium" />);
-    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const group = screen.getByRole("group", { name: /compare two plans/i, hidden: true });
     const pressed = within(group)
-      .getAllByRole("button")
+      .getAllByRole("button", { hidden: true })
       .filter((b) => b.getAttribute("aria-pressed") === "true");
     expect(pressed.map((b) => b.textContent)).toEqual(["Premium", "Ultra"]);
   });
@@ -729,9 +729,9 @@ describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
     // No "next tier up" exists — the picker must still open with two plans
     // rather than one, or the table renders a single column.
     renderWithProviders(<PricingTable {...baseProps} currentPlanKey="ultra" />);
-    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const group = screen.getByRole("group", { name: /compare two plans/i, hidden: true });
     const pressed = within(group)
-      .getAllByRole("button")
+      .getAllByRole("button", { hidden: true })
       .filter((b) => b.getAttribute("aria-pressed") === "true");
     expect(pressed.map((b) => b.textContent)).toEqual(["Premium", "Ultra"]);
   });
@@ -739,19 +739,19 @@ describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
   it("swaps the compared pair without ever dropping below two plans", async () => {
     const u = userEvent.setup();
     renderWithProviders(<PricingTable {...baseProps} />);
-    const group = screen.getByRole("group", { name: /compare two plans/i });
+    const group = screen.getByRole("group", { name: /compare two plans/i, hidden: true });
     const pressedNow = () =>
       within(group)
-        .getAllByRole("button")
+        .getAllByRole("button", { hidden: true })
         .filter((b) => b.getAttribute("aria-pressed") === "true")
         .map((b) => b.textContent);
 
     // Picking a third plan evicts the older of the pair, it does not make three.
-    await u.click(within(group).getByRole("button", { name: "Ultra" }));
+    await u.click(within(group).getByRole("button", { name: "Ultra", hidden: true }));
     expect(pressedNow()).toEqual(["Premium", "Ultra"]);
 
     // Clicking an already-selected plan must not deselect it — two is the floor.
-    await u.click(within(group).getByRole("button", { name: "Ultra" }));
+    await u.click(within(group).getByRole("button", { name: "Ultra", hidden: true }));
     expect(pressedNow()).toEqual(["Premium", "Ultra"]);
   });
 

@@ -22,7 +22,7 @@ describe("HeaderMobileNav", () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
-    expect(screen.getByRole("button", { name: "Mở menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mở menu", hidden: true })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Toán học" })).not.toBeInTheDocument();
   });
 
@@ -31,7 +31,7 @@ describe("HeaderMobileNav", () => {
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
-    await user.click(screen.getByRole("button", { name: "Mở menu" }));
+    await user.click(screen.getByRole("button", { name: "Mở menu", hidden: true }));
 
     const drawer = screen.getByRole("presentation");
     expect(within(drawer).getByRole("link", { name: "Toán học" })).toHaveAttribute(
@@ -53,7 +53,7 @@ describe("HeaderMobileNav", () => {
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
-    await user.click(screen.getByRole("button", { name: "Mở menu" }));
+    await user.click(screen.getByRole("button", { name: "Mở menu", hidden: true }));
     expect(screen.queryByRole("link", { name: "Bảng giá" })).not.toBeInTheDocument();
     // …nhưng phần còn lại của drawer vẫn dùng được — tắt billing không được
     // làm hỏng cả điều hướng.
@@ -65,7 +65,7 @@ describe("HeaderMobileNav", () => {
     mockAuth.mockReturnValue({ user: { role: "student" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
-    await user.click(screen.getByRole("button", { name: "Mở menu" }));
+    await user.click(screen.getByRole("button", { name: "Mở menu", hidden: true }));
     expect(screen.queryByRole("link", { name: "Bảng giá" })).not.toBeInTheDocument();
     // Phần còn lại của drawer vẫn dùng được.
     expect(screen.getByRole("link", { name: "Toán học" })).toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("HeaderMobileNav", () => {
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={[]} />, { locale: "vi" });
-    await user.click(screen.getByRole("button", { name: "Mở menu" }));
+    await user.click(screen.getByRole("button", { name: "Mở menu", hidden: true }));
     expect(screen.getByText("Chưa có môn học nào để khám phá.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tiểu học" })).toBeInTheDocument();
   });
@@ -86,7 +86,7 @@ describe("HeaderMobileNav", () => {
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
-    await user.click(screen.getByRole("button", { name: "Mở menu" }));
+    await user.click(screen.getByRole("button", { name: "Mở menu", hidden: true }));
     await user.click(screen.getByRole("link", { name: "Toán học" }));
 
     // Nội dung biến mất SAU transition thoát của MUI `Drawer` (hành vi thật của
@@ -98,7 +98,7 @@ describe("HeaderMobileNav", () => {
     // Chỉ SAU khi drawer thoát xong mới truy vấn được nút: `Modal` của MUI đặt
     // `aria-hidden` lên phần còn lại của app trong suốt lúc mở VÀ lúc đang
     // thoát, nên nút hamburger nằm ngoài cây khả truy cập trước thời điểm này.
-    expect(screen.getByRole("button", { name: "Mở menu" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Mở menu", hidden: true })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -109,7 +109,7 @@ describe("HeaderMobileNav", () => {
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     const user = userEvent.setup();
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "en" });
-    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    await user.click(screen.getByRole("button", { name: "Open menu", hidden: true }));
     expect(screen.getByRole("link", { name: "Mathematics" })).toHaveAttribute(
       "href",
       "/courses/category/toan",

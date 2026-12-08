@@ -200,9 +200,9 @@ describe("LessonPane — background + floating card branches", () => {
     // The card is always present now (previously only when a bg image was set)…
     expect(card).not.toBeNull();
     // …and carries a border, not a drop shadow (the new flat, Coursera look).
-    // jsdom reports an unset box-shadow as "" (not "none").
+    // jsdom 29 reports an unset box-shadow as "" / "none"; jsdom 31 reports "currentcolor none".
     const shadow = getComputedStyle(card).boxShadow;
-    expect(shadow === "" || shadow === "none").toBe(true);
+    expect(shadow === "" || shadow === "none" || shadow === "currentcolor none").toBe(true);
     // The scrollable content + the pinned prev/next footer both live INSIDE it.
     expect(card.querySelector('[data-testid="lesson-scroll"]')).not.toBeNull();
     // Prev/next render as <a> (component={Link}); their presence inside the card

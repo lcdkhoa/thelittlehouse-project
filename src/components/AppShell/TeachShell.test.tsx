@@ -321,7 +321,8 @@ describe("TeachShell", () => {
       </TeachShell>,
       { locale: "vi" },
     );
-    const menuBtn = screen.getByRole("button", { name: /mở menu|open menu/i });
+    const menuBtn = screen.getByRole("button", { name: /mở menu|open menu/i, hidden: true });
+    screen.getByTestId("shell-topbar-mobile").style.display = "flex";
     menuBtn.focus();
     fireEvent.click(menuBtn);
 

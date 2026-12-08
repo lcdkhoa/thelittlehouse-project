@@ -1119,7 +1119,12 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
         />
       </SnackbarProvider>,
     );
-    const toggleBtn = screen.getAllByRole("button", { name: /outline/i })[0];
+    const toggleBtn = screen
+      .getAllByRole("button", { hidden: true })
+      .find(
+        (b) =>
+          b.hasAttribute("aria-pressed") && /outline/i.test(b.getAttribute("aria-label") ?? ""),
+      );
     expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -1157,9 +1162,12 @@ describe("LessonEditor — khoá truy cập của bài (D-410)", () => {
         <LessonEditor lesson={lessonFixture()} sections={[]} author={authorProp} />
       </SnackbarProvider>,
     );
-    expect(screen.getAllByRole("button", { name: /outline/i })[0]).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    const toggleBtn = screen
+      .getAllByRole("button", { hidden: true })
+      .find(
+        (b) =>
+          b.hasAttribute("aria-pressed") && /outline/i.test(b.getAttribute("aria-label") ?? ""),
+      );
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
   });
 });

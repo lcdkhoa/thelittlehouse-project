@@ -64,7 +64,8 @@ describe("Providers", () => {
     renderProviders();
     const shell = screen.getByTestId("app-scroll").parentElement as HTMLElement;
     const cs = getComputedStyle(shell);
-    expect(cs.height).toBe("100dvh");
+    // jsdom 31 resolves 100dvh to 100% of window.innerHeight (768px).
+    expect(cs.height).toBe(`${window.innerHeight}px`);
     expect(cs.display).toBe("flex");
     expect(cs.flexDirection).toBe("column");
   });

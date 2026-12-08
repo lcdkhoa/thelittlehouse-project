@@ -44,7 +44,7 @@ describe("<HelpMobileNav />", () => {
       locale: "en",
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Guide sections" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guide sections", hidden: true }));
 
     expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute(
       "href",
@@ -59,7 +59,7 @@ describe("<HelpMobileNav />", () => {
       locale: "en",
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Guide sections" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guide sections", hidden: true }));
 
     expect(screen.getByRole("dialog", { name: "Guide sections" })).toBeInTheDocument();
   });
