@@ -186,27 +186,28 @@ tìm dòng mới nhất có cùng khoá và có `lastAt >= now − 10 phút`:
 `saveMeta` gửi lại mọi trường mỗi lần lưu, nên một lần lưu không đổi gì không được tính là "sửa".
 PATCH chỉ có `sortOrder` ⇒ `REORDER`, target = `COURSE`/courseId.
 
-| Route                                            | targetType  | action     | lessonId | Ghi chú                                         |
-| ------------------------------------------------ | ----------- | ---------- | -------- | ----------------------------------------------- |
-| `POST /api/courses`                              | COURSE      | CREATE     | —        | đặt contentUpdated\* = người tạo                |
-| `PATCH /api/courses/[id]`                        | COURSE      | UPDATE     | —        | fields so với `existing`                        |
-| `POST/DELETE /api/courses/[id]/share`            | COURSE      | UPDATE     | —        | fields `["shareToken"]`                         |
-| `PUT /api/courses/[id]/certificate`              | COURSE      | UPDATE     | —        | fields `["certificate"]`                        |
-| `PUT /api/courses/[id]/proctor`                  | COURSE      | UPDATE     | —        | fields `["proctor"]`                            |
-| `POST /api/courses/[id]/backup/restore`          | COURSE      | RESTORE    | —        |                                                 |
-| `POST /api/courses/[id]/modules`                 | MODULE      | CREATE     | —        |                                                 |
-| `PATCH/DELETE /api/modules/[id]`                 | MODULE      | UPDATE/DEL | —        | gồm mật khẩu/lịch mở ⇒ field tên, không giá trị |
-| `POST /api/modules/[id]/sections`                | SECTION     | CREATE     | —        |                                                 |
-| `PATCH/DELETE /api/sections/[id]`                | SECTION     | UPDATE/DEL | —        |                                                 |
-| `POST /api/modules/[id]/lessons`                 | LESSON      | CREATE     | ✅       |                                                 |
-| `PATCH /api/lessons/[id]`                        | LESSON      | UPDATE     | ✅       |                                                 |
-| `DELETE /api/lessons/[id]`                       | LESSON      | DELETE     | —        | bài đã mất, không đẩy lastEdited                |
-| `PUT /api/lessons/[id]/content`                  | LESSON_BODY | UPDATE     | ✅       | không diff thân bài (đọc R2 tốn)                |
-| `PUT/DELETE /api/lessons/[id]/quiz`              | QUIZ        | UPDATE/DEL | ✅       |                                                 |
-| `POST /api/lessons/[id]/quiz/import-{docx,json}` | QUIZ        | IMPORT     | ✅       |                                                 |
-| `PUT/DELETE /api/lessons/[id]/assignment`        | ASSIGNMENT  | UPDATE/DEL | ✅       | gồm gợi ý (hints) nếu ghi qua route này         |
-| `POST /api/courses/[id]/attachments`             | ATTACHMENT  | CREATE     | nếu có   | `upload-url` KHÔNG ghi (chưa có tệp)            |
-| `PATCH/DELETE /api/attachments/[id]`             | ATTACHMENT  | UPDATE/DEL | nếu có   |                                                 |
+| Route                                                | targetType  | action     | lessonId | Ghi chú                                                                                                        |
+| ---------------------------------------------------- | ----------- | ---------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `POST /api/courses`                                  | COURSE      | CREATE     | —        | đặt contentUpdated\* = người tạo                                                                               |
+| `PATCH /api/courses/[id]`                            | COURSE      | UPDATE     | —        | fields so với `existing`                                                                                       |
+| `POST/DELETE /api/courses/[id]/share`                | COURSE      | UPDATE     | —        | fields `["shareToken"]`                                                                                        |
+| `PUT /api/courses/[id]/certificate`                  | COURSE      | UPDATE     | —        | fields `["certificate"]`                                                                                       |
+| `PUT /api/courses/[id]/proctor`                      | COURSE      | UPDATE     | —        | fields `["proctor"]`                                                                                           |
+| `POST /api/courses/[id]/backup/restore`              | COURSE      | RESTORE    | —        |                                                                                                                |
+| `POST /api/courses/[id]/modules`                     | MODULE      | CREATE     | —        |                                                                                                                |
+| `PATCH/DELETE /api/modules/[id]`                     | MODULE      | UPDATE/DEL | —        | gồm mật khẩu/lịch mở ⇒ field tên, không giá trị                                                                |
+| `POST /api/modules/[id]/sections`                    | SECTION     | CREATE     | —        |                                                                                                                |
+| `PATCH/DELETE /api/sections/[id]`                    | SECTION     | UPDATE/DEL | —        |                                                                                                                |
+| `POST /api/modules/[id]/lessons`                     | LESSON      | CREATE     | ✅       |                                                                                                                |
+| `PATCH /api/lessons/[id]`                            | LESSON      | UPDATE     | ✅       |                                                                                                                |
+| `DELETE /api/lessons/[id]`                           | LESSON      | DELETE     | —        | bài đã mất, không đẩy lastEdited                                                                               |
+| `PUT /api/lessons/[id]/content`                      | LESSON_BODY | UPDATE     | ✅       | không diff thân bài (đọc R2 tốn)                                                                               |
+| `PUT/DELETE /api/lessons/[id]/quiz`                  | QUIZ        | UPDATE/DEL | ✅       |                                                                                                                |
+| ~~`POST /api/lessons/[id]/quiz/import-{docx,json}`~~ | —           | —          | —        | **Không ghi** (owner 2026-12-08, review vòng 1): route chỉ dựng bản nháp, không lưu; PUT quiz ghi khi lưu thật |
+| `PUT/DELETE /api/lessons/[id]/assignment`            | ASSIGNMENT  | UPDATE/DEL | ✅       | gồm gợi ý (hints) nếu ghi qua route này                                                                        |
+| `POST /api/courses/[id]/attachments`                 | ATTACHMENT  | CREATE     | nếu có   | `upload-url` KHÔNG ghi (chưa có tệp)                                                                           |
+| `PATCH/DELETE /api/attachments/[id]`                 | ATTACHMENT  | UPDATE/DEL | nếu có   |                                                                                                                |
+| `POST /api/attachments/bulk` (chuyển / xoá nhiều)    | ATTACHMENT  | UPDATE/DEL | nếu có   | **một dòng mỗi tệp** (owner 2026-12-08); chuyển ⇒ `fields: ["lessonId"]`                                       |
 
 Implementer phải mở từng route trước khi sửa: đúng method nào tồn tại, và xác nhận nhãn mục.
 Route ghi nội dung **có trong cây khoá nhưng không có ở bảng trên** ⇒ dừng lại hỏi controller.
