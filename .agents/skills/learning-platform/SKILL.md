@@ -81,3 +81,27 @@ otherwise) in the same change so docs never drift from code. If you complete a p
 | Course player                          | `src/app/courses/`                                              |
 | Env setup                              | `docs/ENV_SETUP.md`                                             |
 | DB / RBAC / auth / UI rules            | skills `database` · `rbac` · `auth` · `component-reuse`         |
+
+## Quiz conventions
+
+Moved from `CLAUDE.md` (doctor, 2026-12-08). Read before touching any quiz renderer, editor,
+grading or review screen.
+
+- **One quiz renderer.** `src/app/courses/components/QuizQuestionItem.tsx` renders **every**
+  question type for both `QuizRunner` and the video checkpoint dialog (D-183) — extend it (and
+  `GroupField`/`MatchingField`/`ClassificationField`). A **GROUP child** reuses the same per-type
+  components and editor blocks as a top-level question (D-187): `FillBlankField` (`FillBlankPrompt`
+  renders `<n>` markers inline), `ChoiceOptionCard`, `MatchingField`, `ClassificationField`, and
+  `FillBlankFields`/`MatchingFields`/`ClassificationFields`/`ChoiceOptionsFields` in `QuizEditor`.
+- **Answer comparison** — server grading and client colouring — goes through
+  `src/lib/quiz-grade-core.ts` (wrapping `answerMatches` from `src/lib/math-answer.ts`), never a
+  hand-rolled `trim().toLowerCase()`.
+- **Review reveals the answer key for every type (D-216):** FILL_BLANK via `FillBlankAnswerKey`,
+  choice/TF by marking the correct option, MATCHING/CLASSIFICATION via a "correct →" caption. A VIDEO
+  lesson shows it only **after the quiz is finalized** (`VideoLessonPlayer`, guard
+  `result.results?.length`); the mid-video checkpoint reveals nothing.
+- **Math in quizzes (D-186).** Text fields carry inline LaTeX `$…$` / `$$…$$`; every answer field in
+  `QuizEditor` offers the formula insert, and every learner-facing render goes through `MathText`
+  (`src/components/BlockEditor/render/MathText.tsx`). FILL_BLANK blanks whose key has math are
+  flagged via public `mathBlanks` (never the answer) and render `MathAnswerField` (MathLive). CHART
+  labels are SVG `<text>` and carry no math.

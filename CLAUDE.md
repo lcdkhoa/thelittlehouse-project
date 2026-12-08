@@ -53,17 +53,9 @@ has its own shell in `src/components/AppShell/` (`TeachShell` / `LearnShell` / `
 shared `rail/AppRail` — D-450). The global `Header` appears only outside those shells, the player,
 the auth split-panel and the landings; `src/components/Header/visibility.ts` is the authority.
 
-**Deploy.** Oracle Cloud (Docker Compose) via GitHub Actions, fired by a **tag matching `*-v*`**
-(e.g. `prod-v1.12.0-2026`) or `workflow_dispatch` — **pushing a branch never deploys**. The workflow
-SSHes in and runs `deploy/deploy.sh <ref>`, which passes the ref as `NEXT_PUBLIC_APP_VERSION` (the
-version in the avatar menu).
-
-**Release order (D-475).** Write the session's Decision Log + memory first, then on `master` run
-`npm run release:prep`: it packs memory into `.memory-backup/` and commits the snapshot, so another
-machine's `npm run memory:restore` gets it. Then merge `master` → `deploy/oracle`, tag the merge
-commit, and push **master + deploy/oracle + the tag** together. Never tag without the pack. This
-is the one sanctioned commit made directly on `master` (the work-branch rule in Conventions does not
-apply): `release:prep` commits only `.memory-backup/{memory.zip,manifest.json}` by pathspec.
+**Deploy & release** ⇒ load the `release` skill (tag trigger, release order D-475). Two rules stay
+here: **pushing a branch never deploys** (only a tag matching `*-v*` does), and **never tag without
+the memory pack** (`npm run release:prep`).
 
 ## Commands
 
@@ -180,24 +172,8 @@ runtime by the adapter).
   avoid hydration mismatch — preserve this in context providers.
 - **Lesson authoring** is the Tiptap block editor (`src/components/BlockEditor/`); bodies are
   ProseMirror JSON (`@next/mdx` remains only for static pages).
-- **One quiz renderer.** `src/app/courses/components/QuizQuestionItem.tsx` renders **every**
-  question type for both `QuizRunner` and the video checkpoint dialog (D-183) — extend it (and
-  `GroupField`/`MatchingField`/`ClassificationField`). A **GROUP child** reuses the same per-type
-  components and editor blocks as a top-level question (D-187): `FillBlankField` (`FillBlankPrompt`
-  renders `<n>` markers inline), `ChoiceOptionCard`, `MatchingField`, `ClassificationField`, and
-  `FillBlankFields`/`MatchingFields`/`ClassificationFields`/`ChoiceOptionsFields` in `QuizEditor`.
-- **Answer comparison** — server grading and client colouring — goes through
-  `src/lib/quiz-grade-core.ts` (wrapping `answerMatches` from `src/lib/math-answer.ts`), never a
-  hand-rolled `trim().toLowerCase()`.
-- **Review reveals the answer key for every type (D-216):** FILL_BLANK via `FillBlankAnswerKey`,
-  choice/TF by marking the correct option, MATCHING/CLASSIFICATION via a "correct →" caption. A VIDEO
-  lesson shows it only **after the quiz is finalized** (`VideoLessonPlayer`, guard
-  `result.results?.length`); the mid-video checkpoint reveals nothing.
-- **Math in quizzes (D-186).** Text fields carry inline LaTeX `$…$` / `$$…$$`; every answer field in
-  `QuizEditor` offers the formula insert, and every learner-facing render goes through `MathText`
-  (`src/components/BlockEditor/render/MathText.tsx`). FILL_BLANK blanks whose key has math are
-  flagged via public `mathBlanks` (never the answer) and render `MathAnswerField` (MathLive). CHART
-  labels are SVG `<text>` and carry no math.
+- **Quizzes** (one renderer, answer comparison, answer-key review, math) ⇒ the `learning-platform`
+  skill, section "Quiz conventions". Never hand-roll answer comparison (`trim().toLowerCase()`).
 - **`/help`** drops `PageContainer` for a full-bleed doc shell (D-185; widths in
   `src/components/HelpGuide/constants.ts`). Content is pre-compiled `.html` in
   `src/app/help/content/{teacher,student}/` with a `<!-- meta … -->` block parsed by
@@ -219,8 +195,8 @@ before the first edit in its area** — and when you delegate, name the skills i
 | `legal-compliance` | personal data (collect, show, export, log, delete), a third-party service, consent, minors, payments, user content |
 
 Also: `learning-platform` (product model), `entitlements` (tiers, billing), `icon-design`,
-`verify`. Each skill ends with an "existing debt is not precedent" list — code that already breaks
-a rule is not a pattern to copy.
+`verify`, `release` (deploy trigger, release order). Each skill ends with an "existing debt is not
+precedent" list — code that already breaks a rule is not a pattern to copy.
 
 **Specs and plans** for new work go in `docs/superpowers/specs/` and `docs/superpowers/plans/`. The
 history before 2026-11-16 (231 files: `docs/superpowers/**`, the Vietnamese blueprint set `docs/html/`
