@@ -4,6 +4,7 @@ import { resolveLockWrite } from "@/lib/access-lock-write";
 import { requirePermission } from "@/lib/auth";
 import { getModuleContext } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { sectionCreateSchema } from "@/lib/validation";
 import { serializeLockable } from "@/utils/get-course";
 
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(moduleId);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "create", "section", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "create", "section", { courseId: ctx.courseId });
     const { password, availableFrom, availableUntil, ...rest } = sectionCreateSchema.parse(
       await req.json(),
     );
@@ -30,6 +31,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     );
 
     const created = await prisma.section.create({ data: { ...rest, ...lockData, moduleId } });
+    if (perm?.user) {
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "SECTION",
+          targetId: created.id,
+          targetLabel: created.title,
+          action: "CREATE",
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk(serializeLockable(created), 201);
   } catch (error) {
     return handleApiError(error, "POST /api/modules/[id]/sections", req);
