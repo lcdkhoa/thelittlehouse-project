@@ -51,6 +51,7 @@ tsconfig.tsbuildinfo
 /blob-report
 /.playwright
 /.vitest/
+/e2e/.auth/
 # dummy files
 next-env.d.ts
 

@@ -40,7 +40,13 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "setup",
+      testMatch: /auth\.setup\.ts/,
+    },
+    {
       name: "chromium",
+      dependencies: ["setup"],
+      testIgnore: /auth\.setup\.ts/,
       // Viewport phải khai SAU khi trải `devices` và ở ngay tầng project: `use`
       // của project đè `use` ở tầng trên, mà `devices["Desktop Chrome"]` mang
       // sẵn 1280×720. Khai ở tầng trên là bị nuốt — đã đo, ảnh chụp lúc lỗi ra

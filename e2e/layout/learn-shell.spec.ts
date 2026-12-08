@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { gotoAndConfirm, loginStudent } from "./measure";
+import { gotoAndConfirm } from "./measure";
 
 /**
  * Bất biến của KHUNG HỌC SINH (LearnShell) — D-433.
@@ -19,18 +19,11 @@ test.describe("khung học sinh", () => {
   let page: Page;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const email = process.env.STUDENT_EMAIL;
-    const password = process.env.STUDENT_PASSWORD;
-    if (!email || !password) {
-      throw new Error(
-        "Thiếu biến môi trường STUDENT_EMAIL hoặc STUDENT_PASSWORD. BẮT BUỘC để kiểm chứng bất biến layout khung học sinh (D-433).",
-      );
-    }
     const viewport = testInfo.project.use.viewport;
-    context = await browser.newContext({ viewport: viewport ?? undefined });
-    const loginPage = await context.newPage();
-    await loginStudent(loginPage, email, password);
-    await loginPage.close();
+    context = await browser.newContext({
+      storageState: "e2e/.auth/student.json",
+      viewport: viewport ?? undefined,
+    });
   });
 
   test.afterAll(async () => {

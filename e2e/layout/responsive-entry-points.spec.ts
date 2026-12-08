@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { gotoAndConfirm, loginStudent } from "./measure";
+import { gotoAndConfirm } from "./measure";
 
 /**
  * Cổng đo HIỂN THỊ LỐI VÀO RESPONSIVE (390×844 vs 1440×900) trên trình duyệt thật (D-393).
@@ -11,26 +11,12 @@ import { gotoAndConfirm, loginStudent } from "./measure";
  *   `{ hidden: true }` để kiểm chứng hành vi và tên khả truy cập; phần hiển thị
  *   theo breakpoint chuyển về cổng trình duyệt thật này (`npm run test:layout`).
  *
- * Đòi hỏi biến môi trường:
+ * Đòi hỏi biến môi trường (đăng nhập sẵn ở `auth.setup.ts`):
  *   TEACHER_EMAIL / TEACHER_PASSWORD
  *   STUDENT_EMAIL / STUDENT_PASSWORD
  *   ADMIN_EMAIL / ADMIN_PASSWORD
  * Thiếu biến môi trường => THROW (test đỏ), tuyệt đối KHÔNG skip (D-393).
  */
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `Thiếu biến môi trường ${name}. BẮT BUỘC để kiểm chứng hiển thị responsive trên trình duyệt thật (D-393).`,
-    );
-  }
-  return value;
-}
-
-async function login(page: Page, email: string, password: string) {
-  await loginStudent(page, email, password);
-}
-
 async function logBox(label: string, locator: Locator) {
   const box = await locator.boundingBox();
   console.log(`[đo] ${label}`, box);
@@ -81,13 +67,21 @@ test.describe("lối vào công khai (ẩn danh)", () => {
     try {
       await gotoAndConfirm(page, "/courses", /^\/courses/);
       const mobileMenuBtn = page.getByRole("button", { name: /mở menu|open menu/i });
+      const mobileMenuBtnHidden = page.getByRole("button", {
+        name: /mở menu|open menu/i,
+        includeHidden: true,
+      });
       const desktopExploreBtn = page.getByRole("button", { name: /khám phá|explore/i });
+      const desktopExploreBtnHidden = page.getByRole("button", {
+        name: /khám phá|explore/i,
+        includeHidden: true,
+      });
 
       await expect(mobileMenuBtn).toBeVisible();
       await logBox("header 390 mobileMenuBtn", mobileMenuBtn);
       // HeaderExploreMenu.tsx:63 dùng display: { xs: "none", md: "block" } (ẩn bằng CSS).
-      await expect(desktopExploreBtn).toHaveCount(1);
-      await expect(desktopExploreBtn).toBeHidden();
+      await expect(desktopExploreBtnHidden).toHaveCount(1);
+      await expect(desktopExploreBtnHidden).toBeHidden();
 
       await mobileMenuBtn.click();
       const drawer = page.getByRole("presentation");
@@ -100,8 +94,8 @@ test.describe("lối vào công khai (ẩn danh)", () => {
 
       await page.setViewportSize({ width: 1440, height: 900 });
       // HeaderMobileNav.tsx:44 dùng display: { xs: "inline-flex", md: "none" } (ẩn bằng CSS).
-      await expect(mobileMenuBtn).toHaveCount(1);
-      await expect(mobileMenuBtn).toBeHidden();
+      await expect(mobileMenuBtnHidden).toHaveCount(1);
+      await expect(mobileMenuBtnHidden).toBeHidden();
       await expect(desktopExploreBtn).toBeVisible();
       await logBox("header 1440 desktopExploreBtn", desktopExploreBtn);
     } finally {
@@ -119,20 +113,28 @@ test.describe("lối vào công khai (ẩn danh)", () => {
       const mobileTrigger = page.getByRole("button", {
         name: /danh mục hướng dẫn|guide sections/i,
       });
+      const mobileTriggerHidden = page.getByRole("button", {
+        name: /danh mục hướng dẫn|guide sections/i,
+        includeHidden: true,
+      });
       const desktopNav = page.getByRole("navigation", {
         name: /danh mục hướng dẫn|guide sections/i,
+      });
+      const desktopNavHidden = page.getByRole("navigation", {
+        name: /danh mục hướng dẫn|guide sections/i,
+        includeHidden: true,
       });
 
       await expect(mobileTrigger).toBeVisible();
       await logBox("help 390 mobileTrigger", mobileTrigger);
       // HelpSidebarNav.tsx:32 dùng display: { xs: "none", md: "block" } (ẩn bằng CSS).
-      await expect(desktopNav).toHaveCount(1);
-      await expect(desktopNav).toBeHidden();
+      await expect(desktopNavHidden).toHaveCount(1);
+      await expect(desktopNavHidden).toBeHidden();
 
       await page.setViewportSize({ width: 1440, height: 900 });
       // HelpMobileNav.tsx:32 dùng display: { xs: "block", md: "none" } (ẩn bằng CSS).
-      await expect(mobileTrigger).toHaveCount(1);
-      await expect(mobileTrigger).toBeHidden();
+      await expect(mobileTriggerHidden).toHaveCount(1);
+      await expect(mobileTriggerHidden).toBeHidden();
       await expect(desktopNav).toBeVisible();
       await logBox("help 1440 desktopNav", desktopNav);
     } finally {
@@ -150,6 +152,10 @@ test.describe("lối vào công khai (ẩn danh)", () => {
       const compareGroup = page.getByRole("group", {
         name: /so sánh hai gói|compare two plans/i,
       });
+      const compareGroupHidden = page.getByRole("group", {
+        name: /so sánh hai gói|compare two plans/i,
+        includeHidden: true,
+      });
       // PricingTable.tsx:113-118 defaultPair chọn 2 gói rank thấp nhất; cột cuối
       // (`thead th[data-plan]`) là gói cao nhất (Ultra), bị ẩn dưới 720px bằng
       // CSS `& [data-plan="<id>"] { display: none }` (PricingTable.tsx:661-664).
@@ -162,8 +168,8 @@ test.describe("lối vào công khai (ẩn danh)", () => {
 
       await page.setViewportSize({ width: 1440, height: 900 });
       // PricingTable.tsx:618 dùng [theme.breakpoints.up(720)]: { display: "none" } (ẩn bằng CSS).
-      await expect(compareGroup).toHaveCount(1);
-      await expect(compareGroup).toBeHidden();
+      await expect(compareGroupHidden).toHaveCount(1);
+      await expect(compareGroupHidden).toBeHidden();
       await expect(lastPlanHeader).toBeVisible();
       await logBox("pricing 1440 lastPlanHeader", lastPlanHeader);
     } finally {
@@ -176,13 +182,11 @@ test.describe("lối vào khung giáo viên & soạn bài", () => {
   let teacherContext: BrowserContext;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const email = requireEnv("TEACHER_EMAIL");
-    const password = requireEnv("TEACHER_PASSWORD");
     const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
-    teacherContext = await browser.newContext({ viewport });
-    const page = await teacherContext.newPage();
-    await login(page, email, password);
-    await page.close();
+    teacherContext = await browser.newContext({
+      storageState: "e2e/.auth/teacher.json",
+      viewport,
+    });
   });
 
   test.afterAll(async () => {
@@ -263,13 +267,11 @@ test.describe("lối vào khung quản trị", () => {
   let adminContext: BrowserContext;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const email = requireEnv("ADMIN_EMAIL");
-    const password = requireEnv("ADMIN_PASSWORD");
     const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
-    adminContext = await browser.newContext({ viewport });
-    const page = await adminContext.newPage();
-    await login(page, email, password);
-    await page.close();
+    adminContext = await browser.newContext({
+      storageState: "e2e/.auth/admin.json",
+      viewport,
+    });
   });
 
   test.afterAll(async () => {
@@ -314,13 +316,11 @@ test.describe("lối vào khung học sinh", () => {
   let studentContext: BrowserContext;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const email = requireEnv("STUDENT_EMAIL");
-    const password = requireEnv("STUDENT_PASSWORD");
     const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
-    studentContext = await browser.newContext({ viewport });
-    const page = await studentContext.newPage();
-    await login(page, email, password);
-    await page.close();
+    studentContext = await browser.newContext({
+      storageState: "e2e/.auth/student.json",
+      viewport,
+    });
   });
 
   test.afterAll(async () => {

@@ -8,46 +8,20 @@ import { gotoAndConfirm, measure, scrollables, viewportHeight } from "./measure"
  * Rail dùng `position: sticky; top: 0; height: 100dvh` trong `app-scroll`, không bị phá vỡ
  * bởi bất kỳ thuộc tính overflow nào từ tổ tiên.
  *
- * Đòi hỏi tài khoản giáo viên qua biến môi trường:
+ * Đòi hỏi tài khoản giáo viên qua biến môi trường (đăng nhập sẵn ở `auth.setup.ts`):
  *   TEACHER_EMAIL / TEACHER_PASSWORD
  * Thiếu biến môi trường => THROW (test đỏ), tuyệt đối KHÔNG skip (D-393).
  */
-async function loginTeacher(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  const emailInput = page.getByRole("textbox", { name: "Email" });
-  await emailInput.waitFor({ state: "visible" });
-  await expect(emailInput).toBeEditable();
-  await emailInput.fill(email);
-
-  const passwordInput = page.getByRole("textbox", { name: /mật khẩu|password/i });
-  await expect(passwordInput).toBeEditable();
-  await passwordInput.fill(password);
-
-  const submitButton = page.locator('button[type="submit"]');
-  await expect(submitButton).toBeEnabled();
-  await submitButton.click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-  await page.waitForLoadState("networkidle");
-}
-
 test.describe("khung giáo viên", () => {
   let context: BrowserContext;
   let page: Page;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const email = process.env.TEACHER_EMAIL;
-    const password = process.env.TEACHER_PASSWORD;
-    if (!email || !password) {
-      throw new Error(
-        "Thiếu biến môi trường TEACHER_EMAIL hoặc TEACHER_PASSWORD. BẮT BUỘC để kiểm chứng bất biến layout khung giáo viên (D-393).",
-      );
-    }
     const viewport = testInfo.project.use.viewport;
-    context = await browser.newContext({ viewport: viewport ?? undefined });
-    const loginPage = await context.newPage();
-    await loginTeacher(loginPage, email, password);
-    await loginPage.close();
+    context = await browser.newContext({
+      storageState: "e2e/.auth/teacher.json",
+      viewport: viewport ?? undefined,
+    });
   });
 
   test.afterAll(async () => {
