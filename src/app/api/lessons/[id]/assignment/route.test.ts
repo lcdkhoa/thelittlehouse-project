@@ -40,12 +40,17 @@ vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { DELETE, GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -53,6 +58,7 @@ const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedRequireFeature = vi.mocked(requireFeatureForTier);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/lessons/l1/assignment${search}`;
@@ -471,5 +477,58 @@ describe("DELETE /api/lessons/[id]/assignment", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("course edit log on /api/lessons/[id]/assignment", () => {
+  it("PUT records UPDATE ASSIGNMENT with lessonId", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+    prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Tập" } as never);
+
+    const res = await PUT(
+      makeReq({
+        maxPoints: 100,
+        allowLate: true,
+        submissionTypes: ["TEXT"],
+        maxFileSizeMB: 10,
+        maxFiles: 3,
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "ASSIGNMENT",
+      targetId: "l1",
+      targetLabel: "Bài Tập",
+      action: "UPDATE",
+      fields: [],
+      lessonId: "l1",
+    });
+  });
+
+  it("DELETE records DELETE ASSIGNMENT with lessonId", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Tập" } as never);
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "ASSIGNMENT",
+      targetId: "l1",
+      targetLabel: "Bài Tập",
+      action: "DELETE",
+      lessonId: "l1",
+    });
   });
 });

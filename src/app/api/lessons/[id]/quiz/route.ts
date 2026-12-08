@@ -6,6 +6,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { gradeQuestion, type QuestionGrade } from "@/lib/quiz-grade";
 import { isExamQuiz } from "@/lib/quiz-exam";
@@ -274,7 +275,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
     const data = quizSchema.parse(await req.json());
 
     // Randomized draws (pool / shuffle) are premium+ (quiz_random_pool); the plain
@@ -398,6 +399,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
       collectQuestionMediaUrls(data.questions),
     );
 
+    if (perm?.user) {
+      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "QUIZ",
+          targetId: id,
+          targetLabel: lesson?.title ?? "",
+          action: "UPDATE",
+          fields: [],
+          lessonId: id,
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
+
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "PUT /api/lessons/[id]/quiz", req);
@@ -414,13 +433,29 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
     await prisma.quiz.deleteMany({ where: { lessonId: id } });
     // Ref của quiz neo theo `lessonId`, KHÔNG theo `quizId` (một bài học có hai
     // nguồn ref cùng neo vào nó — thân bài và quiz). Xoá quiz vì thế KHÔNG
     // cascade ref: bỏ dòng này thì ảnh cũ vĩnh viễn bị 409 chặn dù quiz đã biến
     // mất, và không còn bề mặt nào gỡ được nó.
     await syncBodyMediaRefs({ source: "QUIZ", lessonId: id }, []);
+    if (perm?.user) {
+      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "QUIZ",
+          targetId: id,
+          targetLabel: lesson?.title ?? "",
+          action: "DELETE",
+          lessonId: id,
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/lessons/[id]/quiz", req);

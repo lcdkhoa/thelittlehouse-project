@@ -45,11 +45,16 @@ vi.mock("@/utils/lesson-content", () => ({
   readLessonContent: vi.fn(),
   writeLessonContent: vi.fn(),
 }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -57,6 +62,7 @@ const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedRead = vi.mocked(readLessonContent);
 const mockedWrite = vi.mocked(writeLessonContent);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/lessons/l1/content${search}`;
@@ -428,6 +434,67 @@ describe("PUT /api/lessons/[id]/content", () => {
       expect(res.status).toBe(400);
       expect(prismaMock.mediaBodyRef.createMany).not.toHaveBeenCalled();
       expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+    });
+
+    it("records UPDATE LESSON_BODY with lessonId", async () => {
+      mockedRequirePermission.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher", impersonatedBy: null },
+      } as never);
+      prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Đọc" } as never);
+
+      const res = await PUT(
+        makeReq({ content: { type: "doc", content: [{ type: "paragraph" }] } }),
+        params,
+      );
+      expect(res.status).toBe(200);
+      expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+        courseId: "c1",
+        actor: { id: "u-teacher", impersonatedBy: null },
+        targetType: "LESSON_BODY",
+        targetId: "l1",
+        targetLabel: "Bài Đọc",
+        action: "UPDATE",
+        fields: [],
+        lessonId: "l1",
+      });
+    });
+
+    it("content PUT returns 200 when recordCourseEdit rejects", async () => {
+      mockedRequirePermission.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher", impersonatedBy: null },
+      } as never);
+      prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Đọc" } as never);
+      mockedRecordCourseEdit.mockRejectedValueOnce(new Error("log db down"));
+
+      const res = await PUT(
+        makeReq({ content: { type: "doc", content: [{ type: "paragraph" }] } }),
+        params,
+      );
+      expect(res.status).toBe(200);
+    });
+
+    it("records caller id as actor when co-teacher updates lesson content, not ownerId", async () => {
+      mockedGetLessonContext.mockResolvedValue({
+        lessonId: "l1",
+        moduleId: "m1",
+        courseId: "c1",
+        ownerId: "u-owner",
+      } as never);
+      mockedRequirePermission.mockResolvedValue({
+        user: { id: "u-coteacher", role: "teacher", impersonatedBy: null },
+      } as never);
+      prismaMock.lesson.findUnique.mockResolvedValue({ title: "Bài Đọc" } as never);
+
+      const res = await PUT(
+        makeReq({ content: { type: "doc", content: [{ type: "paragraph" }] } }),
+        params,
+      );
+      expect(res.status).toBe(200);
+      expect(mockedRecordCourseEdit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor: { id: "u-coteacher", impersonatedBy: null },
+        }),
+      );
     });
   });
 });

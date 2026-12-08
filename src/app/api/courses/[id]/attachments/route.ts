@@ -9,6 +9,7 @@ import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
 import { loadViewerOverrides } from "@/lib/class-schedule";
 import { computeAccessLock, lessonLockTiers } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { effectiveTier } from "@/lib/subscription-core";
 import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment-content";
 
@@ -305,6 +306,21 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
       select: DTO_SELECT,
     });
+    if (user) {
+      try {
+        await recordCourseEdit({
+          courseId,
+          actor: { id: user.id, impersonatedBy: user.impersonatedBy },
+          targetType: "ATTACHMENT",
+          targetId: row.id,
+          targetLabel: row.name,
+          action: "CREATE",
+          ...(row.lessonId ? { lessonId: row.lessonId } : {}),
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk({ attachment: toAttachmentDto(row) });
   } catch (error) {
     return handleApiError(error, "POST /api/courses/[id]/attachments", req);

@@ -7,6 +7,7 @@ import { collectBlockedEmbedUrls } from "@/lib/embed-guard";
 import { syncBodyMediaRefs } from "@/lib/media-body-refs";
 import { collectBodyMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { findTrashedImageUrls } from "@/lib/trashed-media";
 import { lessonContentSchema } from "@/lib/validation";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
@@ -54,7 +55,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
     const { content } = lessonContentSchema.parse(await req.json());
 
     // Gate AN TOÀN: URL nhúng ngoài allowlist bị từ chối, kể cả chủ khoá ultra
@@ -77,7 +78,28 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // Đóng dấu MỖI lượt lưu (một UPDATE có index), KHÔNG núp sau no-op guard của
     // `syncBodyMediaRefs`: một bài học chưa từng đóng dấu mà tập khoá tình cờ
     // khớp (cả hai đều rỗng) sẽ không bao giờ hạ được cầu chì.
-    await prisma.lesson.update({ where: { id }, data: { bodyIndexedAt: new Date() } });
+    await prisma.lesson.update({
+      where: { id },
+      data: { bodyIndexedAt: new Date() },
+    });
+
+    if (perm?.user) {
+      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "LESSON_BODY",
+          targetId: id,
+          targetLabel: lesson?.title ?? "",
+          action: "UPDATE",
+          fields: [],
+          lessonId: id,
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
 
     return jsonOk({ ok: true });
   } catch (error) {

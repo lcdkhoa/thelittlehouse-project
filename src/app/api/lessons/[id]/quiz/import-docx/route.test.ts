@@ -1,6 +1,9 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/prisma", () => ({
+  prisma: { lesson: { findUnique: vi.fn() } },
+}));
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -17,17 +20,24 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/course-access", () => ({ getLessonContext: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
 vi.mock("@/lib/docx-quiz-parser", () => ({ parseDocxQuiz: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
 import { requireFeature } from "@/lib/entitlements";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
+import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedParseDocxQuiz = vi.mocked(parseDocxQuiz);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 const lessonCtx = { lessonId: "l1", moduleId: "m1", courseId: "c1", ownerId: "u-teacher" };
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -122,5 +132,27 @@ describe("POST /api/lessons/[id]/quiz/import-docx", () => {
     const file = new File([docxBytes()], "test.docx", { type: DOCX_MIME });
     const res = await POST(makeReq(file), params);
     expect(res.status).toBe(422);
+  });
+
+  it("records IMPORT QUIZ on success", async () => {
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-teacher", impersonatedBy: null },
+    } as never);
+    mockedParseDocxQuiz.mockResolvedValue({ questions: [{ prompt: "Q?" }], warnings: [] } as never);
+    vi.mocked(prisma.lesson.findUnique).mockResolvedValue({ title: "Bài Import" } as never);
+
+    const file = new File([docxBytes()], "test.docx", { type: DOCX_MIME });
+    const res = await POST(makeReq(file), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-teacher", impersonatedBy: null },
+      targetType: "QUIZ",
+      targetId: "l1",
+      targetLabel: "Bài Import",
+      action: "IMPORT",
+      lessonId: "l1",
+    });
   });
 });
