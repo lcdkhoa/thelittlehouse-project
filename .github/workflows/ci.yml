@@ -82,6 +82,7 @@ jobs:
       # thay thế được.
       # 2026-12-08: job đơn chạy 23–33 phút và liên tục chạm ngưỡng timeout
       # 30 phút (975 file test) → tách thành 4 shard song song.
-      # Local shard timings: TODO-controller
+      # Đo local 2026-12-08 (Windows, từng shard): 244/244/244/243 file,
+      # 119 s / 100 s / 110 s / 127 s — tổng 975 file, không trùng.
       - run: npx vitest run --shard=${{ matrix.shard }}/4
         timeout-minutes: 20
