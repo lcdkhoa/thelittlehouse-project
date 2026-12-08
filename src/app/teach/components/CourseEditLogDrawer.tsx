@@ -4,7 +4,6 @@ import { Box, Stack, Typography } from "@mui/material";
 import type { CourseEditAction, CourseEditTarget } from "@prisma/client";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
-import ModernButton from "@/components/ModernButton";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernFormDrawer from "@/components/ModernFormDrawer";
 import ModernPagination from "@/components/ModernPagination";
@@ -171,19 +170,7 @@ export default function CourseEditLogDrawer({
   ];
 
   return (
-    <ModernFormDrawer
-      open={open}
-      onClose={onClose}
-      width={840}
-      title={t("teach.editLog.title")}
-      footer={
-        <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
-          <ModernButton buttonVariant="ghost" onClick={onClose}>
-            {t("common.close")}
-          </ModernButton>
-        </Stack>
-      }
-    >
+    <ModernFormDrawer open={open} onClose={onClose} width={840} title={t("teach.editLog.title")}>
       <Stack spacing={2}>
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 

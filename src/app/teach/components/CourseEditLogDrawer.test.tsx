@@ -137,4 +137,25 @@ describe("CourseEditLogDrawer", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Không có quyền xem nhật ký");
   });
+
+  it("has only the header close icon button (no bare-text Close button) and calls onClose", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      okJson({ items: [], total: 0, page: 1, pageSize: 20 }),
+    );
+    const onClose = vi.fn();
+
+    renderWithProviders(<CourseEditLogDrawer courseId="c1" open onClose={onClose} />, {
+      locale: "vi",
+    });
+
+    await screen.findByText("Chưa có lịch sử. Nhật ký bắt đầu từ khi tính năng này được bật.");
+
+    expect(screen.queryByRole("button", { name: /^(Đóng|Close)$/i })).not.toBeInTheDocument();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+
+    const user = userEvent.setup();
+    await user.click(buttons[0]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
