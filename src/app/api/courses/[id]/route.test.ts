@@ -647,6 +647,59 @@ describe("PATCH /api/courses/[id]", () => {
     expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
   });
 
+  it("identical save with full CourseEditor.saveMeta payload logs nothing", async () => {
+    const dbCourse = {
+      ownerId: "u-teacher",
+      title: "Khoá A",
+      slug: "khoa-a",
+      excerpt: "Tóm tắt",
+      description: null,
+      coverImage: null,
+      coverPosition: null,
+      categoryId: null,
+      level: "MOI_CAP",
+      tags: ["math"],
+      visibility: "DRAFT",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      outcomes: ["Nắm vững cơ bản"],
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free" },
+    };
+    prismaMock.course.findUnique.mockResolvedValue(dbCourse as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.update.mockResolvedValue({ id: "c1", title: "Khoá A" } as never);
+
+    const res = await PATCH(
+      makeReq({
+        title: "Khoá A",
+        slug: "khoa-a",
+        excerpt: "Tóm tắt",
+        description: undefined,
+        coverImage: null,
+        coverPosition: null,
+        categoryId: null,
+        level: "MOI_CAP",
+        tags: ["math"],
+        visibility: "DRAFT",
+        accentKey: null,
+        bgType: "none",
+        bgColor: null,
+        bgImage: null,
+        outcomes: ["Nắm vững cơ bản"],
+        seriesId: null,
+        seriesOrder: 0,
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
+  });
+
   it("still returns 200 when recordCourseEdit rejects", async () => {
     prismaMock.course.findUnique.mockResolvedValue({
       ownerId: "u-teacher",

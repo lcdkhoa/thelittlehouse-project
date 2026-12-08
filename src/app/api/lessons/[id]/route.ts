@@ -215,10 +215,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           fields: [],
         });
       } else {
-        const fields = changedFields(
-          (existingForDiff ?? {}) as Record<string, unknown>,
-          parsed as Record<string, unknown>,
-        );
+        const nextForDiff: Record<string, unknown> = {
+          ...(parsed as Record<string, unknown>),
+          ...(Array.isArray(discussionFields) && discussionFields.length === 0
+            ? { discussionFields: null }
+            : {}),
+        };
+        const prevForDiff: Record<string, unknown> = {
+          ...(existingForDiff ?? {}),
+          ...(Array.isArray(existingForDiff?.discussionFields) &&
+          existingForDiff.discussionFields.length === 0
+            ? { discussionFields: null }
+            : {}),
+        };
+        const fields = changedFields(prevForDiff, nextForDiff);
         if (password !== undefined && !fields.includes("password")) {
           fields.push("password");
         }

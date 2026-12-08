@@ -773,4 +773,53 @@ describe("course edit log on /api/lessons/[id]", () => {
     });
     expect(mockedRecordCourseEdit.mock.calls[0][0].lessonId).toBeUndefined();
   });
+
+  it("DISCUSSION identical save with discussionFields: [] vs DB null logs nothing", async () => {
+    mockedGetLessonContext.mockResolvedValue({
+      courseId: "c1",
+      moduleId: "m1",
+      ownerTier: "free",
+    } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    const dbRow = {
+      id: "l1",
+      title: "Thảo luận 1",
+      type: "DISCUSSION",
+      optional: false,
+      estimatedMinutes: 10,
+      sectionId: null,
+      completionRule: "MANUAL",
+      completionThreshold: null,
+      completionEnforced: false,
+      discussionFields: null,
+      availableFrom: null,
+      availableUntil: null,
+      passwordHash: null,
+    };
+    prismaMock.lesson.findUnique.mockResolvedValue(dbRow as never);
+    prismaMock.discussionMessage.findMany.mockResolvedValue([]);
+    prismaMock.lesson.update.mockResolvedValue(dbRow as never);
+
+    const res = await PATCH(
+      makeReq({
+        title: "Thảo luận 1",
+        type: "DISCUSSION",
+        optional: false,
+        estimatedMinutes: 10,
+        sectionId: null,
+        completionRule: "MANUAL",
+        completionThreshold: null,
+        completionEnforced: false,
+        discussionFields: [],
+        availableFrom: null,
+        availableUntil: null,
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
+  });
 });
