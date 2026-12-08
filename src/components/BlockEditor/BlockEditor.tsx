@@ -80,14 +80,20 @@ function BlockEditor({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
+  // Callback đọc qua ref: effect chỉ chạy khi trạng thái lưu ĐỔI, không chạy khi
+  // cha truyền hàm mới. Nếu để callback trong deps, cha set state bằng object mới
+  // → render lại → hàm mới → effect chạy lại → lặp vô hạn (React #185, 2026-12-08).
+  const onSaveStateChangeRef = useRef(onSaveStateChange);
+  onSaveStateChangeRef.current = onSaveStateChange;
+
   useEffect(() => {
-    onSaveStateChange?.({
+    onSaveStateChangeRef.current?.({
       dirty,
       saving,
       savedAt,
       error: error !== null,
     });
-  }, [dirty, saving, savedAt, error, onSaveStateChange]);
+  }, [dirty, saving, savedAt, error]);
 
   useEffect(() => {
     if (!saveRef) return;
