@@ -8,6 +8,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { assignmentSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -55,7 +56,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
     const data = assignmentSchema.parse(await req.json());
 
     if (data.rubric) {
@@ -107,6 +108,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
       update: values,
       create: { lessonId: id, ...values },
     });
+    if (perm?.user) {
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "ASSIGNMENT",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "UPDATE",
+        fields: [],
+        lessonId: id,
+      });
+    }
     return jsonOk(assignment);
   } catch (error) {
     return handleApiError(error, "PUT /api/lessons/[id]/assignment", req);
@@ -122,8 +136,20 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
     await prisma.assignment.deleteMany({ where: { lessonId: id } });
+    if (perm?.user) {
+      await recordCourseEdit({
+        courseId: ctx.courseId,
+        actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+        targetType: "ASSIGNMENT",
+        targetId: id,
+        targetLabel: async () =>
+          (await prisma.lesson.findUnique({ where: { id }, select: { title: true } }))?.title,
+        action: "DELETE",
+        lessonId: id,
+      });
+    }
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/lessons/[id]/assignment", req);

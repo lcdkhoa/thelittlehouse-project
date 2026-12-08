@@ -32,15 +32,21 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("@/lib/entitlements", () => ({ requireWithin: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 // Imported AFTER the mocks are declared (vi.mock is hoisted regardless).
 import { GET, POST } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { requireWithin } from "@/lib/entitlements";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedRequireWithin = vi.mocked(requireWithin);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 /** Build a minimal fake NextRequest carrying an optional JSON body. */
 function makeReq(body?: unknown): NextRequest {
@@ -296,5 +302,27 @@ describe("POST /api/courses", () => {
     expect(res.status).toBe(201);
     const createData = prismaMock.course.create.mock.calls[0][0].data;
     expect(createData).toHaveProperty("sortOrder", 5);
+  });
+
+  it("records CREATE edit log with course id and title", async () => {
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-teacher", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.course.create.mockResolvedValue({
+      id: "c-log",
+      title: "Khóa Mới",
+      slug: "khoa-moi",
+    });
+
+    const res = await POST(makeReq({ slug: "khoa-moi", title: "Khóa Mới", excerpt: "e" }));
+    expect(res.status).toBe(201);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c-log",
+      actor: { id: "u-teacher", impersonatedBy: null },
+      targetType: "COURSE",
+      targetId: "c-log",
+      targetLabel: "Khóa Mới",
+      action: "CREATE",
+    });
   });
 });

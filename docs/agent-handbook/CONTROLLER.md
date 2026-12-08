@@ -28,8 +28,13 @@
 3. **agy** — dùng `bin/agy-delegate` của plugin `antigravity@antigravity-for-claude-code`
    (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`).
    - `agy-doctor` phải báo `All checks passed`.
-   - Luôn `--dir <repo-root> --yolo --digest --timeout <theo cỡ task>`, chạy nền. Mặc định
-     `--tier flash`; chỉ dùng tier/model có trong `agy models`.
+   - Luôn `--dir <repo-root> --yolo --digest --timeout <theo cỡ task>`, chạy nền. Model mặc định
+     `-m "Gemini 4 Hydrogen (Medium)"` (owner chốt 2026-12-08). Không dùng `--tier flash`: tier đó
+     trỏ một model đã rời gói, agy thoát mã 14 `MODEL_UNAVAILABLE`. Chỉ dùng model có trong
+     `agy models`.
+   - Auto mode của Claude Code chặn `agy-delegate --yolo`. Owner cho phép bằng allow rule trong
+     `.claude/settings.local.json` theo đường dẫn tuyệt đối của `agy-delegate`/`agy-trace` ⇒ gọi
+     đúng đường dẫn đó, đưa brief vào bằng `- < brief.md`.
    - Brief trỏ tới file spec và plan, không chép nội dung. Ghi model, tier, conversation id vào
      ledger.
    - agy hết quota (exit 10) hoặc không hoàn thành ⇒ dừng, báo owner, không tự đổi implementer.

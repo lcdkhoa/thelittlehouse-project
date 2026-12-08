@@ -6,6 +6,7 @@ import { getCourseOwner } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { moduleCreateSchema } from "@/lib/validation";
 import { serializeModule } from "@/utils/get-course";
 
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const course = await getCourseOwner(courseId);
     if (!course) return jsonError(404, "Course not found");
 
-    await requirePermission(req, "create", "module", { courseId });
+    const perm = await requirePermission(req, "create", "module", { courseId });
     const { password, ...rest } = moduleCreateSchema.parse(await req.json());
 
     // Setting a password or a scheduled-release window is a gated capability
@@ -40,6 +41,20 @@ export async function POST(req: NextRequest, { params }: Params) {
         ...(password ? { passwordHash: hashModulePassword(password) } : {}),
       },
     });
+    if (perm?.user) {
+      try {
+        await recordCourseEdit({
+          courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "MODULE",
+          targetId: created.id,
+          targetLabel: created.title,
+          action: "CREATE",
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk(serializeModule(created), 201);
   } catch (error) {
     return handleApiError(error, "POST /api/courses/[id]/modules", req);

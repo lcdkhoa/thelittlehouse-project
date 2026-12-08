@@ -260,4 +260,88 @@ describe("buildCourseBackup — khoá nhóm / bài (D-410)", () => {
       availableUntil: from,
     });
   });
+
+  it("does not export edit-tracking metadata", async () => {
+    const courseFixture: Record<string, unknown> = {
+      id: "c1",
+      title: "Khóa A",
+      contentUpdatedAt: new Date("2026-12-07T00:00:00Z"),
+      contentUpdatedById: "u1",
+    };
+    const lessonFixture: Record<string, unknown> = {
+      id: "l1",
+      sectionId: null,
+      title: "Lesson 1",
+      type: "READING",
+      sortOrder: 0,
+      optional: false,
+      estimatedMinutes: null,
+      videoUrl: null,
+      audioUrl: null,
+      completionRule: "MANUAL",
+      completionThreshold: null,
+      completionEnforced: true,
+      passwordHash: null,
+      availableFrom: null,
+      availableUntil: null,
+      lastEditedAt: new Date("2026-12-07T00:00:00Z"),
+      lastEditedById: "u1",
+      quiz: null,
+      assignment: null,
+      attachments: [],
+    };
+    const pick = (src: Record<string, unknown>, sel: Record<string, unknown>) =>
+      Object.fromEntries(
+        Object.keys(sel)
+          .filter((k) => sel[k] === true && k in src)
+          .map((k) => [k, src[k]]),
+      );
+
+    prismaMock.course.findUniqueOrThrow.mockImplementation(
+      async (args: { select: Record<string, unknown> }) => {
+        const modSel = (args.select.modules as { select: Record<string, unknown> }).select;
+        const lessonSel = (modSel.lessons as { select: Record<string, unknown> }).select;
+        return {
+          ...pick(courseFixture, args.select),
+          modules: [
+            {
+              id: "m1",
+              title: "Module 1",
+              summary: null,
+              sortOrder: 0,
+              passwordHash: null,
+              availableFrom: null,
+              availableUntil: null,
+              sections: [],
+              lessons: [
+                {
+                  ...pick(lessonFixture, lessonSel),
+                  quiz: null,
+                  assignment: null,
+                  attachments: [],
+                },
+              ],
+            },
+          ],
+        };
+      },
+    );
+    mockedReadContent.mockResolvedValue(null);
+    prismaMock.lessonAttachment.findMany.mockResolvedValue([]);
+
+    const result = await buildCourseBackup("c1");
+    const serialized = JSON.stringify(result);
+
+    expect(serialized).not.toContain("contentUpdatedAt");
+    expect(serialized).not.toContain("contentUpdatedById");
+    expect(serialized).not.toContain("lastEditedAt");
+    expect(serialized).not.toContain("lastEditedById");
+
+    const courseSelect = prismaMock.course.findUniqueOrThrow.mock.calls[0][0].select;
+    const lessonSelect = courseSelect.modules.select.lessons.select;
+    expect(courseSelect).not.toHaveProperty("contentUpdatedAt");
+    expect(courseSelect).not.toHaveProperty("contentUpdatedById");
+    expect(lessonSelect).not.toHaveProperty("lastEditedAt");
+    expect(lessonSelect).not.toHaveProperty("lastEditedById");
+  });
 });

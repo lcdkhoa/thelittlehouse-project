@@ -2,7 +2,6 @@
 
 import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import type { Visibility } from "@prisma/client";
-import { format } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -16,6 +15,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { serverErrorMessage } from "@/lib/resolve-field-error";
 import { cssUrl } from "@/utils/css-url";
+import LastEditedText, { type LastEdited } from "./LastEditedText";
 
 interface CourseCard {
   id: string;
@@ -23,8 +23,7 @@ interface CourseCard {
   slug: string;
   visibility: Visibility;
   coverImage: string | null;
-  /** ISO string (serialized by the server page). */
-  updatedAt: string;
+  lastEdited: LastEdited;
   students: number;
   modules: number;
   ownerId?: string | null;
@@ -35,7 +34,13 @@ interface CourseCard {
  * the delete button opens an inline confirm (stopping the link navigation) and
  * calls DELETE /api/courses/[id] (cascades modules/lessons), then refreshes.
  */
-export default function TeachCourseCard({ course }: { course: CourseCard }) {
+export default function TeachCourseCard({
+  course,
+  viewerId = "",
+}: {
+  course: CourseCard;
+  viewerId?: string;
+}) {
   const router = useRouter();
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -142,11 +147,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                     {t("courses.index.modulesCount", { n: course.modules })}
                   </Typography>
                 </Stack>
-                <Typography variant="caption" color="text.secondary">
-                  {t("teach.course.updatedOn", {
-                    date: format(new Date(course.updatedAt), "dd/MM/yyyy"),
-                  })}
-                </Typography>
+                <LastEditedText lastEdited={course.lastEdited} viewerId={viewerId} />
               </Stack>
             </Box>
             {!isOwner ? (

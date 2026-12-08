@@ -12,6 +12,7 @@ import {
 } from "@/lib/discussion-fields";
 import { assertSectionInModule } from "@/lib/section-belongs";
 import { prisma } from "@/lib/prisma";
+import { changedFields, isReorderOnly, recordCourseEdit } from "@/lib/course-edit-log";
 import { lessonUpdateSchema } from "@/lib/validation";
 import { serializeLockable } from "@/utils/get-course";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -66,9 +67,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
-    const { password, availableFrom, availableUntil, discussionFields, ...data } =
-      lessonUpdateSchema.parse(await req.json());
+    const perm = await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
+    const parsed = lessonUpdateSchema.parse(await req.json());
+    const { password, availableFrom, availableUntil, discussionFields, ...data } = parsed;
     if (data.sectionId !== undefined) {
       await assertSectionInModule(data.sectionId, ctx.moduleId);
     }
@@ -146,6 +147,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
         : null;
 
+    const reorder = isReorderOnly(parsed as Record<string, unknown>);
+    const diffKeys =
+      perm?.user && !reorder
+        ? Object.keys(parsed).filter(
+            (k) => k !== "password" && parsed[k as keyof typeof parsed] !== undefined,
+          )
+        : [];
+    const existingForDiff =
+      diffKeys.length > 0
+        ? await prisma.lesson.findUnique({
+            where: { id },
+            select: Object.fromEntries(diffKeys.map((k) => [k, true])),
+          })
+        : null;
+
     const updated = await prisma.lesson.update({
       where: { id },
       data: { ...data, ...lockData, ...fieldsData },
@@ -181,6 +197,59 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         }
       }
     }
+    if (perm?.user) {
+      if (reorder) {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "COURSE",
+          targetId: ctx.courseId,
+          targetLabel: async () =>
+            (
+              await prisma.course.findUnique({
+                where: { id: ctx.courseId },
+                select: { title: true },
+              })
+            )?.title,
+          action: "REORDER",
+          fields: [],
+        });
+      } else {
+        const nextForDiff: Record<string, unknown> = {
+          ...(parsed as Record<string, unknown>),
+          ...(Array.isArray(discussionFields) && discussionFields.length === 0
+            ? { discussionFields: null }
+            : {}),
+        };
+        const prevForDiff: Record<string, unknown> = {
+          ...(existingForDiff ?? {}),
+          ...(Array.isArray(existingForDiff?.discussionFields) &&
+          existingForDiff.discussionFields.length === 0
+            ? { discussionFields: null }
+            : {}),
+        };
+        const fields = changedFields(prevForDiff, nextForDiff);
+        if (password !== undefined && !fields.includes("password")) {
+          fields.push("password");
+        }
+        if (fields.length > 0) {
+          try {
+            await recordCourseEdit({
+              courseId: ctx.courseId,
+              actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+              targetType: "LESSON",
+              targetId: id,
+              targetLabel: updated.title,
+              action: "UPDATE",
+              fields,
+              lessonId: id,
+            });
+          } catch {
+            /* best-effort */
+          }
+        }
+      }
+    }
     return jsonOk(serializeLockable(updated));
   } catch (error) {
     return handleApiError(error, "PATCH /api/lessons/[id]", req);
@@ -194,15 +263,30 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "delete", "lesson", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "delete", "lesson", { courseId: ctx.courseId });
 
     // Grab the Bunny video id before deleting the row so uploaded video isn't
     // orphaned (billable storage) once the lesson is gone (D-193).
     const lesson = await prisma.lesson.findUnique({
       where: { id },
-      select: { bunnyVideoId: true },
+      select: { bunnyVideoId: true, title: true },
     });
     await prisma.lesson.delete({ where: { id } });
+
+    if (perm?.user) {
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "LESSON",
+          targetId: id,
+          targetLabel: lesson?.title ?? "",
+          action: "DELETE",
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
 
     let fileDeleted = true;
     try {

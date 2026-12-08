@@ -87,7 +87,9 @@ import QuizEditor from "./QuizEditor";
 import LessonOutline from "./author/LessonOutline";
 import PrevNextLessons from "./author/PrevNextLessons";
 import { outlineNeighbors, type OutlineChapter } from "./author/outline";
+import { useAuth } from "@/contexts/AuthContext";
 import { parseDiscussionFields, type DiscussionField } from "@/lib/discussion-fields";
+import LastEditedText, { type LastEdited } from "./LastEditedText";
 
 // Lesson types whose duration can be auto-derived (reading time, video/audio
 // length) vs. teacher-timed (QUIZ) or open-ended (DISCUSSION, ASSIGNMENT).
@@ -142,6 +144,8 @@ export default function LessonEditor({
   sections,
   videoPreviewUrl = null,
   author,
+  lastEdited,
+  viewerId,
 }: {
   lesson: LessonData;
   sections: { id: string; title: string }[];
@@ -152,10 +156,18 @@ export default function LessonEditor({
    */
   videoPreviewUrl?: string | null;
   author?: LessonEditorAuthorProps;
+  lastEdited?: LastEdited;
+  viewerId?: string;
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const effectiveViewerId = viewerId ?? user?.id ?? "";
+  const [lastEditedState, setLastEditedState] = useState<LastEdited | undefined>(lastEdited);
+  useEffect(() => {
+    setLastEditedState(lastEdited);
+  }, [lastEdited]);
   const [title, setTitle] = useState(lesson.title);
   const [type, setType] = useState(lesson.type);
   const [optional, setOptional] = useState(lesson.optional);
@@ -210,6 +222,42 @@ export default function LessonEditor({
     savedAt: null,
     error: false,
   });
+  const prevMainSavedAtRef = useRef<string | null>(null);
+  const prevInstructionsSavedAtRef = useRef<string | null>(null);
+
+  const markEditedNow = () => {
+    if (!effectiveViewerId) return;
+    setLastEditedState({
+      at: new Date().toISOString(),
+      by: { id: effectiveViewerId, name: user?.name ?? "" },
+    });
+  };
+
+  const handleMainBlockStateChange = (next: BlockSaveState) => {
+    setMainBlockState(next);
+    if (
+      next.savedAt &&
+      !next.saving &&
+      !next.error &&
+      next.savedAt !== prevMainSavedAtRef.current
+    ) {
+      prevMainSavedAtRef.current = next.savedAt;
+      markEditedNow();
+    }
+  };
+
+  const handleInstructionsBlockStateChange = (next: BlockSaveState) => {
+    setInstructionsBlockState(next);
+    if (
+      next.savedAt &&
+      !next.saving &&
+      !next.error &&
+      next.savedAt !== prevInstructionsSavedAtRef.current
+    ) {
+      prevInstructionsSavedAtRef.current = next.savedAt;
+      markEditedNow();
+    }
+  };
 
   const toggleOutline = () => {
     setOutlineOpen((prev) => {
@@ -843,6 +891,7 @@ export default function LessonEditor({
         throw new Error(json.error ?? t("teach.lesson.saveError"));
       }
       snackbar.success(t("teach.lesson.saved"));
+      markEditedNow();
       // Mật khẩu đã lưu: xoá ô để lần Lưu sau không gửi lại / băm lại.
       setLockValue((v) => ({ ...v, password: "", clearPassword: false }));
       setUserTouchedMeta(false);
@@ -909,6 +958,7 @@ export default function LessonEditor({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
       snackbar.success(t("teach.lesson.saved"));
+      markEditedNow();
       router.refresh();
     } catch (e) {
       reportSaveError(e);
@@ -974,6 +1024,7 @@ export default function LessonEditor({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
       snackbar.success(t("teach.lesson.saved"));
+      markEditedNow();
       router.refresh();
     } catch (e) {
       reportSaveError(e);
@@ -1001,7 +1052,7 @@ export default function LessonEditor({
         autosaveEnabled={autosaveOn}
         autosaveIntervalSec={autosave.intervalSec}
         hideSaveBar
-        onSaveStateChange={setInstructionsBlockState}
+        onSaveStateChange={handleInstructionsBlockStateChange}
         saveRef={instructionsBlockSaveRef}
       />
     </Box>
@@ -1663,7 +1714,7 @@ export default function LessonEditor({
             autosaveIntervalSec={autosave.intervalSec}
             hideSaveBar
             toolbarContainer={toolbarEl}
-            onSaveStateChange={setMainBlockState}
+            onSaveStateChange={handleMainBlockStateChange}
             saveRef={mainBlockSaveRef}
           />
         </>
@@ -1676,6 +1727,7 @@ export default function LessonEditor({
             lessonId={lesson.id}
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
+            onSaved={markEditedNow}
             passingScore={passingScore}
             onPassingScoreChange={setPassingScore}
             maxAttempts={maxAttempts}
@@ -1739,6 +1791,7 @@ export default function LessonEditor({
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
             onRequiredChange={handleQuizRequired}
+            onSaved={markEditedNow}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
@@ -1807,6 +1860,7 @@ export default function LessonEditor({
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
             onRequiredChange={handleQuizRequired}
+            onSaved={markEditedNow}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
@@ -1828,7 +1882,7 @@ export default function LessonEditor({
               autosaveIntervalSec={autosave.intervalSec}
               hideSaveBar
               toolbarContainer={toolbarEl}
-              onSaveStateChange={setMainBlockState}
+              onSaveStateChange={handleMainBlockStateChange}
               saveRef={mainBlockSaveRef}
             />
           </Box>
@@ -1867,7 +1921,7 @@ export default function LessonEditor({
               autosaveEnabled={autosaveOn}
               autosaveIntervalSec={autosave.intervalSec}
               hideSaveBar
-              onSaveStateChange={setMainBlockState}
+              onSaveStateChange={handleMainBlockStateChange}
               saveRef={mainBlockSaveRef}
             />
           </Box>
@@ -1875,6 +1929,7 @@ export default function LessonEditor({
             courseId={lesson.courseId}
             lessonId={lesson.id}
             onDirtyChange={setConfigDirty}
+            onSaved={markEditedNow}
           />
         </Stack>
       ) : /* v8 ignore stop */ null}
@@ -2080,6 +2135,15 @@ export default function LessonEditor({
                 >
                   {`${t(`teach.lessonType.${type.toLowerCase()}.label`)} · ${lesson.moduleTitle}`}
                 </Typography>
+                {lastEditedState ? (
+                  <Box sx={{ display: "block", lineHeight: 1.2 }}>
+                    <LastEditedText
+                      lastEdited={lastEditedState}
+                      viewerId={effectiveViewerId}
+                      withTime
+                    />
+                  </Box>
+                ) : null}
               </Box>
             </Stack>
 

@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Uses the real parser; lesson context + permission are mocked.
  */
 
+vi.mock("@/lib/prisma", () => ({
+  prisma: { lesson: { findUnique: vi.fn() } },
+}));
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -20,6 +23,10 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("@/lib/course-access", () => ({ getLessonContext: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 vi.mock("@/lib/with-feature", async () => {
   const { handleApiError } = await import("@/lib/api-helpers");
@@ -40,9 +47,11 @@ vi.mock("@/lib/with-feature", async () => {
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 const lessonCtx = { lessonId: "l1", moduleId: "m1", courseId: "c1", ownerId: "u-teacher" };
 const params = { params: Promise.resolve({ id: "l1" }) };
@@ -128,5 +137,18 @@ describe("POST /api/lessons/[id]/quiz/import-json", () => {
 
     expect(res.status).toBe(400);
     expect(body.error).toBe("MISSING_FILE");
+  });
+
+  it("does not record an edit (import does not persist)", async () => {
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-teacher", impersonatedBy: null },
+    } as never);
+
+    const res = await POST(
+      makeReq(jsonFile([{ question: "Q?", answers: ["A", "B"], correct: "1" }])),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
   });
 });

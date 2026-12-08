@@ -35,6 +35,10 @@ vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { GET, POST } from "./route";
 import { requirePermission, getCurrentUser, requireAuth, AuthError } from "@/lib/auth";
@@ -44,6 +48,7 @@ import { attachmentObjectSize, deleteAttachmentObject } from "@/utils/attachment
 import { assertStorageWithin, usedBytesForOwner } from "@/lib/media-storage";
 import { getLimitForTier } from "@/lib/entitlements";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const params = { params: Promise.resolve({ id: "c1" }) };
@@ -483,5 +488,47 @@ describe("POST — kích cỡ lấy từ R2, không tin client (H3)", () => {
 
     expect(prisma.lessonAttachment.create).not.toHaveBeenCalled();
     expect(deleteAttachmentObject).toHaveBeenCalledWith("courses/c1/attachments/abc.pdf");
+  });
+
+  it("records CREATE ATTACHMENT without lessonId when course-level", async () => {
+    asMock(attachmentObjectSize).mockResolvedValue(1024);
+    asMock(assertStorageWithin).mockResolvedValue(undefined);
+    asMock(requirePermission).mockResolvedValue({
+      user: { id: "owner-1", role: "teacher", impersonatedBy: null },
+    });
+    asMock(prisma.lessonAttachment.create).mockResolvedValue(ROW);
+
+    const res = await POST(req(body), params);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(recordCourseEdit)).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "owner-1", impersonatedBy: null },
+      targetType: "ATTACHMENT",
+      targetId: "a1",
+      targetLabel: "Syllabus",
+      action: "CREATE",
+    });
+  });
+
+  it("records CREATE ATTACHMENT with lessonId when attached to a lesson", async () => {
+    asMock(attachmentObjectSize).mockResolvedValue(1024);
+    asMock(assertStorageWithin).mockResolvedValue(undefined);
+    asMock(requirePermission).mockResolvedValue({
+      user: { id: "owner-1", role: "teacher", impersonatedBy: null },
+    });
+    asMock(prisma.lesson.findUnique).mockResolvedValue({ module: { courseId: "c1" } });
+    asMock(prisma.lessonAttachment.create).mockResolvedValue({ ...ROW, lessonId: "l1" });
+
+    const res = await POST(req({ ...body, lessonId: "l1" }), params);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(recordCourseEdit)).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "owner-1", impersonatedBy: null },
+      targetType: "ATTACHMENT",
+      targetId: "a1",
+      targetLabel: "Syllabus",
+      action: "CREATE",
+      lessonId: "l1",
+    });
   });
 });

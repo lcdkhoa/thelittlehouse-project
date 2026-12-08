@@ -20,6 +20,7 @@ const handlers = () => ({
   onOpenCert: vi.fn(),
   onOpenProctor: vi.fn(),
   onOpenBackup: vi.fn(),
+  onOpenEditLog: vi.fn(),
 });
 
 const render = (props: Partial<Parameters<typeof CourseActionMenu>[0]> = {}) => {
@@ -155,5 +156,19 @@ describe("CourseActionMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: /Cài đặt/ }));
     await screen.findByText("Cài đặt chung");
     expect(screen.getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("hiện mục Lịch sử chỉnh sửa cho chủ khoá và ẩn với đồng giáo viên", async () => {
+    const h = render({ isOwner: true });
+    await userEvent.click(screen.getByRole("button", { name: /Cài đặt/ }));
+    const item = await screen.findByText("Lịch sử chỉnh sửa");
+    await userEvent.click(item);
+    expect(h.onOpenEditLog).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    render({ isOwner: false });
+    await userEvent.click(screen.getByRole("button", { name: /Cài đặt/ }));
+    await screen.findByText("Cài đặt chung");
+    expect(screen.queryByText("Lịch sử chỉnh sửa")).not.toBeInTheDocument();
   });
 });

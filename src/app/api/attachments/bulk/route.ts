@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { prisma } from "@/lib/prisma";
 import { deleteAttachmentObject } from "@/utils/attachment-content";
 
@@ -32,18 +33,23 @@ export async function POST(req: NextRequest) {
   try {
     const { ids, action, lessonId } = bodySchema.parse(await req.json());
 
+    const scopeRows = await prisma.lessonAttachment.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, courseId: true },
+    });
+    if (scopeRows.length !== ids.length) return jsonError(404, "Attachment not found");
+
+    const courseIds = new Set(scopeRows.map((r) => r.courseId));
+    if (courseIds.size !== 1) return jsonError(400, "errors.validation");
+    const courseId = scopeRows[0].courseId;
+
+    const perm = await requirePermission(req, action === "delete" ? "delete" : "update", "lesson", {
+      courseId,
+    });
+
     const rows = await prisma.lessonAttachment.findMany({
       where: { id: { in: ids } },
-      select: { id: true, courseId: true, r2Key: true },
-    });
-    if (rows.length !== ids.length) return jsonError(404, "Attachment not found");
-
-    const courseIds = new Set(rows.map((r) => r.courseId));
-    if (courseIds.size !== 1) return jsonError(400, "errors.validation");
-    const courseId = rows[0].courseId;
-
-    await requirePermission(req, action === "delete" ? "delete" : "update", "lesson", {
-      courseId,
+      select: { id: true, name: true, lessonId: true, courseId: true, r2Key: true },
     });
 
     if (action === "move") {
@@ -57,10 +63,26 @@ export async function POST(req: NextRequest) {
           return jsonError(400, "errors.validation", { field: "lessonId" });
         }
       }
+      const targetLessonId = lessonId ?? null;
       const res = await prisma.lessonAttachment.updateMany({
         where: { id: { in: ids } },
-        data: { lessonId: lessonId ?? null },
+        data: { lessonId: targetLessonId },
       });
+      if (perm?.user) {
+        for (const file of rows) {
+          if (file.lessonId === targetLessonId) continue;
+          await recordCourseEdit({
+            courseId,
+            actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+            targetType: "ATTACHMENT",
+            targetId: file.id,
+            targetLabel: file.name,
+            action: "UPDATE",
+            fields: ["lessonId"],
+            ...(targetLessonId ? { lessonId: targetLessonId } : {}),
+          });
+        }
+      }
       return jsonOk({ affected: res.count });
     }
 
@@ -69,6 +91,19 @@ export async function POST(req: NextRequest) {
     // viên thấy một tệp không xoá được và vẫn bị tính quota mãi.
     await Promise.allSettled(rows.map((r) => deleteAttachmentObject(r.r2Key)));
     const res = await prisma.lessonAttachment.deleteMany({ where: { id: { in: ids } } });
+    if (perm?.user) {
+      for (const file of rows) {
+        await recordCourseEdit({
+          courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "ATTACHMENT",
+          targetId: file.id,
+          targetLabel: file.name,
+          action: "DELETE",
+          ...(file.lessonId ? { lessonId: file.lessonId } : {}),
+        });
+      }
+    }
     return jsonOk({ affected: res.count });
   } catch (error) {
     return handleApiError(error, "POST /api/attachments/bulk", req);

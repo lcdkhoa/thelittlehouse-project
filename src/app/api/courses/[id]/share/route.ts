@@ -4,6 +4,7 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { generateShareToken } from "@/lib/share-access";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const body = (await req.json().catch(() => ({}))) as { rotate?: boolean };
     const course = await prisma.course.findUnique({
       where: { id },
-      select: { shareToken: true, slug: true },
+      select: { shareToken: true, slug: true, title: true },
     });
     if (!course) return jsonError(404, "Course not found");
 
@@ -54,6 +55,19 @@ export async function POST(req: NextRequest, { params }: Params) {
         targetId: id,
         targetLabel: updated.slug,
       });
+      try {
+        await recordCourseEdit({
+          courseId: id,
+          actor: { id: ctx.user!.id, impersonatedBy: ctx.user!.impersonatedBy },
+          targetType: "COURSE",
+          targetId: id,
+          targetLabel: course.title,
+          action: "UPDATE",
+          fields: ["shareToken"],
+        });
+      } catch {
+        /* best-effort */
+      }
     }
     return jsonOk({ token, url: shareUrl(course.slug, token!) });
   } catch (error) {
@@ -72,6 +86,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       courseId: id,
       requireOwner: true,
     });
+    const existing = await prisma.course.findUnique({
+      where: { id },
+      select: { shareToken: true, title: true },
+    });
     await prisma.course.update({ where: { id }, data: { shareToken: null } });
     await logAdminAction({
       actor: ctx.user!,
@@ -79,6 +97,21 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       resource: "course",
       targetId: id,
     });
+    if (existing?.shareToken) {
+      try {
+        await recordCourseEdit({
+          courseId: id,
+          actor: { id: ctx.user!.id, impersonatedBy: ctx.user!.impersonatedBy },
+          targetType: "COURSE",
+          targetId: id,
+          targetLabel: existing.title,
+          action: "UPDATE",
+          fields: ["shareToken"],
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
     return jsonOk({ disabled: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/courses/[id]/share", req);

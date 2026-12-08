@@ -24,12 +24,18 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("@/lib/cert-config", () => ({ requireCertOwner: vi.fn() }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { GET, PUT } from "./route";
 import { AuthError } from "@/lib/auth";
 import { requireCertOwner } from "@/lib/cert-config";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequireOwner = vi.mocked(requireCertOwner);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -88,5 +94,24 @@ describe("PUT /api/courses/[id]/certificate", () => {
     const res = await PUT(makeReq({ ...validConfig, language: "fr" }), params);
     expect(res.status).toBe(400);
     expect(prismaMock.courseCertConfig.upsert).not.toHaveBeenCalled();
+  });
+
+  it("records UPDATE certificate edit log", async () => {
+    prismaMock.courseCertConfig.upsert.mockResolvedValue({ courseId: "c1", ...validConfig });
+    prismaMock.course.findUnique.mockResolvedValue({ title: "Khóa Cert" } as never);
+
+    const res = await PUT(makeReq(validConfig), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-owner", impersonatedBy: undefined },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: expect.any(Function),
+      action: "UPDATE",
+      fields: ["certificate"],
+    });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Khóa Cert");
   });
 });

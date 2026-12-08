@@ -2383,12 +2383,14 @@ function QuizEditor({
   onShuffleOptionsChange,
   onExamValidationErrors,
   onRequiredChange,
+  onSaved,
   autosaveEnabled = true,
   autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
 }: {
   lessonId: string;
   videoMode?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
   /** Per-user autosave preference (see D-90). Off → manual save only. */
   autosaveEnabled?: boolean;
   autosaveIntervalSec?: number;
@@ -3108,6 +3110,7 @@ function QuizEditor({
           askRetakeReflection,
         });
         setSavedAt(new Date().toLocaleTimeString());
+        onSaved?.();
         return;
       }
 
@@ -3242,6 +3245,7 @@ function QuizEditor({
         askRetakeReflection,
       });
       setSavedAt(new Date().toLocaleTimeString());
+      onSaved?.();
     } catch (e) {
       // A transfer may have landed while this tab was open (D-263): the writer
       // is no longer the owner, so every save fails. Say so once and re-render

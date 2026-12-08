@@ -50,6 +50,10 @@ vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
@@ -58,6 +62,7 @@ import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { hashModulePassword } from "@/lib/module-password";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -544,5 +549,90 @@ describe("DELETE /api/modules/[id]", () => {
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(404);
     expect(prismaMock.module.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("course edit log on /api/modules/[id]", () => {
+  const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
+
+  it("PATCH records UPDATE with changed fields only", async () => {
+    mockedGetModuleContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.module.findUnique.mockResolvedValue({ title: "Old" } as never);
+    prismaMock.module.update.mockResolvedValue({ id: "m1", title: "New", passwordHash: null });
+
+    const res = await PATCH(makeReq({ title: "New" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "MODULE",
+      targetId: "m1",
+      targetLabel: "New",
+      action: "UPDATE",
+      fields: ["title"],
+    });
+  });
+
+  it("PATCH { sortOrder } records REORDER on the course", async () => {
+    mockedGetModuleContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.course.findUnique.mockResolvedValue({ title: "Khóa 1" } as never);
+    prismaMock.module.update.mockResolvedValue({ id: "m1", title: "M1", passwordHash: null });
+
+    const res = await PATCH(makeReq({ sortOrder: 2 }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: expect.any(Function),
+      action: "REORDER",
+      fields: [],
+    });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Khóa 1");
+  });
+
+  it("module PATCH with password logs field name only", async () => {
+    mockedGetModuleContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.module.findUnique.mockResolvedValue({ title: "M1" } as never);
+    prismaMock.module.update.mockResolvedValue({ id: "m1", title: "M1", passwordHash: "h" });
+
+    const res = await PATCH(makeReq({ password: "super-secret-pw" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledTimes(1);
+    const call = mockedRecordCourseEdit.mock.calls[0][0];
+    expect(call.fields).toContain("password");
+    expect(JSON.stringify(call)).not.toContain("super-secret-pw");
+  });
+
+  it("DELETE records DELETE with module title read before delete", async () => {
+    mockedGetModuleContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-t", role: "teacher", impersonatedBy: null },
+    } as never);
+    prismaMock.module.findUnique.mockResolvedValue({ title: "Chương Bị Xoá" } as never);
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    prismaMock.module.delete.mockResolvedValue({ id: "m1" });
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-t", impersonatedBy: null },
+      targetType: "MODULE",
+      targetId: "m1",
+      targetLabel: "Chương Bị Xoá",
+      action: "DELETE",
+    });
   });
 });

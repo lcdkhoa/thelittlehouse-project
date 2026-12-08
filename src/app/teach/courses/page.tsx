@@ -55,7 +55,7 @@ export default async function TeachCoursesPage({
   const [courses, total, courseCount, studentCount, publicCount, categories] = await Promise.all([
     prisma.course.findMany({
       where,
-      orderBy: [{ updatedAt: "desc" }],
+      orderBy: [{ contentUpdatedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: {
@@ -64,6 +64,8 @@ export default async function TeachCoursesPage({
         slug: true,
         visibility: true,
         coverImage: true,
+        contentUpdatedAt: true,
+        contentUpdatedBy: { select: { id: true, name: true } },
         updatedAt: true,
         ownerId: true,
         _count: { select: { enrollments: true, modules: true } },
@@ -141,13 +143,19 @@ export default async function TeachCoursesPage({
             {courses.map((course) => (
               <TeachCourseCard
                 key={course.id}
+                viewerId={user.id}
                 course={{
                   id: course.id,
                   title: course.title,
                   slug: course.slug,
                   visibility: course.visibility,
                   coverImage: course.coverImage,
-                  updatedAt: course.updatedAt.toISOString(),
+                  lastEdited: {
+                    at: (course.contentUpdatedAt ?? course.updatedAt).toISOString(),
+                    by: course.contentUpdatedBy
+                      ? { id: course.contentUpdatedBy.id, name: course.contentUpdatedBy.name }
+                      : null,
+                  },
                   students: course._count.enrollments,
                   modules: course._count.modules,
                   ownerId: course.ownerId,

@@ -5,6 +5,7 @@ import { getModuleContext } from "@/lib/course-access";
 import { requireWithinForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 import { lessonCreateSchema } from "@/lib/validation";
 import { serializeLockable } from "@/utils/get-course";
 import { assertSectionInModule } from "@/lib/section-belongs";
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(moduleId);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "create", "lesson", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "create", "lesson", { courseId: ctx.courseId });
     const data = lessonCreateSchema.parse(await req.json());
     await assertSectionInModule(data.sectionId, moduleId);
 
@@ -58,6 +59,21 @@ export async function POST(req: NextRequest, { params }: Params) {
         update: {},
         create: { lessonId: created.id },
       });
+    }
+    if (perm?.user) {
+      try {
+        await recordCourseEdit({
+          courseId: ctx.courseId,
+          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
+          targetType: "LESSON",
+          targetId: created.id,
+          targetLabel: created.title,
+          action: "CREATE",
+          lessonId: created.id,
+        });
+      } catch {
+        /* best-effort */
+      }
     }
     return jsonOk(serializeLockable(created), 201);
   } catch (error) {

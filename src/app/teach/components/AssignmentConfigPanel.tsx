@@ -96,11 +96,13 @@ export default function AssignmentConfigPanel({
   courseId: _courseId,
   lessonId,
   onDirtyChange,
+  onSaved,
 }: {
   /** Needed to link into the classroom hub, which is course-scoped. */
   courseId: string;
   lessonId: string;
   onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -322,6 +324,7 @@ export default function AssignmentConfigPanel({
         saved.questions.some((q) => q.id === prev) ? prev : (saved.questions[0]?.id ?? null),
       );
       snackbar.success(t("teach.assignment.saved"));
+      onSaved?.();
     } catch (e) {
       setError(serverErrorMessage(t, e, t("teach.assignment.saveError")));
     } finally {

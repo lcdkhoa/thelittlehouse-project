@@ -16,16 +16,22 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     lessonAttachment: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     lesson: { findUnique: vi.fn() },
+    course: { findUnique: vi.fn() },
   },
 }));
 vi.mock("@/utils/attachment-content", () => ({
   deleteAttachmentObject: vi.fn(async () => undefined),
 }));
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { PATCH, DELETE } from "./route";
-import { requirePermission } from "@/lib/auth";
+import { AuthError, requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deleteAttachmentObject } from "@/utils/attachment-content";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const params = { params: Promise.resolve({ id: "a1" }) };
@@ -188,5 +194,101 @@ describe("DELETE /api/attachments/[id]", () => {
     asMock(prisma.lessonAttachment.findUnique).mockResolvedValue(null);
     const res = await DELETE(req(), params);
     expect(res.status).toBe(404);
+  });
+});
+
+describe("course edit log on /api/attachments/[id]", () => {
+  const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
+  const patchReq = (b: unknown) =>
+    new Request("http://x/api/attachments/a1", {
+      method: "PATCH",
+      body: JSON.stringify(b),
+    }) as never;
+  const delReq = () => new Request("http://x/api/attachments/a1", { method: "DELETE" }) as never;
+
+  it("PATCH records UPDATE ATTACHMENT with lessonId when present", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+      name: "Cũ",
+      sortOrder: 0,
+      lessonId: "l1",
+    });
+    asMock(prisma.lessonAttachment.update).mockResolvedValue({
+      id: "a1",
+      name: "Mới",
+      lessonId: "l1",
+      sortOrder: 0,
+    });
+
+    const res = await PATCH(patchReq({ name: "Mới" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "owner-1", impersonatedBy: undefined },
+      targetType: "ATTACHMENT",
+      targetId: "a1",
+      targetLabel: "Mới",
+      action: "UPDATE",
+      fields: ["name"],
+      lessonId: "l1",
+    });
+  });
+
+  it("PATCH { sortOrder } records REORDER on the course", async () => {
+    asMock(prisma.course.findUnique).mockResolvedValue({ title: "Khóa 1" });
+    asMock(prisma.lessonAttachment.update).mockResolvedValue({
+      id: "a1",
+      name: "Cũ",
+      lessonId: "l1",
+      sortOrder: 2,
+    });
+
+    const res = await PATCH(patchReq({ sortOrder: 2 }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "owner-1", impersonatedBy: undefined },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: expect.any(Function),
+      action: "REORDER",
+      fields: [],
+    });
+    const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
+    await expect(labelFn()).resolves.toBe("Khóa 1");
+  });
+
+  it("DELETE records DELETE ATTACHMENT with name and lessonId", async () => {
+    asMock(prisma.lessonAttachment.findUnique).mockResolvedValue({
+      courseId: "c1",
+      r2Key: "k",
+      name: "Tệp Xoá",
+      lessonId: "l1",
+    });
+
+    const res = await DELETE(delReq(), params);
+    expect(res.status).toBe(200);
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "owner-1", impersonatedBy: undefined },
+      targetType: "ATTACHMENT",
+      targetId: "a1",
+      targetLabel: "Tệp Xoá",
+      action: "DELETE",
+      lessonId: "l1",
+    });
+  });
+
+  it("N1: pre-guard findUnique only selects courseId before requirePermission", async () => {
+    asMock(requirePermission).mockRejectedValueOnce(new AuthError(403, "Forbidden"));
+
+    const res = await PATCH(patchReq({ name: "Mới" }), params);
+    expect(res.status).toBe(403);
+    expect(prisma.lessonAttachment.findUnique).toHaveBeenCalledTimes(1);
+    expect(prisma.lessonAttachment.findUnique).toHaveBeenCalledWith({
+      where: { id: "a1" },
+      select: { courseId: true },
+    });
   });
 });

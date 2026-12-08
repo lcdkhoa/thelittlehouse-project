@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * diff-summary, rate-limit (real RateLimitError), and audit seams mocked.
  */
 
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -31,16 +32,22 @@ vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}
   return { RateLimitError, enforceRateLimit: vi.fn() };
 });
+vi.mock("@/lib/course-edit-log", async (orig) => ({
+  ...(await orig()),
+  recordCourseEdit: vi.fn(),
+}));
 
 import { POST } from "./route";
 import { AuthError } from "@/lib/auth";
 import { requireCourseBackupAccess } from "@/lib/course-backup-access";
 import { parseCourseBackupUpload } from "@/lib/course-backup-upload";
 import { restoreCourseBackup } from "@/lib/course-backup-restore";
+import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedAccess = vi.mocked(requireCourseBackupAccess);
 const mockedParse = vi.mocked(parseCourseBackupUpload);
 const mockedRestore = vi.mocked(restoreCourseBackup);
+const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(): NextRequest {
   return { headers: new Headers() } as unknown as NextRequest;
@@ -63,6 +70,14 @@ describe("POST /api/courses/[id]/backup/restore", () => {
     expect(res.status).toBe(200);
     expect(body.data.summary).toEqual({ added: 1, updated: 0, removed: 0 });
     expect(mockedRestore).toHaveBeenCalledWith("c1", expect.anything());
+    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
+      courseId: "c1",
+      actor: { id: "u-owner", impersonatedBy: undefined },
+      targetType: "COURSE",
+      targetId: "c1",
+      targetLabel: "Khóa A",
+      action: "RESTORE",
+    });
   });
 
   it("maps a deny (403) from requireCourseBackupAccess", async () => {

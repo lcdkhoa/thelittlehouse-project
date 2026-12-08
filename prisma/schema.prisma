@@ -30,123 +30,127 @@ datasource db {
 // privileged and never self-assignable. See docs/auth.md.
 
 model User {
-  id                     String                  @id @default(cuid())
-  name                   String
-  email                  String                  @unique
-  emailVerified          Boolean                 @default(false)
-  image                  String?
+  id                      String                  @id @default(cuid())
+  name                    String
+  email                   String                  @unique
+  emailVerified           Boolean                 @default(false)
+  image                   String?
   // No `username`: account identity is `email` (unique, lowercased by Better
   // Auth, verification required) plus the immutable `id`. Removed in D-313.
-  phone                  String?
-  dateOfBirth            DateTime?
-  gender                 String? // "male" | "female" | "other"
+  phone                   String?
+  dateOfBirth             DateTime?
+  gender                  String? // "male" | "female" | "other"
   // Public instructor intro shown on /instructor/[id] (D-147). Editing UI in
   // /account is deferred; never expose email alongside it.
-  bio                    String?
-  role                   String?                 @default("student")
+  bio                     String?
+  role                    String?                 @default("student")
   // Mốc "đã thực sự được hỏi vai trò". `role` một mình KHÔNG phân biệt được
   // "đã chọn học viên" với "chưa bao giờ được hỏi", vì nó @default("student").
   // Đăng ký bằng email+mật khẩu: form hỏi vai trò ⇒ đóng dấu ngay lúc tạo.
   // Đăng ký qua OAuth: không có bước hỏi ⇒ null ⇒ AuthGuard đá sang
   // /onboarding/role. Người dùng có trước D-326 được backfill = createdAt.
-  roleChosenAt           DateTime?
+  roleChosenAt            DateTime?
   // Mốc người dùng chấp nhận Điều khoản dịch vụ + Chính sách bảo mật (D-389).
   // NULL = tài khoản có TRƯỚC khi cổng chấp nhận tồn tại — cố ý KHÔNG backfill:
   // đóng dấu ngày hôm nay cho người chưa từng bấm gì là bịa ra bằng chứng, đúng
   // thứ hai cột này sinh ra để tránh. `termsVersion` giữ NGÀY HIỆU LỰC của bản
   // họ đã đồng ý (`LEGAL_EFFECTIVE_DATE`), vì văn bản còn sửa: biết "đã đồng ý"
   // mà không biết đồng ý với bản nào thì không dùng được khi tranh chấp.
-  termsAcceptedAt        DateTime?               @map("terms_accepted_at")
-  termsVersion           String?                 @map("terms_version")
+  termsAcceptedAt         DateTime?               @map("terms_accepted_at")
+  termsVersion            String?                 @map("terms_version")
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
-  tier                   String?                 @default("free")
+  tier                    String?                 @default("free")
   // White-label brand the account signed up under (D-154); null = default
   // brand. Set server-side from the validated request host — never client input.
-  brandId                String?                 @map("brand_id")
+  brandId                 String?                 @map("brand_id")
   // Chosen visual theme skin (D-175); null = follow the platform (host brand).
   // Set server-side from a validated theme id — never trust raw client input.
-  themePreset            String?                 @map("theme_preset")
+  themePreset             String?                 @map("theme_preset")
   // Độ đậm hoa văn nền do người dùng chọn: "flat" | "soft" | "bold" (D-354 pha 4).
   // NULL = chưa chọn ⇒ mặc định "soft", giải ở tầng ứng dụng chứ KHÔNG phải
   // DEFAULT trong DB: đổi mặc định sau này là một dòng TS, không phải migration.
-  patternIntensity       String?                 @map("pattern_intensity")
-  tierExpiresAt          DateTime? // when the paid tier expires; null = free / never
-  tierStartedAt          DateTime? // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
-  expiryReminderFor      DateTime? // expiry date the last reminder was sent for (dedupe, D-471)
-  expiryReminderStage    ExpiryReminderStage? // mốc nhắc cuối cùng đã gửi cho expiryReminderFor (D-471)
+  patternIntensity        String?                 @map("pattern_intensity")
+  tierExpiresAt           DateTime? // when the paid tier expires; null = free / never
+  tierStartedAt           DateTime? // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
+  expiryReminderFor       DateTime? // expiry date the last reminder was sent for (dedupe, D-471)
+  expiryReminderStage     ExpiryReminderStage? // mốc nhắc cuối cùng đã gửi cho expiryReminderFor (D-471)
   // Ngoại lệ ghế do admin cấp: cộng vào CẢ trần mỗi lớp và trần tài khoản, cùng
   // một số (hai giá trị gốc vốn bằng nhau nên cộng cùng số giữ chúng bằng nhau).
   // GÁN TUYỆT ĐỐI — `seats: 0` là thu hồi, không cộng dồn, nếu không thì không có
   // cách nào rút lại. Hết hạn KHÔNG đuổi ai: trần chỉ được kiểm lúc nhận thêm
   // người. KHÔNG vào FEATURE_REGISTRY / Plan / PlanFeature — đây là ngoại lệ, chứ
   // không phải giá trị của gói.
-  bonusSeats             Int                     @default(0)
-  bonusSeatsExpiresAt    DateTime?
-  banned                 Boolean?                @default(false)
-  banReason              String?
-  banExpires             DateTime?
+  bonusSeats              Int                     @default(0)
+  bonusSeatsExpiresAt     DateTime?
+  banned                  Boolean?                @default(false)
+  banReason               String?
+  banExpires              DateTime?
   // Đánh dấu tài khoản demo/marketing do admin cấp theo lô (D-343) — lọc riêng
   // khỏi user thật ở /admin/users, không phải giá trị người dùng tự đặt được
   // (input:false ở Better Auth additionalFields, xem auth-server.ts).
-  isDemo                 Boolean                 @default(false)
+  isDemo                  Boolean                 @default(false)
   // Mốc đăng nhập THẬT đầu tiên (không tính lượt admin bấm Impersonate) — null
   // = chưa ai đăng nhập, đồng hồ tự-khoá-sau-14-ngày chưa bắt đầu. Set đúng 1
   // lần trong databaseHooks.session.create.after, không bị ghi đè lại.
-  demoFirstLoginAt       DateTime?
+  demoFirstLoginAt        DateTime?
   // Mật khẩu tạm do admin cấp (D-474): user phải đổi ở lần đăng nhập bằng
   // mật khẩu tiếp theo, và mật khẩu tạm hết hạn sau TEMP_PASSWORD_TTL_DAYS ngày.
-  mustChangePassword     Boolean                 @default(false)
-  tempPasswordExpiresAt  DateTime?
-  accounts               Account[]
-  sessions               Session[]
-  courses                Course[]
-  enrollments            Enrollment[]
-  progress               LessonProgress[]
-  videoWatches           VideoWatch[]
-  lessonActivities       LessonActivity[]
-  checkpointFirstAnswers CheckpointFirstAnswer[]
-  quizAttempts           QuizAttempt[]
-  quizAudioPlays         QuizAudioPlay[]
-  submissions            Submission[]
-  commentTemplates       CommentTemplate[]
-  bankQuestions          BankQuestion[]
-  messages               DiscussionMessage[]
-  unlocks                ModuleUnlock[]
-  sectionUnlocks         SectionUnlock[]
-  lessonUnlocks          LessonUnlock[]
-  courseSettings         CourseSetting[]
-  notifications          Notification[]          @relation("NotificationRecipient")
-  notificationReceipts   NotificationReceipt[]
-  notificationPreference NotificationPreference?
-  orders                 Order[]
-  subscriptionEvents     SubscriptionEvent[]
-  certificates           Certificate[]
-  courseFavorites        CourseFavorite[]
+  mustChangePassword      Boolean                 @default(false)
+  tempPasswordExpiresAt   DateTime?
+  accounts                Account[]
+  sessions                Session[]
+  courses                 Course[]
+  enrollments             Enrollment[]
+  progress                LessonProgress[]
+  videoWatches            VideoWatch[]
+  lessonActivities        LessonActivity[]
+  checkpointFirstAnswers  CheckpointFirstAnswer[]
+  quizAttempts            QuizAttempt[]
+  quizAudioPlays          QuizAudioPlay[]
+  submissions             Submission[]
+  commentTemplates        CommentTemplate[]
+  bankQuestions           BankQuestion[]
+  messages                DiscussionMessage[]
+  unlocks                 ModuleUnlock[]
+  sectionUnlocks          SectionUnlock[]
+  lessonUnlocks           LessonUnlock[]
+  courseSettings          CourseSetting[]
+  notifications           Notification[]          @relation("NotificationRecipient")
+  notificationReceipts    NotificationReceipt[]
+  notificationPreference  NotificationPreference?
+  orders                  Order[]
+  subscriptionEvents      SubscriptionEvent[]
+  certificates            Certificate[]
+  courseFavorites         CourseFavorite[]
   // Phase 13b: co-teaching (trợ giảng) memberships + invites I sent.
-  coTeaching             CourseTeacher[]         @relation("CoTeacherMember")
-  coTeacherInvites       CourseTeacher[]         @relation("CoTeacherInviter")
+  coTeaching              CourseTeacher[]         @relation("CoTeacherMember")
+  coTeacherInvites        CourseTeacher[]         @relation("CoTeacherInviter")
   // Ownership handovers I initiated / was offered (D-263).
-  ownerTransfersSent     CourseOwnerTransfer[]   @relation("OwnerTransferFrom")
-  ownerTransfersReceived CourseOwnerTransfer[]   @relation("OwnerTransferTo")
+  ownerTransfersSent      CourseOwnerTransfer[]   @relation("OwnerTransferFrom")
+  ownerTransfersReceived  CourseOwnerTransfer[]   @relation("OwnerTransferTo")
   // Phase 13c: live sessions I created.
-  liveSessions           LiveSession[]
+  liveSessions            LiveSession[]
   // Notes & highlights the learner took while studying (D-145).
-  lessonNotes            LessonNote[]
+  lessonNotes             LessonNote[]
   // Series (chuyên đề) this teacher owns (D-147).
-  series                 CourseSeries[]
+  series                  CourseSeries[]
   // Uploaded media assets (D-198): owned (quota) vs merely uploaded.
-  mediaAssetsOwned       MediaAsset[]            @relation("MediaAssetOwner")
-  mediaAssetsUploaded    MediaAsset[]            @relation("MediaAssetUploader")
+  mediaAssetsOwned        MediaAsset[]            @relation("MediaAssetOwner")
+  mediaAssetsUploaded     MediaAsset[]            @relation("MediaAssetUploader")
   // Lesson/course attachments (D-329): owned (quota) vs merely uploaded.
-  attachmentsOwned       LessonAttachment[]      @relation("LessonAttachmentOwner")
-  attachmentsUploaded    LessonAttachment[]      @relation("LessonAttachmentUploader")
+  attachmentsOwned        LessonAttachment[]      @relation("LessonAttachmentOwner")
+  attachmentsUploaded     LessonAttachment[]      @relation("LessonAttachmentUploader")
   // Monthly estimated video bandwidth attributed to me as a course owner (D-272).
-  usageCounters          OwnerUsage[]
-  loginEvents            LoginEvent[]
-  studentCodes           ClassStudentCode[]
-  createdAt              DateTime                @default(now())
-  updatedAt              DateTime                @updatedAt
+  usageCounters           OwnerUsage[]
+  loginEvents             LoginEvent[]
+  studentCodes            ClassStudentCode[]
+  coursesContentUpdated   Course[]                @relation("CourseContentUpdatedBy")
+  lessonsLastEdited       Lesson[]                @relation("LessonLastEditedBy")
+  courseEditsActed        CourseEditLog[]         @relation("CourseEditActor")
+  courseEditsImpersonated CourseEditLog[]         @relation("CourseEditImpersonator")
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
 
   @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
   @@index([tier]) // /admin/users lọc theo gói đăng ký (D-311)
@@ -346,17 +350,17 @@ model Account {
 }
 
 model Session {
-  id             String   @id @default(cuid())
-  userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  token          String   @unique
-  expiresAt      DateTime
-  ipAddress      String?
-  userAgent      String?
-  impersonatedBy String?
-  forcePasswordChange Boolean @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token               String   @unique
+  expiresAt           DateTime
+  ipAddress           String?
+  userAgent           String?
+  impersonatedBy      String?
+  forcePasswordChange Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   @@index([userId])
   @@map("sessions")
@@ -514,74 +518,83 @@ model CourseSeries {
 }
 
 model Course {
-  id             String                @id @default(cuid())
-  slug           String                @unique
-  title          String
-  excerpt        String
-  description    String?
+  id                 String                @id @default(cuid())
+  slug               String                @unique
+  title              String
+  excerpt            String
+  description        String?
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
-  outcomes       String[]              @default([])
-  coverImage     String?
+  outcomes           String[]              @default([])
+  coverImage         String?
   // Focal point for the cover image as a CSS background/object-position
   // ("x% y%"), set via the editor's drag-to-reposition control. null = center.
-  coverPosition  String?
+  coverPosition      String?
   // Subject classification (lĩnh vực). FK to the controlled `Category` table; null = uncategorized.
   // Replaces the old free-text `category` string (see Decision Log D-96).
-  categoryId     String?
-  category       Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId         String?
+  category           Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   // Level / target audience (cấp học) — orthogonal axis to `category`.
-  level          CourseLevel           @default(MOI_CAP)
-  tags           String[]              @default([])
+  level              CourseLevel           @default(MOI_CAP)
+  tags               String[]              @default([])
   // Per-course brand accent chosen by the teacher (plan-gated: customize_appearance).
   // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
-  accentKey      String?
+  accentKey          String?
   // Content background of the player, chosen by the course OWNER (plan-gated:
   // customize_appearance). Course-level since 2026-07-28 — it used to be a
   // per-learner CourseSetting field, but the look of a course belongs to the
   // teacher, not the viewer.
-  bgType         String                @default("none") // "none" | "color" | "image"
-  bgColor        String?
-  bgImage        String?
-  visibility     Visibility            @default(DRAFT)
+  bgType             String                @default("none") // "none" | "color" | "image"
+  bgColor            String?
+  bgImage            String?
+  visibility         Visibility            @default(DRAFT)
   // Guest-mode share link (D-233): null = share off; a value = "anyone with link"
   // grants anonymous guest access to the player, INDEPENDENT of visibility.
-  shareToken     String?               @unique
-  sortOrder      Int                   @default(0)
+  shareToken         String?               @unique
+  sortOrder          Int                   @default(0)
   // Series membership (D-147). Assignment is owner-only; order sorts the
   // series' "Khóa học" tab.
-  seriesId       String?
-  series         CourseSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  seriesOrder    Int                   @default(0)
-  ownerId        String?
-  owner          User?                 @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  modules        Module[]
-  enrollments    Enrollment[]
-  classes        Class[]               @relation("CourseClasses")
+  seriesId           String?
+  series             CourseSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesOrder        Int                   @default(0)
+  ownerId            String?
+  owner              User?                 @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  modules            Module[]
+  enrollments        Enrollment[]
+  classes            Class[]               @relation("CourseClasses")
   // Lớp "học tự do" của khóa. @unique là ràng buộc DB đảm bảo mỗi khóa có tối đa
   // một lớp OPEN, đồng thời là con trỏ tra cứu thẳng (không phải quét kind).
-  openClassId    String?               @unique
-  openClass      Class?                @relation("CourseOpenClass", fields: [openClassId], references: [id], onDelete: SetNull)
-  invites        CourseInvite[]
-  settings       CourseSetting[]
-  certConfig     CourseCertConfig?
-  proctorConfig  CourseProctorConfig?
-  certificates   Certificate[]
-  favorites      CourseFavorite[]
+  openClassId        String?               @unique
+  openClass          Class?                @relation("CourseOpenClass", fields: [openClassId], references: [id], onDelete: SetNull)
+  invites            CourseInvite[]
+  settings           CourseSetting[]
+  certConfig         CourseCertConfig?
+  proctorConfig      CourseProctorConfig?
+  certificates       Certificate[]
+  favorites          CourseFavorite[]
   // Phase 13: class & communication.
-  notifications  Notification[]
-  teachers       CourseTeacher[]
-  ownerTransfers CourseOwnerTransfer[]
-  liveSessions   LiveSession[]
-  lessonNotes    LessonNote[]
-  mediaAssets    MediaAsset[]
-  attachments    LessonAttachment[]
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
+  notifications      Notification[]
+  teachers           CourseTeacher[]
+  ownerTransfers     CourseOwnerTransfer[]
+  liveSessions       LiveSession[]
+  lessonNotes        LessonNote[]
+  mediaAssets        MediaAsset[]
+  attachments        LessonAttachment[]
+  editLogs           CourseEditLog[]
+  // Lần sửa NỘI DUNG cuối (D-476): mọi sự kiện ở bảng §5 đều đẩy cột này.
+  // KHÁC updatedAt (đổi khi dòng courses bị ghi vì bất kỳ lý do gì).
+  contentUpdatedAt   DateTime?
+  contentUpdatedById String?
+  // SetNull: xoá tài khoản người sửa thì khoá vẫn còn, chỉ mất tên.
+  contentUpdatedBy   User?                 @relation("CourseContentUpdatedBy", fields: [contentUpdatedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
 
   @@index([ownerId])
   @@index([categoryId])
   @@index([seriesId])
   @@index([visibility]) // mọi truy vấn danh mục lọc theo visibility (D-455 F9)
+  @@index([contentUpdatedById])
+  @@index([contentUpdatedAt]) // /teach/courses sắp theo cột này
   @@map("courses")
   @@schema("littlehouse")
 }
@@ -886,11 +899,16 @@ model Lesson {
   availableUntil         DateTime?
   unlocks                LessonUnlock[]
   classOverrides         ClassScheduleOverride[]
+  lastEditedAt           DateTime?
+  lastEditedById         String?
+  // SetNull: xoá tài khoản người sửa thì bài học vẫn còn, chỉ mất tên.
+  lastEditedBy           User?                   @relation("LessonLastEditedBy", fields: [lastEditedById], references: [id], onDelete: SetNull)
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
 
   @@index([moduleId])
   @@index([sectionId])
+  @@index([lastEditedById])
   @@map("lessons")
   @@schema("littlehouse")
 }
@@ -2130,5 +2148,65 @@ model LoginEvent {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("login_events")
+  @@schema("littlehouse")
+}
+
+enum CourseEditTarget {
+  COURSE
+  MODULE
+  SECTION
+  LESSON
+  LESSON_BODY
+  QUIZ
+  ASSIGNMENT
+  ATTACHMENT
+
+  @@schema("littlehouse")
+}
+
+enum CourseEditAction {
+  CREATE
+  UPDATE
+  DELETE
+  REORDER
+  IMPORT
+  RESTORE
+
+  @@schema("littlehouse")
+}
+
+/// Nhật ký chỉnh sửa nội dung khoá (D-476). Append-only + gộp 10 phút (§4.2).
+/// KHÔNG lưu giá trị/nội dung — chỉ ai · gì · mục nào · lúc nào · tên trường.
+model CourseEditLog {
+  id             String           @id @default(cuid())
+  // Cascade: dòng nhật ký không có nghĩa khi khoá đã xoá.
+  courseId       String
+  course         Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // SetNull: xoá tài khoản ⇒ dòng còn, mất danh tính (Luật 91 Đ.14).
+  actorId        String?
+  actor          User?            @relation("CourseEditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  // Admin mạo danh (session.impersonatedBy). null = tự thao tác.
+  impersonatorId String?
+  impersonator   User?            @relation("CourseEditImpersonator", fields: [impersonatorId], references: [id], onDelete: SetNull)
+  targetType     CourseEditTarget
+  // Không FK: mục có thể đã bị xoá, dòng nhật ký vẫn phải đọc được.
+  targetId       String?
+  // Tên mục lúc ghi (resolveLocale về chuỗi vi), cắt 200 ký tự.
+  targetLabel    String
+  action         CourseEditAction
+  // TÊN trường đã đổi (vd "title", "availableFrom"), không giá trị. Tối đa 30, mỗi tên ≤ 64.
+  fields         String[]         @default([])
+  // Số lần lưu đã gộp vào dòng này.
+  count          Int              @default(1)
+  firstAt        DateTime         @default(now())
+  lastAt         DateTime         @default(now())
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([courseId, lastAt]) // danh sách trong drawer + tra gộp
+  @@index([actorId])
+  @@index([impersonatorId])
+  @@index([lastAt]) // cron dọn 12 tháng
+  @@map("course_edit_logs")
   @@schema("littlehouse")
 }

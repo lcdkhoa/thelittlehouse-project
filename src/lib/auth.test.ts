@@ -152,6 +152,16 @@ describe("getAuthContext", () => {
     mockGetSession.mockResolvedValue({ user: sessionUser() });
     const ctx = await getAuthContext(makeReq());
     expect(ctx.user?.forcePasswordChange).toBe(false);
+    expect(ctx.user?.impersonatedBy).toBeNull();
+  });
+
+  it("populates impersonatedBy from session when impersonated", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser(),
+      session: { impersonatedBy: "admin-1" },
+    });
+    const ctx = await getAuthContext(makeReq());
+    expect(ctx.user?.impersonatedBy).toBe("admin-1");
   });
 });
 
@@ -560,5 +570,15 @@ describe("getCurrentUser (Server Component / server action, no NextRequest)", ()
     mockGetSession.mockResolvedValue({ user: sessionUser() });
     const user = await getCurrentUser();
     expect(user?.forcePasswordChange).toBe(false);
+    expect(user?.impersonatedBy).toBeNull();
+  });
+
+  it("populates impersonatedBy from session when impersonated", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser(),
+      session: { impersonatedBy: "admin-1" },
+    });
+    const user = await getCurrentUser();
+    expect(user?.impersonatedBy).toBe("admin-1");
   });
 });

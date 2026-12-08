@@ -35,6 +35,8 @@ export interface AuthUser {
   roleChosenAt: Date | null;
   /** Phiên đăng nhập bằng mật khẩu tạm bị buộc đổi (D-474); impersonate luôn false. */
   forcePasswordChange: boolean;
+  /** ID quản trị viên đang mạo danh phiên này (D-476); null nếu không mạo danh. */
+  impersonatedBy: string | null;
 }
 
 export interface AuthContext {
@@ -141,6 +143,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
     forcePasswordChange: readForcePasswordChange(session.session, impBy),
+    impersonatedBy: impBy ?? null,
   };
   noteSessionUser(req.headers.get("x-lh-rid"), user, impBy);
   return { user };
@@ -316,6 +319,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
     forcePasswordChange: readForcePasswordChange(session.session, impBy),
+    impersonatedBy: impBy ?? null,
   };
   noteSessionUser(h.get("x-lh-rid"), user, impBy);
   return user;
