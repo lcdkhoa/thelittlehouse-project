@@ -3,6 +3,7 @@ export type CronName =
   | "notifications-cleanup"
   | "unverified-accounts"
   | "media-purge"
+  | "course-edit-log-purge"
   | "asr-sweep"
   | "health-check";
 
@@ -35,6 +36,11 @@ export const CRON_JOBS: readonly CronJobDefinition[] = [
     name: "media-purge",
     labelKey: "admin.health.cron.media-purge",
     schedule: { dailyAtUtc: { hour: 5, minute: 0 } },
+  },
+  {
+    name: "course-edit-log-purge",
+    labelKey: "admin.health.cron.course-edit-log-purge",
+    schedule: { dailyAtUtc: { hour: 5, minute: 15 } },
   },
   {
     name: "asr-sweep",

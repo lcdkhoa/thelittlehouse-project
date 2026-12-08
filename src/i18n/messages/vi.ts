@@ -1644,6 +1644,7 @@ export const vi = {
         "notifications-cleanup": "Dọn thông báo cũ",
         "unverified-accounts": "Xoá tài khoản chưa xác minh sau 72 giờ",
         "media-purge": "Dọn thùng rác media",
+        "course-edit-log-purge": "Dọn nhật ký chỉnh sửa khoá > 12 tháng",
         "asr-sweep": "Phụ đề tự động",
         "health-check": "Kiểm DB, ổ log, cron quá giờ; gửi email sự cố",
       },
@@ -2840,10 +2841,14 @@ export const vi = {
       step4: "Xuất bản",
       cta: "Tạo chương đầu tiên",
     },
+    lastEdited: {
+      byYou: "Sửa lần cuối {date} · bởi bạn",
+      byName: "Sửa lần cuối {date} · bởi {name}",
+      noActor: "Sửa lần cuối {date}",
+    },
     course: {
       metaSaved: "Đã lưu thông tin khoá học",
       studentsCount: "{n} học sinh",
-      updatedOn: "Cập nhật vào {date}",
       preview: "Xem thử với góc nhìn học sinh",
       info: "Cài đặt cho khoá học",
       settings: "Cài đặt chung",

@@ -1642,6 +1642,7 @@ export const en: Messages = {
         "notifications-cleanup": "Clean up old notifications",
         "unverified-accounts": "Delete accounts not verified within 72 hours",
         "media-purge": "Purge deleted media from R2",
+        "course-edit-log-purge": "Purge course edit logs older than 12 months",
         "asr-sweep": "Automatic speech recognition sweep",
         "health-check": "Check DB, log storage, overdue crons; send alert emails",
       },
@@ -2839,10 +2840,14 @@ export const en: Messages = {
       step4: "Publish",
       cta: "Add your first module",
     },
+    lastEdited: {
+      byYou: "Last edited {date} · by you",
+      byName: "Last edited {date} · by {name}",
+      noActor: "Last edited {date}",
+    },
     course: {
       metaSaved: "Course details saved",
       studentsCount: "{n} learners",
-      updatedOn: "Updated {date}",
       preview: "Preview as learner",
       info: "Course settings",
       settings: "General settings",

@@ -17,7 +17,10 @@ const base = {
   title: "Toán 10",
   slug: "toan-10",
   coverImage: null,
-  updatedAt: new Date("2026-07-05").toISOString(),
+  lastEdited: {
+    at: "2026-07-05T10:00:00.000Z",
+    by: { id: "u1", name: "Cô Lan" },
+  },
   students: 84,
   modules: 6,
   ownerId: null,
@@ -62,6 +65,35 @@ describe("TeachCourseCard", () => {
     );
     expect(screen.getByText("Co-teacher")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete course" })).not.toBeInTheDocument();
+  });
+
+  it("renders last edited by you, by name, or date only", () => {
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "PUBLIC" }} viewerId="u1" />),
+      { locale: "vi" },
+    );
+    expect(screen.getByText("Sửa lần cuối 05/07/2026 · bởi bạn")).toBeInTheDocument();
+
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "PUBLIC" }} viewerId="u2" />),
+      { locale: "vi" },
+    );
+    expect(screen.getByText("Sửa lần cuối 05/07/2026 · bởi Cô Lan")).toBeInTheDocument();
+
+    renderWithProviders(
+      withSnackbar(
+        <TeachCourseCard
+          course={{
+            ...base,
+            visibility: "PUBLIC",
+            lastEdited: { at: base.lastEdited.at, by: null },
+          }}
+          viewerId="u1"
+        />,
+      ),
+      { locale: "vi" },
+    );
+    expect(screen.getByText("Sửa lần cuối 05/07/2026")).toBeInTheDocument();
   });
 
   it("opens the delete confirm dialog from the trash action", async () => {

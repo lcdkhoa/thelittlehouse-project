@@ -169,4 +169,43 @@ describe("LessonEditor workbench (Task 6)", () => {
 
     expect(await screen.findByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
   });
+
+  it("displays lastEdited with time and updates to 'by you' after successful save, keeping original on failure", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      withProviders(
+        <LessonEditor
+          lesson={lessonFixture()}
+          sections={[]}
+          viewerId="u1"
+          lastEdited={{ at: "2026-12-07T17:30:00Z", by: { id: "u2", name: "Lan" } }}
+        />,
+      ),
+      { locale: "vi" },
+    );
+
+    expect(screen.getByText(/Sửa lần cuối .*08\/12\/2026.*bởi Lan/)).toBeInTheDocument();
+
+    // Failed save keeps original actor
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false, error: "save failed" }),
+    } as Response);
+    const transcriptInput = screen.getByLabelText(/bản chép lời|transcript/i);
+    await user.clear(transcriptInput);
+    await user.type(transcriptInput, "Changed");
+    await user.click(screen.getByRole("button", { name: /^lưu$/i }));
+
+    await waitFor(() => expect(screen.getByText("save failed")).toBeInTheDocument());
+    expect(screen.getByText(/bởi Lan/)).toBeInTheDocument();
+
+    // Successful save updates to 'bởi bạn'
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: {} }),
+    } as Response);
+    await user.click(screen.getByRole("button", { name: /^lưu$/i }));
+
+    await waitFor(() => expect(screen.getByText(/Sửa lần cuối .*bởi bạn/)).toBeInTheDocument());
+  });
 });

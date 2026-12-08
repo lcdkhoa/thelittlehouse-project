@@ -89,6 +89,9 @@ describe("LessonEditorPage (/teach/lessons/[id])", () => {
       passwordHash: null,
       availableFrom: null,
       availableUntil: null,
+      lastEditedAt: new Date("2026-12-07T17:30:00Z"),
+      updatedAt: new Date("2026-12-07T10:00:00Z"),
+      lastEditedBy: { id: "u-owner", name: "Cô Lan" },
       module: {
         title: "Chương 1",
         course: { id: "c1", slug: "khoa-1", ownerId: "u-owner" },
