@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
@@ -77,6 +77,31 @@ describe("BlockEditor workbench extensions", () => {
     } finally {
       slot.remove();
     }
+  });
+
+  it("onSaveStateChange is not re-fired when only the callback identity changes (no update loop)", async () => {
+    // Prod crash 2026-12-08 (React #185): parent passed a fresh inline handler that
+    // set its own state → re-render → new handler → effect fired again → loop.
+    let calls = 0;
+    function Parent() {
+      const [, setState] = useState<BlockSaveState | null>(null);
+      return (
+        <BlockEditor
+          lessonId="l-wb-loop"
+          hideSaveBar
+          autosaveEnabled={false}
+          onSaveStateChange={(s) => {
+            calls += 1;
+            // Cầu chì: dừng ở 50 để test ĐỎ thay vì treo nếu lặp.
+            if (calls < 50) setState({ ...s });
+          }}
+        />
+      );
+    }
+    renderEditor(<Parent />);
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeInTheDocument());
+    // Mount + loading→loaded transitions only; a loop would hit the 50 cap.
+    expect(calls).toBeLessThan(10);
   });
 
   it("onSaveStateChange and saveRef report dirty, saving, savedAt, error and return true/false", async () => {
