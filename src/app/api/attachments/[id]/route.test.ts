@@ -28,7 +28,7 @@ vi.mock("@/lib/course-edit-log", async (orig) => ({
 }));
 
 import { PATCH, DELETE } from "./route";
-import { requirePermission } from "@/lib/auth";
+import { AuthError, requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deleteAttachmentObject } from "@/utils/attachment-content";
 import { recordCourseEdit } from "@/lib/course-edit-log";
@@ -277,6 +277,18 @@ describe("course edit log on /api/attachments/[id]", () => {
       targetLabel: "Tệp Xoá",
       action: "DELETE",
       lessonId: "l1",
+    });
+  });
+
+  it("N1: pre-guard findUnique only selects courseId before requirePermission", async () => {
+    asMock(requirePermission).mockRejectedValueOnce(new AuthError(403, "Forbidden"));
+
+    const res = await PATCH(patchReq({ name: "Mới" }), params);
+    expect(res.status).toBe(403);
+    expect(prisma.lessonAttachment.findUnique).toHaveBeenCalledTimes(1);
+    expect(prisma.lessonAttachment.findUnique).toHaveBeenCalledWith({
+      where: { id: "a1" },
+      select: { courseId: true },
     });
   });
 });

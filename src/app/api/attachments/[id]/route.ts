@@ -32,12 +32,12 @@ const patchSchema = z.object({
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const row = await prisma.lessonAttachment.findUnique({
+    const scope = await prisma.lessonAttachment.findUnique({
       where: { id },
-      select: { courseId: true, r2Key: true, name: true, sortOrder: true, lessonId: true },
+      select: { courseId: true },
     });
-    if (!row) return jsonError(404, "Attachment not found");
-    const perm = await requirePermission(req, "update", "lesson", { courseId: row.courseId });
+    if (!scope) return jsonError(404, "Attachment not found");
+    const perm = await requirePermission(req, "update", "lesson", { courseId: scope.courseId });
 
     const body = patchSchema.parse(await req.json());
 
@@ -60,10 +60,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         where: { id: data.lessonId },
         select: { module: { select: { courseId: true } } },
       });
-      if (lesson?.module.courseId !== row.courseId) {
+      if (lesson?.module.courseId !== scope.courseId) {
         return jsonError(400, "errors.validation", { field: "lessonId" });
       }
     }
+
+    const row = await prisma.lessonAttachment.findUnique({
+      where: { id },
+      select: { name: true, sortOrder: true, lessonId: true },
+    });
+    if (!row) return jsonError(404, "Attachment not found");
 
     const attachment = await prisma.lessonAttachment.update({
       where: { id },
@@ -73,14 +79,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (perm?.user) {
       if (isReorderOnly(data as Record<string, unknown>)) {
         await recordCourseEdit({
-          courseId: row.courseId,
+          courseId: scope.courseId,
           actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
           targetType: "COURSE",
-          targetId: row.courseId,
+          targetId: scope.courseId,
           targetLabel: async () =>
             (
               await prisma.course.findUnique({
-                where: { id: row.courseId },
+                where: { id: scope.courseId },
                 select: { title: true },
               })
             )?.title,
@@ -96,7 +102,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           const targetLessonId = attachment.lessonId ?? row.lessonId;
           try {
             await recordCourseEdit({
-              courseId: row.courseId,
+              courseId: scope.courseId,
               actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
               targetType: "ATTACHMENT",
               targetId: id,
@@ -125,12 +131,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
+    const scope = await prisma.lessonAttachment.findUnique({
+      where: { id },
+      select: { courseId: true },
+    });
+    if (!scope) return jsonError(404, "Attachment not found");
+    const perm = await requirePermission(req, "delete", "lesson", { courseId: scope.courseId });
+
     const row = await prisma.lessonAttachment.findUnique({
       where: { id },
-      select: { courseId: true, r2Key: true, name: true, lessonId: true },
+      select: { r2Key: true, name: true, lessonId: true },
     });
     if (!row) return jsonError(404, "Attachment not found");
-    const perm = await requirePermission(req, "delete", "lesson", { courseId: row.courseId });
 
     try {
       await deleteAttachmentObject(row.r2Key);
@@ -141,7 +153,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (perm?.user) {
       try {
         await recordCourseEdit({
-          courseId: row.courseId,
+          courseId: scope.courseId,
           actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
           targetType: "ATTACHMENT",
           targetId: id,
