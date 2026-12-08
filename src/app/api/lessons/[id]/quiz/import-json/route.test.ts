@@ -47,7 +47,6 @@ vi.mock("@/lib/with-feature", async () => {
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
 import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -140,25 +139,16 @@ describe("POST /api/lessons/[id]/quiz/import-json", () => {
     expect(body.error).toBe("MISSING_FILE");
   });
 
-  it("records IMPORT QUIZ on success", async () => {
+  it("does not record an edit (import does not persist)", async () => {
     mockedRequirePermission.mockResolvedValue({
       user: { id: "u-teacher", impersonatedBy: null },
     } as never);
-    vi.mocked(prisma.lesson.findUnique).mockResolvedValue({ title: "Bài JSON" } as never);
 
     const res = await POST(
       makeReq(jsonFile([{ question: "Q?", answers: ["A", "B"], correct: "1" }])),
       params,
     );
     expect(res.status).toBe(200);
-    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
-      courseId: "c1",
-      actor: { id: "u-teacher", impersonatedBy: null },
-      targetType: "QUIZ",
-      targetId: "l1",
-      targetLabel: "Bài JSON",
-      action: "IMPORT",
-      lessonId: "l1",
-    });
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
   });
 });

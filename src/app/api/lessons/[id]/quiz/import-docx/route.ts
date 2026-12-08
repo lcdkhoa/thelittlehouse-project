@@ -4,9 +4,7 @@ import { requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
 import { FEATURES } from "@/configs/features";
 import { withFeature } from "@/lib/with-feature";
-import { recordCourseEdit } from "@/lib/course-edit-log";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
-import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +29,7 @@ export const POST = withFeature(
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    const perm = await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
 
     const form = await req.formData();
     const file = form.get("file");
@@ -65,23 +63,6 @@ export const POST = withFeature(
 
     if (parsed.questions.length === 0) {
       return jsonError(422, "No questions were found in this document");
-    }
-
-    if (perm?.user) {
-      const lesson = await prisma.lesson.findUnique({ where: { id }, select: { title: true } });
-      try {
-        await recordCourseEdit({
-          courseId: ctx.courseId,
-          actor: { id: perm.user.id, impersonatedBy: perm.user.impersonatedBy },
-          targetType: "QUIZ",
-          targetId: id,
-          targetLabel: lesson?.title ?? "",
-          action: "IMPORT",
-          lessonId: id,
-        });
-      } catch {
-        /* best-effort */
-      }
     }
 
     return jsonOk(parsed);

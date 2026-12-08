@@ -30,7 +30,6 @@ import { AuthError, requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
 import { requireFeature } from "@/lib/entitlements";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
-import { prisma } from "@/lib/prisma";
 import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -134,25 +133,16 @@ describe("POST /api/lessons/[id]/quiz/import-docx", () => {
     expect(res.status).toBe(422);
   });
 
-  it("records IMPORT QUIZ on success", async () => {
+  it("does not record an edit (import does not persist)", async () => {
     mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
     mockedRequirePermission.mockResolvedValue({
       user: { id: "u-teacher", impersonatedBy: null },
     } as never);
     mockedParseDocxQuiz.mockResolvedValue({ questions: [{ prompt: "Q?" }], warnings: [] } as never);
-    vi.mocked(prisma.lesson.findUnique).mockResolvedValue({ title: "Bài Import" } as never);
 
     const file = new File([docxBytes()], "test.docx", { type: DOCX_MIME });
     const res = await POST(makeReq(file), params);
     expect(res.status).toBe(200);
-    expect(mockedRecordCourseEdit).toHaveBeenCalledWith({
-      courseId: "c1",
-      actor: { id: "u-teacher", impersonatedBy: null },
-      targetType: "QUIZ",
-      targetId: "l1",
-      targetLabel: "Bài Import",
-      action: "IMPORT",
-      lessonId: "l1",
-    });
+    expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
   });
 });
