@@ -144,6 +144,7 @@ describe("AdminShell", () => {
       { locale: "vi" },
     );
 
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     const menuBtn = screen.getByRole("button", { name: /menu|mở/i, hidden: true });
     expect(menuBtn).toBeInTheDocument();
 

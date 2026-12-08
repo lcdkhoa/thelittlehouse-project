@@ -321,6 +321,7 @@ describe("TeachShell", () => {
       </TeachShell>,
       { locale: "vi" },
     );
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     const menuBtn = screen.getByRole("button", { name: /mở menu|open menu/i, hidden: true });
     screen.getByTestId("shell-topbar-mobile").style.display = "flex";
     menuBtn.focus();

@@ -48,6 +48,7 @@ describe("LearnShell", () => {
     expect(header).toBeInTheDocument();
 
     const mobileTopbar = within(header).getByTestId("shell-topbar-mobile");
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     const links = within(mobileTopbar).getAllByRole("link", { hidden: true });
     const hrefs = links.map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/my-learning");

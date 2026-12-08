@@ -22,6 +22,7 @@ describe("HeaderMobileNav", () => {
     mockBrand.mockReturnValue({ flags: { billing: true } });
     mockAuth.mockReturnValue({ user: { role: "teacher" } });
     renderWithProviders(<HeaderMobileNav groups={GROUPS} />, { locale: "vi" });
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     expect(screen.getByRole("button", { name: "Mở menu", hidden: true })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Toán học" })).not.toBeInTheDocument();
   });

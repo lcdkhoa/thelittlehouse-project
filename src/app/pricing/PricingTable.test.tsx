@@ -706,6 +706,7 @@ describe("PricingTable — pinned-header chrome", () => {
 describe("PricingTable — narrow-width two-plan compare (spec §5.2)", () => {
   it("offers a two-plan compare picker with exactly two plans selected by default", () => {
     renderWithProviders(<PricingTable {...baseProps} />);
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     const group = screen.getByRole("group", { name: /compare two plans/i, hidden: true });
     const pressed = within(group)
       .getAllByRole("button", { hidden: true })

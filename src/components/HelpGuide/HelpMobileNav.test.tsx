@@ -44,6 +44,7 @@ describe("<HelpMobileNav />", () => {
       locale: "en",
     });
 
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     await userEvent.click(screen.getByRole("button", { name: "Guide sections", hidden: true }));
 
     expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute(
@@ -59,6 +60,7 @@ describe("<HelpMobileNav />", () => {
       locale: "en",
     });
 
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     await userEvent.click(screen.getByRole("button", { name: "Guide sections", hidden: true }));
 
     expect(screen.getByRole("dialog", { name: "Guide sections" })).toBeInTheDocument();
