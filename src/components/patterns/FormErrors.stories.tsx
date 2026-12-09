@@ -8,7 +8,6 @@ import ModernTextField from "@/components/ModernTextField";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
-import { resolveFieldError } from "@/lib/resolve-field-error";
 
 type ErrorScenario = "field" | "form" | "system";
 
@@ -45,13 +44,14 @@ function FormErrorsDemo({ scenario }: FormErrorsDemoProps) {
     setSlug(next);
     if (form.fieldErrors.slug) {
       if (!next.trim()) {
-        form.setFieldError("slug", resolveFieldError(t, "errors.field.required"));
+        form.setFieldError("slug", "errors.field.required");
       } else {
         form.clearField("slug");
       }
     }
   };
 
+  // Real code calls `form.submit(() => fetch(...))`, which parses the response body and routes it; the story feeds the envelope to `applyError` directly to avoid network.
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const { status, body } = FAKE_ENVELOPES[scenario];
@@ -95,15 +95,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Default 3-tier form error demo (starts in tier-1 field error scenario). */
-export const Playground: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: /Lưu khoá học/i }));
-    const input = canvas.getByLabelText(/Đường dẫn khoá học/i);
-    await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
-    await waitFor(() => expect(input).toHaveFocus());
-  },
-};
+export const Playground: Story = {};
 
 /** Tier 1: field-owned error (`{ field: "slug", error }`) paints the input red, sets helperText, and focuses it. */
 export const FieldError: Story = {
@@ -115,6 +107,8 @@ export const FieldError: Story = {
     await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
     await expect(canvas.getByText(/giữ chỗ|reserved/i)).toBeInTheDocument();
     await waitFor(() => expect(input).toHaveFocus());
+    await userEvent.clear(input);
+    await expect(canvas.getByText("Ô này là bắt buộc.")).toBeInTheDocument();
   },
 };
 
@@ -135,8 +129,8 @@ export const SystemToast: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /Lưu khoá học/i }));
-    const body = within(document.body);
-    const toast = await body.findByText(/lỗi|wrong/i);
-    await expect(toast).toBeInTheDocument();
+    const toast = await within(document.body).findByText("Đã có lỗi xảy ra.");
+    expect(canvasElement.contains(toast)).toBe(false);
+    expect(canvas.queryByRole("alert")).toBeNull();
   },
 };
