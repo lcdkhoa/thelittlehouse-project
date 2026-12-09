@@ -209,7 +209,8 @@ Every change ships with tests. **~70% coverage on new code is enough to merge** 
 2026-07-29); maintenance rounds raise it. The global floor (90% × 4 metrics, `vitest.config.ts`) and
 the bank `coverage-baseline.json` (~95.6% branches; `npm run test:coverage:ratchet` reports drops)
 **only ever go up** — re-banking downward to go green is forbidden. Read **branches**, the strictest
-metric.
+metric. `master` sits below the bank (branches 90.23, 2026-12-08); the owner keeps the bank and
+repays the gap in issue #23 (D-479).
 
 - **New file** in `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ a sibling `.test.ts`. New
   component with logic (state / branches / handlers) ⇒ `.test.tsx`; pure presentational is exempt.
@@ -247,7 +248,8 @@ files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
 i18n; its full-vitest step is commented out today, so red tests do **not** block deploy — D-478).
 `layout-smoke` runs after deploy and only alarms — the real block is running `npm run test:layout`
 locally before tagging. **Every change reaches `master` through a pull request; the owner presses
-Merge (D-478).** `ci.yml` runs `checks` + 4 parallel vitest shards on every PR to `master`, and
+Merge (D-478).** `ci.yml` runs `checks` + 4 parallel vitest shards on every PR to `master`, plus a
+`coverage (report-only)` job that merges the shards and runs the ratchet without blocking (D-479), and
 again on `push: master`.
 
 ## Conventions
