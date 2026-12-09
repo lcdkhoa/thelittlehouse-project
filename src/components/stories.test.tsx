@@ -2,9 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { useTheme } from "@mui/material/styles";
 import { composeStories } from "@storybook/react";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppProviders from "../../.storybook/AppProviders";
+
+vi.mock("@/contexts/AuthContext", { spy: true });
+vi.mock("nextjs-toploader/app", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
 
 type StoryModule = Parameters<typeof composeStories>[0];
 
@@ -70,6 +82,8 @@ describe("stories smoke tests", () => {
         globalThis.fetch = fetchMock as unknown as typeof fetch;
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
+        await Story.load?.();
+
         const { container } = render(
           <AppProviders skin="nha-nho" locale="vi">
             <Story />
@@ -77,9 +91,11 @@ describe("stories smoke tests", () => {
         );
 
         if (Story.play) {
-          await Story.play({ canvasElement: container } as Parameters<
-            NonNullable<typeof Story.play>
-          >[0]);
+          await act(async () => {
+            await Story.play!({ canvasElement: container } as Parameters<
+              NonNullable<typeof Story.play>
+            >[0]);
+          });
         }
 
         expect(fetchMock).not.toHaveBeenCalled();

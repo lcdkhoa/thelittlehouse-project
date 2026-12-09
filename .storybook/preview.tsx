@@ -1,9 +1,12 @@
 import type { Decorator, Preview } from "@storybook/nextjs-vite";
 import { useEffect } from "react";
+import { sb } from "storybook/test";
 import { ALL_FONT_CLASSES } from "@/app/fonts";
 import type { Locale } from "@/i18n/config";
 import { THEME_IDS } from "@/themes/registry";
 import AppProviders from "./AppProviders";
+
+sb.mock("../src/contexts/AuthContext.tsx", { spy: true });
 
 function StorybookShell({
   skin,
