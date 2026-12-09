@@ -4,41 +4,12 @@ import { gotoAndConfirm } from "./measure";
 /**
  * Cổng đo KHUNG LÀM VIỆC V2 (Task 12 — workspace-v2 phase 1).
  *
- * Đòi hỏi biến môi trường:
+ * Đòi hỏi biến môi trường (đăng nhập sẵn ở `auth.setup.ts`):
  *   TEACHER_EMAIL / TEACHER_PASSWORD
  *   STUDENT_EMAIL / STUDENT_PASSWORD
  *   ADMIN_EMAIL / ADMIN_PASSWORD (cho describe "khung quản trị")
  * Thiếu biến môi trường => THROW (test đỏ), tuyệt đối KHÔNG skip (D-393).
  */
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `Thiếu biến môi trường ${name}. BẮT BUỘC để kiểm chứng bất biến layout khung làm việc v2 (D-393).`,
-    );
-  }
-  return value;
-}
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  const emailInput = page.getByRole("textbox", { name: "Email" });
-  await emailInput.waitFor({ state: "visible" });
-  await expect(emailInput).toBeEditable();
-  await emailInput.fill(email);
-
-  const passwordInput = page.getByRole("textbox", { name: /mật khẩu|password/i });
-  await expect(passwordInput).toBeEditable();
-  await passwordInput.fill(password);
-
-  const submitButton = page.locator('button[type="submit"]');
-  await expect(submitButton).toBeEnabled();
-  await submitButton.click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-  await page.waitForLoadState("networkidle");
-}
-
 async function measureFrameMetrics(page: Page, railTestId: string) {
   return page.evaluate((tid) => {
     const h1 = document.querySelector("main h1") as HTMLElement | null;
@@ -141,22 +112,15 @@ test.describe("khung làm việc v2", () => {
   let studentContext: BrowserContext;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const teacherEmail = requireEnv("TEACHER_EMAIL");
-    const teacherPassword = requireEnv("TEACHER_PASSWORD");
-    const studentEmail = requireEnv("STUDENT_EMAIL");
-    const studentPassword = requireEnv("STUDENT_PASSWORD");
-
     const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
-
-    teacherContext = await browser.newContext({ viewport });
-    const tPage = await teacherContext.newPage();
-    await login(tPage, teacherEmail, teacherPassword);
-    await tPage.close();
-
-    studentContext = await browser.newContext({ viewport });
-    const sPage = await studentContext.newPage();
-    await login(sPage, studentEmail, studentPassword);
-    await sPage.close();
+    teacherContext = await browser.newContext({
+      storageState: "e2e/.auth/teacher.json",
+      viewport,
+    });
+    studentContext = await browser.newContext({
+      storageState: "e2e/.auth/student.json",
+      viewport,
+    });
   });
 
   test.afterAll(async () => {
@@ -423,14 +387,11 @@ test.describe("khung quản trị", () => {
   let adminContext: BrowserContext;
 
   test.beforeAll(async ({ browser }, testInfo) => {
-    const adminEmail = requireEnv("ADMIN_EMAIL");
-    const adminPassword = requireEnv("ADMIN_PASSWORD");
     const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
-
-    adminContext = await browser.newContext({ viewport });
-    const aPage = await adminContext.newPage();
-    await login(aPage, adminEmail, adminPassword);
-    await aPage.close();
+    adminContext = await browser.newContext({
+      storageState: "e2e/.auth/admin.json",
+      viewport,
+    });
   });
 
   test.afterAll(async () => {

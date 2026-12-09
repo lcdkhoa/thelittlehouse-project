@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
+import { LESSON_TYPE_COLOR_VAR } from "@/styles/lesson-type-colors";
 import PlayerRail from "./PlayerRail";
 import type { PlayerModule } from "@/utils/get-course-player";
 
@@ -363,13 +364,35 @@ describe("PlayerRail", () => {
 describe("PlayerRail — icon loại bài GIỮ MỜ có chủ ý (D-383)", () => {
   // Chốt một QUYẾT ĐỊNH THIẾT KẾ, không phải một bug: nếu phiên sau đổi rãnh sang
   // màu loại bài thì test này đỏ và buộc đọc lại lý do ở comment trong PlayerRail.
-  // Đã chứng minh test đỏ được: tạm đổi sx thành LESSON_TYPE_META[...].color thì
-  // cả hai test dưới đây fail.
+  // Gắn giá trị phân biệt cho từng `--lh-lesson-*` trên `:root` để jsdom 31 không
+  // làm chúng cùng rơi về `rgb(0, 0, 0)` (xanh rỗng).
+  const TYPE_COLOR_STUBS: Record<string, string> = {
+    [LESSON_TYPE_COLOR_VAR.READING]: "rgb(11, 22, 33)",
+    [LESSON_TYPE_COLOR_VAR.VIDEO]: "rgb(44, 55, 66)",
+    [LESSON_TYPE_COLOR_VAR.QUIZ]: "rgb(77, 88, 99)",
+    [LESSON_TYPE_COLOR_VAR.AUDIO]: "rgb(111, 122, 133)",
+    [LESSON_TYPE_COLOR_VAR.DISCUSSION]: "rgb(144, 155, 166)",
+    [LESSON_TYPE_COLOR_VAR.ASSIGNMENT]: "rgb(177, 188, 199)",
+  };
+
+  beforeEach(() => {
+    for (const [varName, value] of Object.entries(TYPE_COLOR_STUBS)) {
+      document.documentElement.style.setProperty(varName, value);
+    }
+  });
+
+  afterEach(() => {
+    for (const varName of Object.keys(TYPE_COLOR_STUBS)) {
+      document.documentElement.style.removeProperty(varName);
+    }
+  });
+
   it("dùng text.secondary, KHÔNG dùng biến màu loại bài", () => {
     renderWithProviders(<PlayerRail {...baseProps} />);
     const icon = screen.getAllByTestId("rail-lesson-type-icon")[0];
     const color = getComputedStyle(icon).color;
     expect(color).not.toContain("--lh-lesson");
+    expect(Object.values(TYPE_COLOR_STUBS)).not.toContain(color);
   });
 
   it("hai loại bài khác nhau vẫn cho CÙNG một màu ở rãnh", () => {

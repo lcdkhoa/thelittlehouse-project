@@ -104,11 +104,13 @@ describe("Header navigation", () => {
   });
 
   it("có cả lối vào desktop và lối vào mobile, tên khả truy cập khác nhau", () => {
-    // Ở jsdom breakpoint CSS không chạy nên CẢ HAI cùng có trong DOM. Tên khác
-    // nhau ("Khám phá" vs "Mở menu") là thứ làm mọi truy vấn ở trên không mơ hồ.
+    // jsdom 31 đánh giá @media (min-width: 900px) theo 1024px nên nút mobile có
+    // display:none; dùng hidden: true để xác nhận cả hai lối vào đều có trong DOM
+    // với tên khả truy cập khác nhau ("Khám phá" vs "Mở menu").
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
     renderWithProviders(<Header navCategories={NAV} />, { locale: "vi" });
     expect(screen.getByRole("button", { name: "Khám phá" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mở menu" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mở menu", hidden: true })).toBeInTheDocument();
   });
 
   it("navCategories rỗng vẫn mở được menu và hiện trạng thái trống", async () => {

@@ -192,22 +192,28 @@ describe("LessonPane — background + floating card branches", () => {
   }
 
   it("always wraps the lesson in a shadowless card, even with no background set", () => {
-    const { container } = renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-      { ...DEFAULT_COURSE_SETTINGS },
-    );
-    const card = cardOf(container);
-    // The card is always present now (previously only when a bg image was set)…
-    expect(card).not.toBeNull();
-    // …and carries a border, not a drop shadow (the new flat, Coursera look).
-    // jsdom reports an unset box-shadow as "" (not "none").
-    const shadow = getComputedStyle(card).boxShadow;
-    expect(shadow === "" || shadow === "none").toBe(true);
-    // The scrollable content + the pinned prev/next footer both live INSIDE it.
-    expect(card.querySelector('[data-testid="lesson-scroll"]')).not.toBeNull();
-    // Prev/next render as <a> (component={Link}); their presence inside the card
-    // proves the footer is pinned within the card, not a separate strip below it.
-    expect(card.querySelectorAll("a").length).toBeGreaterThanOrEqual(2);
+    document.documentElement.style.setProperty("--lh-shadow-rgb", "0, 0, 0");
+    try {
+      const { container } = renderPane(
+        <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
+        { ...DEFAULT_COURSE_SETTINGS },
+      );
+      const card = cardOf(container);
+      // The card is always present now (previously only when a bg image was set)…
+      expect(card).not.toBeNull();
+      // …and carries a border, not a drop shadow (the new flat, Coursera look).
+      // --lh-shadow-rgb must be defined on :root so a theme shadow (rgba(var(--lh-shadow-rgb), …))
+      // resolves to a real shadow value instead of collapsing to "currentcolor none" in jsdom 31.
+      const shadow = getComputedStyle(card).boxShadow;
+      expect(shadow === "" || shadow === "none" || shadow === "currentcolor none").toBe(true);
+      // The scrollable content + the pinned prev/next footer both live INSIDE it.
+      expect(card.querySelector('[data-testid="lesson-scroll"]')).not.toBeNull();
+      // Prev/next render as <a> (component={Link}); their presence inside the card
+      // proves the footer is pinned within the card, not a separate strip below it.
+      expect(card.querySelectorAll("a").length).toBeGreaterThanOrEqual(2);
+    } finally {
+      document.documentElement.style.removeProperty("--lh-shadow-rgb");
+    }
   });
 
   // ── Cầu chì: chỉ RUỘT bài được cuộn (D-393) ────────────────────────────────

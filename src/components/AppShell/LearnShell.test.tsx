@@ -48,7 +48,8 @@ describe("LearnShell", () => {
     expect(header).toBeInTheDocument();
 
     const mobileTopbar = within(header).getByTestId("shell-topbar-mobile");
-    const links = within(mobileTopbar).getAllByRole("link");
+    // Hiển thị trên mobile được đo ở e2e/layout/responsive-entry-points.spec.ts (jsdom 31 khoá 1024×768).
+    const links = within(mobileTopbar).getAllByRole("link", { hidden: true });
     const hrefs = links.map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/my-learning");
     expect(hrefs).toContain("/courses");
@@ -68,8 +69,8 @@ describe("LearnShell", () => {
       { locale: "vi" },
     );
     const header = screen.getByRole("banner");
-    const notesLink = within(header).getByRole("link", { name: /ghi chú/i });
-    const todayLink = within(header).getByRole("link", { name: /hôm nay/i });
+    const notesLink = within(header).getByRole("link", { name: /ghi chú/i, hidden: true });
+    const todayLink = within(header).getByRole("link", { name: /hôm nay/i, hidden: true });
 
     expect(notesLink).toHaveAttribute("aria-current", "page");
     expect(todayLink).not.toHaveAttribute("aria-current");
@@ -82,10 +83,12 @@ describe("LearnShell", () => {
       </LearnShell>,
       { locale: "vi" },
     );
-    const bottomNav = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
+    const bottomNav = screen
+      .getAllByRole("navigation", { hidden: true })
+      .find((el) => /điện thoại|mobile/i.test(el.getAttribute("aria-label") ?? "")) as HTMLElement;
     expect(bottomNav).toBeInTheDocument();
 
-    const links = within(bottomNav).getAllByRole("link");
+    const links = within(bottomNav).getAllByRole("link", { hidden: true });
     expect(links).toHaveLength(4);
     const hrefs = links.map((l) => l.getAttribute("href"));
     expect(hrefs).toEqual(["/my-learning", "/courses", "/my-learning/schedule", "/account"]);
@@ -99,9 +102,11 @@ describe("LearnShell", () => {
       </LearnShell>,
       { locale: "vi" },
     );
-    const bottomNav = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
-    const coursesLink = within(bottomNav).getByRole("link", { name: /khoá học/i });
-    const todayLink = within(bottomNav).getByRole("link", { name: /hôm nay/i });
+    const bottomNav = screen
+      .getAllByRole("navigation", { hidden: true })
+      .find((el) => /điện thoại|mobile/i.test(el.getAttribute("aria-label") ?? "")) as HTMLElement;
+    const coursesLink = within(bottomNav).getByRole("link", { name: /khoá học/i, hidden: true });
+    const todayLink = within(bottomNav).getByRole("link", { name: /hôm nay/i, hidden: true });
 
     expect(coursesLink).toHaveAttribute("aria-current", "page");
     expect(todayLink).not.toHaveAttribute("aria-current");
@@ -136,7 +141,7 @@ describe("LearnShell", () => {
     );
     const chipNav = container.querySelector('[data-testid="learn-mobile-chips"]');
     expect(chipNav).toBeInTheDocument();
-    const links = within(chipNav as HTMLElement).getAllByRole("link");
+    const links = within(chipNav as HTMLElement).getAllByRole("link", { hidden: true });
     expect(links).toHaveLength(4);
     const hrefs = links.map((l) => l.getAttribute("href"));
     expect(hrefs).toEqual([
@@ -147,6 +152,7 @@ describe("LearnShell", () => {
     ]);
     const scheduleLink = within(chipNav as HTMLElement).getByRole("link", {
       name: /lịch/i,
+      hidden: true,
     });
     expect(scheduleLink).toHaveAttribute("aria-current", "page");
   });
@@ -159,8 +165,10 @@ describe("LearnShell", () => {
       </LearnShell>,
       { locale: "vi" },
     );
-    const bottomNav = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
-    const todayLink = within(bottomNav).getByRole("link", { name: /hôm nay/i });
+    const bottomNav = screen
+      .getAllByRole("navigation", { hidden: true })
+      .find((el) => /điện thoại|mobile/i.test(el.getAttribute("aria-label") ?? "")) as HTMLElement;
+    const todayLink = within(bottomNav).getByRole("link", { name: /hôm nay/i, hidden: true });
     expect(todayLink).not.toHaveAttribute("aria-current");
     unmount();
 
@@ -171,8 +179,10 @@ describe("LearnShell", () => {
       </LearnShell>,
       { locale: "vi" },
     );
-    const bottomNav2 = screen.getByRole("navigation", { name: /điện thoại|mobile/i });
-    const todayLink2 = within(bottomNav2).getByRole("link", { name: /hôm nay/i });
+    const bottomNav2 = screen
+      .getAllByRole("navigation", { hidden: true })
+      .find((el) => /điện thoại|mobile/i.test(el.getAttribute("aria-label") ?? "")) as HTMLElement;
+    const todayLink2 = within(bottomNav2).getByRole("link", { name: /hôm nay/i, hidden: true });
     expect(todayLink2).not.toHaveAttribute("aria-current");
   });
 

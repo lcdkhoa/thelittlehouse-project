@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-12-08T09:08:37.247Z",
-  "fileCount": 182,
-  "totalBytes": 823123,
-  "zipBytes": 456755,
-  "zipSha256": "02314be0f92b39c63c9fdc854fc4b8fda8013d5180b1df038de7d3de23fd1085",
+  "packedAt": "2026-12-09T03:05:51.137Z",
+  "fileCount": 184,
+  "totalBytes": 832026,
+  "zipBytes": 461901,
+  "zipSha256": "088bff2af72901a183ec7de8089b24aae257e4cc2c2ab0936450167f4f17d3db",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 17613
+      "bytes": 18203
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -180,6 +180,10 @@
     {
       "name": "demo-accounts-no-ban-d470.md",
       "bytes": 2308
+    },
+    {
+      "name": "design-system-and-spec-docs-direction.md",
+      "bytes": 2378
     },
     {
       "name": "design-system-v2-epic.md",
@@ -484,6 +488,10 @@
     {
       "name": "player-height-chain-d392.md",
       "bytes": 4307
+    },
+    {
+      "name": "pr-workflow-rule-2026-12-08.md",
+      "bytes": 5935
     },
     {
       "name": "pricing-analysis-2026-07-27.md",
