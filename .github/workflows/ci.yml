@@ -84,5 +84,79 @@ jobs:
       # 30 phút (975 file test) → tách thành 4 shard song song.
       # Đo local 2026-12-08 (Windows, từng shard): 244/244/244/243 file,
       # 119 s / 100 s / 110 s / 127 s — tổng 975 file, không trùng.
-      - run: npx vitest run --shard=${{ matrix.shard }}/4
+      # Mỗi shard chỉ phủ ~40% code nên floor 90% của vitest.config.ts sẽ làm
+      # đỏ cả 4 shard; hạ ngưỡng về 0 Ở ĐÂY (chỉ shard), floor 90% vẫn được
+      # kiểm tra một lần trên báo cáo gộp ở job `coverage` (report-only).
+      - run: npx vitest run --shard=${{ matrix.shard }}/4 --coverage --coverage.reportOnFailure --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --reporter=default --reporter=blob
         timeout-minutes: 20
+
+      # upload-artifact@v4 bỏ qua thư mục ẩn (dot-folder) như .vitest/blob/ trừ
+      # khi bật include-hidden-files — thiếu cờ này là artifact rỗng, job coverage
+      # không có gì để merge.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-${{ matrix.shard }}
+          path: .vitest/blob/*
+          include-hidden-files: true
+          retention-days: 1
+
+  # Gộp coverage của 4 shard rồi chạy ratchet — CHỈ BÁO CÁO, không bao giờ làm đỏ
+  # workflow. Mỗi shard chạy vitest với --reporter=blob (artifact blob-<n>), job
+  # này tải hết về .vitest/blob/ rồi `vitest --merge-reports --coverage` để ra
+  # một coverage/coverage-summary.json duy nhất, sau đó so với coverage-baseline.json.
+  #
+  # Report-only là quyết định của owner ngày 2026-12-09 (issue #23, Decision Log
+  # D-479): master đang DƯỚI coverage-baseline.json từ 2026-07-20, nên ratchet
+  # exit 1 là chuyện đã biết — bật blocking lúc này chỉ tạo red build vĩnh viễn.
+  # Chuyển sang blocking là một quyết định RIÊNG, chỉ làm sau khi master đã qua
+  # ratchet. TUYỆT ĐỐI KHÔNG hạ baseline để làm xanh job này.
+  coverage:
+    name: coverage (report-only)
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # Đặt ở mức JOB chứ không riêng bước test: postinstall = "prisma generate"
+    # chạy ngay trong `npm ci`, mà prisma.config.ts:18 dùng `env("DIRECT_URL")`
+    # — thiếu biến là PrismaConfigEnvError, hỏng ngay bước cài. Giá trị giả,
+    # KHÔNG dùng DB thật trong CI.
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-*
+          path: .vitest/blob
+          merge-multiple: true
+
+      - name: Merge shard coverage
+        continue-on-error: true
+        run: npx vitest --merge-reports=.vitest/blob --coverage --coverage.reportOnFailure --coverage.reporter=json-summary --coverage.reporter=text
+
+      - name: Coverage ratchet (report-only, #23)
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! npx tsx scripts/coverage-ratchet.ts 2>&1 | tee ratchet.txt; then
+            echo "::warning title=Coverage below baseline::see the job summary (issue #23)"
+          fi
+          {
+            echo "## Coverage ratchet (report-only)"
+            echo ""
+            echo '```'
+            cat ratchet.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
