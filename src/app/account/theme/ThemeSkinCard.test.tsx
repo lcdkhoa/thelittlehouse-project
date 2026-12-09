@@ -46,9 +46,14 @@ describe("ThemeSkinCard", () => {
     const ruled = buildPagePattern("ruled", mucTim.ramps); // "Vở kẻ ngang"
     const linen = buildPagePattern("linen", nhaNho.ramps); // hoa văn của theme bọc ngoài
 
-    expect(pattern).toHaveStyle({ backgroundImage: ruled.image });
+    const normalizeBg = (v: string) => {
+      const el = document.createElement("div");
+      el.style.backgroundImage = v;
+      return el.style.backgroundImage;
+    };
+    expect(pattern.style.backgroundImage).toBe(normalizeBg(ruled.image));
     expect(pattern).toHaveStyle({ backgroundSize: ruled.size });
-    expect(pattern).not.toHaveStyle({ backgroundImage: linen.image });
+    expect(pattern.style.backgroundImage).not.toBe(normalizeBg(linen.image));
   });
 
   // Bẫy số 4: `null` (chưa đặt gì) và `"nha-nho"` (đã chọn Nhà nhỏ) là HAI trạng

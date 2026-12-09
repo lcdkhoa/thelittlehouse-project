@@ -117,6 +117,7 @@ describe("<ModernField /> — nhãn phải nối thật với group (Đ-7)", () 
       </ModernField>,
     );
     const cs = getComputedStyle(screen.getByText("Gói"));
-    expect(cs.fontSize).toBe("0.875rem");
+    // jsdom 31 resolves 0.875rem to px (14px at 16px root).
+    expect(cs.fontSize).toBe("14px");
   });
 });

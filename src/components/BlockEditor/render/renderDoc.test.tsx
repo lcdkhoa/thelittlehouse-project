@@ -160,7 +160,7 @@ describe("renderDoc", () => {
       ],
     });
     const allowed = screen.getByText("allowed");
-    expect(allowed.closest("span")).toHaveStyle({ color: "var(--rc-text-red)" });
+    expect((allowed.closest("span") as HTMLElement).style.color).toBe("var(--rc-text-red)");
     const rejected = screen.getByText("rejected");
     expect(rejected.tagName).toBe("SPAN");
     expect(rejected).not.toHaveStyle({ color: "javascript:alert(1)" });

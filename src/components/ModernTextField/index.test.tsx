@@ -104,7 +104,7 @@ describe("ModernTextField — hint & labelVariant (Đ-7)", () => {
   it('labelVariant mặc định là "field": subtitle2 14px/600, text.primary', () => {
     renderWithProviders(<ModernTextField label="Tiêu đề" labelPlacement="above" />);
     const cs = getComputedStyle(screen.getByText("Tiêu đề"));
-    expect(cs.fontSize).toBe("0.875rem");
+    expect(cs.fontSize).toBe("14px");
     expect(cs.fontWeight).toBe("600");
   });
 
@@ -113,7 +113,7 @@ describe("ModernTextField — hint & labelVariant (Đ-7)", () => {
       <ModernTextField label="Email" labelPlacement="above" labelVariant="compact" />,
     );
     const cs = getComputedStyle(screen.getByText("Email"));
-    expect(cs.fontSize).toBe("0.8125rem");
+    expect(cs.fontSize).toBe("13px");
     expect(cs.fontWeight).toBe("500");
   });
 

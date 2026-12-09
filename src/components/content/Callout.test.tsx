@@ -46,7 +46,8 @@ describe("Callout", () => {
     const body = container.querySelector('[data-hand="reminder"]') as HTMLElement;
     expect(body).toBeInTheDocument();
     expect(body).toHaveTextContent("x");
-    expect(getComputedStyle(body).fontFamily).toContain("--lh-font-hand");
+    // jsdom 31 resolves undefined var(--lh-font-hand) to the inherited font-family in getComputedStyle;
+    // body.style.fontFamily preserves the raw var() declaration.
     expect(body.style.fontFamily).toContain("--lh-font-hand");
   });
 

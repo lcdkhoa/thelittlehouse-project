@@ -46,11 +46,16 @@ describe("ThemePatternPicker", () => {
   // Ô mẫu phải là hoa văn của bộ ĐANG CHỌN. Vẽ cứng hoa văn của Nhà Nhỏ thì
   // người dùng Bảng Xanh bấm "Rõ" và thấy sợi lanh — sai hoàn toàn.
   it("vẽ hoa văn của bộ đang chọn, không phải của bộ mặc định", () => {
+    const normalizeBg = (v: string) => {
+      const el = document.createElement("div");
+      el.style.backgroundImage = v;
+      return el.style.backgroundImage;
+    };
     const { rerender } = renderPicker();
     const linen = buildPagePattern("linen", nhaNho.ramps);
-    expect(screen.getByTestId("pattern-swatch-bold")).toHaveStyle({
-      backgroundImage: linen.image,
-    });
+    expect(screen.getByTestId("pattern-swatch-bold").style.backgroundImage).toBe(
+      normalizeBg(linen.image),
+    );
 
     rerender(
       <ThemeProvider theme={createThemeSkin("nha-nho")}>
@@ -59,12 +64,12 @@ describe("ThemePatternPicker", () => {
     );
 
     const chalk = buildPagePattern("chalk", bangXanh.ramps);
-    expect(screen.getByTestId("pattern-swatch-bold")).toHaveStyle({
-      backgroundImage: chalk.image,
-    });
-    expect(screen.getByTestId("pattern-swatch-bold")).not.toHaveStyle({
-      backgroundImage: linen.image,
-    });
+    expect(screen.getByTestId("pattern-swatch-bold").style.backgroundImage).toBe(
+      normalizeBg(chalk.image),
+    );
+    expect(screen.getByTestId("pattern-swatch-bold").style.backgroundImage).not.toBe(
+      normalizeBg(linen.image),
+    );
   });
 
   it("gọi onChange với nấc vừa bấm", () => {
