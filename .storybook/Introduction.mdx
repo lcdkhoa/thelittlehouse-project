@@ -1,0 +1,24 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Introduction" />
+
+# LittleHouse Living Style Guide
+
+This Storybook documents every shared `Modern*` component in `src/components/`, plus the `Icons` gallery and `Patterns/FormErrors` reference.
+
+## Running locally
+
+```bash
+npm run storybook
+```
+
+Use the **Skin** and **Locale** toolbar controls at the top to preview all 6 theme skins (`D-181`) and `vi` / `en` translations (`D-154`).
+
+## Story conventions
+
+- Location: `src/components/<Name>/<Name>.stories.tsx`
+- Title: `<Group>/<Name>` (`Actions`, `Inputs`, `Feedback`, `Overlays`, `Data`, `Navigation`, `Layout`, `Icons`, `Patterns`)
+- Every component has a `Playground` story plus one PascalCase story per meaningful state or variant.
+- Each story has a one-line English JSDoc comment explaining **when to use** that state.
+- Sample content is in Vietnamese; translatable UI strings use the component's `t()` keys.
+- Never call the network, read `.env`, write raw hex/px literals, or call hooks inside an anonymous `render` function.

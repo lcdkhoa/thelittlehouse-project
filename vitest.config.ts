@@ -55,6 +55,7 @@ export default defineConfig({
       exclude: [
         "src/**/*.d.ts",
         "src/**/*.test.{ts,tsx}",
+        "src/**/*.stories.tsx",
         "src/i18n/messages/**", // static translation tables
         "src/styles/**", // design tokens / theme, no logic
         "src/app/**/layout.tsx",

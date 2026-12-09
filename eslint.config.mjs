@@ -4,6 +4,7 @@ import reactPlugin from "eslint-plugin-react";
 import hooksPlugin from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import prettierConfig from "eslint-config-prettier";
+import storybook from "eslint-plugin-storybook";
 
 export default tseslint.config(
   {
@@ -24,6 +25,7 @@ export default tseslint.config(
       // Icon showcase generator script & auto-generated icons data (Node/browser dev showcase scripts)
       "src/components/icons/generate-icon-data.js",
       "src/components/icons/icons-data.js",
+      "storybook-static/**",
     ],
   },
   js.configs.recommended,
@@ -64,5 +66,9 @@ export default tseslint.config(
       },
     },
   },
+  ...storybook.configs["flat/recommended"].map((c) => ({
+    ...c,
+    files: ["**/*.stories.tsx"],
+  })),
   prettierConfig,
 );
