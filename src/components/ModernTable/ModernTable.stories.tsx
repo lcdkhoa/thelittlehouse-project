@@ -53,7 +53,7 @@ export const Playground: Story = {};
 
 /** Use for server-paginated lists where page state lives in URL query params. */
 export const Paginated: Story = {
-  args: { paginated: true, page: 1, total: 42, pageSize: 8, basePath: "/teach/classes/demo" },
+  args: { paginated: true, page: 1, total: 42, pageSize: 10, basePath: "/teach/classroom" },
 };
 
 /** Use while the initial dataset is loading from the server. */

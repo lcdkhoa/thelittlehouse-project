@@ -15,11 +15,22 @@ vi.mock("next/font/google", () => {
   };
 });
 
-import { ALL_FONT_CLASSES, FONT_VARIABLES } from "./fonts";
+import { ALL_FONT_CLASSES } from "./fonts";
+
+const EXPECTED_FONT_VARIABLES = [
+  "--font-baloo2",
+  "--font-bevn",
+  "--font-nunito",
+  "--font-comfortaa",
+  "--font-roboto-slab",
+  "--font-literata",
+  "--font-bricolage",
+  "--font-plex-mono",
+  "--font-hand",
+] as const;
 
 describe("fonts", () => {
   it("exports the 9 font variables in layout order", () => {
-    expect(FONT_VARIABLES).toHaveLength(9);
-    expect(ALL_FONT_CLASSES.split(" ")).toEqual(FONT_VARIABLES);
+    expect(ALL_FONT_CLASSES.split(" ")).toEqual([...EXPECTED_FONT_VARIABLES]);
   });
 });

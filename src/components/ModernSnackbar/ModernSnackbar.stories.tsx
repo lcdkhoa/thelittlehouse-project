@@ -1,11 +1,18 @@
+import { Stack } from "@mui/material";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState, type ComponentProps } from "react";
 import { fn } from "storybook/test";
 import ModernButton from "@/components/ModernButton";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import ModernSnackbar, { type ModernSnackbarSeverity } from ".";
 
 const SEVERITIES: ModernSnackbarSeverity[] = ["info", "success", "warning", "error"];
 
+/**
+ * Floating toast notification. Application code should call `useSnackbar()` from
+ * `@/contexts/SnackbarContext` (see `ViaUseSnackbar`); direct `<ModernSnackbar />`
+ * rendering is reserved for `SnackbarContext` itself.
+ */
 const meta = {
   title: "Feedback/ModernSnackbar",
   component: ModernSnackbar,
@@ -43,8 +50,34 @@ export const Warning: Story = {
   },
 };
 
+/** Canonical usage: app code calls `useSnackbar().success()` / `.error()` instead of rendering `<ModernSnackbar />` directly. */
+function UseSnackbarDemo() {
+  const snackbar = useSnackbar();
+  return (
+    <Stack direction="row" spacing={1.5}>
+      <ModernButton
+        buttonVariant="primary"
+        onClick={() => snackbar.success("Đã lưu thay đổi bài học.")}
+      >
+        Thông báo thành công
+      </ModernButton>
+      <ModernButton
+        buttonVariant="danger"
+        onClick={() => snackbar.error("Không thể kết nối máy chủ, vui lòng thử lại.")}
+      >
+        Thông báo lỗi
+      </ModernButton>
+    </Stack>
+  );
+}
+
+/** Canonical usage via `useSnackbar()` hook from `@/contexts/SnackbarContext`. */
+export const ViaUseSnackbar: Story = {
+  render: () => <UseSnackbarDemo />,
+};
+
 /** Use for tier-3 system errors (500, offline, timeout) that cannot be tied to one field. */
-export const Error: Story = {
+export const ErrorTone: Story = {
   args: {
     severity: "error",
     message: "Không thể tải tệp lên máy chủ, vui lòng thử lại sau.",

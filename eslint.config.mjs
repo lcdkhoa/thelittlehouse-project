@@ -63,9 +63,12 @@ export default tseslint.config(
       },
     },
   },
-  ...storybook.configs["flat/recommended"].map((c) => ({
-    ...c,
+  ...storybook.configs["flat/recommended"],
+  {
     files: ["**/*.stories.tsx"],
-  })),
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+    },
+  },
   prettierConfig,
 );

@@ -9,12 +9,12 @@ const meta = {
     page: 2,
     pageSize: 10,
     total: 85,
-    basePath: "/teach/classes/demo",
+    basePath: "/teach/classroom",
   },
   parameters: {
     nextjs: {
       navigation: {
-        pathname: "/teach/classes/demo",
+        pathname: "/teach/classroom",
         query: { page: "2" },
       },
     },

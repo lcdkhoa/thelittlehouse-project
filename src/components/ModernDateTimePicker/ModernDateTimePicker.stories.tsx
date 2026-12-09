@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { fn } from "storybook/test";
 import ModernDateTimePicker, { type DateTimePickerValue } from ".";
 
@@ -10,6 +10,9 @@ function DateTimePickerDemo(args: ComponentProps<typeof ModernDateTimePicker>) {
   const [val, setVal] = useState<DateTimePickerValue>(
     args.value ?? (args.mode === "range" ? [null, null] : null),
   );
+  useEffect(() => {
+    setVal(args.value ?? (args.mode === "range" ? [null, null] : null));
+  }, [args.value, args.mode]);
   return (
     <ModernDateTimePicker
       {...args}

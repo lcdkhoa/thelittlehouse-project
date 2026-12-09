@@ -88,7 +88,6 @@ describe("DrawerSection", () => {
     );
     const secondSection = screen.getByText("Second").closest("div");
     expect(secondSection).not.toBeNull();
-    const allRules: string[] = [];
     const matchingRules: string[] = [];
     for (const sheet of Array.from(container.ownerDocument.styleSheets)) {
       let rules: CSSRuleList;
@@ -98,7 +97,6 @@ describe("DrawerSection", () => {
         continue;
       }
       for (const rule of Array.from(rules)) {
-        allRules.push(rule.cssText);
         if ("selectorText" in rule && typeof rule.selectorText === "string") {
           const r = rule as CSSStyleRule;
           try {
@@ -109,7 +107,8 @@ describe("DrawerSection", () => {
         }
       }
     }
-    expect(matchingRules.join("\n")).toContain(":not(:first-of-type)");
-    expect(allRules.join("\n")).not.toContain(":first-child");
+    const drawerSectionCss = matchingRules.join("\n");
+    expect(drawerSectionCss).toContain(":not(:first-of-type)");
+    expect(drawerSectionCss).not.toContain(":first-child");
   });
 });

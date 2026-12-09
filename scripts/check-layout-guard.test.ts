@@ -19,6 +19,7 @@ describe("check-layout-guard", () => {
     expect(isLoadBearing("src/components/AppShell/LearnShell.tsx")).toBe(true);
     expect(isLoadBearing("src/components/AppShell/AdminShell.tsx")).toBe(true);
     expect(isLoadBearing("src/styles/theme.ts")).toBe(true);
+    expect(isLoadBearing("src/app/fonts.ts")).toBe(true);
   });
 
   it("KHÔNG báo động với file thường", () => {

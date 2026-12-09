@@ -31,6 +31,7 @@ export const LOAD_BEARING = [
   "src/components/ClientWrapper/index.tsx",
   "src/app/Providers.tsx",
   "src/app/layout.tsx",
+  "src/app/fonts.ts",
   "src/styles/css/index.css",
   // Vị ngữ quyết định route nào được vỏ app đối xử khác đi.
   "src/lib/player-route.ts",

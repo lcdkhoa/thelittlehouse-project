@@ -73,16 +73,4 @@ const fontPlaypen = Playpen_Sans({
   display: "swap",
 });
 
-export const FONT_VARIABLES: readonly string[] = [
-  "--font-baloo2",
-  "--font-bevn",
-  "--font-nunito",
-  "--font-comfortaa",
-  "--font-roboto-slab",
-  "--font-literata",
-  "--font-bricolage",
-  "--font-plex-mono",
-  "--font-hand",
-];
-
 export const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable}`;

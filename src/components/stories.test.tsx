@@ -3,7 +3,8 @@ import path from "node:path";
 import { useTheme } from "@mui/material/styles";
 import { composeStories } from "@storybook/react";
 import { act, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useAuth } from "@/contexts/AuthContext";
 import AppProviders from "../../.storybook/AppProviders";
 
 vi.mock("@/contexts/AuthContext", { spy: true });
@@ -59,6 +60,17 @@ describe("stories harness", () => {
     expect(missing).toEqual([]);
   });
 
+  it("every story title uses a fixed group", () => {
+    const groupRe = /^(Actions|Inputs|Feedback|Overlays|Data|Navigation|Layout|Icons|Patterns)\//;
+    const invalid = Object.entries(modules)
+      .map(([filePath, mod]) => {
+        const title = (mod as { default?: { title?: string } }).default?.title ?? "";
+        return groupRe.test(title) ? null : `${filePath} (${title || "<missing>"})`;
+      })
+      .filter((x): x is string => x !== null);
+    expect(invalid).toEqual([]);
+  });
+
   it("AppProviders applies the skin", () => {
     const { getByTestId, rerender } = render(
       <AppProviders skin="hoc-vui" locale="vi">
@@ -77,10 +89,22 @@ describe("stories harness", () => {
 });
 
 describe("stories smoke tests", () => {
-  const originalFetch = globalThis.fetch;
+  const networkGuard = vi.fn(() => Promise.reject(new Error("network in story")));
+
+  beforeAll(() => {
+    vi.stubGlobal("fetch", networkGuard);
+  });
+
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  beforeEach(() => {
+    networkGuard.mockClear();
+  });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
+    vi.mocked(useAuth).mockReset();
     vi.restoreAllMocks();
   });
 
@@ -90,9 +114,8 @@ describe("stories smoke tests", () => {
 
     for (const [storyName, Story] of Object.entries(composed)) {
       it(`${title} › ${storyName}`, async () => {
-        const fetchMock = vi.fn(() => Promise.reject(new Error("network in story")));
-        globalThis.fetch = fetchMock as unknown as typeof fetch;
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
         await Story.load?.();
 
@@ -110,10 +133,14 @@ describe("stories smoke tests", () => {
           });
         }
 
-        expect(fetchMock).not.toHaveBeenCalled();
+        expect(networkGuard).not.toHaveBeenCalled();
         expect(
           errorSpy,
           errorSpy.mock.calls.map((args) => args.map(String).join(" ")).join("\n"),
+        ).not.toHaveBeenCalled();
+        expect(
+          warnSpy,
+          warnSpy.mock.calls.map((args) => args.map(String).join(" ")).join("\n"),
         ).not.toHaveBeenCalled();
 
         const hasText = Boolean(document.body.textContent?.trim());

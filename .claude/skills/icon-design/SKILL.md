@@ -27,9 +27,10 @@ you the glyph reads as the thing it is supposed to be. That is what the rest of 
 **Render it and look at it, at the size it actually ships. Geometry reasoning is not evidence.**
 
 Every design conclusion reached by arithmetic alone in this set's redesign was wrong when
-rendered — see the rationalization table. Build a throwaway HTML page with the candidate at
-**16 / 24 / 34 / 48px** side by side, open it, and look. Include the glyph it must not be
-confused with.
+rendered — see the rationalization table. First check the Storybook story `Icons/Gallery`
+(`npm run storybook`), which renders every exported icon at any size and theme colour; for an
+unexported candidate, build a throwaway HTML page with it at **16 / 24 / 34 / 48px** side by side,
+open it, and look. Include the glyph it must not be confused with.
 
 **Find the real size before judging legibility — grep the call sites.**
 

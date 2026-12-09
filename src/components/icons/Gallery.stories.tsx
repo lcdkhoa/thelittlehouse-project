@@ -48,11 +48,11 @@ function IconGallery({ query = "", size = 24, color = "text.primary" }: IconGall
         </Typography>
       ) : (
         <Box
-          sx={{
+          sx={(theme) => ({
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+            gridTemplateColumns: `repeat(auto-fill, minmax(${theme.spacing(17.5)}, 1fr))`,
             gap: 1.5,
-          }}
+          })}
         >
           {visible.map(([name, IconComponent]) => (
             <Paper
