@@ -11,7 +11,8 @@ the exception and needs the owner's yes.
 ## The decision, in order
 
 1. **Search first.** `ls src/components/` and grep for the job (`grep -rn "<ModernDialog\b" src`).
-   Read the candidate's props in its `index.tsx`.
+   Read the candidate's props in its `index.tsx` and its `<Name>.stories.tsx` — the stories show
+   every supported state with sample code (`npm run storybook` to see them, D-480).
 2. **It fits ⇒ use it.**
 3. **It almost fits ⇒ ask the owner, then extend it with a prop.** Do not fork a near-copy, and do
    not restyle it at the call site with a long `sx`.
@@ -125,6 +126,8 @@ the exception and needs the owner's yes.
 ## Before you finish
 
 - [ ] Searched `src/components/` and reused; any new shared component or new prop was approved.
+- [ ] New or changed `Modern*` component ⇒ its story covers the new prop/state (no network, no
+      hex/px, hooks in named components); `npx vitest run src/components/stories.test.tsx` passes.
 - [ ] No wrapped MUI primitive imported directly; no MUI icon.
 - [ ] `npm run test:style-literals`, `npm run test:input-labels`, `npm run lint` pass.
 - [ ] `npm run test:mui-wrapped` passes (no new raw import of a wrapped MUI primitive).

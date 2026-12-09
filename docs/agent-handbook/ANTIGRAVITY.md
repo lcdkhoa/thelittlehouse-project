@@ -118,6 +118,8 @@ kể cả khi không sửa**. Ghi kết quả vào ledger dưới dòng của ta
 - [ ] Mọi input có `id` + nhãn; trong hàng lặp `id` mang chỉ số. Chạy `npm run test:input-labels`.
 - [ ] Mọi chữ người dùng thấy có ở **cả** `vi.ts` và `en.ts`.
 - [ ] Báo lỗi form 3 tầng (field / banner form / toast hệ thống) — không dồn hết vào toast.
+- [ ] Dùng component `Modern*` ⇒ đã đọc `<Name>.stories.tsx` của nó. Thêm/sửa prop hoặc trạng thái
+      của `Modern*` ⇒ sửa story; `npx vitest run src/components/stories.test.tsx` xanh (D-480).
 
 **Test**
 

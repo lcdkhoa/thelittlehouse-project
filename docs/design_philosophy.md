@@ -6,6 +6,7 @@
 > - **Ramp và semantic của brand nằm ở `src/brands/nha-nho.ts` (D-154)**, sáu skin ở `src/themes/skins/` (D-181), theme MUI dựng ở `src/styles/theme.ts`. `src/styles/brand.config.ts` không còn là "file duy nhất".
 > - **`FieldLabel` đã xoá (D-384).** Nhãn trường dùng `ModernField` hoặc `labelPlacement` của `ModernTextField`.
 > - **Luật dùng component và token cho agent nằm ở skill `component-reuse`**; file này là bản thiết kế đứng sau nó.
+> - **Component sống xem ở Storybook (D-480):** `npm run storybook` (cổng 6006), đổi skin/locale trên thanh công cụ; mỗi `src/components/Modern*` có `<Name>.stories.tsx`. Font khai báo ở `src/app/fonts.ts` (không còn ở `layout.tsx`).
 
 > **"Ngôi trường trong ngôi nhà nhỏ."** — Hệ thiết kế **ấm áp, premium** cho nền tảng học tập song ngữ (vi/en), thay thế Lumen v1 (Decision Log D-125/D-126).
 
