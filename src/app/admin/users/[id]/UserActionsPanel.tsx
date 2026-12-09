@@ -18,14 +18,14 @@ import {
 import { useRouter } from "nextjs-toploader/app";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import MarginRow from "@/components/MarginRow";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import AdminEmptyState from "../../components/AdminEmptyState";
 import TimeMargin, { timeMarginCellSx } from "../../components/TimeMargin";
 import { adminTableSx, roleChipSx } from "@/app/admin/components/table-sx";
@@ -469,8 +469,8 @@ export default function UserActionsPanel({
     );
 
   return (
-    <AppPage title={user.name}>
-      <LoadingOverlay open={busy} />
+    <ModernAppPage title={user.name}>
+      <ModernLoadingOverlay open={busy} />
 
       {formError && !warningDialog && !revokeAllDialog ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
@@ -1469,6 +1469,6 @@ export default function UserActionsPanel({
         }}
         onClose={() => setTempPasswordDialog(false)}
       />
-    </AppPage>
+    </ModernAppPage>
   );
 }

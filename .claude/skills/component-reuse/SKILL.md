@@ -24,19 +24,19 @@ the exception and needs the owner's yes.
 
 **Page frame**
 
-| Job                                            | Component                                                                     |
-| ---------------------------------------------- | ----------------------------------------------------------------------------- |
-| Page inside `/teach`, `/my-learning`, `/admin` | `AppPage` (`variant`: `list` · `form` · `workbench`)                          |
-| Page outside the three shells                  | `PageContainer` (`reading` 720 · `content` 1080 · `wide` 1280) + `PageHeader` |
-| Area shell and navigation rail                 | `AppShell/TeachShell` · `LearnShell` · `AdminShell` (one `rail/AppRail`)      |
-| Sub-navigation between sibling pages           | `SectionNav`                                                                  |
-| Breadcrumb                                     | `ModernBreadcrumb`                                                            |
-| Framed block with title, count, action         | `ModernPanel`                                                                 |
-| Labelled config group                          | `GroupCard`                                                                   |
-| Sidebar information card                       | `ModernInformationCard`                                                       |
-| Row with a left margin column                  | `MarginRow`                                                                   |
-| Card with a tear-off stub                      | `StubCard`                                                                    |
-| Row of headline numbers                        | `StatStrip`                                                                   |
+| Job                                            | Component                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Page inside `/teach`, `/my-learning`, `/admin` | `ModernAppPage` (`variant`: `list` · `form` · `workbench`)                                |
+| Page outside the three shells                  | `ModernPageContainer` (`reading` 720 · `content` 1080 · `wide` 1280) + `ModernPageHeader` |
+| Area shell and navigation rail                 | `AppShell/TeachShell` · `LearnShell` · `AdminShell` (one `rail/AppRail`)                  |
+| Sub-navigation between sibling pages           | `SectionNav`                                                                              |
+| Breadcrumb                                     | `ModernBreadcrumb`                                                                        |
+| Framed block with title, count, action         | `ModernPanel`                                                                             |
+| Labelled config group                          | `GroupCard`                                                                               |
+| Sidebar information card                       | `ModernInformationCard`                                                                   |
+| Row with a left margin column                  | `MarginRow`                                                                               |
+| Card with a tear-off stub                      | `StubCard`                                                                                |
+| Row of headline numbers                        | `StatStrip`                                                                               |
 
 **Actions and status**
 
@@ -50,7 +50,7 @@ the exception and needs the owner's yes.
 | Help text on hover           | `ModernHelpTooltip` — the only tooltip                                                                 |
 | Inline message               | `ModernAlert`                                                                                          |
 | Toast                        | `useSnackbar()` from `src/contexts/SnackbarContext` (`ModernSnackbar`)                                 |
-| Blocking progress            | `LoadingOverlay`; autosave state ⇒ `SaveStatus`                                                        |
+| Blocking progress            | `ModernLoadingOverlay`; autosave state ⇒ `SaveStatus`                                                  |
 | Nothing to show              | `ModernEmptyState`                                                                                     |
 | Icon                         | `import { XIcon } from "@/components/icons"` — load the `icon-design` skill before adding one          |
 | Lesson-type colour and glyph | `LessonTypeIcon`; plan glyph ⇒ `PlanIcon`                                                              |

@@ -5,7 +5,7 @@ import Link from "next/link";
 import React from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernEmptyState from "@/components/ModernEmptyState";
-import PageHeader, { type Crumb } from "@/components/PageHeader";
+import ModernPageHeader, { type Crumb } from "@/components/ModernPageHeader";
 import { GraduationCapIcon } from "@/components/icons";
 import { subjectIcon } from "@/components/icons/subjectIcons";
 import { FEATURES } from "@/configs/features";
@@ -24,7 +24,7 @@ import CourseCard, { type ClientCourse } from "./CourseCard";
  * KHÔNG 404: đó là toàn bộ lý do mega-menu được phép hiện môn chưa có khoá nào.
  *
  * Giữ shell 1600px của catalog (ngoại lệ owner đã duyệt, xem `CoursesIndexClient`)
- * để lưới thẻ khớp bề rộng với `/courses`; cố ý KHÔNG dùng `PageContainer`.
+ * để lưới thẻ khớp bề rộng với `/courses`; cố ý KHÔNG dùng `ModernPageContainer`.
  */
 export interface BrowseCollectionClientProps {
   /** Nhãn mono nhỏ trên tiêu đề — tên nhóm lĩnh vực, hoặc "Theo cấp học". */
@@ -68,11 +68,11 @@ export default function BrowseCollectionClient({
 
   return (
     <Box sx={{ maxWidth: 1600, mx: "auto", px: { xs: 2, md: 6 }, py: 4 }}>
-      {/* Icon đi qua prop `icon` của PageHeader (đứng cạnh tiêu đề), KHÔNG qua
+      {/* Icon đi qua prop `icon` của ModernPageHeader (đứng cạnh tiêu đề), KHÔNG qua
           slot `action`: slot ấy dành cho hành động chính và nằm sát mép phải,
           nên ở shell 1600px nó đẩy icon ra xa tiêu đề ~1200px và đọc thành một
           hình lạc chỗ chứ không phải huy hiệu của môn. */}
-      <PageHeader
+      <ModernPageHeader
         breadcrumbs={crumbs}
         eyebrow={eyebrow}
         title={title}

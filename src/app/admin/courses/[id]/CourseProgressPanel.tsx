@@ -18,7 +18,7 @@ import {
 } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useMemo, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -126,7 +126,7 @@ export default function CourseProgressPanel({
 
   return (
     <Box>
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
 
       {formError ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset} {...formErrorProps}>

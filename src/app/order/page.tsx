@@ -2,18 +2,18 @@
 
 import { Suspense } from "react";
 import { Box, CircularProgress } from "@mui/material";
-import PageContainer from "@/components/PageContainer";
+import ModernPageContainer from "@/components/ModernPageContainer";
 import OrderView from "./OrderView";
 
 export default function OrderPage() {
   return (
     <Suspense
       fallback={
-        <PageContainer tier="reading">
+        <ModernPageContainer tier="reading">
           <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
             <CircularProgress />
           </Box>
-        </PageContainer>
+        </ModernPageContainer>
       }
     >
       <OrderView />

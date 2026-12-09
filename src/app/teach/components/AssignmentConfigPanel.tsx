@@ -25,7 +25,7 @@ import {
   type AssignmentChoiceOption,
   type AssignmentQuestion,
 } from "@/lib/assignment-questions";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
@@ -435,7 +435,7 @@ export default function AssignmentConfigPanel({
       variant="outlined"
       sx={{ p: { xs: 2, md: 3 }, borderRadius: "var(--lh-radius-lg)", position: "relative" }}
     >
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
       <Stack
         direction="row"
         sx={{

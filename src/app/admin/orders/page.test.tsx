@@ -324,7 +324,7 @@ describe("/admin/orders — loading indicator & viewHref", () => {
     expect(viewLinks[0]).toHaveAttribute("href", expect.stringContaining("id=o1"));
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1)", async () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1)", async () => {
     const { container } = renderPage();
     await screen.findByText("Không tìm thấy đơn hàng nào.");
     expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);

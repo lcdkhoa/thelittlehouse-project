@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box } from "@mui/material";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import PaymentOutcome, { type OutcomeOrder, type OutcomeStatus } from "@/components/PaymentOutcome";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -126,8 +126,8 @@ export default function ResultView() {
     : null;
 
   return (
-    <PageContainer tier="reading">
-      <PageHeader
+    <ModernPageContainer tier="reading">
+      <ModernPageHeader
         breadcrumbs={[
           { label: t("common.home"), href: "/" },
           { label: t("account.tabs.payment"), href: "/account/subscription" },
@@ -145,6 +145,6 @@ export default function ResultView() {
           role={user?.role ?? null}
         />
       </Box>
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

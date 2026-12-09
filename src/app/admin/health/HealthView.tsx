@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Box, Button, CircularProgress } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernAlert from "@/components/ModernAlert";
 import { RotateRightIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -155,7 +155,7 @@ export default function HealthView({
   const effectiveErrorBadgeCount = errorBadgeCount ?? summary?.errors24h?.needsAttention ?? 0;
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.health.title")}
       description={description}
       actions={
@@ -341,6 +341,6 @@ export default function HealthView({
       )}
       {activeTab === "errors" && <ErrorsTab />}
       {activeTab === "logs" && <LogsTab />}
-    </AppPage>
+    </ModernAppPage>
   );
 }

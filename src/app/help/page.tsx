@@ -6,7 +6,7 @@ import { getRequestBrand } from "@/brands/server";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getAllGroups } from "@/lib/help-content";
-import PageHeader from "@/components/PageHeader";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import HelpOverviewGrid from "@/components/HelpGuide/HelpOverviewGrid";
 import { HELP_BLOCK_MAX } from "@/components/HelpGuide/constants";
 
@@ -23,7 +23,7 @@ export default async function HelpPage() {
 
   return (
     <Box sx={{ maxWidth: HELP_BLOCK_MAX, mx: "auto" }}>
-      <PageHeader
+      <ModernPageHeader
         breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("help.title") }]}
         title={t("help.title")}
         subtitle={t("help.subtitle", { brand: brand.siteName })}

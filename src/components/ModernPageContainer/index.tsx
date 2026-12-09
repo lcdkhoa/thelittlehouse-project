@@ -1,7 +1,7 @@
 import { Box, type SxProps, type Theme } from "@mui/material";
 import { tokens } from "@/styles/color";
 
-// ─── PageContainer — the one tiered content column ───────────────────────────
+// ─── ModernPageContainer — the one tiered content column ─────────────────────
 // Every app screen (admin / teach / account / detail pages) wraps its content in
 // this instead of hand-rolling a max-width. Three tiers only, read straight from
 // `tokens.layout` — see docs/design_philosophy.md §7:
@@ -18,7 +18,7 @@ const TIER_MAX_WIDTH = {
 
 export type PageTier = keyof typeof TIER_MAX_WIDTH;
 
-interface PageContainerProps {
+interface ModernPageContainerProps {
   tier?: PageTier;
   children: React.ReactNode;
   /** Rendered element — defaults to <main> for the primary content region. */
@@ -26,12 +26,12 @@ interface PageContainerProps {
   sx?: SxProps<Theme>;
 }
 
-export default function PageContainer({
+export default function ModernPageContainer({
   tier = "content",
   children,
   component = "main",
   sx,
-}: PageContainerProps) {
+}: ModernPageContainerProps) {
   return (
     <Box
       component={component}

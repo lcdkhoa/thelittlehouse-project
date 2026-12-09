@@ -554,7 +554,7 @@ describe("UserActionsPanel", () => {
   });
   // D-347/D5: every admin action here is irreversible or user-visible (delete, ban,
   // role change, tier grant, session revoke) and all of them shared ONE `busy` flag.
-  // The panel does show a blocking LoadingOverlay, so it was never fully silent — but
+  // The panel does show a blocking ModernLoadingOverlay, so it was never fully silent — but
   // the overlay cannot say WHICH action is running. A spinner must therefore appear on
   // the clicked button, and on that one only (the D4 gotcha).
   describe("loading feedback (D-347/D5)", () => {
@@ -1107,7 +1107,7 @@ describe("UserActionsPanel", () => {
     });
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
     const { container } = renderPanel();
     expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Jane Doe");

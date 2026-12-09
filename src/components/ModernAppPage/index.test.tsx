@@ -3,7 +3,7 @@ import { Button, ThemeProvider } from "@mui/material";
 import type { ReactElement } from "react";
 import { renderWithProviders, screen } from "../../../test/render";
 import { createThemeSkin } from "@/styles/theme";
-import AppPage from "./index";
+import ModernAppPage from "./index";
 
 const theme = createThemeSkin("nha-nho");
 
@@ -29,17 +29,17 @@ function cssFor(el: Element): string {
     .join("\n");
 }
 
-describe("<AppPage />", () => {
+describe("<ModernAppPage />", () => {
   it("renders the list variant: one main column, header, count, description and actions", () => {
     const { container } = renderPage(
-      <AppPage
+      <ModernAppPage
         title="Khoá học"
         description="Toàn bộ khoá học của bạn."
         count={112}
         actions={<button type="button">Tạo</button>}
       >
         <p>Nội dung</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
 
     const mains = container.querySelectorAll("main");
@@ -56,7 +56,7 @@ describe("<AppPage />", () => {
 
   it("groups header actions in one flexible row instead of shrinking every button", () => {
     renderPage(
-      <AppPage
+      <ModernAppPage
         title="Khoá học"
         actions={
           <>
@@ -68,7 +68,7 @@ describe("<AppPage />", () => {
         }
       >
         <p>Nội dung</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
 
     const primary = screen.getByRole("button", { name: "Tạo" });
@@ -86,18 +86,18 @@ describe("<AppPage />", () => {
 
   it("never renders a breadcrumb nav on its own", () => {
     const { container } = renderPage(
-      <AppPage title="Khoá học" description="Mô tả">
+      <ModernAppPage title="Khoá học" description="Mô tả">
         <p>Nội dung</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
     expect(container.querySelector('nav[aria-label="breadcrumb"]')).toBeNull();
   });
 
   it("skips the header entirely when no title is given", () => {
     const { container } = renderPage(
-      <AppPage>
+      <ModernAppPage>
         <p>Chỉ có thân</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
     expect(container.querySelector("h1")).toBeNull();
     expect(screen.getByText("Chỉ có thân")).toBeInTheDocument();
@@ -105,9 +105,9 @@ describe("<AppPage />", () => {
 
   it("keeps the form body to the reading measure, left-aligned, inside a wide root", () => {
     const { container } = renderPage(
-      <AppPage variant="form" title="Sửa khoá học">
+      <ModernAppPage variant="form" title="Sửa khoá học">
         <p>Biểu mẫu</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
     expect(screen.getByRole("heading", { level: 1, name: /Sửa khoá học/ })).toBeInTheDocument();
     const main = container.querySelector("main") as HTMLElement;
@@ -119,7 +119,7 @@ describe("<AppPage />", () => {
 
   it("drops the header in the workbench variant and owns its full height", () => {
     const { container } = renderPage(
-      <AppPage
+      <ModernAppPage
         variant="workbench"
         title="Bảng làm việc"
         description="Bị bỏ qua"
@@ -127,7 +127,7 @@ describe("<AppPage />", () => {
         actions={<button type="button">X</button>}
       >
         <div>Workbench</div>
-      </AppPage>,
+      </ModernAppPage>,
     );
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     const main = container.querySelector("main") as HTMLElement;
@@ -138,9 +138,9 @@ describe("<AppPage />", () => {
 
   it("places the toolbar between the header and the body", () => {
     const { container } = renderPage(
-      <AppPage title="Khoá học" toolbar={<div>Tìm kiếm</div>}>
+      <ModernAppPage title="Khoá học" toolbar={<div>Tìm kiếm</div>}>
         <p>Thân</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
     const main = container.querySelector("main") as HTMLElement;
     const header = main.querySelector("header") as HTMLElement;
@@ -150,17 +150,17 @@ describe("<AppPage />", () => {
     expect(toolbar.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Ba prop đầu trang mới phải đi qua AppPage tới DOM — chỉ ở list/form.
+  // Ba prop đầu trang mới phải đi qua ModernAppPage tới DOM — chỉ ở list/form.
   it("forwards the title chip, the meta line and the clamp to the header", () => {
     renderPage(
-      <AppPage
+      <ModernAppPage
         title="Khoá học"
         titleAdornment={<span data-testid="chip">Bản nháp</span>}
         meta={<span>meta</span>}
         titleMaxLines={2}
       >
         <p>Nội dung</p>
-      </AppPage>,
+      </ModernAppPage>,
     );
 
     const heading = screen.getByRole("heading", { level: 1 });
@@ -173,7 +173,7 @@ describe("<AppPage />", () => {
 
   it("ignores the title chip, the meta line and the clamp in the workbench variant", () => {
     const { container } = renderPage(
-      <AppPage
+      <ModernAppPage
         variant="workbench"
         title="Bảng làm việc"
         titleAdornment={<span data-testid="chip">Bản nháp</span>}
@@ -181,7 +181,7 @@ describe("<AppPage />", () => {
         titleMaxLines={2}
       >
         <div>Workbench</div>
-      </AppPage>,
+      </ModernAppPage>,
     );
 
     expect(container.querySelector("h1")).toBeNull();

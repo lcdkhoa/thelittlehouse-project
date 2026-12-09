@@ -179,7 +179,7 @@ describe("HealthView", () => {
     expect(screen.getByText(/Chưa có lượt kiểm/i)).toBeInTheDocument();
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
     const { container } = renderWithProviders(
       <HealthView initialSummary={null} version="prod-v1.11.0-2026" uptimeSec={3600} />,
       { locale: "vi" },

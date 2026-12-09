@@ -154,7 +154,7 @@ describe("AdminShell", () => {
     expect(drawers.length).toBeGreaterThan(0);
   });
 
-  it("does not render a <main> landmark (AppPage owns <main>)", () => {
+  it("does not render a <main> landmark (ModernAppPage owns <main>)", () => {
     const { container } = renderWithProviders(
       <AdminShell
         badges={{ certificates: 0, orders: 0, health: 0 }}

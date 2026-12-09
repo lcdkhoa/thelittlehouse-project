@@ -4,7 +4,7 @@ import { Box, Button, Typography } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import TimeMargin from "./TimeMargin";
 import { ArrowIcon, CheckCircleIcon, RotateRightIcon } from "@/components/icons";
 import { actionLabelKey } from "@/configs/admin-audit-actions";
@@ -333,7 +333,7 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
   const hasTodo = data.todo.stalePendingOrders > 0 || data.todo.certRevocationsPending > 0;
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.overview.today")}
       description={formattedDate}
       actions={
@@ -1413,6 +1413,6 @@ export default function AdminOverviewView({ data }: { data: AdminOverview }) {
           </Box>
         </Box>
       </Box>
-    </AppPage>
+    </ModernAppPage>
   );
 }

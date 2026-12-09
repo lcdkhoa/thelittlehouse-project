@@ -3,7 +3,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/admin-page-guard";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import RevocationQueue from "./RevocationQueue";
 
 export const runtime = "nodejs";
@@ -50,12 +50,12 @@ export default async function AdminCertificatesPage() {
 
   const t = await getT();
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.certificates.title")}
       count={items.length}
       description={t("admin.certificates.subtitle")}
     >
       <RevocationQueue items={items} />
-    </AppPage>
+    </ModernAppPage>
   );
 }

@@ -4,7 +4,7 @@ import { listOverSeatOwnerIds } from "@/lib/class-seats";
 import { requireAdminPage } from "@/lib/admin-page-guard";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import UsersToolbar, { CreateDemoAccountsButton } from "./UsersToolbar";
 import UsersTable from "./UsersTable";
 import { buildUsersWhere, isDemoOnlyFilter, isOverSeatsFilter } from "./build-where";
@@ -68,7 +68,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   ]);
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.users.title")}
       count={total}
       description={t("admin.users.subtitle")}
@@ -103,6 +103,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         tier={tier}
         currentUserId={me.id}
       />
-    </AppPage>
+    </ModernAppPage>
   );
 }

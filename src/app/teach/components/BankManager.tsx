@@ -24,7 +24,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernImportButton from "@/components/ModernImportButton";
 import { QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
@@ -35,7 +35,7 @@ import JsonImportPreviewDialog, {
   JSON_IMPORT_FILE_ERROR_CODES,
   type JsonImportReportView,
 } from "@/components/quiz/JsonImportPreviewDialog";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { DrawerSection } from "@/components/ModernFormDrawer";
 import ModernField from "@/components/ModernField";
 import ModernSearchBar from "@/components/ModernSearchBar";
@@ -392,7 +392,7 @@ export default function BankManager() {
   ];
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("teach.bank.title")}
       description={t("teach.bank.subtitle")}
       actions={
@@ -567,7 +567,7 @@ export default function BankManager() {
         }}
         onConfirm={() => void commitJson()}
       />
-    </AppPage>
+    </ModernAppPage>
   );
 }
 
@@ -679,7 +679,7 @@ function QuestionDialog({
         </>
       }
     >
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
       {err ? (
         <ModernAlert severity="error" sx={{ mb: 2 }}>
           {err}

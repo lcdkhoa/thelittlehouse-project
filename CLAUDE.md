@@ -174,7 +174,7 @@ runtime by the adapter).
   ProseMirror JSON (`@next/mdx` remains only for static pages).
 - **Quizzes** (one renderer, answer comparison, answer-key review, math) ⇒ the `learning-platform`
   skill, section "Quiz conventions". Never hand-roll answer comparison (`trim().toLowerCase()`).
-- **`/help`** drops `PageContainer` for a full-bleed doc shell (D-185; widths in
+- **`/help`** drops `ModernPageContainer` for a full-bleed doc shell (D-185; widths in
   `src/components/HelpGuide/constants.ts`). Content is pre-compiled `.html` in
   `src/app/help/content/{teacher,student}/` with a `<!-- meta … -->` block parsed by
   `src/lib/help-content.ts` and `<section data-locale="vi|en">` wrappers (D-370).

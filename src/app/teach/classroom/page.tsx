@@ -23,7 +23,7 @@ import {
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import CourseTable from "./components/CourseTable";
 import HubScopeNotice from "./components/HubScopeNotice";
 import type { QueueRow } from "./components/QueueItemRow";
@@ -168,7 +168,7 @@ export default async function ClassroomHubPage({
   });
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("teach.hub.title")}
       description={t("teach.hub.subtitle", { courses: courses.length, students: totalStudents })}
       actions={<StudentSearch initialQuery={query} courseId={courseId} />}
@@ -223,6 +223,6 @@ export default async function ClassroomHubPage({
           baseParams={{ ...scopeParams, ...courseParams }}
         />
       </Stack>
-    </AppPage>
+    </ModernAppPage>
   );
 }

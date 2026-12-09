@@ -77,7 +77,7 @@ describe("MyLearningSchedulePage", () => {
     expect(screen.getByText("14 ngày tới chưa có hạn nộp hay buổi học nào.")).toBeInTheDocument();
   });
 
-  it("dùng AppPage: đúng một main, heading cấp 1 đúng tiêu đề", async () => {
+  it("dùng ModernAppPage: đúng một main, heading cấp 1 đúng tiêu đề", async () => {
     const { default: MyLearningSchedulePage } = await import("./page");
 
     mockGetStudentToday.mockResolvedValue({

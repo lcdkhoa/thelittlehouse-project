@@ -10,8 +10,8 @@ import PlanTicket from "@/app/account/components/PlanTicket";
 import PaymentSection from "@/components/Auth/PaymentSection";
 import ModernButton from "@/components/ModernButton";
 import ModernText from "@/components/ModernText";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import StubCard from "@/components/StubCard";
 import { BookOpenIcon } from "@/components/icons";
 import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
@@ -39,9 +39,12 @@ export default async function AccountSubscriptionPage() {
 
   if (!user) {
     return (
-      <PageContainer tier="wide">
-        <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
-      </PageContainer>
+      <ModernPageContainer tier="wide">
+        <ModernPageHeader
+          title={t("account.tabs.payment")}
+          subtitle={t("account.payment.subtitle")}
+        />
+      </ModernPageContainer>
     );
   }
 
@@ -51,8 +54,8 @@ export default async function AccountSubscriptionPage() {
   // transaction view.
   if (user.role === "student") {
     return (
-      <PageContainer tier="wide">
-        <PageHeader
+      <ModernPageContainer tier="wide">
+        <ModernPageHeader
           title={t("account.tabs.payment")}
           subtitle={t("account.payment.studentSubtitle")}
         />
@@ -90,7 +93,7 @@ export default async function AccountSubscriptionPage() {
             </ModernButton>
           </Box>
         </StubCard>
-      </PageContainer>
+      </ModernPageContainer>
     );
   }
 
@@ -151,8 +154,11 @@ export default async function AccountSubscriptionPage() {
   const current = summaries.find((p) => p.key === data.planKey);
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
+    <ModernPageContainer tier="wide">
+      <ModernPageHeader
+        title={t("account.tabs.payment")}
+        subtitle={t("account.payment.subtitle")}
+      />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <PlanTicket
           data={data}
@@ -179,6 +185,6 @@ export default async function AccountSubscriptionPage() {
           }))}
         />
       </Box>
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

@@ -22,7 +22,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
@@ -102,7 +102,7 @@ export default function DiscountsManager({
 
   const label = t("admin.discounts.newDiscount");
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.discounts.title")}
       count={discounts.length}
       description={t("admin.discounts.subtitle")}
@@ -411,6 +411,6 @@ export default function DiscountsManager({
         onConfirm={doDelete}
         onCancel={() => setConfirm(null)}
       />
-    </AppPage>
+    </ModernAppPage>
   );
 }

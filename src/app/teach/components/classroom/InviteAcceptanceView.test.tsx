@@ -84,7 +84,7 @@ describe("<InviteAcceptanceView />", () => {
     release();
   });
 
-  it("wraps the screen in a single AppPage main (form variant) with an h1 title", () => {
+  it("wraps the screen in a single ModernAppPage main (form variant) with an h1 title", () => {
     const { container } = render();
     const mains = container.querySelectorAll("main");
     expect(mains).toHaveLength(1);
