@@ -16,7 +16,7 @@ import {
   Typography,
   Zoom,
 } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import {
@@ -2016,7 +2016,7 @@ export default function LessonEditor({
   ) : null;
 
   return (
-    <AppPage variant="workbench">
+    <ModernAppPage variant="workbench">
       <Box
         sx={{
           display: "grid",
@@ -2344,7 +2344,7 @@ export default function LessonEditor({
           </Box>
         </Box>
       </Box>
-    </AppPage>
+    </ModernAppPage>
   );
 }
 

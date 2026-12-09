@@ -119,7 +119,7 @@ describe("OwnerTransferAcceptView", () => {
     });
   });
 
-  it("wraps every branch in a single AppPage main (form variant)", async () => {
+  it("wraps every branch in a single ModernAppPage main (form variant)", async () => {
     apiClientMock.mockResolvedValue(pendingDetail);
     const { container } = renderView();
     await screen.findByText("Khóa A");

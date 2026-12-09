@@ -14,7 +14,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { useShellLeaveGuard } from "@/components/AppShell/leave-guard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -662,7 +662,7 @@ export default function GradingDesk({
     : null;
 
   return (
-    <AppPage variant="workbench">
+    <ModernAppPage variant="workbench">
       <Box
         sx={{
           flex: 1,
@@ -1347,6 +1347,6 @@ export default function GradingDesk({
           <Typography variant="body2">{t("teach.grading.confirmLeaveMessage")}</Typography>
         </ModernDialog>
       </Box>
-    </AppPage>
+    </ModernAppPage>
   );
 }

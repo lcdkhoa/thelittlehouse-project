@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { CheckIcon, XIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -134,14 +134,14 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
 
   if (notFound || !data) {
     return (
-      <AppPage title={t("admin.health.errorDetail")}>
+      <ModernAppPage title={t("admin.health.errorDetail")}>
         <AdminEmptyState message={t("admin.health.errorNotFound")} />
         <Box sx={{ mt: 2, textAlign: "center" }}>
           <Button component={Link} href="/admin/health?tab=errors" variant="outlined" size="small">
             {t("admin.health.backToErrors")}
           </Button>
         </Box>
-      </AppPage>
+      </ModernAppPage>
     );
   }
 
@@ -180,7 +180,7 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
   };
 
   return (
-    <AppPage title={t("admin.health.errorDetail")}>
+    <ModernAppPage title={t("admin.health.errorDetail")}>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
         {/* ID Strip */}
         <Box
@@ -595,6 +595,6 @@ export default function ErrorDetailView({ fp }: ErrorDetailViewProps) {
           </Typography>
         </Box>
       </Box>
-    </AppPage>
+    </ModernAppPage>
   );
 }

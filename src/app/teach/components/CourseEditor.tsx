@@ -48,11 +48,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernChip from "@/components/ModernChip";
 import CourseMetaRow from "./author/CourseMetaRow";
 import {
@@ -658,7 +658,7 @@ export default function CourseEditor({
         : "neutral";
 
   return (
-    <AppPage
+    <ModernAppPage
       title={course.title}
       titleMaxLines={2}
       titleAdornment={
@@ -719,7 +719,7 @@ export default function CourseEditor({
     >
       {/* Blocking spinner for every API call (save, create, delete, reorder)
           — all of them flow through run() which toggles `busy`. */}
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
 
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -1698,7 +1698,7 @@ export default function CourseEditor({
       >
         <Typography variant="body2">{confirmState?.message}</Typography>
       </ModernDialog>
-    </AppPage>
+    </ModernAppPage>
   );
 }
 

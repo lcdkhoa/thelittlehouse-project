@@ -35,6 +35,9 @@ jobs:
 
       - run: npm run typecheck
 
+      # Bắt lỗi import/cấu hình Storybook mà vitest không thấy; không upload artifact vì repo private có quota 500 MB.
+      - run: npm run build-storybook
+
       # Khoá i18n mồ côi render ra CHÍNH CÁI KHOÁ cho người dùng (translate() fallback
       # về key — src/i18n/index.ts:44). `t("common.errors.generic")` sống được nhiều
       # ngày trên /account/theme vì suite mock `t: k => k` nên assert nào cũng xanh;

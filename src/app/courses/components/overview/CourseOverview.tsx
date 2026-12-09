@@ -9,7 +9,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import ModernShareButton from "@/components/ModernShareButton";
-import PageContainer from "@/components/PageContainer";
+import ModernPageContainer from "@/components/ModernPageContainer";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { categoryBrowseHref, levelBrowseHref, type CourseLevel } from "@/lib/browse-routes";
 import { cssPosition } from "@/utils/css-safe";
@@ -57,7 +57,7 @@ export default function CourseOverview({
   return (
     <>
       <div className="gradient-background" />
-      <PageContainer tier="content" sx={{ pt: 4, pb: 8 }}>
+      <ModernPageContainer tier="content" sx={{ pt: 4, pb: 8 }}>
         <ModernBreadcrumb
           items={
             [
@@ -387,7 +387,7 @@ export default function CourseOverview({
             </Stack>
           </Box>
         </Box>
-      </PageContainer>
+      </ModernPageContainer>
     </>
   );
 }

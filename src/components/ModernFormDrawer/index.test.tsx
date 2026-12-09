@@ -74,4 +74,41 @@ describe("DrawerSection", () => {
     expect(screen.getByText("Basics")).toBeInTheDocument();
     expect(screen.getByText("inner field")).toBeInTheDocument();
   });
+
+  it("[cầu chì] uses :not(:first-of-type) instead of :first-child for Emotion SSR safety", () => {
+    const { container } = renderWithProviders(
+      <div>
+        <DrawerSection title="First">
+          <div>one</div>
+        </DrawerSection>
+        <DrawerSection title="Second">
+          <div>two</div>
+        </DrawerSection>
+      </div>,
+    );
+    const secondSection = screen.getByText("Second").closest("div");
+    expect(secondSection).not.toBeNull();
+    const matchingRules: string[] = [];
+    for (const sheet of Array.from(container.ownerDocument.styleSheets)) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of Array.from(rules)) {
+        if ("selectorText" in rule && typeof rule.selectorText === "string") {
+          const r = rule as CSSStyleRule;
+          try {
+            if (secondSection!.matches(r.selectorText)) matchingRules.push(r.cssText);
+          } catch {
+            // ignore pseudo/non-matching selectors
+          }
+        }
+      }
+    }
+    const drawerSectionCss = matchingRules.join("\n");
+    expect(drawerSectionCss).toContain(":not(:first-of-type)");
+    expect(drawerSectionCss).not.toContain(":first-child");
+  });
 });

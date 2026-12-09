@@ -11,7 +11,8 @@ the exception and needs the owner's yes.
 ## The decision, in order
 
 1. **Search first.** `ls src/components/` and grep for the job (`grep -rn "<ModernDialog\b" src`).
-   Read the candidate's props in its `index.tsx`.
+   Read the candidate's props in its `index.tsx` and its `<Name>.stories.tsx` — the stories show
+   every supported state with sample code (`npm run storybook` to see them, D-480).
 2. **It fits ⇒ use it.**
 3. **It almost fits ⇒ ask the owner, then extend it with a prop.** Do not fork a near-copy, and do
    not restyle it at the call site with a long `sx`.
@@ -24,19 +25,19 @@ the exception and needs the owner's yes.
 
 **Page frame**
 
-| Job                                            | Component                                                                     |
-| ---------------------------------------------- | ----------------------------------------------------------------------------- |
-| Page inside `/teach`, `/my-learning`, `/admin` | `AppPage` (`variant`: `list` · `form` · `workbench`)                          |
-| Page outside the three shells                  | `PageContainer` (`reading` 720 · `content` 1080 · `wide` 1280) + `PageHeader` |
-| Area shell and navigation rail                 | `AppShell/TeachShell` · `LearnShell` · `AdminShell` (one `rail/AppRail`)      |
-| Sub-navigation between sibling pages           | `SectionNav`                                                                  |
-| Breadcrumb                                     | `ModernBreadcrumb`                                                            |
-| Framed block with title, count, action         | `ModernPanel`                                                                 |
-| Labelled config group                          | `GroupCard`                                                                   |
-| Sidebar information card                       | `ModernInformationCard`                                                       |
-| Row with a left margin column                  | `MarginRow`                                                                   |
-| Card with a tear-off stub                      | `StubCard`                                                                    |
-| Row of headline numbers                        | `StatStrip`                                                                   |
+| Job                                            | Component                                                                                 |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Page inside `/teach`, `/my-learning`, `/admin` | `ModernAppPage` (`variant`: `list` · `form` · `workbench`)                                |
+| Page outside the three shells                  | `ModernPageContainer` (`reading` 720 · `content` 1080 · `wide` 1280) + `ModernPageHeader` |
+| Area shell and navigation rail                 | `AppShell/TeachShell` · `LearnShell` · `AdminShell` (one `rail/AppRail`)                  |
+| Sub-navigation between sibling pages           | `SectionNav`                                                                              |
+| Breadcrumb                                     | `ModernBreadcrumb`                                                                        |
+| Framed block with title, count, action         | `ModernPanel`                                                                             |
+| Labelled config group                          | `GroupCard`                                                                               |
+| Sidebar information card                       | `ModernInformationCard`                                                                   |
+| Row with a left margin column                  | `MarginRow`                                                                               |
+| Card with a tear-off stub                      | `StubCard`                                                                                |
+| Row of headline numbers                        | `StatStrip`                                                                               |
 
 **Actions and status**
 
@@ -50,7 +51,7 @@ the exception and needs the owner's yes.
 | Help text on hover           | `ModernHelpTooltip` — the only tooltip                                                                 |
 | Inline message               | `ModernAlert`                                                                                          |
 | Toast                        | `useSnackbar()` from `src/contexts/SnackbarContext` (`ModernSnackbar`)                                 |
-| Blocking progress            | `LoadingOverlay`; autosave state ⇒ `SaveStatus`                                                        |
+| Blocking progress            | `ModernLoadingOverlay`; autosave state ⇒ `SaveStatus`                                                  |
 | Nothing to show              | `ModernEmptyState`                                                                                     |
 | Icon                         | `import { XIcon } from "@/components/icons"` — load the `icon-design` skill before adding one          |
 | Lesson-type colour and glyph | `LessonTypeIcon`; plan glyph ⇒ `PlanIcon`                                                              |
@@ -125,6 +126,8 @@ the exception and needs the owner's yes.
 ## Before you finish
 
 - [ ] Searched `src/components/` and reused; any new shared component or new prop was approved.
+- [ ] New or changed `Modern*` component ⇒ its story covers the new prop/state (no network, no
+      hex/px, hooks in named components); `npx vitest run src/components/stories.test.tsx` passes.
 - [ ] No wrapped MUI primitive imported directly; no MUI icon.
 - [ ] `npm run test:style-literals`, `npm run test:input-labels`, `npm run lint` pass.
 - [ ] `npm run test:mui-wrapped` passes (no new raw import of a wrapped MUI primitive).

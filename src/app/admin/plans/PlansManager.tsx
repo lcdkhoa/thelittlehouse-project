@@ -33,7 +33,7 @@ import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import RowActionsMenu from "@/app/admin/components/RowActionsMenu";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import AdminEmptyState from "@/app/admin/components/AdminEmptyState";
@@ -287,7 +287,7 @@ export default function PlansManager({
 
   const label = t("admin.plans.newPlan");
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.plans.title")}
       count={plans.length}
       description={t("admin.plans.subtitle")}
@@ -632,6 +632,6 @@ export default function PlansManager({
           onCancel={() => setConfirm(null)}
         />
       </Stack>
-    </AppPage>
+    </ModernAppPage>
   );
 }

@@ -3,7 +3,7 @@
 import { Backdrop, Box, CircularProgress, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 
-interface LoadingOverlayProps {
+interface ModernLoadingOverlayProps {
   /** Whether the overlay is visible. Wire this to your `busy`/`saving` state. */
   open: boolean;
   /** Optional message under the spinner. Defaults to the shared "Processing…" string. */
@@ -11,7 +11,7 @@ interface LoadingOverlayProps {
 }
 
 /**
- * LoadingOverlay — a shared, theme-aware blocking spinner shown while an async
+ * ModernLoadingOverlay — a shared, theme-aware blocking spinner shown while an async
  * action is in flight (API calls, deletes, reorders). Drop it into any view and
  * drive `open` from the local `busy`/`saving` state so users get clear feedback
  * that something is happening.
@@ -22,7 +22,7 @@ interface LoadingOverlayProps {
  * thì vùng đó phải có `transform` / `filter` / `contain` — chỉ những thuộc tính
  * đó mới tạo containing block cho con `fixed`.
  */
-export default function LoadingOverlay({ open, label }: LoadingOverlayProps) {
+export default function ModernLoadingOverlay({ open, label }: ModernLoadingOverlayProps) {
   const { t } = useTranslation();
   return (
     <Backdrop

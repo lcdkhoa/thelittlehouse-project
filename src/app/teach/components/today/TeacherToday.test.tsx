@@ -106,7 +106,7 @@ describe("TeacherToday Component", () => {
     expect(screen.queryByText("Bắt đầu trong 3 bước")).not.toBeInTheDocument();
   });
 
-  it("N > 0 bài chờ chấm: có AppPage list, h1 = Hôm nay, mô tả N bài, nút Chấm bài chờ lâu nhất trỏ tới firstTarget", () => {
+  it("N > 0 bài chờ chấm: có ModernAppPage list, h1 = Hôm nay, mô tả N bài, nút Chấm bài chờ lâu nhất trỏ tới firstTarget", () => {
     const data = makeData();
     const { container } = renderWithProviders(<TeacherToday data={data} now={FIXED_NOW} />, {
       locale: "vi",

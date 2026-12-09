@@ -50,7 +50,7 @@ import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/question
 import QuestionTypeDialog from "@/components/quiz/QuestionTypeDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
@@ -3312,7 +3312,7 @@ function QuizEditor({
 
   return (
     <Stack spacing={2}>
-      <LoadingOverlay open={saving || importing} />
+      <ModernLoadingOverlay open={saving || importing} />
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       {/* Master switch: opt in/out of in-video questions to declutter the UI. */}

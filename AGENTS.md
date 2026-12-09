@@ -174,7 +174,7 @@ runtime by the adapter).
   ProseMirror JSON (`@next/mdx` remains only for static pages).
 - **Quizzes** (one renderer, answer comparison, answer-key review, math) ⇒ the `learning-platform`
   skill, section "Quiz conventions". Never hand-roll answer comparison (`trim().toLowerCase()`).
-- **`/help`** drops `PageContainer` for a full-bleed doc shell (D-185; widths in
+- **`/help`** drops `ModernPageContainer` for a full-bleed doc shell (D-185; widths in
   `src/components/HelpGuide/constants.ts`). Content is pre-compiled `.html` in
   `src/app/help/content/{teacher,student}/` with a `<!-- meta … -->` block parsed by
   `src/lib/help-content.ts` and `<section data-locale="vi|en">` wrappers (D-370).
@@ -278,6 +278,12 @@ again on `push: master`.
   than forking a near-duplicate (precedent: a redundant `ModernTooltip` beside `ModernHelpTooltip`).
   Date/time input = `ModernDateTimePicker` (`mode` `datetime`/`date`/`time`/`range`, D-161); on/off
   = `ModernToggle` (`label`, `size="small"`, D-285) — the only file importing MUI `Switch`.
+- **Storybook is the reference for shared components (D-480).** Shared = every
+  `src/components/Modern*`; each has `<Name>.stories.tsx` beside its `index.tsx` — read it before
+  using the component. A new shared component is named `Modern*` and ships with a story; a new prop
+  or state on one ⇒ update its story. `npm run storybook` (port 6006, skin + locale toolbar).
+  Stories never call the network, use no hex/px literals, and keep hooks in named components.
+  `src/components/stories.test.tsx` renders every story and fails when a `Modern*` folder has none.
 - **Form errors = 3 tiers** (D-317 → D-324):
   1. **Field** — an error owned by one input (incl. `P2002`) ⇒ red border + helper text under it.
   2. **Form** — multi-field or business errors (`DomainError` without `field`, `FEATURE_LOCKED`) ⇒

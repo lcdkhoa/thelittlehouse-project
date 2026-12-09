@@ -6,7 +6,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { listClasses } from "@/lib/class-roster";
 import { prisma } from "@/lib/prisma";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { PencilIcon } from "@/components/icons";
 import HubLinkButton from "../components/HubLinkButton";
 import { requireClassroomAccess } from "./access";
@@ -62,7 +62,7 @@ export default async function ClassroomCourseLayout({
   ]);
 
   return (
-    <AppPage
+    <ModernAppPage
       title={course.title}
       description={t("teach.hub.courseMeta", { students, modules, lessons })}
       actions={
@@ -87,6 +87,6 @@ export default async function ClassroomCourseLayout({
       }
     >
       {children}
-    </AppPage>
+    </ModernAppPage>
   );
 }

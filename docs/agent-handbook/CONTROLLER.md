@@ -45,6 +45,10 @@ Brief **nêu tên skill chủ đề** mà task chạm tới (`database`, `rbac`,
 cho agent khác ở `.agents/skills/`); với OrcaRouter thì dán nội dung skill vào tin nhắn, vì nó không
 đọc repo.
 
+Brief đụng UI **liệt kê đường dẫn `<Name>.stories.tsx`** của mọi component `Modern*` liên quan và
+dặn implementer đọc story trước khi dùng; thêm hoặc sửa prop/trạng thái của một `Modern*` ⇒ sửa
+story trong cùng task (D-480).
+
 `--yolo` tự duyệt mọi lệnh, nên brief phải dặn:
 
 - không đọc hoặc in `.env*`;

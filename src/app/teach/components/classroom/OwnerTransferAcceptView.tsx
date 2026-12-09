@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Checkbox, FormControlLabel, Paper, Stack, Typography } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { UsersIcon } from "@/components/icons";
@@ -106,7 +106,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
   };
 
   const shell = (children: ReactNode, title?: string, description?: string) => (
-    <AppPage variant="form" title={title} description={description}>
+    <ModernAppPage variant="form" title={title} description={description}>
       <Paper
         elevation={0}
         sx={(theme) => {
@@ -140,7 +140,7 @@ export default function OwnerTransferAcceptView({ transferId }: { transferId: st
         </Box>
         {children}
       </Paper>
-    </AppPage>
+    </ModernAppPage>
   );
 
   if (loadError) {

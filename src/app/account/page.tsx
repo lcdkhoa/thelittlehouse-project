@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
 import { redirect } from "next/navigation";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import { getRequestBrand } from "@/brands/server";
 import { getT } from "@/i18n/server";
 import { getAccountTicketData } from "@/lib/account-ticket";
@@ -48,12 +48,15 @@ export default async function AccountProfilePage({
   const t = await getT();
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("account.profile.title")} subtitle={t("account.profile.subtitle")} />
+    <ModernPageContainer tier="wide">
+      <ModernPageHeader
+        title={t("account.profile.title")}
+        subtitle={t("account.profile.subtitle")}
+      />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <ProfileTicket data={data} />
         <ProfileDetails data={data} />
       </Box>
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

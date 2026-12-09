@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Box } from "@mui/material";
 import ChangePasswordSection from "@/components/Auth/ChangePasswordSection";
 import DevicesSection from "@/components/Auth/DevicesSection";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -28,12 +28,15 @@ export default async function AccountSecurityPage() {
     : true;
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("account.security.title")} subtitle={t("account.security.subtitle")} />
+    <ModernPageContainer tier="wide">
+      <ModernPageHeader
+        title={t("account.security.title")}
+        subtitle={t("account.security.subtitle")}
+      />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <ChangePasswordSection hasPassword={hasPassword} />
         <DevicesSection />
       </Box>
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernPanel from "@/components/ModernPanel";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -28,7 +28,10 @@ export default async function MyLearningSchedulePage() {
     : { overdue: [], overdueTotal: 0, upcoming: [], remarks: [], dueTodayCount: 0 };
 
   return (
-    <AppPage title={t("myLearning.schedule.title")} description={t("myLearning.schedule.subtitle")}>
+    <ModernAppPage
+      title={t("myLearning.schedule.title")}
+      description={t("myLearning.schedule.subtitle")}
+    >
       <ModernPanel>
         <ScheduleList
           overdue={data.overdue}
@@ -37,6 +40,6 @@ export default async function MyLearningSchedulePage() {
           now={now}
         />
       </ModernPanel>
-    </AppPage>
+    </ModernAppPage>
   );
 }

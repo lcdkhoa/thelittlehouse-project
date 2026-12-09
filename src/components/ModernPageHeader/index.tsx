@@ -3,7 +3,7 @@
 import { Box, Stack, Typography, type SxProps, type Theme } from "@mui/material";
 import ModernBreadcrumb, { type Crumb } from "@/components/ModernBreadcrumb";
 
-// ─── PageHeader — one header anatomy for every page ──────────────────────────
+// ─── ModernPageHeader — one header anatomy for every page ────────────────────
 // Client Component: it passes next/link `Link` as MUI `component={Link}` in the
 // breadcrumb, which an RSC parent cannot hand to a Client Component (see D-19).
 // Replaces the per-page mix of h2/h3 titles, ad-hoc "back to home" buttons and
@@ -14,7 +14,7 @@ import ModernBreadcrumb, { type Crumb } from "@/components/ModernBreadcrumb";
 
 export type { Crumb };
 
-interface PageHeaderProps {
+interface ModernPageHeaderProps {
   title: string;
   subtitle?: string;
   /** Optional count rendered right after the title, inside the same h1. */
@@ -69,7 +69,7 @@ const flexTitleSx = {
   flexWrap: "nowrap",
 } as const;
 
-export default function PageHeader({
+export default function ModernPageHeader({
   title,
   subtitle,
   count,
@@ -82,7 +82,7 @@ export default function PageHeader({
   actionAlign = "end",
   icon,
   sx,
-}: PageHeaderProps) {
+}: ModernPageHeaderProps) {
   const hasCount = count !== undefined && count !== null && count !== "";
   const countNode = hasCount ? (
     <Box

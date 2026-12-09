@@ -112,7 +112,7 @@ describe("AdminCourseProgressPage", () => {
     expect(notFoundMock).toHaveBeenCalled();
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
     courseFindUnique.mockResolvedValue(baseCourse);
     const { container } = renderWithProviders(
       await AdminCourseProgressPage({ params: Promise.resolve({ id: "c1" }) }),

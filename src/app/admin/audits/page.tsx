@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, CircularProgress } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ActiveFilterChips from "@/app/admin/components/ActiveFilterChips";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
@@ -130,7 +130,7 @@ function AdminAuditsInner() {
   };
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.audits.title")}
       count={total}
       description={t("admin.audits.subtitle")}
@@ -172,7 +172,7 @@ function AdminAuditsInner() {
             : undefined
         }
       />
-    </AppPage>
+    </ModernAppPage>
   );
 }
 
@@ -180,11 +180,11 @@ export default function AdminAuditsPage() {
   return (
     <Suspense
       fallback={
-        <AppPage>
+        <ModernAppPage>
           <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
             <CircularProgress />
           </Box>
-        </AppPage>
+        </ModernAppPage>
       }
     >
       <AdminAuditsInner />

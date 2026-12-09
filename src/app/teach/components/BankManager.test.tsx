@@ -578,7 +578,7 @@ describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
     expect(await screen.findByText("Question on page 2")).toBeInTheDocument();
   });
 
-  it("renders AppPage list shell with level-1 heading and no eyebrow", async () => {
+  it("renders ModernAppPage list shell with level-1 heading and no eyebrow", async () => {
     const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
     const mains = container.querySelectorAll("main");

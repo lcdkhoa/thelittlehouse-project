@@ -404,7 +404,7 @@
     "fontSize": 3,
     "shadow": 0
   },
-  "src/components/LoadingOverlay/index.tsx": {
+  "src/components/ModernLoadingOverlay/index.tsx": {
     "radius": 1,
     "fontSize": 0,
     "shadow": 0

@@ -5,7 +5,7 @@ import type { Visibility } from "@prisma/client";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernButton from "@/components/ModernButton";
 import ModernChip, { type ChipTone } from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
@@ -76,7 +76,7 @@ export default function TeachCourseCard({
 
   return (
     <>
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
       <Card
         elevation={1}
         sx={{

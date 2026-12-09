@@ -42,7 +42,7 @@ vi.mock("@/lib/prisma", () => ({
 import AdminNotificationsPage from "./page";
 
 describe("AdminNotificationsPage", () => {
-  it("renders inside AppPage (single main[data-app-page=list], h1)", async () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1)", async () => {
     const { container } = renderWithProviders(await AdminNotificationsPage());
     expect(container.querySelectorAll('main[data-app-page="list"]')).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(

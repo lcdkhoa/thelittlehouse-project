@@ -16,7 +16,7 @@ import {
   TableHead,
   TableRow,
 } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import TimeMargin, { timeMarginCellSx } from "@/app/admin/components/TimeMargin";
 import { adminTableSx } from "@/app/admin/components/table-sx";
 import RowActionsMenu, { type RowAction } from "@/app/admin/components/RowActionsMenu";
@@ -268,7 +268,7 @@ function AdminOrdersInner() {
   };
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("admin.orders.title")}
       count={!loading || orders.length > 0 ? total : undefined}
       description={t("admin.orders.subtitle")}
@@ -792,7 +792,7 @@ function AdminOrdersInner() {
               })}
         </Typography>
       </ModernDialog>
-    </AppPage>
+    </ModernAppPage>
   );
 }
 
@@ -800,11 +800,11 @@ export default function AdminOrdersPage() {
   return (
     <Suspense
       fallback={
-        <AppPage>
+        <ModernAppPage>
           <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
             <CircularProgress />
           </Box>
-        </AppPage>
+        </ModernAppPage>
       }
     >
       <AdminOrdersInner />

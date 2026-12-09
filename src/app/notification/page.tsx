@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import NotificationInbox from "@/components/Notifications/NotificationInbox";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 
@@ -15,13 +15,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NotificationPage() {
   const t = await getT();
   return (
-    <PageContainer tier="wide">
-      <PageHeader
+    <ModernPageContainer tier="wide">
+      <ModernPageHeader
         breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("notifications.title") }]}
         title={t("notifications.title")}
         subtitle={t("notifications.subtitle")}
       />
       <NotificationInbox />
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

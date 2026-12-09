@@ -1566,7 +1566,7 @@ describe("GradingDesk — lọc lớp, chặn rời trang, chèn mẫu (D-441)",
     expect(href).toContain("student=u-1");
   });
 
-  it("bọc trong AppPage workbench và không còn maxWidth 1400", async () => {
+  it("bọc trong ModernAppPage workbench và không còn maxWidth 1400", async () => {
     const { container } = renderDesk();
     await screen.findByPlaceholderText("Write feedback for the student…");
 

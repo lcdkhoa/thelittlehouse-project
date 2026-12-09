@@ -48,19 +48,19 @@ function expectAppPage(container: HTMLElement) {
   return mains[0] as HTMLElement;
 }
 
-describe("My Learning AppPage sub-pages", () => {
+describe("My Learning ModernAppPage sub-pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("certificates: dùng AppPage list và hiển thị CertificatesSection", async () => {
+  it("certificates: dùng ModernAppPage list và hiển thị CertificatesSection", async () => {
     const jsx = await MyLearningCertificatesPage();
     const { container } = renderWithProviders(jsx, { locale: "vi" });
     const main = expectAppPage(container);
     expect(within(main).getByTestId("certs")).toBeInTheDocument();
   });
 
-  it("completed: dùng AppPage list và hiển thị danh sách khoá học đã xong", async () => {
+  it("completed: dùng ModernAppPage list và hiển thị danh sách khoá học đã xong", async () => {
     mockedGetMyLearning.mockResolvedValue({
       completedLessonIds: [],
       completedAt: [],
@@ -74,7 +74,7 @@ describe("My Learning AppPage sub-pages", () => {
     expect(within(main).getByTestId("completed-courses")).toBeInTheDocument();
   });
 
-  it("notes: dùng AppPage list và hiển thị danh sách ghi chú", async () => {
+  it("notes: dùng ModernAppPage list và hiển thị danh sách ghi chú", async () => {
     mockedGetCurrentUser.mockResolvedValue({
       id: "u1",
       email: "student@example.com",

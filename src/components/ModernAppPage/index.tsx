@@ -2,15 +2,15 @@
 
 import { Box } from "@mui/material";
 import type { ReactNode } from "react";
-import PageHeader from "@/components/PageHeader";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import { CHROME } from "@/styles/chrome";
 import { tokens } from "@/styles/color";
 
-// ─── AppPage — khung trang chung (khung làm việc v2) ─────────────────────────
+// ─── ModernAppPage — khung trang chung (khung làm việc v2) ───────────────────
 // Một khung cho mọi trang: `list` (đọc/quản lý), `form` (nhập liệu) và
 // `workbench` (bề mặt tự quản chiều cao, KHÔNG vẽ đầu trang).
 
-export interface AppPageProps {
+export interface ModernAppPageProps {
   variant?: "list" | "form" | "workbench";
   title?: string;
   description?: string;
@@ -26,7 +26,7 @@ export interface AppPageProps {
   children: ReactNode;
 }
 
-export default function AppPage({
+export default function ModernAppPage({
   variant = "list",
   title,
   description,
@@ -37,7 +37,7 @@ export default function AppPage({
   actions,
   toolbar,
   children,
-}: AppPageProps) {
+}: ModernAppPageProps) {
   if (variant === "workbench") {
     return (
       <Box
@@ -78,7 +78,7 @@ export default function AppPage({
       }}
     >
       {title ? (
-        <PageHeader
+        <ModernPageHeader
           title={title}
           subtitle={description}
           count={count}

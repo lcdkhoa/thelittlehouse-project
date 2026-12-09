@@ -295,7 +295,7 @@ describe("DiscountsManager — delete flow", () => {
     expect(await screen.findByText("Delete failed")).toBeInTheDocument();
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1)", () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1)", () => {
     const { container } = renderWithProviders(
       <DiscountsManager discounts={[discount()]} plans={plans} />,
     );

@@ -28,7 +28,7 @@ describe("UsagePanel", () => {
   it("has a level-1 heading + description (no breadcrumb, no eyebrow)", () => {
     renderWithProviders(<UsagePanel initial={base()} />, { locale: "en" });
     expect(screen.queryByRole("navigation", { name: /breadcrumb/i })).not.toBeInTheDocument();
-    // AppPage dropped the eyebrow kicker: the title renders once, as the h1.
+    // ModernAppPage dropped the eyebrow kicker: the title renders once, as the h1.
     expect(screen.getByRole("heading", { level: 1, name: "Usage" })).toBeInTheDocument();
     expect(screen.getAllByText("Usage")).toHaveLength(1);
     expect(screen.getByText(/against your plan this period \(2026-07\)/i)).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe("UsagePanel", () => {
     expect(screen.queryByText(/\+\d+ \(exception/i)).not.toBeInTheDocument();
   });
 
-  it("renders exactly one AppPage main (list variant)", () => {
+  it("renders exactly one ModernAppPage main (list variant)", () => {
     const { container } = renderWithProviders(<UsagePanel initial={base()} />, { locale: "en" });
     const mains = container.querySelectorAll("main");
     expect(mains).toHaveLength(1);

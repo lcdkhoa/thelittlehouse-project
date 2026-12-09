@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import UpgradeForm from "./UpgradeForm";
 import { getPlanContext } from "@/lib/subscription";
 import {
@@ -185,8 +185,8 @@ export default async function UpgradePage({
   }
 
   return (
-    <PageContainer tier="reading">
-      <PageHeader
+    <ModernPageContainer tier="reading">
+      <ModernPageHeader
         breadcrumbs={[
           { label: t("common.home"), href: "/" },
           { label: t("pricing.title"), href: "/pricing" },
@@ -204,6 +204,6 @@ export default async function UpgradePage({
         prorationPreview={prorationPreview}
         currentExpiresAt={user.tierExpiresAt ? user.tierExpiresAt.toISOString() : null}
       />
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

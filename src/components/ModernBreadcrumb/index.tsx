@@ -4,8 +4,8 @@ import { ButtonBase, Stack, Typography, type SxProps, type Theme } from "@mui/ma
 import Link from "next/link";
 
 // ─── ModernBreadcrumb — one breadcrumb anatomy for every page ────────────────
-// Extracted from PageHeader (which now renders it) so pages without a
-// PageHeader (course overview, instructor profile, editors…) share the same
+// Extracted from ModernPageHeader (which now renders it) so pages without a
+// ModernPageHeader (course overview, instructor profile, editors…) share the same
 // trail. Crumbs navigate via `href`; pass `onClick` instead when navigation
 // must be intercepted (e.g. an editor's unsaved-changes guard). The last crumb
 // is the current page and renders as plain text.

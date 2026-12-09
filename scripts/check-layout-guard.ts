@@ -31,6 +31,7 @@ export const LOAD_BEARING = [
   "src/components/ClientWrapper/index.tsx",
   "src/app/Providers.tsx",
   "src/app/layout.tsx",
+  "src/app/fonts.ts",
   "src/styles/css/index.css",
   // Vị ngữ quyết định route nào được vỏ app đối xử khác đi.
   "src/lib/player-route.ts",
@@ -50,7 +51,7 @@ export const LOAD_BEARING = [
   "src/components/AppShell/AdminShell.tsx",
   "src/styles/theme.ts",
   // Khung trang chung (khung làm việc v2, 2026-11-14).
-  "src/components/AppPage/index.tsx",
+  "src/components/ModernAppPage/index.tsx",
   // Rail dùng chung (khung làm việc v2).
   "src/components/AppShell/rail/AppRail.tsx",
   "src/components/AppShell/ShellTopbar.tsx",

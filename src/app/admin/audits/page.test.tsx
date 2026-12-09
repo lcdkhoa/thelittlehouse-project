@@ -232,7 +232,7 @@ describe("/admin/audits — GET hỏng", () => {
     expect(snackbar.error).not.toHaveBeenCalled();
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1, no breadcrumb)", async () => {
     const { container } = renderWithProviders(<AdminAuditsPage />, { locale: "vi" });
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
     const mains = container.querySelectorAll("main[data-app-page='list']");

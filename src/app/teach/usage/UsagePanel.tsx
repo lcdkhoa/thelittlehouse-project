@@ -1,7 +1,7 @@
 "use client";
 
 import { LinearProgress, Stack, Typography } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -106,7 +106,7 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
   const bandwidthLabel = t("features.names.bandwidth_gb_per_month");
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("teach.usage.title")}
       description={t("teach.usage.subtitle", { period: initial.period })}
     >
@@ -146,6 +146,6 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
           />
         </Stack>
       </ModernPanel>
-    </AppPage>
+    </ModernAppPage>
   );
 }

@@ -17,6 +17,7 @@ import { existsSync } from "node:fs";
 const EXEMPT = [
   /\.d\.ts$/,
   /\.test\.tsx?$/,
+  /\.stories\.tsx$/,
   /^src\/i18n\/messages\//,
   /^src\/styles\//,
   /\/layout\.tsx$/,

@@ -92,7 +92,7 @@ export function DrawerSection({ title, children }: { title: string; children: Re
         pb: 3.5,
         borderBottom: "1px solid",
         borderColor: "divider",
-        "&:not(:first-child)": { pt: 3.5 },
+        "&:not(:first-of-type)": { pt: 3.5 },
         "&:last-child": { borderBottom: "none", pb: 0 },
       }}
     >

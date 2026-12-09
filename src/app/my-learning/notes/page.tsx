@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -62,8 +62,8 @@ export default async function MyLearningNotesPage() {
   }));
 
   return (
-    <AppPage title={t("myLearning.tabs.notes")} description={t("myLearning.notesSubtitle")}>
+    <ModernAppPage title={t("myLearning.tabs.notes")} description={t("myLearning.notesSubtitle")}>
       <MyNotesList initialNotes={serialized} />
-    </AppPage>
+    </ModernAppPage>
   );
 }
