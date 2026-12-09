@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { nhaNho } from "@/brands/nha-nho";
+import { BRANDS } from "@/brands/registry";
 import { THEMES } from "@/themes/registry";
 
 vi.mock("next/font/google", () => {
@@ -52,7 +52,10 @@ function collectUsedFontVars(): Array<{ source: string; slot: string; varName: s
       name: `theme:${id}`,
       fonts: meta.skin.fonts,
     })),
-    { name: `brand:${nhaNho.id}`, fonts: nhaNho.fonts },
+    ...Object.entries(BRANDS).map(([id, brand]) => ({
+      name: `brand:${id}`,
+      fonts: brand.fonts,
+    })),
   ];
 
   for (const { name, fonts } of sources) {
