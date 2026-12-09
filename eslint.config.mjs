@@ -22,9 +22,6 @@ export default tseslint.config(
       // này nên `no-undef` báo sai hàng loạt. Không phải mã sản phẩm, không
       // deploy ở đâu, giữ lại chỉ để dựng lại phép đo trong `workers/asr/PROBE.md`.
       "workers/**",
-      // Icon showcase generator script & auto-generated icons data (Node/browser dev showcase scripts)
-      "src/components/icons/generate-icon-data.js",
-      "src/components/icons/icons-data.js",
       "storybook-static/**",
     ],
   },

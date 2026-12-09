@@ -38,7 +38,7 @@ describe("shouldScanFile", () => {
   it("bỏ qua file không phải TypeScript", () => {
     expect(shouldScanFile("style.css")).toBe(false);
     expect(shouldScanFile("teacher.html")).toBe(false);
-    expect(shouldScanFile("icons-data.js")).toBe(false);
+    expect(shouldScanFile("helper.js")).toBe(false);
   });
 });
 
