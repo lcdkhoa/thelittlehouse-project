@@ -1,6 +1,6 @@
 # Storybook — style guide sống cho component dùng chung
 
-- Ngày: 2026-12-09 · Trạng thái: **chờ owner duyệt** · Decision Log dự kiến: D-480
+- Ngày: 2026-12-09 · Trạng thái: **owner duyệt 2026-12-09** · Decision Log dự kiến: D-480
 - Bối cảnh: dự án 3/3 của chương trình chuẩn hoá FE/BE (1 = nâng gói, D-479, xong; 2 = tài liệu BE
   tiếng Anh, chưa bắt đầu). Hướng owner 2026-12-08: Storybook làm style guide sống, không Figma.
 - Spike đã chứng minh chạy được: nhánh local `spike/storybook`, commit `e27caa56` (không merge).
@@ -26,14 +26,15 @@ story lỗi thời tệ hơn không có story, vì agent chép theo.
 
 **Mục tiêu**
 
-- Story cho **30** component dùng chung: cả **26** `src/components/Modern*` cộng **4** primitive
+- Story cho **30** component dùng chung: **26** `src/components/Modern*` hiện có cộng **4** primitive
   dùng nhiều — `AppPage` (30 file import), `PageContainer` (14), `PageHeader` (13),
-  `LoadingOverlay` (9) — owner chốt 2026-12-09. Thêm một trang tra **icon**, và story **mẫu ghép**
+  `LoadingOverlay` (9) — owner chốt 2026-12-09. **Đổi tên 4 primitive thành `Modern*`** cho đồng bộ
+  (owner 2026-12-09, xem 5.0). Thêm một trang tra **icon**, và story **mẫu ghép**
   cho quy ước lỗi form 3 tầng (D-317→D-324).
 - Mỗi story được render trong vitest; story hỏng ⇒ CI đỏ.
-- Một cổng **đầy đủ**: thư mục `Modern*` hoặc 1 trong 4 primitive thiếu story ⇒ test đỏ.
-- **Định nghĩa "component dùng chung"** (owner 2026-12-09) = mọi `src/components/Modern*` + danh sách
-  cố định 4 primitive trên. Component dùng chung **mới** phải đặt tên `Modern*` để tự vào cổng.
+- Một cổng **đầy đủ**: thư mục `src/components/Modern*` thiếu story ⇒ test đỏ.
+- **Định nghĩa "component dùng chung"** (owner 2026-12-09) = mọi `src/components/Modern*` (30 sau khi
+  đổi tên). Component dùng chung **mới** phải đặt tên `Modern*` để tự vào cổng.
 - CI build Storybook (bắt lỗi import/config mà vitest không thấy).
 - Quy ước ghi vào CLAUDE.md, AGENTS.md, skill `component-reuse`, `docs/agent-handbook/CONTROLLER.md`:
   sửa/tạo component dùng chung ⇒ có story; brief cho implementer chỉ tới story.
@@ -69,15 +70,38 @@ story lỗi thời tệ hơn không có story, vì agent chép theo.
 
 ## 4. Các cách đã cân nhắc
 
-| Cách            | Nội dung                                                                                                                       | Đổi lại                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| **A — đã chọn** | Đủ 30 component (26 `Modern*` + 4 primitive) + icon + mẫu ghép; mỗi story là một test; CI build; quy ước trong tài liệu agent. | Một đợt đầu lớn (agy làm chính).                                                |
-| B               | Chỉ dựng khung; story thêm dần khi component được động tới.                                                                    | Rẻ, nhưng nhiều tháng phần lớn component chưa có mẫu — trái lý do chính.        |
-| C               | A + so ảnh Playwright + đưa lên link sau đăng nhập.                                                                            | Nặng; ảnh dễ đỏ giả (font, răng cưa); thêm một bề mặt cần bảo vệ. Để đợt sau A. |
+| Cách            | Nội dung                                                                                                                              | Đổi lại                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **A — đã chọn** | Đủ 30 component `Modern*` (gồm 4 primitive đổi tên) + icon + mẫu ghép; mỗi story là một test; CI build; quy ước trong tài liệu agent. | Một đợt đầu lớn (agy làm chính).                                                |
+| B               | Chỉ dựng khung; story thêm dần khi component được động tới.                                                                           | Rẻ, nhưng nhiều tháng phần lớn component chưa có mẫu — trái lý do chính.        |
+| C               | A + so ảnh Playwright + đưa lên link sau đăng nhập.                                                                                   | Nặng; ảnh dễ đỏ giả (font, răng cưa); thêm một bề mặt cần bảo vệ. Để đợt sau A. |
 
 Owner chọn **A** ngày 2026-12-09.
 
 ## 5. Thiết kế
+
+### 5.0 Đổi tên 4 primitive (đợt 0, trước mọi story)
+
+| Cũ                               | Mới                                    |
+| -------------------------------- | -------------------------------------- |
+| `src/components/AppPage/`        | `src/components/ModernAppPage/`        |
+| `src/components/PageContainer/`  | `src/components/ModernPageContainer/`  |
+| `src/components/PageHeader/`     | `src/components/ModernPageHeader/`     |
+| `src/components/LoadingOverlay/` | `src/components/ModernLoadingOverlay/` |
+
+- `git mv` cả thư mục (giữ lịch sử); đổi tên hàm `export default` và type props theo tên mới
+  (`AppPageProps` → `ModernAppPageProps`…). **Không đổi hành vi, props, markup.**
+- Cập nhật mọi import (đo 2026-12-09: 31 + 14 + 13 + 9 = 67 file trong `src`, `e2e`, `scripts`) và mọi
+  `vi.mock("@/components/<Cũ>")` trong test.
+- Các nơi theo đường dẫn: `scripts/check-layout-guard.ts:53` (`AppPage/index.tsx` là file chịu lực),
+  khoá `src/components/LoadingOverlay/index.tsx` trong `scripts/style-literals-baseline.json` (đổi
+  khoá, **giữ nguyên số**), skill `component-reuse`, `docs/design_philosophy.md`, CLAUDE.md + AGENTS.md
+  (mục `/help` nhắc `PageContainer`). Decision Log cũ **giữ nguyên tên cũ** (lịch sử).
+- Kiểm: `rg -w "AppPage|PageContainer|PageHeader|LoadingOverlay" src e2e scripts .claude CLAUDE.md
+AGENTS.md docs/design_philosophy.md` = **0 dòng** (`-w` không khớp bên trong `ModernAppPage`; còn sót
+  `AppPageProps` thì tìm thêm `rg "AppPageProps|PageHeaderProps|PageContainerProps|LoadingOverlayProps"`);
+  typecheck + lint + toàn bộ vitest xanh; `test:layout` (gộp với 6.4).
+- Commit riêng, trước đợt 1, để diff đổi tên tách khỏi diff story.
 
 ### 5.1 Cấu hình (lấy lại từ spike, sửa các điểm vướng)
 
@@ -143,8 +167,7 @@ Một file test duy nhất `src/components/stories.test.tsx` (project `dom` củ
 2. Với mỗi story: render; **không** ném lỗi; **không** có `console.error`; có nội dung render ra
    (với overlay: kiểm trong `document.body`).
 3. **Cổng đầy đủ:** liệt kê thư mục `src/components/Modern*/` cộng hằng
-   `SHARED_PRIMITIVES = ["AppPage", "PageContainer", "PageHeader", "LoadingOverlay"]`; thư mục nào
-   thiếu `<Name>.stories.tsx` ⇒ đỏ, in tên thư mục. Thêm primitive vào danh sách = sửa hằng này.
+   thư mục nào thiếu `<Name>.stories.tsx` ⇒ đỏ, in tên thư mục.
 4. Story có `play` function: chạy `play` trong test (nếu builder thấy `composeStories` hỗ trợ ổn
    trên vitest 5 + jsdom 31; nếu không, ghi lại trong Decision Log và bỏ).
 
@@ -173,11 +196,11 @@ Vì story đã có test gom ở bước 1, cập nhật hai danh sách miễn tr
 | ---------- | --------------------------------------------------------------------------------------------------------------- |
 | Actions    | ModernButton, ModernFavoriteButton, ModernShareButton, ModernImportButton                                       |
 | Inputs     | ModernTextField, ModernSearchBar, ModernDateTimePicker, ModernToggle, ModernField, ModernDropzone, ModernFilter |
-| Feedback   | ModernAlert, ModernSnackbar, ModernEmptyState, ModernHelpTooltip, ModernPremiumFeature, LoadingOverlay          |
+| Feedback   | ModernAlert, ModernSnackbar, ModernEmptyState, ModernHelpTooltip, ModernPremiumFeature, ModernLoadingOverlay    |
 | Overlays   | ModernDialog, ModernFormDrawer                                                                                  |
 | Data       | ModernTable, ModernChip, ModernInformationCard                                                                  |
 | Navigation | ModernBreadcrumb, ModernPagination, ModernTabs                                                                  |
-| Layout     | ModernPanel, ModernText, AppPage, PageContainer, PageHeader                                                     |
+| Layout     | ModernPanel, ModernText, ModernAppPage, ModernPageContainer, ModernPageHeader                                   |
 | Icons      | `Gallery` — mọi export của `@/components/icons`: tìm theo tên, đổi size/màu (theo theme), hiện tên import       |
 | Patterns   | `FormErrors` — 1 form có đủ 3 tầng: lỗi field (viền đỏ + helper), banner `ModernAlert`, toast `ModernSnackbar`  |
 
@@ -185,17 +208,16 @@ Vì story đã có test gom ở bước 1, cập nhật hai danh sách miễn tr
   `generate-icon-data.js` (bước đệm trước Storybook, D-342) ⇒ **xoá ba file đó** trong cùng dự án.
   _(Quyết định của controller; owner có thể giữ lại.)_
 - Gợi ý chia đợt cho implementer (một nhánh, commit theo đợt, **một PR** khi xong, vì owner chỉ
-  merge khi xong cả epic):
+  merge khi xong cả epic): 0. Đổi tên (5.0).
   1. Hạ tầng (5.1, 5.3, 5.4) + 4 story từ spike làm lại theo quy ước + `Patterns/FormErrors`.
-  2. Actions + Feedback + Layout (gồm 4 primitive).
+  2. Actions + Feedback + Layout (gồm 4 primitive đã đổi tên).
   3. Inputs (có `ModernDateTimePicker` 1770 dòng, `ModernFilter` 1053 dòng — nặng nhất).
   4. Overlays + Data + Navigation + Icons; xoá icon-showcase; tài liệu quy ước (5.6).
 
 ### 5.6 Tài liệu và quy ước
 
 - **CLAUDE.md + AGENTS.md** (giống hệt nội dung, D-307), mục Frontend conventions, một gạch đầu
-  dòng: component dùng chung (`Modern*` + `AppPage`, `PageContainer`, `PageHeader`,
-  `LoadingOverlay`) có story ở `<Name>.stories.tsx`; component dùng chung mới đặt tên `Modern*`; đọc story trước khi dùng; sửa/tạo
+  dòng: component dùng chung (`src/components/Modern*`) có story ở `<Name>.stories.tsx`; component dùng chung mới đặt tên `Modern*`; đọc story trước khi dùng; sửa/tạo
   component dùng chung ⇒ cập nhật/thêm story; `npm run storybook` để xem.
 - **Skill `component-reuse`**: bước "trước khi dùng một `Modern*`, đọc story của nó"; thêm "story
   không gọi mạng, không hex/px trần, không hook trong render vô danh" vào danh sách kiểm.
