@@ -47,6 +47,18 @@ describe("stories harness", () => {
     expect(Object.keys(modules).length).toBe(countFromFs);
   });
 
+  it("every Modern* component has a story", () => {
+    const componentsDir = path.resolve(import.meta.dirname);
+    const modernDirs = fs
+      .readdirSync(componentsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith("Modern"))
+      .map((entry) => entry.name);
+    const missing = modernDirs.filter(
+      (name) => !Object.hasOwn(modules, `./${name}/${name}.stories.tsx`),
+    );
+    expect(missing).toEqual([]);
+  });
+
   it("AppProviders applies the skin", () => {
     const { getByTestId, rerender } = render(
       <AppProviders skin="hoc-vui" locale="vi">
