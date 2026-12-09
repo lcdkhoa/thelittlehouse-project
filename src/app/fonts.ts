@@ -8,6 +8,7 @@ import {
   Nunito,
   Playpen_Sans,
   Roboto_Slab,
+  Space_Grotesk,
 } from "next/font/google";
 
 // ── Theme font union (self-hosted via next/font) — D-126/D-154/D-181 ──
@@ -72,5 +73,11 @@ const fontPlaypen = Playpen_Sans({
   variable: "--font-hand",
   display: "swap",
 });
+const fontSpaceGrotesk = Space_Grotesk({
+  subsets: ["latin", "vietnamese"],
+  weight: ["500", "600", "700"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
 
-export const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable}`;
+export const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable} ${fontSpaceGrotesk.variable}`;
