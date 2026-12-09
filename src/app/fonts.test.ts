@@ -69,7 +69,18 @@ function collectUsedFontVars(): Array<{ source: string; slot: string; varName: s
     }
   }
 
-  return used;
+  const themePath = path.resolve(process.cwd(), "src/styles/theme.ts");
+  const themeSource = fs.readFileSync(themePath, "utf8");
+  const themeVars: Array<{ source: string; slot: string; varName: string }> = [];
+  for (const match of themeSource.matchAll(varRegex)) {
+    const varName = match[1];
+    if (!RUNTIME_ALIASES.has(varName)) {
+      themeVars.push({ source: "src/styles/theme.ts", slot: "css-var", varName });
+    }
+  }
+  expect(themeVars.length).toBeGreaterThan(0);
+
+  return [...used, ...themeVars];
 }
 
 function parseFontsFile(source: string): {

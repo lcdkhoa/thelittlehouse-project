@@ -17,7 +17,8 @@ import {
 // is declared here behind its OWN stable variable and ALL classes are attached
 // to <html> for every request, so any skin can reference the exact family it
 // needs. This is a deliberate, scoped reversal of the earlier "inactive brand
-// fonts never download" optimization — the union is small (one extra family).
+// fonts never download" optimization — the union is kept small (add a family
+// only when a skin needs it).
 // The per-skin `--font-display/body/mono` aliases are emitted at :root (host)
 // and re-scoped per subtree (see src/styles/theme.ts + src/themes/skin-css-vars).
 
