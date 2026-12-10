@@ -9,14 +9,14 @@ Status: as-is (verified 2026-12-10)
 
 ## Roles
 
-| Role          | Access                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| student       | see S-010-1, S-010-2, S-010-3, S-010-5, S-010-6                                              |
-| teacher-owner | see S-010-4, S-010-5 (denied watch tracking; video-play still meters)                        |
-| co-teacher    | see S-010-4, S-010-5 (denied watch tracking; video-play still meters)                        |
-| admin         | see S-010-4, S-010-5 (denied watch tracking; video-play still meters)                        |
-| teacher       | see S-010-4, S-010-5 (denied watch tracking; video-play meters on viewable `PUBLIC` courses) |
-| anonymous     | see S-010-7                                                                                  |
+| Role          | Access                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-010-1, S-010-2, S-010-3, S-010-5, S-010-6                                                                               |
+| teacher-owner | see S-010-4, S-010-5 (denied watch tracking; video-play still meters)                                                         |
+| co-teacher    | see S-010-4, S-010-5 (denied watch tracking; video-play still meters)                                                         |
+| admin         | see S-010-4, S-010-5 (denied watch tracking; video-play still meters)                                                         |
+| teacher       | see S-010-4, S-010-5 (denied watch tracking; video-play meters on `PUBLIC` courses and `PRIVATE` courses they are invited to) |
+| anonymous     | see S-010-7                                                                                                                   |
 
 ## Rules
 
@@ -156,7 +156,7 @@ Evidence:
   - code: src/app/courses/components/VideoLessonPlayer.tsx#VideoLessonPlayer
   - code: src/app/courses/components/useVideoWatchTracker.ts#useVideoWatchTracker
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
-- **teacher-owner, co-teacher, admin, teacher:** In `VideoLessonPlayer`, `useVideoWatchTracker` is off because `user?.role === "student"` is false. `POST /api/lessons/{id}/video-play` still fires once per mount on first `play` when `kind === "hls" && isAuthenticated`. Staff opening `/courses/[slug]/learn` without `?preview=1` receive `preview = false` (`CoursePlayerPage`), so `strict` anti-seek (`watchEnforced && !completed && (!preview || simulate)`) is ON for them unless `?preview=1` (without `?simulate=1`) is passed.
+- **teacher-owner, co-teacher, admin, teacher:** In `VideoLessonPlayer`, `useVideoWatchTracker` is off because `user?.role === "student"` is false. `POST /api/lessons/{id}/video-play` still fires once per mount on first `play` when `kind === "hls" && isAuthenticated`. Staff opening `/courses/[slug]/learn` without `?preview=1` receive `preview = false` (`CoursePlayerPage`), so `strict` anti-seek (`watchEnforced && !completed && (!preview || simulate)`) is ON for them unless `?preview=1` (without `?simulate=1`) is passed; for a non-team `teacher`, `?preview=1` is ignored (`preview = sp.preview === "1" && data.isOwnerOrAdmin`), so `strict` anti-seek is always ON.
   Evidence:
   - code: src/app/courses/components/VideoLessonPlayer.tsx#VideoLessonPlayer
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
