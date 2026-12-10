@@ -1,9 +1,15 @@
 import type { GuardCall, MatrixRow } from "./types";
 
+export interface OpenApiOperation {
+  responses?: Record<string, Record<string, unknown>>;
+  requestBody?: unknown;
+  [k: string]: unknown;
+}
+
 export interface OpenApiDoc {
   openapi: string;
-  paths: Record<string, Record<string, any>>;
-  components?: Record<string, any>;
+  paths: Record<string, Record<string, OpenApiOperation>>;
+  components?: Record<string, unknown>;
   [k: string]: unknown;
 }
 
