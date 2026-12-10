@@ -241,11 +241,11 @@ Evidence:
 
 ## Open questions
 
-- **OQ-002-1:** `POST /api/classes/{id}/invites` (unlike `POST /api/classes/{id}/members`) sends notifications to all matching `User` emails without filtering out `role === "teacher"`, even though `acceptClassInvite` rejects `teacher`-role callers with 403 `TEACHERS_CANNOT_ENROLL`, and its notification text is hard-coded Vietnamese.
+- **OQ-002-1:** `POST /api/classes/{id}/invites` (unlike `POST /api/classes/{id}/members`) sends notifications to all matching `User` emails without filtering out `role === "teacher"`, even though `acceptClassInvite` rejects `teacher`-role callers with 403 `TEACHERS_CANNOT_ENROLL`, and its notification text is hard-coded Vietnamese. Tracked in #34.
   Evidence:
   - code: src/app/api/classes/[id]/invites/route.ts#POST
   - code: src/lib/class-invite-service.ts#acceptClassInvite
-- **OQ-002-2:** `POST /api/classes/{id}/invites` awaits the notification loop inside the response path and has no rate limit, whereas `POST /api/classes/{id}/members` moved the same loop into `after()` as a timing-oracle defence (H3) and enforces a 30/60s rate limit (`enforceRateLimit`), so response time and unthrottled requests on `/invites` can reveal which invited emails have accounts.
+- **OQ-002-2:** `POST /api/classes/{id}/invites` awaits the notification loop inside the response path and has no rate limit, whereas `POST /api/classes/{id}/members` moved the same loop into `after()` as a timing-oracle defence (H3) and enforces a 30/60s rate limit (`enforceRateLimit`), so response time and unthrottled requests on `/invites` can reveal which invited emails have accounts. Tracked in #34.
   Evidence:
   - code: src/app/api/classes/[id]/invites/route.ts#POST
   - code: src/app/api/classes/[id]/members/route.ts#POST

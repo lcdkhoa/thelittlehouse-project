@@ -203,14 +203,16 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, admin:** Manage co-teachers via `CoTeachersManager` (classroom tab in `CourseEditor`) and initiate/cancel ownership transfers via `OwnerTransferPanel` inside the course-settings drawer of `CourseEditor`.
+- **teacher-owner, admin:** Manage co-teachers via `CoTeachersManager` (the Co-teachers tab of the Classroom drawer, opened from `CourseActionMenu`) and initiate/cancel ownership transfers via `OwnerTransferPanel` inside the course-settings drawer of `CourseEditor`.
   Evidence:
   - code: src/app/teach/components/classroom/CoTeachersManager.tsx#CoTeachersManager
+  - code: src/app/teach/components/CourseActionMenu.tsx#CourseActionMenu
   - code: src/app/teach/components/classroom/OwnerTransferPanel.tsx#OwnerTransferPanel
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
-- **co-teacher:** Sees the Co-teachers tab in `CourseEditor` with an owner-only message (`CoTeachersManager` with `isOwner={false}`); `OwnerTransferPanel` is hidden in the course-settings drawer.
+- **co-teacher:** Sees the Co-teachers tab of the Classroom drawer, opened from `CourseActionMenu`, with an owner-only message (`CoTeachersManager` with `isOwner={false}`); `OwnerTransferPanel` is hidden in the course-settings drawer.
   Evidence:
   - code: src/app/teach/components/classroom/CoTeachersManager.tsx#CoTeachersManager
+  - code: src/app/teach/components/CourseActionMenu.tsx#CourseActionMenu
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
 - **teacher:** Inspect and accept/decline an incoming ownership transfer via `OwnerTransferAcceptView` at `/teach/transfers/[id]`.
   Evidence:
@@ -229,6 +231,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-005-1:** Re-inviting an already `ACCEPTED` co-teacher via `POST /api/courses/{id}/teachers` upserts their `CourseTeacher.status` back to `PENDING`, revoking their co-teacher access until they accept again.
+- **OQ-005-1:** Re-inviting an already `ACCEPTED` co-teacher via `POST /api/courses/{id}/teachers` upserts their `CourseTeacher.status` back to `PENDING`, revoking their co-teacher access until they accept again. Tracked in #36.
   Evidence:
   - code: src/app/api/courses/[id]/teachers/route.ts#POST

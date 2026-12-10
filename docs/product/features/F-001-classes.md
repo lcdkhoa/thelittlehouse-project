@@ -219,9 +219,10 @@ Evidence:
   Evidence:
   - code: src/app/teach/classroom/[courseId]/components/ClassBar.tsx#ClassBar
   - code: src/app/teach/usage/page.tsx#TeachUsagePage
-- **admin:** Grant or revoke temporary `bonusSeats` from user actions on `/admin/users`.
+- **admin:** Grant or revoke temporary `bonusSeats` via `GrantSeatsDialog` mounted in `UserActionsPanel` on `/admin/users/[id]`.
   Evidence:
   - code: src/app/admin/users/GrantSeatsDialog.tsx#GrantSeatsDialog
+  - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
 - **student:** View the enrolled class title or self-study caption in `SideCourses` on `/my-learning`, and view the class chip and `ENDED` chip in `CourseList` on `/my-learning/completed`.
   Evidence:
   - code: src/app/my-learning/components/today/SideCourses.tsx#SideCourses

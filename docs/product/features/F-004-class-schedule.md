@@ -164,7 +164,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-004-1:** `setClassOverride` (via `resolveLockWrite`) and `shiftClassSchedule` call `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a window or lock on a free-tier owner's class receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md`/`CLAUDE.md` "admin role bypasses tier checks", and contrasts with F-005 co-teacher quota and F-006 `live_sessions` which check `role !== "admin"`).
+- **OQ-004-1:** `setClassOverride` (via `resolveLockWrite`) and `shiftClassSchedule` call `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a window or lock on a free-tier owner's class receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md`/`CLAUDE.md` "admin role bypasses tier checks", and contrasts with F-005 co-teacher quota and F-006 `live_sessions` which check `role !== "admin"`). Tracked in #35.
   Evidence:
   - code: src/lib/access-lock-write.ts#resolveLockWrite
   - code: src/lib/class-schedule-write.ts#setClassOverride
