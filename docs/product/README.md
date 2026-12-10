@@ -76,5 +76,5 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-012](./features/F-012-in-lesson-checkpoints.md)          | In-Lesson Checkpoints                     | Learner progress  | 7         | 0              |
 | [F-013](./features/F-013-quiz-authoring.md)                 | Quiz Authoring                            | Assessment        | 9         | 2              |
 | [F-014](./features/F-014-quiz-attempts-and-grading.md)      | Quiz Attempts & Grading                   | Assessment        | 14        | 3              |
-| [F-015](./features/F-015-question-bank.md)                  | Question Bank                             | Assessment        | 9         | 1              |
+| [F-015](./features/F-015-question-bank.md)                  | Question Bank                             | Assessment        | 9         | 2              |
 | [F-016](./features/F-016-quiz-proctoring.md)                | Quiz Proctoring                           | Assessment        | 7         | 0              |
