@@ -98,6 +98,31 @@ describe("scanRouteSource", () => {
     expect(row.gates[0].unconditional).toBe(false);
   });
 
+  it("void async gate yields conditional", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        void requireAuth(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("returned async gate counts as awaited", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        return requireAuth(req);
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
+    expect(row.gates[0].unconditional).toBe(true);
+  });
+
   it("boolean gate not negated-and-returning yields conditional", () => {
     const src = `
       import { isCronAuthorized } from "@/lib/cron/cron-auth";

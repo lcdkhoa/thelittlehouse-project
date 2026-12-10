@@ -3947,14 +3947,14 @@
       "path": "/api/lessons/{id}/unlock",
       "method": "POST",
       "exportForm": "function",
-      "auth": "conditional",
-      "scannedAuth": "conditional",
+      "auth": "required",
+      "scannedAuth": "required",
       "usesSearchParams": false,
       "gates": [
         {
           "name": "handleUnlock",
           "kind": "gate",
-          "unconditional": false
+          "unconditional": true
         }
       ],
       "checks": []
@@ -4430,14 +4430,14 @@
       "path": "/api/modules/{id}/unlock",
       "method": "POST",
       "exportForm": "function",
-      "auth": "conditional",
-      "scannedAuth": "conditional",
+      "auth": "required",
+      "scannedAuth": "required",
       "usesSearchParams": false,
       "gates": [
         {
           "name": "handleUnlock",
           "kind": "gate",
-          "unconditional": false
+          "unconditional": true
         }
       ],
       "checks": []
@@ -4870,14 +4870,14 @@
       "path": "/api/sections/{id}/unlock",
       "method": "POST",
       "exportForm": "function",
-      "auth": "conditional",
-      "scannedAuth": "conditional",
+      "auth": "required",
+      "scannedAuth": "required",
       "usesSearchParams": false,
       "gates": [
         {
           "name": "handleUnlock",
           "kind": "gate",
-          "unconditional": false
+          "unconditional": true
         }
       ],
       "checks": []

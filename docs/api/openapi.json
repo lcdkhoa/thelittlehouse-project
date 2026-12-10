@@ -15824,7 +15824,7 @@
     },
     "/lessons/{id}/unlock": {
       "post": {
-        "description": "Auth: conditional. Gates: handleUnlock. Checks: none.",
+        "description": "Auth: required. Gates: handleUnlock. Checks: none.",
         "operationId": "post-lessons-{id}-unlock",
         "parameters": [
           {
@@ -15867,12 +15867,12 @@
         "tags": [
           "Lessons"
         ],
-        "x-lh-auth": "conditional",
+        "x-lh-auth": "required",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
             "name": "handleUnlock",
-            "unconditional": false
+            "unconditional": true
           }
         ]
       }
@@ -17137,7 +17137,7 @@
     },
     "/modules/{id}/unlock": {
       "post": {
-        "description": "Auth: conditional. Gates: handleUnlock. Checks: none.",
+        "description": "Auth: required. Gates: handleUnlock. Checks: none.",
         "operationId": "post-modules-{id}-unlock",
         "parameters": [
           {
@@ -17180,12 +17180,12 @@
         "tags": [
           "Modules"
         ],
-        "x-lh-auth": "conditional",
+        "x-lh-auth": "required",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
             "name": "handleUnlock",
-            "unconditional": false
+            "unconditional": true
           }
         ]
       }
@@ -18396,7 +18396,7 @@
     },
     "/sections/{id}/unlock": {
       "post": {
-        "description": "Auth: conditional. Gates: handleUnlock. Checks: none.",
+        "description": "Auth: required. Gates: handleUnlock. Checks: none.",
         "operationId": "post-sections-{id}-unlock",
         "parameters": [
           {
@@ -18439,12 +18439,12 @@
         "tags": [
           "Sections"
         ],
-        "x-lh-auth": "conditional",
+        "x-lh-auth": "required",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
             "name": "handleUnlock",
-            "unconditional": false
+            "unconditional": true
           }
         ]
       }

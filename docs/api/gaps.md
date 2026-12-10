@@ -8,11 +8,9 @@
 
 None.
 
-## Handlers with conditional auth (3)
+## Handlers with conditional auth (0)
 
-- `POST /api/lessons/{id}/unlock` (src/app/api/lessons/[id]/unlock/route.ts) — gates: handleUnlock
-- `POST /api/modules/{id}/unlock` (src/app/api/modules/[id]/unlock/route.ts) — gates: handleUnlock
-- `POST /api/sections/{id}/unlock` (src/app/api/sections/[id]/unlock/route.ts) — gates: handleUnlock
+None.
 
 ## Write operations without a request body schema (47)
 

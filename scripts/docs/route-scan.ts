@@ -260,6 +260,7 @@ function scanBody(
     expr: ts.Expression,
     allowUnconditional: boolean,
     booleanGateExits = false,
+    returned = false,
   ): void {
     const { expr: unwrapped, awaited } = unwrapDirectExpr(expr);
     if (ts.isCallExpression(unwrapped)) {
@@ -267,7 +268,7 @@ function scanBody(
       if (ts.isIdentifier(unwrapped.expression)) {
         const entry = importedCatalog.get(unwrapped.expression.text);
         if (entry && entry.kind === "gate") {
-          const asyncOk = !entry.async || awaited;
+          const asyncOk = !entry.async || awaited || returned;
           const boolOk = entry.returns !== "boolean" || booleanGateExits;
           effectiveUnconditional = allowUnconditional && asyncOk && boolOk;
         }
@@ -305,7 +306,7 @@ function scanBody(
       } else if (ts.isExpressionStatement(stmt)) {
         visitDirectExpr(stmt.expression, canBeUnconditional);
       } else if (ts.isReturnStatement(stmt) && stmt.expression) {
-        visitDirectExpr(stmt.expression, canBeUnconditional);
+        visitDirectExpr(stmt.expression, canBeUnconditional, false, true);
       } else if (ts.isVariableStatement(stmt)) {
         for (const decl of stmt.declarationList.declarations) {
           if (decl.initializer) {

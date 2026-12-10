@@ -289,7 +289,7 @@
 | GET | `/api/lessons/{id}/submissions` | required | requireAuth | getLessonGate |
 | POST | `/api/lessons/{id}/submissions` | required | requireAuth | assertLearner · getLessonGate |
 | POST | `/api/lessons/{id}/submissions/upload` | required | requireAuth | enforceRateLimit · assertLearner · getLessonGate |
-| POST | `/api/lessons/{id}/unlock` | conditional | handleUnlock (if) | — |
+| POST | `/api/lessons/{id}/unlock` | required | handleUnlock | — |
 | POST | `/api/lessons/{id}/video-play` | required | requireAuth | enforceRateLimit · getLessonGate |
 | POST | `/api/lessons/{id}/video-watch` | required | requireAuth | enforceRateLimit · assertLearner · getLessonGate |
 
@@ -320,7 +320,7 @@
 | DELETE | `/api/modules/{id}` | required | requirePermission(delete module; courseId) | getModuleContext |
 | POST | `/api/modules/{id}/lessons` | required | requirePermission(create lesson; courseId) | getModuleContext · requireWithinForTier (if) |
 | POST | `/api/modules/{id}/sections` | required | requirePermission(create section; courseId) | getModuleContext |
-| POST | `/api/modules/{id}/unlock` | conditional | handleUnlock (if) | — |
+| POST | `/api/modules/{id}/unlock` | required | handleUnlock | — |
 
 ## /api/notes
 
@@ -367,7 +367,7 @@
 | --- | --- | --- | --- | --- |
 | PATCH | `/api/sections/{id}` | required | requirePermission(update section; courseId) | getSectionContext |
 | DELETE | `/api/sections/{id}` | required | requirePermission(delete section; courseId) | getSectionContext |
-| POST | `/api/sections/{id}/unlock` | conditional | handleUnlock (if) | — |
+| POST | `/api/sections/{id}/unlock` | required | handleUnlock | — |
 
 ## /api/series
 
