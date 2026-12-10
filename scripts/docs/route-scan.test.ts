@@ -329,15 +329,17 @@ describe("scanRouteSource", () => {
     expect(row.auth).toBe("none detected");
   });
 
-  it("annotations override auth and authNote", () => {
+  it("annotations override auth and authNote while preserving scannedAuth", () => {
     const src = `
       export async function GET() { return Response.json({ ok: true }); }
     `;
     const rows = scanRouteSource("src/app/api/health/route.ts", src, TEST_CATALOG);
+    expect(rows[0].scannedAuth).toBe("none detected");
     const annotated = applyAnnotations(rows, [
       { path: "/api/health", method: "GET", kind: "public", reason: "health probe" },
     ]);
     expect(annotated[0].auth).toBe("public");
+    expect(annotated[0].scannedAuth).toBe("none detected");
     expect(annotated[0].authNote).toBe("health probe");
   });
 });

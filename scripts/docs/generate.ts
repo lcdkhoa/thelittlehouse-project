@@ -47,7 +47,8 @@ function formatGuardCall(call: GuardCall): string {
 
 function formatAuthCell(row: MatrixRow): string {
   if (row.auth === "public" || row.auth === "alternative") {
-    return row.authNote ? `${row.auth} (${row.authNote})` : row.auth;
+    const base = row.authNote ? `${row.auth} (${row.authNote})` : row.auth;
+    return `${base} · scanned: ${row.scannedAuth}`;
   }
   if (row.authNote) {
     return `${row.auth} (${row.authNote})`;

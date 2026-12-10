@@ -150,7 +150,27 @@ export function renderGaps(input: {
   }
   lines.push("");
 
-  // 6. Route annotations
+  // 6. Annotated routes
+  const annotated = matrix.filter((r) => r.auth === "public" || r.auth === "alternative");
+  lines.push(`## Annotated routes (${annotated.length})`);
+  lines.push("");
+  if (annotated.length === 0) {
+    lines.push("None.");
+  } else {
+    for (const r of annotated) {
+      const stale =
+        r.scannedAuth === "required" || r.scannedAuth === "conditional"
+          ? " — **annotation may be stale**"
+          : "";
+      const note = r.authNote ? ` — ${r.authNote}` : "";
+      lines.push(
+        `- \`${r.method} ${r.path}\` (${r.file}): ${r.auth}, scanned: \`${r.scannedAuth}\`${stale}${note}`,
+      );
+    }
+  }
+  lines.push("");
+
+  // 7. Route annotations
   lines.push(`## Route annotations (${ROUTE_ANNOTATIONS.length})`);
   lines.push("");
   if (ROUTE_ANNOTATIONS.length === 0) {

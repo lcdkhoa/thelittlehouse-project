@@ -436,6 +436,7 @@ export function scanRouteSource(
     const row: MatrixRow = {
       ...h,
       auth,
+      scannedAuth: auth,
       gates,
       checks,
     };

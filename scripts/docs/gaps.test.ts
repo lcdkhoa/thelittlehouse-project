@@ -12,6 +12,7 @@ describe("renderGaps", () => {
         method: "GET",
         exportForm: "function",
         auth: "none detected",
+        scannedAuth: "none detected",
         gates: [],
         checks: [],
       },
@@ -21,7 +22,19 @@ describe("renderGaps", () => {
         method: "POST",
         exportForm: "function",
         auth: "conditional",
+        scannedAuth: "conditional",
         gates: [{ name: "requireAuth", kind: "gate", unconditional: false }],
+        checks: [],
+      },
+      {
+        file: "src/app/api/stale/route.ts",
+        path: "/api/stale",
+        method: "GET",
+        exportForm: "function",
+        auth: "public",
+        scannedAuth: "required",
+        authNote: "legacy public",
+        gates: [{ name: "requireAuth", kind: "gate", unconditional: true }],
         checks: [],
       },
     ];
@@ -61,6 +74,8 @@ describe("renderGaps", () => {
     expect(md).toContain("## Write operations without a request body schema (1)");
     expect(md).toContain("jsonOk() payloads are untyped; see layer B spec §2");
     expect(md).toContain("missing-path-params-type: 2");
+    expect(md).toContain("## Annotated routes (1)");
+    expect(md).toContain("annotation may be stale");
     expect(md).toContain("## Route annotations");
   });
 });

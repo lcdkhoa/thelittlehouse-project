@@ -42,6 +42,7 @@ export type AuthStatus = "required" | "conditional" | "public" | "alternative" |
 
 export interface MatrixRow extends RouteHandler {
   auth: AuthStatus;
+  scannedAuth: AuthStatus;
   authNote?: string;
   gates: GuardCall[];
   checks: GuardCall[];
