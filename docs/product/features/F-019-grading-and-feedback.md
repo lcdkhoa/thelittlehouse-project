@@ -181,12 +181,12 @@ Evidence:
 - test: src/app/api/comment-templates/[id]/route.test.ts › DELETE /api/comment-templates/[id] › admin xoá mẫu của người khác ⇒ 403 (mẫu là cá nhân)
 - test: src/app/api/comment-templates/[id]/route.test.ts › DELETE /api/comment-templates/[id] › không tìm thấy mẫu ⇒ 404
 
-### S-019-10 Graded or returned submission displays status, feedback, and (when GRADED) score and answer key
+### S-019-10 Graded or returned submission displays status and feedback, score only when GRADED, answer key per D-427
 
 Role: student
 Given an enrolled `student` whose `Submission.status` is `GRADED` (or `RETURNED`)
 When the student opens the assignment in `/courses/[slug]/learn`
-Then `AssignmentSubmit` displays `feedback` and status for both; `grade` and `rubricScores` render only when `GRADED`. Resubmission is locked when `GRADED` or `closed` (`canEdit = !graded && !closed`). The under-question `AssignmentAnswerKey` renders when `answerKeyUnderQuestions` (`graded || closed || selfCheckOnly`, D-427) is true.
+Then `AssignmentSubmit` displays `feedback` and status for both; `grade` and `rubricScores` render only when `GRADED`. Resubmission is locked when `GRADED` or `closed` (`canEdit = !graded && !closed`). The under-question `AssignmentAnswerKey` renders when `answerKeyUnderQuestions` (`graded || closed || selfCheckOnly`, D-427) is true (and the card is not in edit mode and some question has a key).
 Evidence:
 
 - decision: D-427
@@ -252,7 +252,7 @@ Evidence:
   - code: src/app/teach/grading/[lessonId]/page.tsx#GradingPage
   - code: src/app/teach/lessons/[id]/submissions/page.tsx#LegacySubmissionsRedirect
   - code: src/app/teach/components/grading/GradingDesk.tsx#GradingDesk
-- **student:** On `/courses/[slug]/learn` (`LessonPane`, `type === "ASSIGNMENT"` and `!lesson.lock.locked`), `AssignmentSubmit` renders `feedback` and status for both `GRADED` and `RETURNED`; `grade` and `rubricScores` render only when `GRADED`. Resubmission is locked when `GRADED` or `closed` (`canEdit = !graded && !closed`). The under-question `AssignmentAnswerKey` renders when `answerKeyUnderQuestions` (`graded || closed || selfCheckOnly`, D-427) is true.
+- **student:** On `/courses/[slug]/learn` (`LessonPane`, `type === "ASSIGNMENT"` and `!lesson.lock.locked`), `AssignmentSubmit` renders `feedback` and status for both `GRADED` and `RETURNED`; `grade` and `rubricScores` render only when `GRADED`. Resubmission is locked when `GRADED` or `closed` (`canEdit = !graded && !closed`). The under-question `AssignmentAnswerKey` renders when `answerKeyUnderQuestions` (`graded || closed || selfCheckOnly`, D-427) is true (and the card is not in edit mode and some question has a key).
   Evidence:
   - decision: D-427
   - code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
@@ -274,7 +274,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-019-1:** `submissionGradeSchema.grade` is required even when `status === "RETURNED"` (`src/lib/validation.ts#submissionGradeSchema`), `GradingDesk` initializes `initGrade = detail.grade ?? 0`, and `buildPatchBody` (`src/app/teach/components/grading/grading-logic.ts#buildPatchBody`) always sends `grade`. Returning a submission with no score stores `grade = 0`; `buildGradebook` (`src/lib/gradebook.ts#buildGradebook`), `GradebookView` (which shows `"Đã trả lại"` only when `cell.score == null`), `averageOnTen` (`src/utils/gradebook-score.ts#averageOnTen`), CSV/xlsx exports, and `GET /api/courses/{id}/gradebook` all treat that `0` as a scored grade while `AssignmentSubmit` hides `grade` unless `GRADED`, contradicting `D-440` (unscored returned cells show `"Đã trả lại"` and averages count only graded work). Tracked in #TBD.
+- **OQ-019-1:** `submissionGradeSchema.grade` is required even when `status === "RETURNED"` (`src/lib/validation.ts#submissionGradeSchema`), `GradingDesk` initializes `initGrade = detail.grade ?? 0`, and `buildPatchBody` (`src/app/teach/components/grading/grading-logic.ts#buildPatchBody`) always sends `grade`. Returning a submission with no score stores `grade = 0`; `buildGradebook` (`src/lib/gradebook.ts#buildGradebook`), `GradebookView` (which shows `"Đã trả lại"` only when `cell.score == null`), `averageOnTen` (`src/utils/gradebook-score.ts#averageOnTen`), CSV/xlsx exports, and `GET /api/courses/{id}/gradebook` all treat that `0` as a scored grade while `AssignmentSubmit` hides `grade` unless `GRADED`, contradicting `D-440` (unscored returned cells show `"Đã trả lại"` and averages count only graded work). Tracked in #50.
   Evidence:
   - decision: D-440
   - code: src/lib/validation.ts#submissionGradeSchema
