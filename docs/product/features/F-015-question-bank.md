@@ -9,14 +9,14 @@ Each teacher owns a personal, cross-course question bank (`BankQuestion` and `Ba
 
 ## Roles
 
-| Role          | Access                                                                                                                                                            |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-015-5, S-015-6 (empty `GET` list; denied create/update/delete/import with 403)                                                                              |
-| teacher-owner | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-6, S-015-7, S-015-8 (personal bank, copy-on-use into quiz)                                                          |
-| co-teacher    | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-6, S-015-7, S-015-8 (uses their own personal bank, not owner's)                                                     |
-| admin         | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-7, S-015-8 (bypasses `requirePermission` ownership and actor tier gates; `GET` still filters to `ownerId: user.id`) |
-| teacher       | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-6, S-015-7, S-015-8 (cannot view or edit another teacher's bank)                                                    |
-| anonymous     | see S-015-9                                                                                                                                                       |
+| Role          | Access                                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-015-5 (empty `GET` list; denied create/update/delete/import with 403)                                                                              |
+| teacher-owner | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-6, S-015-7, S-015-8 (personal bank, copy-on-use into quiz)                                                 |
+| co-teacher    | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-6, S-015-7, S-015-8 (uses their own personal bank, not owner's)                                            |
+| admin         | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-8 (bypasses `requirePermission` ownership and actor tier gates; `GET` still filters to `ownerId: user.id`) |
+| teacher       | see S-015-1, S-015-2, S-015-3, S-015-4, S-015-6, S-015-7, S-015-8 (cannot view or edit another teacher's bank)                                           |
+| anonymous     | see S-015-9                                                                                                                                              |
 
 ## Rules
 
@@ -26,17 +26,19 @@ Each teacher owns a personal, cross-course question bank (`BankQuestion` and `Ba
   - test: src/app/api/bank/questions/route.test.ts › GET /api/bank/questions › returns the caller's own bank (owner-scoped)
   - test: src/app/api/bank/questions/route.test.ts › GET /api/bank/questions › bank là của riêng người tạo — người khác không thấy
   - test: src/app/api/bank/questions/route.test.ts › GET /api/bank/questions › facet thẻ tính trên TOÀN BỘ bank của chủ sở hữu, không co theo filter
-- **BR-015-2:** `POST /api/bank/questions` enforces `requirePermission(req, "create", "bank_question", { ownerId: user.id })`, checks `FEATURES.QUESTION_BANK_SIZE` via `requireWithin`, gates `QUIZ_MEDIA` (`questionsUseMedia`) and `INTERACTIVE_CHART` (`questionsUseChart`) via `requireFeature` (all actor-scoped, bypassed by `admin`), creates `BankQuestion` + `BankQuestionOption` rows, syncs JSONB `MediaBodyRef` (`source: "BANK"`), and sets `indexedAt`.
+- **BR-015-2:** `POST /api/bank/questions` enforces `requirePermission(req, "create", "bank_question", { ownerId: user.id })`, checks `FEATURES.QUESTION_BANK_SIZE` via `requireWithin`, gates `QUIZ_MEDIA` (`questionsUseMedia`) and `INTERACTIVE_CHART` (`questionsUseChart`) via `requireFeature` (all actor-scoped, bypassed by `admin`; `CLASSIFICATION`, `ORDERING`, and `GROUP` are not gated on bank writes, with owner-tier gating enforced later at `PUT /api/lessons/{id}/quiz`), creates `BankQuestion` + `BankQuestionOption` rows, syncs JSONB `MediaBodyRef` (`source: "BANK"`), and sets `indexedAt`.
   Evidence:
+  - decision: D-137
   - decision: D-203
   - code: src/app/api/bank/questions/route.ts#POST
   - code: src/lib/entitlements.ts#requireWithin
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › creates a question within the bank-size cap
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › ghi ref BANK cho media JSONB rồi mới đóng dấu indexedAt
-- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`), replace `BankQuestionOption` rows when `options` is provided on `PATCH`, gate `QUIZ_MEDIA` and `INTERACTIVE_CHART` on the actor when present (clearing is free), and re-index JSONB media refs from the saved row (`updated`).
+- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is built with `.partial()` over `bankQuestionShape` without `withoutDefaults`, so `options` (`[]`), `type` (`"SINGLE_CHOICE"`), `points` (`1`), and `tags` (`[]`) always receive their defaults post-parse: omitting `options` deletes all `BankQuestionOption` rows and omitting `type`/`points`/`tags` resets them (see `OQ-015-1`; `BankManager` UI avoids this by sending a full payload). `PATCH` also gates `QUIZ_MEDIA` and `INTERACTIVE_CHART` on the actor when present (clearing is free) and re-indexes JSONB media refs from the saved row (`updated`).
   Evidence:
   - code: src/app/api/bank/questions/[id]/route.ts#PATCH
   - code: src/app/api/bank/questions/[id]/route.ts#DELETE
+  - code: src/lib/validation.ts#bankQuestionUpdateSchema
   - code: src/lib/auth.ts#requirePermission
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › replaces the option set when options are provided
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › gates on QUIZ_MEDIA when the edit introduces media, and spreads every scalar field
@@ -148,14 +150,18 @@ Evidence:
 - test: src/app/api/bank/questions/import-docx/route.test.ts › POST /api/bank/questions/import-docx › returns 415 when the bytes are not a real docx (no PK magic)
 - test: src/app/api/bank/questions/import-json/route.test.ts › POST /api/bank/questions/import-json › returns 422 NO_VALID_QUESTIONS on commit when every item is invalid
 
-### S-015-9 Anonymous visitors receive 401 on all question bank endpoints
+### S-015-9 Anonymous visitors receive 401/404 on bank CRUD and 403 FEATURE_LOCKED on import routes
 
 Role: anonymous
 Given an unauthenticated visitor
 When the visitor calls any `/api/bank/questions*` endpoint
-Then `requireAuth`, `requirePermission`, or `withFeature` rejects the request with 401
+Then `GET` and `POST /api/bank/questions` reject with 401 (`requireAuth`), `PATCH` and `DELETE /api/bank/questions/{id}` look up the row first (returning 404 if missing, or 401 from `requirePermission` if it exists), and `POST /api/bank/questions/import-docx` and `import-json` run `withFeature(FEATURES.QUIZ_IMPORT_DOCX, ...)` first (`userFrom(null)` resolves to `"free"`, where `quiz_import_docx` is disabled) and return 403 `FEATURE_LOCKED`
 Evidence:
 
+- code: src/app/api/bank/questions/[id]/route.ts#PATCH
+- code: src/app/api/bank/questions/[id]/route.ts#DELETE
+- code: src/lib/with-feature.ts#withFeature
+- code: src/lib/entitlements.ts#requireFeature
 - test: src/app/api/bank/questions/route.test.ts › GET /api/bank/questions › maps a 401 from requireAuth
 
 ## Endpoints
@@ -177,7 +183,7 @@ Evidence:
   - code: src/app/teach/components/BankManager.tsx#BankManager
   - code: src/app/teach/components/BankPickerDialog.tsx#BankPickerDialog
   - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
-- **student, anonymous:** None — `QuestionBankPage` redirects non-teacher/non-admin users to `homeFor(user.role)` or `HOME`, and `/teach/lessons/[id]` returns `notFound()`.
+- **student, anonymous:** None — `src/proxy.ts` guards `/teach/*`, `QuestionBankPage` redirects unauthenticated or non-teacher/non-admin users to `HOME` or `homeFor(user.role)`, and `/teach/lessons/[id]` returns `notFound()`.
   Evidence:
   - code: src/app/teach/questions/page.tsx#QuestionBankPage
 
@@ -191,4 +197,9 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-015-1:** `bankQuestionUpdateSchema` calls `.partial()` on `bankQuestionShape` without `withoutDefaults`, so `PATCH /api/bank/questions/{id}` applies inner `.default()` values on omitted fields (`options: []` deletes every option; `type`, `points`, and `tags` reset to `"SINGLE_CHOICE"`, `1`, and `[]`), contradicting `D-279` and `D-280` (`withoutDefaults` rule for update schemas). `BankManager` UI avoids this by sending a full payload, so only direct API callers sending partial bodies hit it. Tracked in #TBD.
+  Evidence:
+  - decision: D-279
+  - decision: D-280
+  - code: src/lib/validation.ts#bankQuestionUpdateSchema
+  - code: src/app/api/bank/questions/[id]/route.ts#PATCH
