@@ -340,7 +340,7 @@ Source:
 
 ### Answer review
 
-Per-question feedback (`lastAttempt.results` in `GET /api/lessons/{id}/quiz` and `results` from `POST /submit`) carrying `correct`, `correctOptionIds`/`correctBlanks`/`correctPairs`/`correctOrdering`, and `explanation`. `GET` reveals it only once the lesson is `COMPLETED` (non-exam); `POST /submit` returns it immediately on every submit regardless of pass/fail (`OQ-014-1`), while `QuizRunner` hides review on failed required quizzes per D-228.
+Per-question feedback (`lastAttempt.results` in `GET /api/lessons/{id}/quiz` and `results` from `POST /submit`) carrying `correct`, `correctOptionIds`/`correctBlanks`/`correctPairs`/`correctOrdering`, and `explanation`. `GET` reveals it only once the lesson is `COMPLETED` (non-exam); `POST /submit` returns it immediately on every graded submit regardless of pass/fail (`OQ-014-1`, whereas 409 `QUIZ_TIME_EXPIRED` carries no results), while `QuizRunner` hides review on failed required quizzes per D-228.
 
 Code: `gradeQuestion`, `buildQuestionResults`
 
