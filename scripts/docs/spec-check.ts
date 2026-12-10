@@ -487,18 +487,27 @@ export function checkSpecSource(
     totalEvidenceCount: number;
   } {
     let inEvidence = false;
+    let evidenceIndent = 0;
     let testOrCodeCount = 0;
     let totalEvidenceCount = 0;
 
     for (const { line, fenced } of entries) {
       if (fenced) continue;
       const trimmed = line.trim();
-      if (/^Evidence:\s*$/.test(trimmed)) {
+      const evMatch = line.match(/^(\s*)Evidence:\s*$/);
+      if (evMatch) {
         inEvidence = true;
+        evidenceIndent = evMatch[1].length;
         continue;
       }
       if (!inEvidence) continue;
       if (trimmed === "") continue;
+      const indentMatch = line.match(/^(\s*)/);
+      const indent = indentMatch ? indentMatch[1].length : 0;
+      if (evidenceIndent > 0 && indent < evidenceIndent && /^[-*+]\s+/.test(trimmed)) {
+        inEvidence = false;
+        continue;
+      }
       if (/^[-*+]\s+/.test(trimmed)) {
         if (/^-\s+(code|test|decision|endpoint):/.test(trimmed)) {
           const kind = validateEvidenceLine(line, file, ctx, issues);
@@ -688,7 +697,7 @@ export function checkSpecSource(
   for (let i = 0; i < lines.length; i++) {
     if (isFenced[i]) continue;
     if (epStart !== undefined && i > epStart && i < epEnd) continue;
-    if (/^\s*-\s+endpoint:/.test(lines[i])) continue;
+    if (/^\s*-\s+(endpoint|test):/.test(lines[i])) continue;
     let m: RegExpExecArray | null;
     while ((m = proseEndpointRe.exec(lines[i])) !== null) {
       validateEndpoint(`${m[1].toUpperCase()} ${m[2]}`, file, ctx, issues);
