@@ -1,0 +1,147 @@
+# F-004 Class Schedule & Overrides
+
+Domain: Classes & rosters
+Status: as-is (verified 2026-12-10)
+
+## Summary
+
+Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view a class's schedule tree (`GET /api/classes/{id}/schedule`), set or clear per-class overrides for a module, section, or lesson (`PUT /api/classes/{id}/schedule/{scope}/{targetId}`), and shift all dated course items by N days (`POST /api/classes/{id}/schedule/shift`). Overrides cover availability windows (`windowSet`), assignment due dates (`dueSet`, lesson-only), and access passwords (`passwordSet`). Setting a new date or password is gated by `module_access_lock` on the course owner's tier, whereas clearing or inheriting from the course is never gated. Students do not call management endpoints; they experience their enrolled class's overrides transparently when reading the course (`loadViewerOverrides`).
+
+## Roles
+
+| Role          | Access                                          |
+| ------------- | ----------------------------------------------- |
+| student       | see S-004-4, S-004-5                            |
+| teacher-owner | see S-004-1, S-004-2, S-004-3, S-004-6, S-004-7 |
+| co-teacher    | see S-004-1, S-004-2, S-004-3                   |
+| admin         | see S-004-1, S-004-2, S-004-3                   |
+
+## Rules
+
+- **BR-004-1:** `GET /api/classes/{id}/schedule` returns the course schedule tree with this class's overrides and never exposes `passwordHash`.
+  Evidence:
+  - test: src/lib/class-schedule-write.test.ts › không bao giờ trả hash; xếp chương → bài không nhóm → nhóm → bài trong nhóm
+- **BR-004-2:** Overrides apply only to `ACTIVE` `MANAGED` classes: `OPEN` classes return 403 and `ENDED` classes return 409 without writing.
+  Evidence:
+  - test: src/lib/class-schedule-write.test.ts › lớp OPEN ⇒ 403; lớp ENDED ⇒ 409; không ghi gì
+  - test: src/lib/class-schedule-write.test.ts › lớp ENDED ⇒ 409
+- **BR-004-3:** Setting a new date window or password on an override checks `module_access_lock` on the **course owner's** tier; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
+  Evidence:
+  - decision: D-410
+  - test: src/lib/class-schedule-write.test.ts › đặt ngày mới (lớp đang không có ngày) ⇒ gác module_access_lock trên tier CHỦ KHOÁ rồi tạo hàng
+  - test: src/lib/class-schedule-write.test.ts › chủ khoá hết gói ⇒ đặt ngày mới bị chặn, KHÔNG ghi
+  - test: src/lib/class-schedule-write.test.ts › 'Bỏ' và 'Theo khoá' KHÔNG bao giờ bị gác gói
+- **BR-004-4:** Due-date overrides (`dueSet`) are valid only on lessons that have an `Assignment`; setting a due date on a non-assignment item returns 400.
+  Evidence:
+  - test: src/lib/class-schedule-write.test.ts › đặt hạn nộp cho bài KHÔNG có bài tập ⇒ 400
+- **BR-004-5:** Class override passwords are hashed before storage, never stored in plaintext. When all override groups (`windowSet`, `dueSet`, `passwordSet`) revert to inherit, the `ClassScheduleOverride` row is deleted.
+  Evidence:
+  - test: src/lib/class-schedule-write.test.ts › mật khẩu lớp được BĂM, không lưu bản rõ
+  - test: src/lib/class-schedule-write.test.ts › mọi nhóm về 'Theo khoá' ⇒ xoá hàng ghi đè
+- **BR-004-6:** `POST /api/classes/{id}/schedule/shift` shifts every dated item by `days` relative to the course schedule (ignoring undated items) and rejects `days: 0` with 400.
+  Evidence:
+  - test: src/lib/class-schedule-write.test.ts › ghi ngày khoá + N cho mọi mục có ngày; bỏ qua mục không ngày
+  - test: src/app/api/classes/[id]/schedule/shift/route.test.ts › { days: 0 } ⇒ 400
+- **BR-004-7:** For learners, `loadViewerOverrides` loads overrides only from the `MANAGED` class the student is currently enrolled in for that course.
+  Evidence:
+  - code: src/lib/class-schedule.ts#loadViewerOverrides
+  - test: src/lib/class-schedule.test.ts › HỌC SINH: đọc ghi đè của lớp MANAGED em đang ghi danh trong đúng khoá
+
+## Scenarios
+
+### S-004-1 Teaching staff read class schedule tree
+
+Role: teacher-owner
+Given a class in a course
+When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` calls `GET /api/classes/{id}/schedule`
+Then `resolveClassCourse` resolves `courseId` from `classId` and 200 is returned with the schedule tree and overrides
+Evidence:
+
+- test: src/app/api/classes/[id]/schedule/route.test.ts › GET /api/classes/[id]/schedule — 4 vai (D-213)
+- test: src/app/api/classes/[id]/schedule/route.test.ts › %s ⇒ 200
+
+### S-004-2 Teaching staff set or clear a schedule override
+
+Role: co-teacher
+Given an `ACTIVE` `MANAGED` class and a valid `scope` (`module`, `section`, or `lesson`) belonging to the same course
+When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PUT /api/classes/{id}/schedule/{scope}/{targetId}`
+Then `setClassOverride` updates or removes the `ClassScheduleOverride` row and returns 200
+Evidence:
+
+- test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › body hợp lệ ⇒ setClassOverride nhận đúng tham số
+
+### S-004-3 Teaching staff shift class schedule dates by N days
+
+Role: admin
+Given an `ACTIVE` `MANAGED` class
+When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `POST /api/classes/{id}/schedule/shift` with `{ days: 30 }`
+Then dated items are shifted by 30 days and `{ updated }` is returned with 200
+Evidence:
+
+- test: src/app/api/classes/[id]/schedule/shift/route.test.ts › POST /api/classes/[id]/schedule/shift — 4 vai (D-213)
+- test: src/app/api/classes/[id]/schedule/shift/route.test.ts › { days: 30 } ⇒ 200 data.updated
+
+### S-004-4 Student is denied schedule management endpoints
+
+Role: student
+Given an authenticated student
+When the student calls `GET /api/classes/{id}/schedule`, `PUT /api/classes/{id}/schedule/{scope}/{targetId}`, or `POST /api/classes/{id}/schedule/shift`
+Then the server responds with 403
+Evidence:
+
+- test: src/app/api/classes/[id]/schedule/route.test.ts › HỌC SINH ⇒ 403
+- test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › HỌC SINH ⇒ 403
+- test: src/app/api/classes/[id]/schedule/shift/route.test.ts › HỌC SINH ⇒ 403
+
+### S-004-5 Enrolled student receives their MANAGED class's overrides
+
+Role: student
+Given a student enrolled in a `MANAGED` class with schedule overrides
+When course access loads overrides via `loadViewerOverrides`
+Then only the overrides of that student's `MANAGED` class in that course are applied
+Evidence:
+
+- test: src/lib/class-schedule.test.ts › HỌC SINH: đọc ghi đè của lớp MANAGED em đang ghi danh trong đúng khoá
+
+### S-004-6 Invalid scope or cross-course target returns 404
+
+Role: teacher-owner
+Given an unknown `scope`, missing `classId`, or a `targetId` belonging to a different course
+When staff call `PUT /api/classes/{id}/schedule/{scope}/{targetId}`
+Then the server responds with 404 without writing
+Evidence:
+
+- test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › scope lạ ⇒ 404, không ghi
+- test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › S4: lớp không thuộc khoá ⇒ 404
+- test: src/lib/class-schedule-write.test.ts › S4: mục thuộc khoá KHÁC ⇒ 404
+
+### S-004-7 Window override without dates returns 400
+
+Role: teacher-owner
+Given a `PUT /api/classes/{id}/schedule/{scope}/{targetId}` body with `windowMode: "set"` and no dates
+When validation runs
+Then 400 is returned with field error details
+Evidence:
+
+- test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › window set không ngày ⇒ 400 + field key
+
+## Endpoints
+
+| Method & Path                                     | Purpose                                                        |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| GET /api/classes/{id}/schedule                    | Get course schedule tree and class overrides                   |
+| PUT /api/classes/{id}/schedule/{scope}/{targetId} | Set or clear a class override for a module, section, or lesson |
+| POST /api/classes/{id}/schedule/shift             | Shift all dated course items by N days for a class             |
+
+## Data
+
+- `ClassScheduleOverride`
+- `Class`
+- `Module`
+- `Section`
+- `Lesson`
+- `Assignment`
+
+## Open questions
+
+None.
