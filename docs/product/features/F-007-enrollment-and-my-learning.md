@@ -225,12 +225,13 @@ Evidence:
   - code: src/app/teach/classroom/[courseId]/students/RemoveStudentButton.tsx#RemoveStudentButton
   - code: src/app/teach/classroom/[courseId]/students/RosterTable.tsx#RosterTable
   - code: src/app/courses/components/overview/EnrollCta.tsx#EnrollCta
-- **teacher:** On `/courses/[slug]`, `EnrollCta` with `isTeacher` renders a blocked-enrollment notice (`teacherCannotEnroll`). Navigating to `/my-learning` redirects to `/teach` via `MyLearningLayout`. On `/courses/[slug]/learn` with a valid `?share=` token, `CoursePlayerPage` grants a view-only player (`shareGranted`), but player APIs using `getLessonGate` (notes, `quiz/check`, `video-play`) return 404.
+- **teacher:** On `/courses/[slug]`, `EnrollCta` with `isTeacher` renders a blocked-enrollment notice (`teacherCannotEnroll`). Navigating to `/my-learning` redirects to `/teach` via `MyLearningLayout`. On `/courses/[slug]/learn` with a valid `?share=` token, `CoursePlayerPage` grants a view-only player (`shareGranted`), but player APIs using `getLessonGate` (`GET /api/lessons/{id}/notes`, `POST /api/lessons/{id}/quiz/check`, `POST /api/lessons/{id}/video-play`) return 404, while `POST /api/lessons/{id}/notes` runs `assertLearner` before the gate and returns 403.
   Evidence:
   - code: src/app/courses/components/overview/EnrollCta.tsx#EnrollCta
   - code: src/app/my-learning/layout.tsx#MyLearningLayout
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/lib/course-access.ts#getLessonGate
+  - code: src/app/api/lessons/[id]/notes/route.ts#POST
 - **anonymous:** On `/courses/[slug]`, `EnrollCta` renders a sign-in link (`/login?next=...`).
   Evidence:
   - code: src/app/courses/components/overview/EnrollCta.tsx#EnrollCta
@@ -247,7 +248,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-007-1:** `docs/learning-platform-redesign.md` (§7 Phase 9) lists an "enrollment cap" tier gate, whereas `POST /api/courses/{id}/enroll` enforces no enrollment cap (`D-288` replaced it with seat limits on `ACTIVE` `MANAGED` classes). Tracked in #TBD.
+- **OQ-007-1:** `docs/learning-platform-redesign.md` §7 Phase 9 row is stale vs §7.1 ("Classes & cohorts", which states seats replaced the time-windowed enrolment cap) and still lists an "enrollment cap" tier gate, whereas `POST /api/courses/{id}/enroll` has no cap (`D-288`). Tracked in #TBD.
   Evidence:
   - decision: D-288
   - code: src/app/api/courses/[id]/enroll/route.ts#POST
