@@ -128,4 +128,57 @@ describe("generateAll", () => {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }
   });
+
+  it("throws when manifest.json is missing and drops *.test.ts diagnostics", () => {
+    const repoRoot = process.cwd();
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "lh-docs-manifest-"));
+    const work = path.join(tmpBase, "work");
+    const out = path.join(tmpBase, "out");
+    const { doc: stubDoc } = buildStubOpenApiFromMatrix(repoRoot, false);
+
+    try {
+      expect(() =>
+        generateAll({
+          repoRoot,
+          workDir: work,
+          outDir: out,
+          runOpenApiGen: () => {
+            const tmpOut = path.join(work, OPENAPI_TMP_DIR);
+            fs.mkdirSync(tmpOut, { recursive: true });
+            fs.writeFileSync(path.join(tmpOut, "openapi.json"), JSON.stringify(stubDoc), "utf8");
+          },
+        }),
+      ).toThrow(/manifest\.json/i);
+
+      const files = generateAll({
+        repoRoot,
+        workDir: work,
+        outDir: out,
+        runOpenApiGen: () => {
+          const tmpOut = path.join(work, OPENAPI_TMP_DIR);
+          fs.mkdirSync(tmpOut, { recursive: true });
+          fs.writeFileSync(path.join(tmpOut, "openapi.json"), JSON.stringify(stubDoc), "utf8");
+          const genDir = path.join(work, ".openapi-gen");
+          fs.mkdirSync(genDir, { recursive: true });
+          fs.writeFileSync(
+            path.join(genDir, "manifest.json"),
+            JSON.stringify({
+              diagnostics: [
+                {
+                  code: "unresolved-zod-enum",
+                  severity: "warning",
+                  filePath: "src/lib/validation.http-url.test.ts",
+                  message: "Should be dropped",
+                },
+              ],
+            }),
+            "utf8",
+          );
+        },
+      });
+      expect(files.get("gaps.md")).not.toContain("validation.http-url.test.ts");
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+  });
 });

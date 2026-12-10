@@ -68,14 +68,27 @@ None.
 
 jsonOk() payloads are untyped; see layer B spec §2.
 
-## next-openapi-gen diagnostics (291)
+## Handlers reading searchParams without a query schema (6)
+
+- `POST /api/lessons/{id}/quiz/start` (src/app/api/lessons/[id]/quiz/start/route.ts)
+- `POST /api/lessons/{id}/quiz/submit` (src/app/api/lessons/[id]/quiz/submit/route.ts)
+- `GET /api/lessons/{id}/submissions` (src/app/api/lessons/[id]/submissions/route.ts)
+- `GET /api/media/assets` (src/app/api/media/assets/route.ts)
+- `GET /api/payments/{provider}/ipn` (src/app/api/payments/[provider]/ipn/route.ts)
+- `POST /api/payments/{provider}/ipn` (src/app/api/payments/[provider]/ipn/route.ts)
+
+## Models without a domain (0)
+
+None.
+
+## next-openapi-gen diagnostics (290)
 
 - inferred-body: 76
 - inferred-query-params: 6
 - missing-path-params-type: 164
 - missing-query-params-type: 15
 - response-inference-unresolved: 27
-- unresolved-zod-enum: 3
+- unresolved-zod-enum: 2
 
 - [info] `inferred-body` (/account/password): Inferred request body schema from handler validation: changePasswordSchema
 - [info] `inferred-body` (/account/profile): Inferred request body schema from handler validation: updateProfileSchema
@@ -367,7 +380,6 @@ jsonOk() payloads are untyped; see layer B spec §2.
 - [warning] `response-inference-unresolved` (/submissions/{id}/versions/{n}/files/{k}): Could not fully infer a response schema from a return statement. Add an explicit @response tag to make the output deterministic.
 - [warning] `unresolved-zod-enum` (src/lib/course-backup-schema.ts): Unable to resolve values for enum identifier "MEDIA_KINDS"; approximated as a string schema.
 - [warning] `unresolved-zod-enum` (src/lib/course-backup-schema.ts): Unable to resolve values for enum identifier "MEDIA_KINDS"; approximated as a string schema.
-- [warning] `unresolved-zod-enum` (src/lib/validation.http-url.test.ts): Unable to resolve values for enum identifier "MEDIA_KINDS"; approximated as a string schema.
 
 ## Annotated routes (10)
 

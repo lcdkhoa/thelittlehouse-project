@@ -44,6 +44,7 @@ export interface MatrixRow extends RouteHandler {
   auth: AuthStatus;
   scannedAuth: AuthStatus;
   authNote?: string;
+  usesSearchParams?: boolean;
   gates: GuardCall[];
   checks: GuardCall[];
 }

@@ -146,8 +146,10 @@ function normalizeRoutePath(rawPath: string | undefined, repoRoot: string): stri
 
 function readDiagnostics(workDir: string, repoRoot: string): Diagnostic[] {
   const manifestPath = path.join(workDir, ".openapi-gen", "manifest.json");
-  if (!fs.existsSync(manifestPath)) return [];
-  const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Missing next-openapi-gen manifest.json at ${manifestPath}`);
+  }
+  let raw: {
     diagnostics?: Array<{
       code?: string;
       severity?: string;
@@ -156,12 +158,24 @@ function readDiagnostics(workDir: string, repoRoot: string): Diagnostic[] {
       message?: string;
     }>;
   };
-  return (raw.diagnostics ?? []).map((d) => ({
-    code: d.code ?? "unknown",
-    severity: d.severity ?? "warning",
-    routePath: d.routePath ?? normalizeRoutePath(d.filePath, repoRoot),
-    message: d.message ?? "",
-  }));
+  try {
+    raw = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  } catch (err) {
+    throw new Error(
+      `Failed to parse next-openapi-gen manifest.json at ${manifestPath}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  return (raw.diagnostics ?? [])
+    .filter((d) => {
+      const norm = d.filePath?.replace(/\\/g, "/") ?? "";
+      return !/\.test\.tsx?$/.test(norm);
+    })
+    .map((d) => ({
+      code: d.code ?? "unknown",
+      severity: d.severity ?? "warning",
+      routePath: d.routePath ?? normalizeRoutePath(d.filePath, repoRoot),
+      message: d.message ?? "",
+    }));
 }
 
 export function generateAll(opts: {
@@ -208,8 +222,13 @@ export function generateAll(opts: {
     );
   }
 
+  const assignedModels = new Set(Object.values(ERD_DOMAINS).flat());
+  const unassignedModels = prismaSchema.models
+    .map((m) => m.name)
+    .filter((name) => !assignedModels.has(name));
+
   const diagnostics = readDiagnostics(workDir, repoRoot);
-  const gapsMd = renderGaps({ matrix, openapi: enrichedOpenApi, diagnostics });
+  const gapsMd = renderGaps({ matrix, openapi: enrichedOpenApi, diagnostics, unassignedModels });
 
   const files = new Map<string, string>();
   files.set("permission-matrix.md", renderPermissionMatrixMd(matrix));

@@ -10,6 +10,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -26,6 +27,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -42,6 +44,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -58,6 +61,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -74,6 +78,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -90,6 +95,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -106,6 +112,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -122,6 +129,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -138,6 +146,7 @@
       "exportForm": "function",
       "auth": "alternative",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [
         {
@@ -160,6 +169,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAdmin",
@@ -176,6 +186,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -192,6 +203,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -208,6 +220,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -224,6 +237,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -240,6 +254,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -256,6 +271,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -272,6 +288,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -288,6 +305,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -304,6 +322,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -320,6 +339,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -336,6 +356,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -352,6 +373,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -368,6 +390,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -384,6 +407,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAdmin",
@@ -400,6 +424,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -416,6 +441,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -432,6 +458,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAdmin",
@@ -448,6 +475,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAdmin",
@@ -464,6 +492,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -480,6 +509,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -496,6 +526,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -512,6 +543,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -528,6 +560,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -544,6 +577,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -560,6 +594,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -576,6 +611,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -592,6 +628,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -608,6 +645,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -624,6 +662,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -640,6 +679,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -656,6 +696,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -672,6 +713,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -688,6 +730,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -704,6 +747,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -720,6 +764,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -736,6 +781,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -752,6 +798,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -768,6 +815,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -789,6 +837,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -810,6 +859,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -831,6 +881,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -847,6 +898,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -863,6 +915,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -905,6 +958,7 @@
       "exportForm": "const",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "withFeature",
@@ -942,6 +996,7 @@
       "exportForm": "const",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "withFeature",
@@ -989,6 +1044,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1020,6 +1076,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1041,6 +1098,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -1057,6 +1115,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1084,6 +1143,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -1100,6 +1160,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -1116,6 +1177,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1143,6 +1205,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1170,6 +1233,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1197,6 +1261,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1224,6 +1289,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1256,6 +1322,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1283,6 +1350,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1310,6 +1378,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1337,6 +1406,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1364,6 +1434,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1391,6 +1462,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1419,6 +1491,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1447,6 +1520,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -1463,6 +1537,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -1489,6 +1564,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -1515,6 +1591,7 @@
       "exportForm": "function",
       "auth": "public",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [
         {
@@ -1532,6 +1609,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1556,6 +1634,7 @@
       "exportForm": "function",
       "auth": "public",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [
         {
@@ -1578,6 +1657,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1626,6 +1706,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1647,6 +1728,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requirePermission",
@@ -1674,6 +1756,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1711,6 +1794,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -1738,6 +1822,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1765,6 +1850,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -1792,6 +1878,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -1814,6 +1901,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCourseBackupAccess",
@@ -1836,6 +1924,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCourseBackupAccess",
@@ -1858,6 +1947,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCourseBackupAccess",
@@ -1880,6 +1970,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1896,6 +1987,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1912,6 +2004,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1928,6 +2021,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1944,6 +2038,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1960,6 +2055,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1976,6 +2072,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireCertOwner",
@@ -1992,6 +2089,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2013,6 +2111,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2034,6 +2133,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -2056,6 +2156,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -2083,6 +2184,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -2109,6 +2211,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2131,6 +2234,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2147,6 +2251,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -2169,6 +2274,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -2201,6 +2307,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2228,6 +2335,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2255,6 +2363,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2282,6 +2391,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2314,6 +2424,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2330,6 +2441,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2351,6 +2463,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireProctorOwner",
@@ -2367,6 +2480,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireProctorOwner",
@@ -2383,6 +2497,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2399,6 +2514,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2431,6 +2547,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2447,6 +2564,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2463,6 +2581,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2491,6 +2610,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2519,6 +2639,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2547,6 +2668,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2580,6 +2702,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2608,6 +2731,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2630,6 +2754,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2658,6 +2783,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2680,6 +2806,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -2702,6 +2829,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2724,6 +2852,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2746,6 +2875,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2768,6 +2898,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2790,6 +2921,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2812,6 +2944,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2834,6 +2967,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "isCronAuthorized",
@@ -2856,6 +2990,7 @@
       "exportForm": "function",
       "auth": "public",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [],
       "authNote": "Browser CSP violation report collector; rate-limited; returns 204."
@@ -2867,6 +3002,7 @@
       "exportForm": "function",
       "auth": "public",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [
         {
@@ -2884,6 +3020,7 @@
       "exportForm": "function",
       "auth": "public",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [],
       "authNote": "QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device."
@@ -2895,6 +3032,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2911,6 +3049,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2927,6 +3066,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2949,6 +3089,7 @@
       "exportForm": "function",
       "auth": "public",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [],
       "authNote": "Liveness probe for Docker and deploy; returns static status, no data."
@@ -2960,6 +3101,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -2982,6 +3124,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3009,6 +3152,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3036,6 +3180,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3073,6 +3218,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3095,6 +3241,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3127,6 +3274,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3154,6 +3302,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3176,6 +3325,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3198,6 +3348,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3225,6 +3376,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3247,6 +3399,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3269,6 +3422,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3295,6 +3449,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3317,6 +3472,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3349,6 +3505,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3376,6 +3533,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3398,6 +3556,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3450,6 +3609,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -3477,6 +3637,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3509,6 +3670,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3531,6 +3693,7 @@
       "exportForm": "const",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "withFeature",
@@ -3563,6 +3726,7 @@
       "exportForm": "const",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "withFeature",
@@ -3595,6 +3759,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3622,6 +3787,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3649,6 +3815,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3675,6 +3842,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3697,6 +3865,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3719,6 +3888,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3746,6 +3916,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3778,6 +3949,7 @@
       "exportForm": "function",
       "auth": "conditional",
       "scannedAuth": "conditional",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "handleUnlock",
@@ -3794,6 +3966,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3821,6 +3994,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3853,6 +4027,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3869,6 +4044,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3885,6 +4061,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3901,6 +4078,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3917,6 +4095,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3933,6 +4112,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3949,6 +4129,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -3965,6 +4146,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -3981,6 +4163,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4013,6 +4196,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4029,6 +4213,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -4051,6 +4236,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4083,6 +4269,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4105,6 +4292,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4127,6 +4315,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4154,6 +4343,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4181,6 +4371,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4213,6 +4404,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4240,6 +4432,7 @@
       "exportForm": "function",
       "auth": "conditional",
       "scannedAuth": "conditional",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "handleUnlock",
@@ -4256,6 +4449,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4272,6 +4466,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4288,6 +4483,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -4310,6 +4506,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAdmin",
@@ -4337,6 +4534,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4353,6 +4551,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4375,6 +4574,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4397,6 +4597,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4419,6 +4620,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4441,6 +4643,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4457,6 +4660,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4473,6 +4677,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4495,6 +4700,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4517,6 +4723,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4533,6 +4740,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4549,6 +4757,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4565,6 +4774,7 @@
       "exportForm": "function",
       "auth": "alternative",
       "scannedAuth": "none detected",
+      "usesSearchParams": false,
       "gates": [],
       "checks": [
         {
@@ -4582,6 +4792,7 @@
       "exportForm": "function",
       "auth": "alternative",
       "scannedAuth": "none detected",
+      "usesSearchParams": true,
       "gates": [],
       "checks": [],
       "authNote": "Payment gateway IPN; provider signature checked by verifyIpn."
@@ -4593,6 +4804,7 @@
       "exportForm": "function",
       "auth": "alternative",
       "scannedAuth": "none detected",
+      "usesSearchParams": true,
       "gates": [],
       "checks": [],
       "authNote": "Payment gateway IPN; provider signature checked by verifyIpn."
@@ -4604,6 +4816,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4631,6 +4844,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4658,6 +4872,7 @@
       "exportForm": "function",
       "auth": "conditional",
       "scannedAuth": "conditional",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "handleUnlock",
@@ -4674,6 +4889,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4690,6 +4906,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4708,6 +4925,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4729,6 +4947,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4750,6 +4969,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4772,6 +4992,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requirePermission",
@@ -4793,6 +5014,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": true,
       "gates": [
         {
           "name": "requireAuth",
@@ -4825,6 +5047,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",
@@ -4841,6 +5064,7 @@
       "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
+      "usesSearchParams": false,
       "gates": [
         {
           "name": "requireAuth",

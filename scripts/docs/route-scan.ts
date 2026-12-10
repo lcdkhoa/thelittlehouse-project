@@ -372,6 +372,35 @@ function classifyAuth(
   return { auth: "none detected" };
 }
 
+function bodyUsesSearchParams(
+  body: ts.ConciseBody,
+  localHelpers: Map<string, ts.ConciseBody>,
+  visited: ReadonlySet<string>,
+): boolean {
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found) return;
+    if (ts.isIdentifier(node) && node.text === "searchParams") {
+      found = true;
+      return;
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const name = node.expression.text;
+      if (localHelpers.has(name) && !visited.has(name)) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(name);
+        if (bodyUsesSearchParams(localHelpers.get(name)!, localHelpers, nextVisited)) {
+          found = true;
+          return;
+        }
+      }
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(body);
+  return found;
+}
+
 export function scanRouteSource(
   file: string,
   source: string,
@@ -425,8 +454,10 @@ export function scanRouteSource(
     if (info?.wrapperCall) {
       calls.push(info.wrapperCall);
     }
+    let usesSearchParams = false;
     if (info?.body) {
       scanBody(info.body, importedCatalog, localHelpers, true, [], new Set(), calls);
+      usesSearchParams = bodyUsesSearchParams(info.body, localHelpers, new Set());
     }
 
     const gates = calls.filter((c) => c.kind === "gate");
@@ -437,6 +468,7 @@ export function scanRouteSource(
       ...h,
       auth,
       scannedAuth: auth,
+      usesSearchParams,
       gates,
       checks,
     };

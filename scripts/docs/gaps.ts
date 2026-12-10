@@ -23,8 +23,9 @@ export function renderGaps(input: {
   matrix: readonly MatrixRow[];
   openapi: OpenApiDoc;
   diagnostics: readonly Diagnostic[];
+  unassignedModels?: readonly string[];
 }): string {
-  const { matrix, openapi, diagnostics } = input;
+  const { matrix, openapi, diagnostics, unassignedModels = [] } = input;
   const lines: string[] = [
     GENERATED_HEADER,
     "",
@@ -118,6 +119,42 @@ export function renderGaps(input: {
   lines.push(`## Responses without a schema (${missingResponseSchemaCount})`);
   lines.push("");
   lines.push("jsonOk() payloads are untyped; see layer B spec §2.");
+  lines.push("");
+
+  // 4b. Handlers reading searchParams without a query schema
+  const missingQuerySchema: string[] = [];
+  for (const r of matrix) {
+    if (!r.usesSearchParams) continue;
+    const pKey = r.path.replace(/^\/api/, "") || "/";
+    const op =
+      openapi.paths?.[pKey]?.[r.method.toLowerCase()] ??
+      openapi.paths?.[r.path]?.[r.method.toLowerCase()];
+    const params = Array.isArray(op?.parameters) ? (op.parameters as Array<{ in?: string }>) : [];
+    if (!params.some((p) => p?.in === "query")) {
+      missingQuerySchema.push(`- \`${r.method} ${r.path}\` (${r.file})`);
+    }
+  }
+  lines.push(
+    `## Handlers reading searchParams without a query schema (${missingQuerySchema.length})`,
+  );
+  lines.push("");
+  if (missingQuerySchema.length === 0) {
+    lines.push("None.");
+  } else {
+    lines.push(...missingQuerySchema);
+  }
+  lines.push("");
+
+  // 4c. Models without a domain
+  lines.push(`## Models without a domain (${unassignedModels.length})`);
+  lines.push("");
+  if (unassignedModels.length === 0) {
+    lines.push("None.");
+  } else {
+    for (const m of [...unassignedModels].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+      lines.push(`- \`${m}\``);
+    }
+  }
   lines.push("");
 
   // 5. next-openapi-gen diagnostics
