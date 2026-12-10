@@ -57,7 +57,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) inspect i
   - decision: D-439
   - code: src/app/api/comment-templates/[id]/route.ts#DELETE
   - test: src/app/api/comment-templates/[id]/route.test.ts › DELETE /api/comment-templates/[id] › admin xoá mẫu của người khác ⇒ 403 (mẫu là cá nhân)
-- **BR-019-6:** `POST /api/lessons/{id}/reminders` requires `requireAuth` (401), looks up the `Lesson` and its `Assignment` BEFORE checking permissions (returning 404 if missing or not an assignment), enforces `requirePermission(req, "update", "submission", { courseId })` (403), parses `lessonReminderSchema`, filters `getOverdueStudentsForLesson(user, lesson.id, now)` by optional `userIds`, and under `withAdvisoryLock("reminder:<lessonId>")` skips students who already received a `Notification` with `data.kind === "submission_reminder"` and `data.lessonId === lesson.id` within the past 24 hours (`D-439`, `D-441`), creating transactional notifications for the rest and returning `{ sent, skipped }`.
+- **BR-019-6:** `POST /api/lessons/{id}/reminders` requires `requireAuth` (401), looks up the `Lesson` and its `Assignment` BEFORE checking permissions (returning 404 if the lesson is missing or has no `Assignment` row — note a lesson switched away from `ASSIGNMENT` keeps its row per `BR-017-1`), enforces `requirePermission(req, "update", "submission", { courseId })` (403), parses `lessonReminderSchema`, filters `getOverdueStudentsForLesson(user, lesson.id, now)` by optional `userIds`, and under `withAdvisoryLock("reminder:<lessonId>")` skips students who already received a `Notification` with `data.kind === "submission_reminder"` and `data.lessonId === lesson.id` within the past 24 hours (`D-439`, `D-441`), creating transactional notifications for the rest and returning `{ sent, skipped }`.
   Evidence:
   - decision: D-439
   - decision: D-441
@@ -186,7 +186,7 @@ Evidence:
 Role: student
 Given an enrolled `student` whose `Submission.status` is `GRADED` (or `RETURNED`)
 When the student opens the assignment in `/courses/[slug]/learn`
-Then `AssignmentSubmit` displays `feedback` and status for both, whereas `grade` and `rubricScores` render only when `status === "GRADED"` (which also locks resubmission and enables `answerKeyUnderQuestions` so reference answers appear under each question, D-427; when `RETURNED`, the student may edit and resubmit if the deadline is open)
+Then `AssignmentSubmit` displays `feedback` and status for both; `grade` and `rubricScores` render only when `GRADED`. Resubmission is locked when `GRADED` or `closed` (`canEdit = !graded && !closed`). The under-question `AssignmentAnswerKey` renders when `answerKeyUnderQuestions` (`graded || closed || selfCheckOnly`, D-427) is true.
 Evidence:
 
 - decision: D-427
@@ -252,10 +252,11 @@ Evidence:
   - code: src/app/teach/grading/[lessonId]/page.tsx#GradingPage
   - code: src/app/teach/lessons/[id]/submissions/page.tsx#LegacySubmissionsRedirect
   - code: src/app/teach/components/grading/GradingDesk.tsx#GradingDesk
-- **student:** On `/courses/[slug]/learn` (`LessonPane`, `type === "ASSIGNMENT"` and `!lesson.lock.locked`), `AssignmentSubmit` renders `feedback` and status for both `GRADED` and `RETURNED`, while `grade`, `rubricScores`, resubmission lock, and under-question `AssignmentAnswerKey` render only when `status === "GRADED"` (D-427).
+- **student:** On `/courses/[slug]/learn` (`LessonPane`, `type === "ASSIGNMENT"` and `!lesson.lock.locked`), `AssignmentSubmit` renders `feedback` and status for both `GRADED` and `RETURNED`; `grade` and `rubricScores` render only when `GRADED`. Resubmission is locked when `GRADED` or `closed` (`canEdit = !graded && !closed`). The under-question `AssignmentAnswerKey` renders when `answerKeyUnderQuestions` (`graded || closed || selfCheckOnly`, D-427) is true.
   Evidence:
   - decision: D-427
   - code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
+  - code: src/lib/assignment-questions.ts#answerKeyUnderQuestions
 - **teacher, anonymous:** None — `src/proxy.ts` redirects `anonymous` from `/teach/*` to `/login`, `requireClassroomAccess` calls `notFound()` for both `anonymous` and non-team `teacher` on `/teach/grading/[lessonId]`, and `/courses/[slug]/learn` redirects `anonymous` to `/login` (D-465).
   Evidence:
   - decision: D-465
