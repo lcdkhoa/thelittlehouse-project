@@ -9,14 +9,14 @@ Content gating is server-enforced across three independent tiers — `Module`, `
 
 ## Roles
 
-| Role          | Access                                                                 |
-| ------------- | ---------------------------------------------------------------------- |
-| student       | see S-009-1, S-009-2, S-009-3, S-009-4, S-009-8                        |
-| teacher-owner | see S-009-5, S-009-6, S-009-7                                          |
-| co-teacher    | see S-009-5, S-009-6, S-009-7                                          |
-| admin         | see S-009-5, S-009-6, S-009-7                                          |
-| teacher       | see S-009-7 (non-team teacher is denied both normal and `?simulate=1`) |
-| anonymous     | see S-009-9 (401 on unlock endpoints, even with `?share=` token)       |
+| Role          | Access                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| student       | see S-009-1, S-009-2, S-009-3, S-009-4, S-009-8                                                      |
+| teacher-owner | see S-009-5, S-009-6, S-009-7                                                                        |
+| co-teacher    | see S-009-5, S-009-6, S-009-7                                                                        |
+| admin         | see S-009-1, S-009-5, S-009-6 (without `?simulate=1`, unlock writes a DB row with no visible effect) |
+| teacher       | see S-009-7 (non-team teacher is denied both normal and `?simulate=1`)                               |
+| anonymous     | see S-009-9 (401 on unlock endpoints, even with `?share=` token)                                     |
 
 ## Rules
 
@@ -40,9 +40,10 @@ Content gating is server-enforced across three independent tiers — `Module`, `
   - decision: D-413
   - code: src/lib/course-access.ts#getLessonGate
   - code: src/lib/course-access.ts#loadUnlockedIds
-- **BR-009-4:** `handleUnlock` (backing `POST /api/modules/{id}/unlock`, `POST /api/sections/{id}/unlock`, and `POST /api/lessons/{id}/unlock`) enforces authentication (401), `assertLearner` unless `?simulate=1` is requested by `access.isOwnerOrAdmin`, rate limit (10 requests per 300s per `userId:targetId`), `canViewContent` (404 if hidden), password presence (400 if unprotected), and password verification (403 `UNLOCK_PASSWORD_INCORRECT` with `field: "password"`).
+- **BR-009-4:** `handleUnlock` (backing `POST /api/modules/{id}/unlock`, `POST /api/sections/{id}/unlock`, and `POST /api/lessons/{id}/unlock`) enforces authentication (401), `assertLearner` (which exempts `admin` and blocks `teacher`; when `?simulate=1` is passed, `assertLearner` is deferred until after rate limit, target lookup, and `canViewContent`, so a non-team `teacher` targeting an unviewable course receives 404 before 403), rate limit (10 requests per 300s per `userId:targetId`), `canViewContent` (404 if hidden; `Enrollment` is not required for `PUBLIC` courses), password presence (400 if unprotected), and password verification (403 `UNLOCK_PASSWORD_INCORRECT` with `field: "password"`).
   Evidence:
   - code: src/lib/access-unlock.ts#handleUnlock
+  - code: src/lib/auth.ts#assertLearner
   - test: src/lib/access-unlock.test.ts › đúng mật khẩu ⇒ ghi unlock của ĐÚNG bảng
   - test: src/lib/access-unlock.test.ts › sai mật khẩu ⇒ 403, không ghi
   - test: src/lib/access-unlock.test.ts › đích không có mật khẩu ⇒ 400
@@ -65,14 +66,16 @@ Content gating is server-enforced across three independent tiers — `Module`, `
 
 ## Scenarios
 
-### S-009-1 Student unlocks a password-protected module, section, or lesson
+### S-009-1 Student or admin unlocks a password-protected module, section, or lesson
 
-Role: student
-Given a `student` with `canViewContent` for a course whose module, section, or lesson is password-locked
-When the student submits the matching password to `POST /api/modules/{id}/unlock`, `POST /api/sections/{id}/unlock`, or `POST /api/lessons/{id}/unlock`
-Then the corresponding `ModuleUnlock`, `SectionUnlock`, or `LessonUnlock` row is upserted and `{ unlocked: true }` is returned with 200
+Role: student, admin
+Given a `student` with `canViewContent` (or an `admin` calling without `?simulate=1`, exempt from `assertLearner`) for a course whose module, section, or lesson is password-locked
+When the user submits the matching password to `POST /api/modules/{id}/unlock`, `POST /api/sections/{id}/unlock`, or `POST /api/lessons/{id}/unlock`
+Then the corresponding `ModuleUnlock`, `SectionUnlock`, or `LessonUnlock` row is upserted and `{ unlocked: true }` is returned with 200 (for `admin`, the row has no visible effect since `admin` bypasses every lock)
 Evidence:
 
+- code: src/lib/access-unlock.ts#handleUnlock
+- code: src/lib/auth.ts#assertLearner
 - test: src/lib/access-unlock.test.ts › đúng mật khẩu ⇒ ghi unlock của ĐÚNG bảng
 - test: src/lib/access-unlock.test.ts › ?simulate=1 (D-349) › HỌC SINH gửi kèm simulate=1 vẫn đi đường thật
 
@@ -130,6 +133,8 @@ When the staff member submits the course password
 Then an httpOnly `lh-sim-unlock-{courseId}` session cookie is updated and `{ unlocked: true, simulated: true }` is returned without writing to DB unlock tables (or 403 without setting a cookie if wrong)
 Evidence:
 
+- code: src/lib/access-unlock.ts#handleUnlock
+- code: src/lib/course-access.ts#getCourseViewAccess
 - code: src/lib/course-access.ts#getLessonGate
 - test: src/lib/access-unlock.test.ts › ?simulate=1 (D-349) › nhân sự + đúng mật khẩu ⇒ cookie phiên, KHÔNG ghi DB
 - test: src/lib/access-unlock.test.ts › ?simulate=1 (D-349) › nhân sự + sai mật khẩu ⇒ 403, không cookie
@@ -183,7 +188,7 @@ Evidence:
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/components/UnlockForm.tsx#UnlockForm
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
-- **teacher-owner, co-teacher, admin:** In `CourseEditor` (module and section dialogs) and `LessonEditor`, staff configure passwords and availability windows via `AccessLockFields` (padlocked to the course owner's `module_access_lock` feature via `useOwnerFeature`). In `/courses/[slug]/learn?preview=1`, staff bypass locks; with `?simulate=1`, `LessonPane` passes `simulate={true}` to `UnlockForm` so `?simulate=1` is sent on submit.
+- **teacher-owner, co-teacher, admin:** In `CourseEditor` (module and section dialogs) and `LessonEditor`, staff configure passwords and availability windows via `AccessLockFields` (padlocked to the course owner's `module_access_lock` feature via `useOwnerFeature`). In `/courses/[slug]/learn`, staff bypass locks both with and without `?preview=1`; when previewing with `?simulate=1`, `LessonPane` passes `simulate={true}` to `UnlockForm` so `?simulate=1` is sent on submit.
   Evidence:
   - code: src/app/teach/components/AccessLockFields.tsx#AccessLockFields
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
