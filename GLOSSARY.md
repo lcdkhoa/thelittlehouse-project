@@ -329,7 +329,7 @@ Source:
 
 ### Pass threshold
 
-The minimum percentage score (`Quiz.passingScore`, 0–100, default `70`) required to pass a quiz (`score >= passingScore`) and mark a required `QUIZ` lesson `COMPLETED` in `LessonProgress`.
+The minimum percentage score (`Quiz.passingScore`, 0–100, default `70`) required to pass a quiz (`score >= passingScore`); any passed `QUIZ` lesson becomes `COMPLETED` in `LessonProgress` regardless of `Quiz.required`.
 
 Code: `Quiz.passingScore`, `Quiz.required`
 
@@ -340,7 +340,7 @@ Source:
 
 ### Answer review
 
-Post-completion per-question feedback (`lastAttempt.results` in `GET /api/lessons/{id}/quiz` and `results` from `POST /submit`) revealing `isCorrect`, `explanation`, and per-type answer keys only after the lesson is `COMPLETED` (for non-exam quizzes) or immediately on submit.
+Per-question feedback (`lastAttempt.results` in `GET /api/lessons/{id}/quiz` and `results` from `POST /submit`) carrying `correct`, `correctOptionIds`/`correctBlanks`/`correctPairs`/`correctOrdering`, and `explanation`. `GET` reveals it only once the lesson is `COMPLETED` (non-exam); `POST /submit` returns it immediately on every submit regardless of pass/fail (`OQ-014-1`), while `QuizRunner` hides review on failed required quizzes per D-228.
 
 Code: `gradeQuestion`, `buildQuestionResults`
 
@@ -348,6 +348,7 @@ Source:
 
 - decision: D-216
 - decision: D-220
+- decision: D-228
 - code: src/app/api/lessons/[id]/quiz/route.ts#GET
 - code: src/lib/quiz-question-results.ts#buildQuestionResults
 
@@ -360,7 +361,7 @@ Code: `QuizAudioPlay`, `resolveAudioMaxPlays`, `attemptKeyOf`, `PLAY_TIMELINE_CA
 Source:
 
 - decision: D-250
-- decision: D-251
+- decision: D-252
 - code: src/app/api/lessons/[id]/quiz/audio-play/route.ts#POST
 - code: src/lib/quiz-audio-plays.ts#resolveAudioMaxPlays
 
@@ -372,7 +373,7 @@ Code: `BankQuestion`, `BankQuestionOption`
 
 Source:
 
-- decision: D-203
+- decision: D-137
 - code: src/app/api/bank/questions/route.ts#GET
 - code: src/app/api/bank/questions/route.ts#POST
 
