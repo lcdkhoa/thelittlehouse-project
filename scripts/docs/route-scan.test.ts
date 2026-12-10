@@ -497,6 +497,36 @@ describe("scanRouteSource", () => {
     expect(annotated[0].scannedAuth).toBe("none detected");
     expect(annotated[0].authNote).toBe("health probe");
   });
+
+  it("detects searchParams direct use, via same-file helper, and no use", () => {
+    const directSrc = `
+      export async function GET(req: { nextUrl: URL }) {
+        return Response.json(req.nextUrl.searchParams.get("q"));
+      }
+    `;
+    const helperSrc = `
+      function readFilter(req: { nextUrl: URL }) {
+        return req.nextUrl.searchParams.get("q");
+      }
+      export async function GET(req: { nextUrl: URL }) {
+        return Response.json(readFilter(req));
+      }
+    `;
+    const noneSrc = `
+      export async function GET() {
+        return Response.json({ ok: true });
+      }
+    `;
+    expect(
+      scanRouteSource("src/app/api/a/route.ts", directSrc, TEST_CATALOG)[0].usesSearchParams,
+    ).toBe(true);
+    expect(
+      scanRouteSource("src/app/api/b/route.ts", helperSrc, TEST_CATALOG)[0].usesSearchParams,
+    ).toBe(true);
+    expect(
+      scanRouteSource("src/app/api/c/route.ts", noneSrc, TEST_CATALOG)[0].usesSearchParams,
+    ).toBe(false);
+  });
 });
 
 describe("buildMatrix (real repo)", () => {

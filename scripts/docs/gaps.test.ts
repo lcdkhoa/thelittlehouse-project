@@ -18,6 +18,17 @@ describe("renderGaps", () => {
         checks: [],
       },
       {
+        file: "src/app/api/search/route.ts",
+        path: "/api/search",
+        method: "GET",
+        exportForm: "function",
+        auth: "required",
+        scannedAuth: "required",
+        usesSearchParams: true,
+        gates: [{ name: "requireAuth", kind: "gate", unconditional: true }],
+        checks: [],
+      },
+      {
         file: "src/app/api/courses/route.ts",
         path: "/api/courses",
         method: "POST",
@@ -49,6 +60,13 @@ describe("renderGaps", () => {
         "/health": {
           get: { summary: "Health", responses: {} },
         },
+        "/search": {
+          get: {
+            summary: "Search",
+            parameters: [{ name: "q", in: "query", schema: { type: "string" } }],
+            responses: {},
+          },
+        },
       },
     };
 
@@ -79,6 +97,7 @@ describe("renderGaps", () => {
     expect(md).toContain("## Handlers with conditional auth (1)");
     expect(md).toContain("## Write operations without a request body schema (1)");
     expect(md).toContain("## Handlers reading searchParams without a query schema (1)");
+    expect(md).not.toContain("/api/search");
     expect(md).toContain("## Models without a domain (1)");
     expect(md).toContain("OrphanModel");
     expect(md).toContain("jsonOk() payloads are untyped; see layer B spec §2");
