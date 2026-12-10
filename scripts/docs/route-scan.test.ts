@@ -85,6 +85,23 @@ describe("scanRouteSource", () => {
     expect(row.gates[0].unconditional).toBe(false);
   });
 
+  it("partial catch throw yields conditional", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        try {
+          await requireAuth(req);
+        } catch (e) {
+          if (e instanceof TypeError) throw e;
+        }
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
   it("unawaited async gate yields conditional", () => {
     const src = `
       import { requireAuth } from "@/lib/auth";

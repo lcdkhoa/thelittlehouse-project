@@ -193,23 +193,34 @@ function isNestedFunctionBoundary(node: ts.Node): boolean {
   );
 }
 
+function stmtAlwaysExitsError(stmt: ts.Statement): boolean {
+  if (ts.isThrowStatement(stmt)) return true;
+  if (ts.isReturnStatement(stmt)) {
+    return Boolean(stmt.expression && isErrorReturnCall(stmt.expression));
+  }
+  if (ts.isBlock(stmt)) {
+    return stmt.statements.some((s) => stmtAlwaysExitsError(s));
+  }
+  if (ts.isIfStatement(stmt)) {
+    return Boolean(
+      stmt.elseStatement &&
+      stmtAlwaysExitsError(stmt.thenStatement) &&
+      stmtAlwaysExitsError(stmt.elseStatement),
+    );
+  }
+  if (ts.isTryStatement(stmt)) {
+    return Boolean(
+      (stmtAlwaysExitsError(stmt.tryBlock) &&
+        (!stmt.catchClause || stmtAlwaysExitsError(stmt.catchClause.block))) ||
+      (stmt.finallyBlock && stmtAlwaysExitsError(stmt.finallyBlock)),
+    );
+  }
+  return false;
+}
+
 function catchHandlesOrThrows(catchClause: ts.CatchClause | undefined): boolean {
   if (!catchClause) return false;
-  let found = false;
-  function walk(node: ts.Node): void {
-    if (found || isNestedFunctionBoundary(node)) return;
-    if (ts.isThrowStatement(node)) {
-      found = true;
-      return;
-    }
-    if (ts.isReturnStatement(node) && node.expression && isErrorReturnCall(node.expression)) {
-      found = true;
-      return;
-    }
-    ts.forEachChild(node, walk);
-  }
-  walk(catchClause.block);
-  return found;
+  return stmtAlwaysExitsError(catchClause.block);
 }
 
 function containsNonErrorReturn(root: ts.Node): boolean {
