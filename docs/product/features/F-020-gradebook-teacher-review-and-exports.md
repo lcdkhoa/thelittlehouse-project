@@ -20,14 +20,14 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
 
 ## Rules
 
-- **BR-020-1:** `GET /api/courses/{id}/gradebook` requires `requireAuth` (401) and `getCourseViewAccess(courseId, user)` (`canView` false → 404); for `access.isOwnerOrAdmin` it paginates `buildGradebook` (`page`, `pageSize` 1..100, default 20), whereas for non-staff callers (`student` or non-team `teacher`) it returns only their own row (`userIds: [user.id]`) with cells filtered to `ALLOWED_STUDENT_CELL_KEYS` (`score`, `status`, `missing`, `audio`) so proctoring fields (`integrity`, `integrityReviewedAt`, `integrityAttemptIds`, `questionTimes`) are never exposed.
+- **BR-020-1:** `GET /api/courses/{id}/gradebook` requires `requireAuth` (401) and `getCourseViewAccess(courseId, user)` (`canView` false → 404); for `access.isOwnerOrAdmin` it paginates `buildGradebook(courseId)` without `classId` (`page`, `pageSize` 1..100, default 20), covering all enrolled students including `OPEN`-class learners (unlike `GET /api/lessons/{id}/submissions`, which lists `MANAGED` members only), whereas for non-staff callers (`student` or non-team `teacher`) it returns only their own row (`userIds: [user.id]`) with cells filtered to `ALLOWED_STUDENT_CELL_KEYS` (`score`, `status`, `missing`, `audio`) so proctoring fields (`integrity`, `integrityReviewedAt`, `integrityAttemptIds`, `questionTimes`) are never exposed.
   Evidence:
   - decision: D-442
   - code: src/app/api/courses/[id]/gradebook/route.ts#GET
   - code: src/lib/gradebook.ts#buildGradebook
   - test: src/app/api/courses/[id]/gradebook/route.test.ts › GET /api/courses/[id]/gradebook › returns the paginated teacher matrix for an owner/admin
   - test: src/app/api/courses/[id]/gradebook/route.test.ts › GET /api/courses/[id]/gradebook › không trả dữ liệu giám sát và lọc theo danh sách cho phép cho học sinh
-- **BR-020-2:** `GET /api/courses/{id}/gradebook/export` requires `requireAuth` (401) and `getCourseViewAccess` (`!access?.isOwnerOrAdmin` → 403 `"errors.forbidden"`), gates non-admin callers on `requireFeatureForTier(owner?.ownerTier, FEATURES.GRADEBOOK_EXPORT)`, requires `?class=` of a `MANAGED` class belonging to `{id}` (400 `classRequired`/`openClass`, 404 `classNotFound`), and exports either UTF-8 BOM CSV (`Student,Email,...`) or `.xlsx` (`parseSheetSelection` defaulting to 5 sheets `gradebook,progress,attempts,video,discussion`, 400 `noSheets` if none match, optional `finalModule` verified in course → 400 `finalModuleNotFound`) with `Asia/Ho_Chi_Minh` timestamps and formula-injection sanitization (`sanitizeExcelText`); there is no rate limit.
+- **BR-020-2:** `GET /api/courses/{id}/gradebook/export` requires `requireAuth` (401) and `getCourseViewAccess` (`!access?.isOwnerOrAdmin` → 403 `"errors.forbidden"`), gates non-admin callers on `requireFeatureForTier(owner?.ownerTier, FEATURES.GRADEBOOK_EXPORT)`, requires `?class=` of a `MANAGED` class belonging to `{id}` (400 `classRequired`/`openClass`, 404 `classNotFound`), and exports either UTF-8 BOM CSV (`Student,Email,...`, API-only; `gradebookToCsv` escapes `",\n` without formula-injection sanitization — see `OQ-020-2`) or `.xlsx` (`parseSheetSelection` defaulting to 5 sheets `gradebook,progress,attempts,video,discussion`, 400 `noSheets` if none match, optional `finalModule` verified in course → 400 `finalModuleNotFound`) with `Asia/Ho_Chi_Minh` timestamps and formula-injection sanitization (`sanitizeExcelText`); there is no rate limit.
   Evidence:
   - decision: D-406
   - decision: D-407
@@ -39,7 +39,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
   - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET /api/courses/[id]/gradebook/export — roles & owner-tier gate › co-teacher on Free, owner on Ultra ⇒ 200 (inherits the owner's plan)
   - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET /api/courses/[id]/gradebook/export — roles & owner-tier gate › co-teacher on Ultra, owner on Free ⇒ 403 FEATURE_LOCKED (the actor's plan does not count)
   - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET …/export — chọn trang tính bằng sheets= (spec 2026-11-24 §7) › sheets=xyz ⇒ 400 errors.gradebookExport.noSheets, không dựng workbook
-- **BR-020-3:** Personal data in gradebook exports is split by sheet family: CSV and default sheets (`gradebook`, `progress`, `attempts`) include `Student`/`colName`, `Email`/`colEmail`, and `colStudentCode`; the research sheets (`video`, `discussion`, and the 6 `research-export` sheets `catalog`, `itemProgress`, `quizAttempts`, `quizQuestions`, `submissions`, `perItem`) emit `code`, `name`, `classTitle`, `"HS"`, and `unit` via `commonCells` without email addresses (D-469), while `submissions` and `perItem` also carry learner answers, `revisionReason`, `feedback`, and download links to `GET /api/submissions/{id}/versions/{n}/files/{k}` (with `?name=`).
+- **BR-020-3:** Personal data in gradebook exports is split by format and sheet family: CSV exports carry `Student`, `Email`, and item scores only (no student code); `.xlsx` default sheets (`gradebook`, `progress`, `attempts`) include `colName`, `colEmail`, and `colStudentCode`; the research sheets (`video`, `discussion`, and the 6 `research-export` sheets `catalog`, `itemProgress`, `quizAttempts`, `quizQuestions`, `submissions`, `perItem`) emit `code`, `name`, `classTitle`, `"HS"`, and `unit` via `commonCells` without email addresses (D-469), while `submissions` and `perItem` also carry learner answers, `revisionReason`, `feedback`, and download links to `GET /api/submissions/{id}/versions/{n}/files/{k}` (with `?name=`).
   Evidence:
   - decision: D-467
   - decision: D-469
@@ -53,8 +53,9 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
   - code: src/app/api/courses/[id]/audio-plays/route.ts#GET
   - test: src/app/api/courses/[id]/audio-plays/route.test.ts › GET /api/courses/[id]/audio-plays › returns the per-question timeline for an owner
   - test: src/app/api/courses/[id]/audio-plays/route.test.ts › GET /api/courses/[id]/audio-plays › 403s an enrolled student — a learner never reads this report
-- **BR-020-5:** `POST /api/lessons/{id}/integrity-review` requires `requireAuth` (401), looks up the `Lesson` (404 if missing), enforces `requirePermission(req, "update", "submission", { courseId })` BEFORE checking `lesson.type === "QUIZ"` (so unauthorized callers always receive 403 rather than 404), parses `integrityReviewSchema` (`attemptIds` 1..500), and stamps `integrityReviewedAt` + `integrityReviewedById` on matching `QuizAttempt` rows where `integrity !== null` and `integrityReviewedAt === null`.
+- **BR-020-5:** `POST /api/lessons/{id}/integrity-review` requires `requireAuth` (401), looks up the `Lesson` (404 if missing), enforces `requirePermission(req, "update", "submission", { courseId })` BEFORE checking `lesson.type === "QUIZ"` (so unauthorized callers on existing non-`QUIZ` lessons receive 403 rather than 404, while missing lessons return 404 first), parses `integrityReviewSchema` (`attemptIds` 1..500), and stamps `integrityReviewedAt` + `integrityReviewedById` on matching `QuizAttempt` rows where `integrity !== null` and `integrityReviewedAt === null` (`D-441`).
   Evidence:
+  - decision: D-441
   - code: src/app/api/lessons/[id]/integrity-review/route.ts#POST
   - test: src/app/api/lessons/[id]/integrity-review/route.test.ts › POST /api/lessons/[id]/integrity-review › giáo viên chủ khoá ⇒ 200 và đánh dấu đúng cảnh báo được chọn
   - test: src/app/api/lessons/[id]/integrity-review/route.test.ts › POST /api/lessons/[id]/integrity-review › học sinh + bài không phải QUIZ ⇒ 403 (không phải 404) và không cập nhật gì
@@ -71,7 +72,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
 Role: teacher-owner, co-teacher, admin
 Given a `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` (`access.isOwnerOrAdmin` true)
 When they call `GET /api/courses/{id}/gradebook` with optional `page` and `pageSize`
-Then the server returns `{ role: "teacher", items, students, page, pageSize, total }` including proctoring and timing cell fields
+Then the server returns `{ role: "teacher", items, students, page, pageSize, total }` covering all enrolled students (including `OPEN`-class learners) and proctoring/timing cell fields
 Evidence:
 
 - code: src/lib/course-access.ts#getCourseViewAccess
@@ -94,7 +95,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given a `teacher-owner` or `ACCEPTED` `co-teacher` whose course owner has `gradebook_export` (or `admin`, who bypasses the gate) and a `MANAGED` class `?class=` in the course
 When they call `GET /api/courses/{id}/gradebook/export` (default CSV, or `format=xlsx` with optional `sheets=` and `finalModule=`)
-Then the server returns UTF-8 BOM CSV or an `.xlsx` workbook in the request locale/brand with `Asia/Ho_Chi_Minh` timestamps and sanitized cell text
+Then the server returns UTF-8 BOM CSV or an `.xlsx` workbook in the request locale/brand with `Asia/Ho_Chi_Minh` timestamps (and `sanitizeExcelText` applied to `.xlsx` cells)
 Evidence:
 
 - code: src/lib/course-access.ts#getCourseViewAccess
@@ -249,4 +250,11 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-020-1:** `docs/learning-platform-redesign.md` (Phase 11 row) describes the gradebook as "teacher matrix + student view, CSV export", but no UI calls `GET /api/courses/{id}/gradebook` (teacher pages call `buildGradebook` server-side), there is no student gradebook UI in `src/app/courses/`, and CSV export is API-only (`GradebookView` always requests `format=xlsx`). Tracked in #TBD.
+  Evidence:
+  - code: src/app/api/courses/[id]/gradebook/route.ts#GET
+  - code: src/app/teach/components/GradebookView.tsx#GradebookView
+- **OQ-020-2:** `gradebookToCsv` (`src/lib/gradebook.ts#gradebookToCsv`) escapes only `",\n` without formula-injection prefixing (`=`, `+`, `-`, `@`, tab, CR), unlike `.xlsx` exports which run `sanitizeExcelText`, so formula-prefixed student names or item titles reach the CSV response verbatim. Tracked in #TBD.
+  Evidence:
+  - code: src/lib/gradebook.ts#gradebookToCsv
+  - code: src/lib/classroom-excel.ts#sanitizeExcelText
