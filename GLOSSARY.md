@@ -444,7 +444,7 @@ Source:
 
 ### Grade / Score
 
-An integer point score (`Submission.grade`, `0..Assignment.maxPoints`, with optional per-criterion or per-question `Submission.rubricScores` summing to `grade`) awarded by teaching staff via `PATCH /api/submissions/{id}`, or a percentage score (`QuizAttempt.score`, `LessonProgress.score`) for quizzes.
+An integer point score (`Submission.grade`, `0..Assignment.maxPoints`, with optional per-criterion or per-question `Submission.rubricScores` summing to `grade`) awarded by teaching staff via `PATCH /api/submissions/{id}` (required for both `GRADED` and `RETURNED` statuses, so a `RETURNED` submission also carries a `grade` — see `OQ-019-1`), or a percentage score (`QuizAttempt.score`, `LessonProgress.score`) for quizzes.
 
 Code: `Submission.grade`, `Submission.rubricScores`, `submissionGradeSchema`
 
