@@ -133,7 +133,7 @@ Evidence:
 Role: anonymous
 Given an unauthenticated visitor
 When the visitor calls `GET /api/courses/{id}/proctor` or `PUT /api/courses/{id}/proctor`
-Then `GET` rejects with 401 via `requireProctorOwner` (`requireAuth`), while `PUT` runs `proctorConfigSchema.parse` first (returning 400 on an invalid body before auth, or 401 on a valid body)
+Then `GET` rejects with 401 via `requireProctorOwner` (`requireAuth`), while `PUT` runs `proctorConfigSchema.parse` first (returning 400 on a schema-invalid JSON body before auth, or 401 on a valid body)
 Evidence:
 
 - code: src/app/api/courses/[id]/proctor/route.ts#GET
