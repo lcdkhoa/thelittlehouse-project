@@ -20,12 +20,12 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
 
 ## Rules
 
-- **BR-017-1:** Every `ASSIGNMENT` lesson is guaranteed an `Assignment` row on creation (`POST /api/modules/{id}/lessons`) and on any `PATCH /api/lessons/{id}` where `updated.type === "ASSIGNMENT"` (and switching away from `ASSIGNMENT` never deletes the `Assignment` row); `MAX_ASSIGNMENTS_PER_COURSE` is enforced via `requireWithinForTier(ctx.ownerTier, …)` on `POST /api/modules/{id}/lessons`.
+- **BR-017-1:** An `ASSIGNMENT` lesson receives a default `Assignment` row on creation (`POST /api/modules/{id}/lessons`) and on any `PATCH /api/lessons/{id}` where `updated.type === "ASSIGNMENT"` (switching away never deletes the row), while `DELETE /api/lessons/{id}/assignment` removes the row (leaving no `Assignment` until the next `PATCH` or `PUT`, cascading `Submission` and `SubmissionVersion` rows in Postgres while leaving R2 objects intact; no UI calls `DELETE`). `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier(ctx.ownerTier, …)`) is enforced only on `POST /api/modules/{id}/lessons` and is not checked when switching a lesson's type via `PATCH /api/lessons/{id}` (see `OQ-017-2`).
   Evidence:
   - decision: D-255
   - code: src/app/api/modules/[id]/lessons/route.ts#POST
   - code: src/app/api/lessons/[id]/route.ts#PATCH
-- **BR-017-2:** `PUT /api/lessons/{id}/assignment` authorizes via `getLessonContext` (404 if missing) followed by `requirePermission(req, "update", "assignment", { courseId: ctx.courseId })` (allowing `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), parses `assignmentSchema`, upserts `Assignment`, and records a `COURSE` edit log entry (`targetType: "ASSIGNMENT"`, `action: "UPDATE"`).
+- **BR-017-2:** `PUT /api/lessons/{id}/assignment` authorizes via `getLessonContext` (404 if missing) followed by `requirePermission(req, "update", "assignment", { courseId: ctx.courseId })` (allowing `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), parses `assignmentSchema`, replaces the entire `Assignment` config (omitted fields reset to `maxPoints: 100`, `allowLate: true`, `maxFileSizeMB: 10`, `maxFiles: 3`, `dueAt: null`, `rubric: null`, `questions: null`; only `askRevisionReason` is partial so omitting it leaves the stored flag untouched), and records a `COURSE` edit log entry (`targetType: "ASSIGNMENT"`, `action: "UPDATE"`).
   Evidence:
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
   - code: src/lib/auth.ts#requirePermission
@@ -58,10 +58,12 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
   - code: src/lib/assignment-questions.ts#stripQuestionHints
   - test: src/app/api/lessons/[id]/assignment/route.test.ts › GET /api/lessons/[id]/assignment › strips sample and explanation from questions for a student
   - test: src/app/api/lessons/[id]/assignment/route.test.ts › GET /api/lessons/[id]/assignment › P3-2: học sinh thấy hạn của lớp; giáo viên thấy hạn khoá
-- **BR-017-6:** `GET /api/lessons/{id}/assignment/hints` enforces `requireAuth` and `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), filters `questions` to those with `sample` or `explanation` (never the public `hint` field), returns `{ available: false, locked: true, hints: [] }` when none exist, and unlocks (`locked: false, hints: [...]`) via `hintsUnlocked` only when `gate.isOwnerOrAdmin`, the student has a `Submission` row, or `resolvedDueAt != null && !allowLate && now > resolvedDueAt`.
+- **BR-017-6:** `GET /api/lessons/{id}/assignment/hints` enforces `requireAuth` and `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), filters `questions` to those with `sample` or `explanation` (never the public `hint` field), returns `{ available: false, locked: true, hints: [] }` when none exist, and unlocks (`locked: false, hints: [...]`) via `hintsUnlocked` when `gate.isOwnerOrAdmin`, any `Submission` row exists (including `SUBMITTED`/`RETURNED` while resubmittable — `D-427` hides the under-question key only on the client and records owner acceptance for the hints rail tab), or `resolvedDueAt != null && !allowLate && now > resolvedDueAt`; additionally, `GET /api/submissions/{id}` returns raw `assignment.questions` (including `sample`/`explanation`) to the owning student.
   Evidence:
   - decision: D-256
+  - decision: D-427
   - code: src/app/api/lessons/[id]/assignment/hints/route.ts#GET
+  - code: src/app/api/submissions/[id]/route.ts#GET
   - code: src/lib/assignment-questions.ts#hintsUnlocked
   - test: src/app/api/lessons/[id]/assignment/hints/route.test.ts › GET /api/lessons/[id]/assignment/hints › locks hints for a student with no submission while due is open
   - test: src/app/api/lessons/[id]/assignment/hints/route.test.ts › GET /api/lessons/[id]/assignment/hints › review #8: a question with only a public `hint` does not make the answer key available
@@ -78,10 +80,11 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
 Role: teacher-owner, co-teacher, admin
 Given a `teacher-owner`, an `ACCEPTED` `co-teacher`, or an `admin` on an existing lesson
 When they send a valid `assignmentSchema` payload without `rubric` (e.g. `SHORT`, `LONG`, or `CHOICE` questions summing to `maxPoints`, or legacy free-form with `questions: null`) to `PUT /api/lessons/{id}/assignment`
-Then `requirePermission` admits the caller, no entitlement check runs, `Assignment` is upserted, `recordCourseEdit` logs `UPDATE`, and the saved row is returned with 200 (omitting `askRevisionReason` leaves the existing flag untouched)
+Then `requirePermission` admits the caller, no entitlement check runs, `Assignment` is upserted (omitted fields reset to defaults/`null` except `askRevisionReason`), `recordCourseEdit` logs `UPDATE`, and the saved row is returned with 200
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
+- test: src/lib/auth.test.ts › allows an accepted co-teacher
 - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › upserts a config without a rubric (no feature gate)
 - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › T-11: the teaching team saves a CHOICE question and its config reaches the DB intact
 - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › PUT không gửi askRevisionReason thì không ghi đè cờ
@@ -102,8 +105,8 @@ Evidence:
 
 Role: teacher-owner, co-teacher, admin
 Given an authorized staff caller
-When they send `PUT /api/lessons/{id}/assignment` with empty `submissionTypes`, both `questions` and `rubric`, `rubric` or `questions` whose `maxPoints` do not sum to `data.maxPoints`, duplicate `question.id`s, or a `CHOICE` question missing `choice`
-Then the route returns 400 without writing to `Assignment`
+When they send `PUT /api/lessons/{id}/assignment` with empty `submissionTypes`, both `questions` and `rubric` (on an entitled owner; on a `free` owner `requireFeatureForTier` runs first and returns 403 `FEATURE_LOCKED`), `rubric` or `questions` whose `maxPoints` do not sum to `data.maxPoints`, duplicate `question.id`s, or a `CHOICE` question missing `choice`
+Then the route returns 400 (or 403 `FEATURE_LOCKED` on a `free` owner with `rubric`) without writing to `Assignment`
 Evidence:
 
 - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
@@ -182,6 +185,7 @@ Evidence:
 
 - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
 - code: src/lib/auth.ts#requirePermission
+- test: src/lib/auth.test.ts › blocks a co-teacher invite that is still PENDING (not yet accepted)
 - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › review #7: a co-teacher whose invite is still PENDING is refused (403), nothing saved
 - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › T-11: a student is refused by requirePermission (403)
 
@@ -220,7 +224,7 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, which calls `notFound()` unless `admin` or `isCourseTeacher`), when `lesson.type === "ASSIGNMENT"`, `LessonEditor` renders the instructions `BlockEditor` and `AssignmentConfigPanel` (with `AssignmentQuestionList` and `AssignmentQuestionEditor` for `SHORT`/`LONG`/`CHOICE` questions, `askRevisionReason` toggle, and `rubric` builder gated via `useOwnerFeature(FEATURES.GRADING_RUBRIC)` from `OwnerEntitlementProvider`). On `/courses/[slug]/learn`, `LessonPane` passes `hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}` to `LessonSideRail` (opening the hints tab unlocked) and `AssignmentSubmit` renders `AssignmentAnswerKey` in `preview` mode (`sp.preview === "1" && data.isOwnerOrAdmin`).
+- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, which calls `notFound()` unless `admin` or `isCourseTeacher`), when `lesson.type === "ASSIGNMENT"`, `LessonEditor` renders the instructions `BlockEditor` and `AssignmentConfigPanel` (always sending the full config on save, with `AssignmentQuestionList` and `AssignmentQuestionEditor` for `SHORT`/`LONG`/`CHOICE` questions, `askRevisionReason` toggle, and `rubric` builder gated via `useOwnerFeature(FEATURES.GRADING_RUBRIC)` from `OwnerEntitlementProvider`). On `/courses/[slug]/learn`, preview (`sp.preview === "1" && data.isOwnerOrAdmin`) shows no rail (`railEnabled` requires `!preview` in `LessonPane`) and no answer key in the player (`AssignmentAnswerKey` renders only inside `StatusCard`, which requires a submission; the key is visible only in `AssignmentConfigPanel`). Non-preview staff: `LessonSideRail`'s hints tab is unlocked (`hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}`).
   Evidence:
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
   - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
@@ -255,8 +259,13 @@ Evidence:
 
 ## Open questions
 
-- **OQ-017-1:** `PUT /api/lessons/{id}/assignment` calls `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` without bypassing `admin`, and `requireFeatureForTier` hardcodes `isAdmin: false` (`src/lib/entitlements.ts#requireFeatureForTier`). Likewise `LessonEditorPage` builds `ownerSnapshot` with `isAdmin: false`. An `admin` saving a rubric on a `free`-tier owner's course receives `403 FEATURE_LOCKED`, contradicting `AGENTS.md` ("admin role bypasses tier checks") and matching `OQ-004-1`. Tracked in #TBD.
+- **OQ-017-1:** `PUT /api/lessons/{id}/assignment` calls `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` without bypassing `admin`, and `requireFeatureForTier` hardcodes `isAdmin: false` (`src/lib/entitlements.ts#requireFeatureForTier`). Likewise `LessonEditorPage` builds `ownerSnapshot` with `isAdmin: false`. An `admin` saving a rubric on a `free`-tier owner's course receives `403 FEATURE_LOCKED`, contradicting `AGENTS.md` ("admin role bypasses tier checks") and matching `OQ-004-1`. Tracked in #35.
   Evidence:
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
   - code: src/lib/entitlements.ts#requireFeatureForTier
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
+- **OQ-017-2:** `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier`) is enforced only on `POST /api/modules/{id}/lessons` and is not checked when `PATCH /api/lessons/{id}` switches an existing lesson's `type` to `"ASSIGNMENT"` (nor in `LessonEditor`'s type picker), allowing courses to exceed `free`/`premium` assignment caps (2/20) defined in `docs/learning-platform-redesign.md`. Tracked in #TBD.
+  Evidence:
+  - code: src/app/api/modules/[id]/lessons/route.ts#POST
+  - code: src/app/api/lessons/[id]/route.ts#PATCH
+  - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
