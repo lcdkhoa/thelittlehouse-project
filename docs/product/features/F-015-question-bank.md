@@ -34,7 +34,7 @@ Each teacher owns a personal, cross-course question bank (`BankQuestion` and `Ba
   - code: src/lib/entitlements.ts#requireWithin
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › creates a question within the bank-size cap
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › ghi ref BANK cho media JSONB rồi mới đóng dấu indexedAt
-- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is built with `.partial()` over `bankQuestionShape` without `withoutDefaults`, so `type`, `points`, `tags`, and `options` are always present after parse and the answer-shape refine always runs: a body omitting `options` (for choice types) or `data` (for `FILL_BLANK`/`MATCHING`/`CHART`) is rejected with 400; omitting `type` validates and saves as `"SINGLE_CHOICE"`; omitted `points`/`tags` overwrite with `1`/`[]`; and `options` always replaces the full option set (see `OQ-015-1`). `PATCH` also gates `QUIZ_MEDIA` and `INTERACTIVE_CHART` on the actor when present (clearing is free) and re-indexes JSONB media refs from the saved row (`updated`).
+- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is built with `.partial()` over `bankQuestionShape` without `withoutDefaults`, so `type`, `points`, `tags`, and `options` are always present after parse and the answer-shape refine always runs: a body omitting `options` (for choice types) or `data` (for every non-choice type) is rejected with 400; omitting `type` makes the body validate and save as `"SINGLE_CHOICE"` (so it must carry ≥2 options); omitted `points`/`tags` overwrite with `1`/`[]`; and `options` always replaces the full option set (see `OQ-015-1`). `PATCH` also gates `QUIZ_MEDIA` and `INTERACTIVE_CHART` on the actor when present (clearing is free) and re-indexes JSONB media refs from the saved row (`updated`).
   Evidence:
   - code: src/app/api/bank/questions/[id]/route.ts#PATCH
   - code: src/app/api/bank/questions/[id]/route.ts#DELETE
@@ -166,18 +166,18 @@ Evidence:
 
 ## Endpoints
 
-| Method & Path                        | Purpose                                                         |
-| ------------------------------------ | --------------------------------------------------------------- |
-| GET /api/bank/questions              | List and filter the caller's own `BankQuestion` rows and facets |
-| POST /api/bank/questions             | Create a `BankQuestion` within `question_bank_size` quota       |
-| PATCH /api/bank/questions/{id}       | Update an owned `BankQuestion` and optionally replace options   |
-| DELETE /api/bank/questions/{id}      | Delete an owned `BankQuestion`                                  |
-| POST /api/bank/questions/import-docx | Parse `.docx` and persist questions straight into the bank      |
-| POST /api/bank/questions/import-json | Two-phase `.json` import (`commit=false` preview, `true` save)  |
+| Method & Path                        | Purpose                                                              |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| GET /api/bank/questions              | List and filter the caller's own `BankQuestion` rows and facets      |
+| POST /api/bank/questions             | Create a `BankQuestion` within `question_bank_size` quota            |
+| PATCH /api/bank/questions/{id}       | Update an owned `BankQuestion` (always replaces the full option set) |
+| DELETE /api/bank/questions/{id}      | Delete an owned `BankQuestion`                                       |
+| POST /api/bank/questions/import-docx | Parse `.docx` and persist questions straight into the bank           |
+| POST /api/bank/questions/import-json | Two-phase `.json` import (`commit=false` preview, `true` save)       |
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin, teacher:** `/teach/questions` (`QuestionBankPage`, restricted to `user.role === "teacher" || user.role === "admin"`, otherwise redirects) renders `BankManager` for listing, tag/type/search filtering, `.docx` import, two-phase `.json` import, and `QuestionDialog` create/edit/delete. `QuestionDialog` supports choice and `CHART` editing (`explanation` is sent as `trim() || undefined`, so clearing it leaves the existing explanation intact), whereas `FILL_BLANK` and `MATCHING` appear in the `BANK_TYPES` picker without an editor or `data` payload and fail with 400 on save (imported `FILL_BLANK`/`MATCHING` questions can still be listed and copied into quizzes via `BankPickerDialog`; see `OQ-015-2`). Inside `QuizEditor` on `/teach/lessons/[id]` (for `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), `BankPickerDialog` queries `GET /api/bank/questions` and copies selected bank questions into the unsaved quiz draft.
+- **teacher-owner, co-teacher, admin, teacher:** `/teach/questions` (`QuestionBankPage`, restricted to `user.role === "teacher" || user.role === "admin"`, otherwise redirects) renders `BankManager` for listing, tag/type/search filtering, `.docx` import, two-phase `.json` import, and `QuestionDialog` create/edit, plus a row delete with a confirm dialog (`deleteId`). `QuestionDialog` supports choice and `CHART` editing (`explanation` is sent as `trim() || undefined`, so clearing it leaves the existing explanation intact), whereas `FILL_BLANK` and `MATCHING` appear in the `BANK_TYPES` picker without an editor or `data` payload and fail with 400 on save (imported `FILL_BLANK`/`MATCHING` questions can still be listed and copied into quizzes via `BankPickerDialog`; see `OQ-015-2`). Inside `QuizEditor` on `/teach/lessons/[id]` (for `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), `BankPickerDialog` queries `GET /api/bank/questions` and copies selected bank questions into the unsaved quiz draft.
   Evidence:
   - code: src/app/teach/questions/page.tsx#QuestionBankPage
   - code: src/app/teach/components/BankManager.tsx#BankManager
@@ -200,14 +200,14 @@ Evidence:
 
 ## Open questions
 
-- **OQ-015-1:** `bankQuestionUpdateSchema` calls `.partial()` on `bankQuestionShape` without `withoutDefaults`, so `type`, `points`, `tags`, and `options` are always present after parse and the answer-shape refine always runs: omitting `options` (choice types) or `data` (`FILL_BLANK`/`MATCHING`/`CHART`) returns 400; omitting `type` validates and saves as `"SINGLE_CHOICE"`; omitted `points`/`tags` overwrite with `1`/`[]`; and `options` always replaces the full option set — contradicting `D-279` and `D-280` (`withoutDefaults` rule for update schemas). In `BankManager` (`QuestionDialog`), save always sends `prompt`, `type`, `points`, `tags`, sends `explanation` as `trim() || undefined` (so a cleared explanation is never cleared), sends `options` only for choice types, and sends `options: []` + `data` only for `CHART`. Tracked in #TBD.
+- **OQ-015-1:** `bankQuestionUpdateSchema` calls `.partial()` on `bankQuestionShape` without `withoutDefaults`, so `type`, `points`, `tags`, and `options` are always present after parse and the answer-shape refine always runs: omitting `options` (choice types) or `data` (for every non-choice type) returns 400; omitting `type` makes the body validate and save as `"SINGLE_CHOICE"` (so it must carry ≥2 options); omitted `points`/`tags` overwrite with `1`/`[]`; and `options` always replaces the full option set — contradicting `D-279` and `D-280` (`withoutDefaults` rule for update schemas). In `BankManager` (`QuestionDialog`), save always sends `prompt`, `type`, `points`, `tags`, sends `explanation` as `trim() || undefined` (so a cleared explanation is never cleared), sends `options` only for choice types, and sends `options: []` + `data` only for `CHART`. Tracked in #42.
   Evidence:
   - decision: D-279
   - decision: D-280
   - code: src/lib/validation.ts#bankQuestionUpdateSchema
   - code: src/app/api/bank/questions/[id]/route.ts#PATCH
   - code: src/app/teach/components/BankManager.tsx#QuestionDialog
-- **OQ-015-2:** `BankManager` (`QuestionDialog`) offers every `BANK_TYPES` value in its type picker (`src/app/teach/components/bank-types.ts#BANK_TYPES` includes `FILL_BLANK` and `MATCHING`) but provides no editor for blanks or pairs and sends no `data` for them, so creating or editing a `FILL_BLANK` or `MATCHING` bank question in the UI always returns 400 (imported ones can still be listed in `BankManager` and copied via `BankPickerDialog`). Tracked in #TBD.
+- **OQ-015-2:** `BankManager` (`QuestionDialog`) offers every `BANK_TYPES` value in its type picker (`src/app/teach/components/bank-types.ts#BANK_TYPES` includes `FILL_BLANK` and `MATCHING`) but provides no editor for blanks or pairs and sends no `data` for them, so creating or editing a `FILL_BLANK` or `MATCHING` bank question in the UI always returns 400 (imported ones can still be listed in `BankManager` and copied via `BankPickerDialog`). Tracked in #42.
   Evidence:
   - code: src/app/teach/components/BankManager.tsx#QuestionDialog
   - code: src/app/teach/components/bank-types.ts#BANK_TYPES
