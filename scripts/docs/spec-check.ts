@@ -14,6 +14,7 @@ export interface CheckContext {
   endpoints: ReadonlySet<string>;
   hasTopLevelSymbol(filePath: string, symbol: string): boolean;
   hasTestTitle(filePath: string, title: string): boolean;
+  countMatchingTests(filePath: string, segments: string[]): number;
   fileExists(filePath: string): boolean;
 }
 
@@ -28,23 +29,42 @@ const REQUIRED_SECTIONS = [
 ] as const;
 
 const REQUIRED_ROLES = ["student", "teacher-owner", "co-teacher", "admin"] as const;
-const VALID_ROLES = new Set<string>([...REQUIRED_ROLES, "anonymous"]);
+const VALID_ROLES = new Set<string>([...REQUIRED_ROLES, "teacher", "anonymous"]);
 
-function isTestCallee(expr: ts.Expression): boolean {
+function getTestCallKind(expr: ts.Expression): "describe" | "test" | null {
   if (ts.isIdentifier(expr)) {
-    return expr.text === "it" || expr.text === "test" || expr.text === "describe";
+    if (expr.text === "describe") return "describe";
+    if (expr.text === "it" || expr.text === "test") return "test";
+    return null;
   }
   if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression)) {
-    return (
-      expr.expression.text === "it" ||
-      expr.expression.text === "test" ||
-      expr.expression.text === "describe"
-    );
+    if (expr.expression.text === "describe") return "describe";
+    if (expr.expression.text === "it" || expr.expression.text === "test") return "test";
+    return null;
   }
   if (ts.isCallExpression(expr)) {
-    return isTestCallee(expr.expression);
+    return getTestCallKind(expr.expression);
   }
-  return false;
+  return null;
+}
+
+function resolveInsideRepo(repoRoot: string, relPath: string): string | null {
+  if (
+    !relPath ||
+    path.isAbsolute(relPath) ||
+    relPath.startsWith("/") ||
+    relPath.startsWith("\\") ||
+    relPath.split(/[\\/]/).includes("..")
+  ) {
+    return null;
+  }
+  const root = path.resolve(repoRoot);
+  const resolved = path.resolve(root, relPath);
+  const rel = path.relative(root, resolved);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+    return null;
+  }
+  return resolved;
 }
 
 function bindingHasName(name: ts.BindingName, symbol: string): boolean {
@@ -88,11 +108,12 @@ export function loadCheckContext(repoRoot: string): CheckContext {
 
   const astCache = new Map<string, ts.SourceFile | null>();
   function getSourceFile(relPath: string): ts.SourceFile | null {
+    const absPath = resolveInsideRepo(repoRoot, relPath);
+    if (!absPath) return null;
     const normalized = relPath.replace(/\\/g, "/");
     if (astCache.has(normalized)) {
       return astCache.get(normalized) ?? null;
     }
-    const absPath = path.resolve(repoRoot, normalized);
     if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) {
       astCache.set(normalized, null);
       return null;
@@ -103,13 +124,64 @@ export function loadCheckContext(repoRoot: string): CheckContext {
     return sf;
   }
 
+  function countMatchingTests(filePath: string, segments: string[]): number {
+    if (segments.length === 0) return 0;
+    const sf = getSourceFile(filePath);
+    if (!sf) return 0;
+    const describeStack: string[] = [];
+    const describeSegs = segments.slice(0, -1);
+    const finalSeg = segments[segments.length - 1];
+    let count = 0;
+
+    function matchesDescribeStack(): boolean {
+      let di = 0;
+      for (const seg of describeSegs) {
+        while (di < describeStack.length && !describeStack[di].includes(seg)) {
+          di++;
+        }
+        if (di >= describeStack.length) return false;
+        di++;
+      }
+      return true;
+    }
+
+    function visit(node: ts.Node) {
+      if (ts.isCallExpression(node) && node.arguments.length > 0) {
+        const kind = getTestCallKind(node.expression);
+        const first = node.arguments[0];
+        const title =
+          ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)
+            ? first.text
+            : null;
+        if (kind === "describe" && title !== null) {
+          describeStack.push(title);
+          for (const arg of node.arguments) {
+            visit(arg);
+          }
+          describeStack.pop();
+          return;
+        }
+        if (kind === "test" && title !== null) {
+          if (title.includes(finalSeg) && matchesDescribeStack()) {
+            count++;
+          }
+          return;
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+
+    visit(sf);
+    return count;
+  }
+
   return {
     repoRoot,
     decisionIds,
     endpoints,
     fileExists(filePath: string): boolean {
-      const absPath = path.resolve(repoRoot, filePath);
-      return fs.existsSync(absPath) && fs.statSync(absPath).isFile();
+      const absPath = resolveInsideRepo(repoRoot, filePath);
+      return absPath !== null && fs.existsSync(absPath) && fs.statSync(absPath).isFile();
     },
     hasTopLevelSymbol(filePath: string, symbol: string): boolean {
       const sf = getSourceFile(filePath);
@@ -146,6 +218,7 @@ export function loadCheckContext(repoRoot: string): CheckContext {
       }
       return false;
     },
+    countMatchingTests,
     hasTestTitle(filePath: string, title: string): boolean {
       const sf = getSourceFile(filePath);
       if (!sf) return false;
@@ -154,7 +227,7 @@ export function loadCheckContext(repoRoot: string): CheckContext {
         if (found) return;
         if (
           ts.isCallExpression(node) &&
-          isTestCallee(node.expression) &&
+          getTestCallKind(node.expression) !== null &&
           node.arguments.length > 0
         ) {
           const first = node.arguments[0];
@@ -253,23 +326,29 @@ function validateEvidenceLine(
   }
 
   if (kind === "test") {
-    const sepIdx = value.indexOf("›");
-    if (sepIdx < 0) {
+    const parts = value
+      .split("›")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length < 2) {
       issues.push({
         file,
-        message: `Invalid test evidence "${value}" (expected <path> › <test title>)`,
+        message: `Invalid test evidence "${value}" (expected <path> › [<describe> › ]<test title>)`,
       });
       return kind;
     }
-    const filePath = value.slice(0, sepIdx).trim();
-    const title = value.slice(sepIdx + 1).trim();
+    const filePath = parts[0];
+    const segments = parts.slice(1);
     if (!ctx.fileExists(filePath)) {
       issues.push({ file, message: `Test evidence file not found: "${filePath}"` });
-    } else if (!ctx.hasTestTitle(filePath, title)) {
-      issues.push({
-        file,
-        message: `Test title "${title}" not found in it/test/describe of "${filePath}"`,
-      });
+    } else {
+      const matchCount = ctx.countMatchingTests(filePath, segments);
+      if (matchCount !== 1) {
+        issues.push({
+          file,
+          message: `Test evidence "${segments.join(" › ")}" in "${filePath}" matched ${matchCount} test(s) (expected exactly 1)`,
+        });
+      }
     }
     return kind;
   }
@@ -369,6 +448,7 @@ export function checkSpecSource(
   // 3. Roles table check
   const rolesLines = getSectionLines("## Roles");
   const seenRoles = new Set<string>();
+  const rolesTableAccess = new Map<string, string>();
   for (const line of rolesLines) {
     const trimmed = line.trim();
     if (!trimmed.startsWith("|")) continue;
@@ -384,6 +464,7 @@ export function checkSpecSource(
       continue;
     }
     seenRoles.add(roleCell);
+    rolesTableAccess.set(roleCell, cells[1]);
     if (!cells[1]) {
       issues.push({ file, message: `Role "${roleCell}" has an empty cell in ## Roles table` });
     }
@@ -431,11 +512,29 @@ export function checkSpecSource(
       issues.push({ file, message: `Scenario ${sc.id} is missing "Role: ..."` });
     } else {
       const roleVal = roleLine.replace(/^Role:\s*/, "").trim();
-      if (!VALID_ROLES.has(roleVal)) {
-        issues.push({
-          file,
-          message: `Scenario ${sc.id} has unknown role "${roleVal}"`,
-        });
+      const roles = roleVal
+        .split(",")
+        .map((r) => r.trim())
+        .filter(Boolean);
+      if (roles.length === 0) {
+        issues.push({ file, message: `Scenario ${sc.id} has empty "Role:"` });
+      }
+      const idPattern = new RegExp(`\\b${sc.id}\\b`);
+      for (const r of roles) {
+        if (!VALID_ROLES.has(r)) {
+          issues.push({
+            file,
+            message: `Scenario ${sc.id} has unknown role "${r}"`,
+          });
+        } else {
+          const accessCell = rolesTableAccess.get(r);
+          if (!accessCell || !idPattern.test(accessCell)) {
+            issues.push({
+              file,
+              message: `Scenario ${sc.id} lists role "${r}" which does not reference ${sc.id} in ## Roles`,
+            });
+          }
+        }
       }
     }
 

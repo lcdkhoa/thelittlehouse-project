@@ -13,6 +13,12 @@ function makeFakeContext(overrides: Partial<CheckContext> = {}): CheckContext {
       filePath === "src/lib/class-roster.ts" && symbol === "listClasses",
     hasTestTitle: (filePath, title) =>
       filePath === "src/lib/class-roster.test.ts" && title === "khóa không có lớp nào",
+    countMatchingTests: (filePath, segments) =>
+      filePath === "src/lib/class-roster.test.ts" &&
+      segments.length > 0 &&
+      segments[segments.length - 1] === "khóa không có lớp nào"
+        ? 1
+        : 0,
     fileExists: (filePath) =>
       filePath === "src/lib/class-roster.ts" || filePath === "src/lib/class-roster.test.ts",
     ...overrides,
@@ -295,5 +301,109 @@ describe("real suite", () => {
     expect(ctx.endpoints.has("GET /api/classes/{id}/schedule")).toBe(true);
     expect(ctx.hasTopLevelSymbol("src/lib/class-roster.ts", "listClasses")).toBe(true);
     expect(ctx.hasTestTitle("src/lib/class-roster.test.ts", "khóa không có lớp nào")).toBe(true);
+  });
+
+  it("E1: comma-separated role list passes when all listed roles reference scenario in Roles table", () => {
+    const multiRoleSpec = VALID_SPEC.replace(
+      "| teacher-owner | see S-001-2 |\n| co-teacher | not applicable — read-only |\n| admin | see S-001-2 |",
+      "| teacher-owner | see S-001-2 |\n| co-teacher | see S-001-2 |\n| admin | see S-001-2 |",
+    ).replace(
+      "Role: teacher-owner\nGiven a course",
+      "Role: teacher-owner, co-teacher, admin\nGiven a course",
+    );
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      multiRoleSpec,
+      makeFakeContext(),
+    );
+    expect(issues).toEqual([]);
+  });
+
+  it("E1: unknown role in comma-separated list fails", () => {
+    const badList = VALID_SPEC.replace("Role: student", "Role: student, stranger");
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      badList,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("stranger"))).toBe(true);
+  });
+
+  it("E1: scenario role missing from Roles table fails", () => {
+    const missingRef = VALID_SPEC.replace(
+      "| admin | see S-001-2 |",
+      "| admin | not applicable — none |",
+    ).replace("Role: teacher-owner\nGiven a course", "Role: teacher-owner, admin\nGiven a course");
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      missingRef,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("admin") && i.message.includes("S-001-2"))).toBe(
+      true,
+    );
+  });
+
+  it("E2: ambiguous test fragment fails, disambiguated with describe passes, describe-only fails", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-e2-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "docs/changelogs.html"), "const DECISIONS = [];");
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({ handlers: [] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/dup.test.ts"),
+      `import { describe, it } from "vitest";
+describe("GET route", () => {
+  it("returns 403", () => {});
+});
+describe("POST route", () => {
+  it("returns 403", () => {});
+});
+`,
+    );
+
+    const ctx = loadCheckContext(dir);
+    expect(ctx.countMatchingTests("src/dup.test.ts", ["returns 403"])).toBe(2);
+    expect(ctx.countMatchingTests("src/dup.test.ts", ["POST route", "returns 403"])).toBe(1);
+    expect(ctx.countMatchingTests("src/dup.test.ts", ["GET route"])).toBe(0);
+
+    const ambiguousSpec = VALID_SPEC.replace(
+      "test: src/lib/class-roster.test.ts › khóa không có lớp nào",
+      "test: src/dup.test.ts › returns 403",
+    );
+    const ambIssues = checkSpecSource("F-001.md", ambiguousSpec, ctx);
+    expect(ambIssues.some((i) => i.message.includes("2"))).toBe(true);
+
+    const disambSpec = VALID_SPEC.replace(
+      "test: src/lib/class-roster.test.ts › khóa không có lớp nào",
+      "test: src/dup.test.ts › POST route › returns 403",
+    );
+    const disambIssues = checkSpecSource("F-001.md", disambSpec, ctx);
+    expect(disambIssues.some((i) => i.message.includes("POST route"))).toBe(false);
+
+    const descOnlySpec = VALID_SPEC.replace(
+      "test: src/lib/class-roster.test.ts › khóa không có lớp nào",
+      "test: src/dup.test.ts › GET route",
+    );
+    const descIssues = checkSpecSource("F-001.md", descOnlySpec, ctx);
+    expect(descIssues.some((i) => i.message.includes("0"))).toBe(true);
+  });
+
+  it("E3: rejects paths outside repo root", () => {
+    const ctx = loadCheckContext(process.cwd());
+    expect(ctx.fileExists("../package.json")).toBe(false);
+    expect(ctx.fileExists(path.resolve(process.cwd(), "package.json"))).toBe(false);
+    expect(
+      ctx.hasTopLevelSymbol("../littlehouse-project/src/lib/class-roster.ts", "listClasses"),
+    ).toBe(false);
+    expect(
+      ctx.countMatchingTests("../littlehouse-project/src/lib/class-roster.test.ts", [
+        "khóa không có lớp nào",
+      ]),
+    ).toBe(0);
   });
 });
