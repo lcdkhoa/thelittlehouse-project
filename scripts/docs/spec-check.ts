@@ -704,9 +704,20 @@ export function checkSpecSource(
     }
   }
 
-  // 7. UI surfaces check
+  // 7. UI surfaces check (R6, T3)
   const uiLines = getSectionLines("## UI surfaces");
-  scanEvidenceLines(uiLines);
+  const uiEvidence = scanEvidenceLines(uiLines);
+  const hasNoneApiOnly = uiLines.some((e) => !e.fenced && e.line.includes("None — API only."));
+  if (
+    sectionLineIndices.has("## UI surfaces") &&
+    uiEvidence.totalEvidenceCount === 0 &&
+    !hasNoneApiOnly
+  ) {
+    issues.push({
+      file,
+      message: `Section "## UI surfaces" needs at least one evidence line or "None — API only."`,
+    });
+  }
 
   // 8. Data check (C6)
   const dataLines = getSectionLines("## Data");

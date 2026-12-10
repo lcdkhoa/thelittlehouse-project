@@ -125,15 +125,21 @@ describe("spec-check", () => {
       ).toBe(true);
     }
 
-    const outOfOrder = VALID_SPEC.replace("## Summary", "## Temp")
-      .replace("## Roles", "## Summary")
-      .replace("## Temp", "## Roles");
+    const outOfOrder = VALID_SPEC.replace(/## Summary[\s\S]*?(?=## Roles)/, "").replace(
+      "## Rules",
+      "## Summary\nCourses have one OPEN class and zero or more MANAGED classes.\n\n## Rules",
+    );
     const orderIssues = checkSpecSource(
       "docs/product/features/F-001-classes.md",
       outOfOrder,
       makeFakeContext(),
     );
-    expect(orderIssues.length).toBeGreaterThan(0);
+    expect(orderIssues).toEqual([
+      {
+        file: "docs/product/features/F-001-classes.md",
+        message: 'Section "## Roles" is out of order',
+      },
+    ]);
   });
 
   it("roles table needs all four roles", () => {
@@ -534,5 +540,130 @@ describe.skip("skipped suite", () => {
     expect(issues.some((i) => i.file === "GLOSSARY.md" && i.message.includes("D-99999"))).toBe(
       true,
     );
+  });
+
+  it("T1: bogus code line after fenced ## Endpoints inside ## Scenarios is reported", () => {
+    const fencedWithBogus = VALID_SPEC.replace(
+      "### S-001-2",
+      "```markdown\n## Endpoints\n```\n\n### S-001-2",
+    ).replace(
+      "- code: src/lib/class-roster.ts#listClasses\n- endpoint: GET /api/classes/{id}/members",
+      "- code: src/lib/class-roster.ts#doesNotExist\n- endpoint: GET /api/classes/{id}/members",
+    );
+    const issues = checkSpecSource("F-001.md", fencedWithBogus, makeFakeContext());
+    expect(
+      issues.some((i) => i.message.includes('Top-level symbol "doesNotExist" not found')),
+    ).toBe(true);
+  });
+
+  it("T2: bogus code lines in ## UI surfaces and ## Open questions are reported", () => {
+    const uiAndOqBogus = VALID_SPEC.replace(
+      "## UI surfaces\nNone — API only.",
+      "## UI surfaces\n- **student:** Views UI.\n  Evidence:\n  - code: src/lib/class-roster.ts#missingUiSymbol",
+    ).replace(
+      "## Open questions\nNone.",
+      "## Open questions\n- **OQ-001-1:** Gap.\n  Evidence:\n  - code: src/lib/class-roster.ts#missingOqSymbol",
+    );
+    const issues = checkSpecSource("F-001.md", uiAndOqBogus, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("missingUiSymbol"))).toBe(true);
+    expect(issues.some((i) => i.message.includes("missingOqSymbol"))).toBe(true);
+  });
+
+  it("T3: ## UI surfaces requires at least one evidence line or 'None — API only.'", () => {
+    const proseOnlyUi = VALID_SPEC.replace(
+      "## UI surfaces\nNone — API only.",
+      "## UI surfaces\n- **student:** Views a page.",
+    );
+    const issues = checkSpecSource("F-001.md", proseOnlyUi, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("## UI surfaces"))).toBe(true);
+
+    const withUiEvidence = VALID_SPEC.replace(
+      "## UI surfaces\nNone — API only.",
+      "## UI surfaces\n- **student:** Views UI.\n  Evidence:\n  - code: src/lib/class-roster.ts#listClasses",
+    );
+    expect(checkSpecSource("F-001.md", withUiEvidence, makeFakeContext())).toEqual([]);
+  });
+
+  it("T4: nested Evidence indent exit and - test: skip in prose-endpoint scan", () => {
+    const nestedOq = VALID_SPEC.replace(
+      "## Open questions\nNone.",
+      `## Open questions
+- **OQ-001-1:** First.
+  Evidence:
+  - code: src/lib/class-roster.ts#listClasses
+- **OQ-001-2:** Second.
+  Evidence:
+  - code: src/lib/class-roster.ts#listClasses`,
+    );
+    expect(checkSpecSource("F-001.md", nestedOq, makeFakeContext())).toEqual([]);
+
+    const ctxWithBracketTest = makeFakeContext({
+      fileExists: (p) =>
+        p === "src/lib/class-roster.ts" || p === "src/app/api/classes/[id]/route.test.ts",
+      countMatchingTests: (p, segs) =>
+        p === "src/app/api/classes/[id]/route.test.ts" &&
+        segs[0] === "PATCH /api/classes/[id]" &&
+        segs[1] === "HỌC VIÊN ⇒ 403"
+          ? 1
+          : 0,
+    });
+    const withBracketTest = VALID_SPEC.replace(
+      "- test: src/lib/class-roster.test.ts › khóa không có lớp nào",
+      "- test: src/app/api/classes/[id]/route.test.ts › PATCH /api/classes/[id] › HỌC VIÊN ⇒ 403",
+    );
+    expect(checkSpecSource("F-001.md", withBracketTest, ctxWithBracketTest)).toEqual([]);
+  });
+
+  it("T5: prose PATCH /api/bogus is reported; bogus endpoint in ## Endpoints table is not double-reported", () => {
+    const prosePatch = VALID_SPEC.replace(
+      "Courses have one OPEN class",
+      "Courses call PATCH /api/bogus",
+    );
+    const proseIssues = checkSpecSource("F-001.md", prosePatch, makeFakeContext());
+    expect(proseIssues.some((i) => i.message.includes("PATCH /api/bogus"))).toBe(true);
+
+    const tableBogus = VALID_SPEC.replace(
+      "| GET /api/classes/{id}/members | List class members |",
+      "| GET /api/bogus-table | Bogus |",
+    );
+    const tableIssues = checkSpecSource("F-001.md", tableBogus, makeFakeContext());
+    const matching = tableIssues.filter((i) => i.message.includes("GET /api/bogus-table"));
+    expect(matching).toHaveLength(1);
+  });
+
+  it("T6: ## Data accepts Prisma enum and rejects unknown name", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-t6-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "prisma"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src/lib"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "prisma/schema.prisma"),
+      "model Class {\n  id String @id\n}\nenum ClassStatus {\n  ACTIVE\n  ENDED\n}\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "docs/changelogs.html"),
+      'const DECISIONS = [{ id: "D-287" }];',
+    );
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({ handlers: [{ method: "GET", path: "/api/classes/{id}/members" }] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/lib/class-roster.ts"),
+      "export function listClasses() { return []; }\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/lib/class-roster.test.ts"),
+      'import { it } from "vitest"; it("khóa không có lớp nào", () => {});\n',
+    );
+    const ctx = loadCheckContext(dir);
+
+    const withEnum = VALID_SPEC.replace("- `ClassMembership`", "- `ClassStatus`");
+    expect(checkSpecSource("F-001.md", withEnum, ctx)).toEqual([]);
+
+    const withBogus = VALID_SPEC.replace("- `ClassMembership`", "- `BogusEnum`");
+    const bogusIssues = checkSpecSource("F-001.md", withBogus, ctx);
+    expect(bogusIssues.some((i) => i.message.includes("BogusEnum"))).toBe(true);
   });
 });
