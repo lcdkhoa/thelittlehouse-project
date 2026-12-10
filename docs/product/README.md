@@ -17,9 +17,9 @@ Required sections in exact order:
 
 1. `# F-NNN <Title>`, `Domain: ...`, `Status: as-is (verified YYYY-MM-DD)`
 2. `## Summary`
-3. `## Roles` — must include `student`, `teacher-owner`, `co-teacher`, `admin` (plus `anonymous` when relevant)
+3. `## Roles` — must include `student`, `teacher-owner`, `co-teacher`, `admin` (plus `teacher` / `anonymous` when relevant). Every role listed in a scenario's `Role:` line must reference that scenario in `## Roles`.
 4. `## Rules` — `BR-NNN-k` items with `Evidence:`
-5. `## Scenarios` — `### S-NNN-k <title>` with `Role:`, `Given`, `When`, `Then`, and `Evidence:`
+5. `## Scenarios` — `### S-NNN-k <title>` with `Role:` (comma-separated list of allowed roles), `Given`, `When`, `Then`, and `Evidence:`
 6. `## Endpoints` — table of `METHOD /api/...` matching `docs/api/permission-matrix.json`
 7. `## Data` — Prisma model names matching the ERD
 8. `## Open questions` — `OQ-NNN-k` items, or `None.`
@@ -27,7 +27,7 @@ Required sections in exact order:
 ## Evidence syntax
 
 - `code: <path>#<symbol>` — top-level symbol declared in `<path>` (no line numbers).
-- `test: <path> › <title>` — verbatim substring of an `it(`, `test(`, or `describe(` title in `<path>`.
+- `test: <path> › [<describe> › ]<title>` — verbatim substring of an `it(`/`test(` title (optionally prefixed with enclosing `describe(` title segments, outermost first) matching **exactly one** `it`/`test` call in `<path>`.
 - `decision: D-NNN` — decision ID present in `docs/changelogs.html`.
 - `endpoint: METHOD /api/...` — route present in `docs/api/permission-matrix.json`.
 
@@ -37,6 +37,7 @@ Required sections in exact order:
 - `teacher-owner` — `Course.ownerId`.
 - `co-teacher` — `CourseTeacher` with `status = "ACCEPTED"`.
 - `admin` — `User.role = "admin"`.
+- `teacher` — a `teacher`-role account not on this course's team (e.g., invitee, transfer recipient, stranger).
 - `anonymous` — unauthenticated visitor (when applicable).
 
 ## How to add a spec

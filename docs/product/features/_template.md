@@ -27,13 +27,13 @@ Status: as-is (verified YYYY-MM-DD)
 
 ### S-NNN-1 <Title>
 
-Role: student
+Role: student, teacher-owner
 Given <precondition>
 When <action>
 Then <observable outcome>
 Evidence:
 
-- test: path/to/file.test.ts › exact test title fragment
+- test: path/to/file.test.ts › [<describe title> › ]<exact it/test title fragment>
 - code: path/to/file.ts#symbolName
 
 ## Endpoints
