@@ -20,7 +20,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Rules
 
-- **BR-012-1:** `POST /api/lessons/{id}/quiz/check` returns `{ correct }` only (never answer keys or explanations), or `{ recorded: true }` when `recordOnly === true`, has no rate limit so required checkpoints can be retried without limit (consistent with `D-143`), and rejects choice questions with zero options (400) or non-checkpoint questions (`atSeconds: null`, 404).
+- **BR-012-1:** `POST /api/lessons/{id}/quiz/check` returns `{ correct }` only (never answer keys or explanations), or `{ recorded: true }` when `recordOnly === true`, has no rate limit (no rate limit in code; `D-143` requires retry until correct — `D-143` originally persisted nothing, and `D-467` later added first-answer recording), and rejects choice questions with zero options (400) or non-checkpoint questions (`atSeconds: null`, 404).
   Evidence:
   - decision: D-143
   - decision: D-467
@@ -97,9 +97,9 @@ When the user calls `POST /api/lessons/{id}/quiz/check`
 Then `{ correct }` is returned with 200 without writing `CheckpointFirstAnswer`
 Evidence:
 
-- test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › chủ khoá / co-teacher (isOwnerOrAdmin) ⇒ vẫn chấm {correct}, không ghi
 - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › admin ⇒ vẫn chấm, không ghi
 - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › teacher ⇒ không ghi
+- test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › chủ khoá / co-teacher (isOwnerOrAdmin) ⇒ vẫn chấm {correct}, không ghi
 
 ### S-012-6 Locked module rejects student checkpoint check with 403
 
