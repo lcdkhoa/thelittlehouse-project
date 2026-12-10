@@ -83,8 +83,12 @@ describe("renderGaps", () => {
     expect(md).toContain("OrphanModel");
     expect(md).toContain("jsonOk() payloads are untyped; see layer B spec §2");
     expect(md).toContain("missing-path-params-type: 2");
-    expect(md).toContain("## Annotated routes (1)");
+    expect(md).not.toContain("## Annotated routes");
+    expect(md).toContain("## Route annotations (1)");
+    expect(md).toContain("GET /api/stale");
+    expect(md).toContain("public");
+    expect(md).toContain("legacy public");
+    expect(md).toContain("scanned: `required`");
     expect(md).toContain("annotation may be stale");
-    expect(md).toContain("## Route annotations");
   });
 });

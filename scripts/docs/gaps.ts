@@ -1,4 +1,3 @@
-import { ROUTE_ANNOTATIONS } from "./api-guards";
 import type { OpenApiDoc } from "./openapi-enrich";
 import { METHOD_ORDER, type MatrixRow } from "./types";
 
@@ -187,12 +186,12 @@ export function renderGaps(input: {
   }
   lines.push("");
 
-  // 6. Annotated routes
+  // 6. Route annotations
   const annotated = matrix.filter((r) => r.auth === "public" || r.auth === "alternative");
-  lines.push(`## Annotated routes (${annotated.length})`);
+  lines.push(`## Route annotations (${annotated.length})`);
   lines.push("");
   if (annotated.length === 0) {
-    lines.push("None.");
+    lines.push("none yet");
   } else {
     for (const r of annotated) {
       const stale =
@@ -201,20 +200,8 @@ export function renderGaps(input: {
           : "";
       const note = r.authNote ? ` — ${r.authNote}` : "";
       lines.push(
-        `- \`${r.method} ${r.path}\` (${r.file}): ${r.auth}, scanned: \`${r.scannedAuth}\`${stale}${note}`,
+        `- \`${r.method} ${r.path}\` (${r.auth}, scanned: \`${r.scannedAuth}\`)${stale}${note}`,
       );
-    }
-  }
-  lines.push("");
-
-  // 7. Route annotations
-  lines.push(`## Route annotations (${ROUTE_ANNOTATIONS.length})`);
-  lines.push("");
-  if (ROUTE_ANNOTATIONS.length === 0) {
-    lines.push("none yet");
-  } else {
-    for (const ann of ROUTE_ANNOTATIONS) {
-      lines.push(`- \`${ann.method} ${ann.path}\` (${ann.kind}): ${ann.reason}`);
     }
   }
   lines.push("");
