@@ -24,7 +24,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view 
 - **BR-004-2:** Overrides apply only to `ACTIVE` `MANAGED` classes: `OPEN` classes return 403 and `ENDED` classes return 409 without writing.
   Evidence:
   - test: src/lib/class-schedule-write.test.ts › lớp OPEN ⇒ 403; lớp ENDED ⇒ 409; không ghi gì
-  - test: src/lib/class-schedule-write.test.ts › lớp ENDED ⇒ 409
+  - test: src/lib/class-schedule-write.test.ts › shiftClassSchedule › lớp ENDED ⇒ 409
 - **BR-004-3:** Setting a new date window or password on an override checks `module_access_lock` on the **course owner's** tier; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
   Evidence:
   - decision: D-410
@@ -51,34 +51,34 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view 
 
 ### S-004-1 Teaching staff read class schedule tree
 
-Role: teacher-owner
+Role: teacher-owner, co-teacher, admin
 Given a class in a course
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` calls `GET /api/classes/{id}/schedule`
 Then `resolveClassCourse` resolves `courseId` from `classId` and 200 is returned with the schedule tree and overrides
 Evidence:
 
-- test: src/app/api/classes/[id]/schedule/route.test.ts › GET /api/classes/[id]/schedule — 4 vai (D-213)
-- test: src/app/api/classes/[id]/schedule/route.test.ts › %s ⇒ 200
+- test: src/app/api/classes/[id]/schedule/route.test.ts › GET /api/classes/[id]/schedule — 4 vai (D-213) › %s ⇒ 200
 
 ### S-004-2 Teaching staff set or clear a schedule override
 
-Role: co-teacher
+Role: teacher-owner, co-teacher, admin
 Given an `ACTIVE` `MANAGED` class and a valid `scope` (`module`, `section`, or `lesson`) belonging to the same course
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PUT /api/classes/{id}/schedule/{scope}/{targetId}`
 Then `setClassOverride` updates or removes the `ClassScheduleOverride` row and returns 200
 Evidence:
 
+- test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › PUT /api/classes/[id]/schedule/[scope]/[targetId] — 4 vai (D-213) › %s ⇒ 200
 - test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › body hợp lệ ⇒ setClassOverride nhận đúng tham số
 
 ### S-004-3 Teaching staff shift class schedule dates by N days
 
-Role: admin
+Role: teacher-owner, co-teacher, admin
 Given an `ACTIVE` `MANAGED` class
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `POST /api/classes/{id}/schedule/shift` with `{ days: 30 }`
 Then dated items are shifted by 30 days and `{ updated }` is returned with 200
 Evidence:
 
-- test: src/app/api/classes/[id]/schedule/shift/route.test.ts › POST /api/classes/[id]/schedule/shift — 4 vai (D-213)
+- test: src/app/api/classes/[id]/schedule/shift/route.test.ts › POST /api/classes/[id]/schedule/shift — 4 vai (D-213) › %s ⇒ 200
 - test: src/app/api/classes/[id]/schedule/shift/route.test.ts › { days: 30 } ⇒ 200 data.updated
 
 ### S-004-4 Student is denied schedule management endpoints

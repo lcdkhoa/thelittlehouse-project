@@ -9,12 +9,12 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can sched
 
 ## Roles
 
-| Role          | Access                                          |
-| ------------- | ----------------------------------------------- |
-| student       | see S-006-2, S-006-3, S-006-6                   |
-| teacher-owner | see S-006-1, S-006-4, S-006-7, S-006-8, S-006-9 |
-| co-teacher    | see S-006-4, S-006-5, S-006-8, S-006-9          |
-| admin         | see S-006-1, S-006-4, S-006-7, S-006-8, S-006-9 |
+| Role          | Access                                                   |
+| ------------- | -------------------------------------------------------- |
+| student       | see S-006-2, S-006-3, S-006-6                            |
+| teacher-owner | see S-006-1, S-006-4, S-006-5, S-006-7, S-006-8, S-006-9 |
+| co-teacher    | see S-006-4, S-006-5                                     |
+| admin         | see S-006-4, S-006-5                                     |
 
 ## Rules
 
@@ -54,7 +54,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can sched
 
 Role: teacher-owner
 Given a course with whole-course and class-scoped live sessions
-When the `teacher-owner` (with active role `teacher`) or `admin` calls `GET /api/courses/{id}/sessions`
+When the `teacher-owner` (with active role `teacher`) calls `GET /api/courses/{id}/sessions`
 Then all sessions are returned with their external join `url` regardless of time window
 Evidence:
 
@@ -75,8 +75,8 @@ Evidence:
 ### S-006-3 Non-enrolled user is denied session list
 
 Role: student
-Given an authenticated user who is neither enrolled nor on the teaching team
-When the user calls `GET /api/courses/{id}/sessions`
+Given a student who is neither enrolled nor on the teaching team
+When the student calls `GET /api/courses/{id}/sessions`
 Then the server responds with 403
 Evidence:
 
@@ -84,7 +84,7 @@ Evidence:
 
 ### S-006-4 Owner, co-teacher, and admin create a live session
 
-Role: teacher-owner
+Role: teacher-owner, co-teacher, admin
 Given a course whose owner's effective tier includes `live_sessions` (or an `admin` caller bypassing the tier check)
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `POST /api/courses/{id}/sessions` with valid future `startsAt`, `https` `url`, and optional `classId`
 Then the `LiveSession` and reminder `Notification` are created and 201 is returned
@@ -94,12 +94,12 @@ Evidence:
 - test: src/app/api/courses/[id]/sessions/route.test.ts › chủ khoá và trợ giảng ACCEPTED cho cùng kết quả khi chủ khoá đang ân hạn
 - test: src/app/api/courses/[id]/sessions/route.test.ts › (d) admin vẫn 201 và không gọi requireFeatureForTier khi chủ khoá đang ân hạn
 
-### S-006-5 Co-teacher is blocked when owner's grace period has expired
+### S-006-5 Co-teacher and owner are blocked when owner's grace period has expired
 
-Role: co-teacher
+Role: teacher-owner, co-teacher, admin
 Given a course whose owner's `live_sessions` tier expired past the grace period
-When an `ACCEPTED` `co-teacher` (or the owner) sends `POST /api/courses/{id}/sessions`
-Then the server responds with 403 (`FEATURE_LOCKED`), while an `admin` still succeeds with 201
+When the `teacher-owner` or `ACCEPTED` `co-teacher` sends `POST /api/courses/{id}/sessions`, compared against an `admin`
+Then the owner and co-teacher receive 403 (`FEATURE_LOCKED`), while the `admin` succeeds with 201
 Evidence:
 
 - test: src/app/api/courses/[id]/sessions/route.test.ts › hết ân hạn (now - 8d ⇒ free): chủ khoá & trợ giảng ACCEPTED đều 403; admin vẫn 201
@@ -115,11 +115,11 @@ Evidence:
 - test: src/app/api/courses/[id]/sessions/route.test.ts › maps an AuthError from requirePermission to 403
 - test: src/app/api/sessions/[id]/route.test.ts › maps a 403 from requirePermission
 
-### S-006-7 Owner or staff updates a live session (including changing class scope)
+### S-006-7 Owner updates a live session (including changing class scope)
 
-Role: admin
+Role: teacher-owner
 Given an existing `LiveSession`
-When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PATCH /api/sessions/{id}`
+When the `teacher-owner` sends `PATCH /api/sessions/{id}`
 Then the session is updated, a new `classId` is validated if changed, and the reminder `Notification` is re-upserted
 Evidence:
 
@@ -127,11 +127,11 @@ Evidence:
 - test: src/app/api/sessions/[id]/route.test.ts › đổi sang lớp khác ⇒ kiểm lớp mới, lưu, nhắc chuyển theo
 - test: src/app/api/sessions/[id]/route.test.ts › đổi về cả khoá (classId null) ⇒ lưu null và nhắc chuyển về cả khoá
 
-### S-006-8 Owner or staff deletes a live session
+### S-006-8 Owner deletes a live session
 
-Role: co-teacher
+Role: teacher-owner
 Given an existing `LiveSession`
-When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `DELETE /api/sessions/{id}`
+When the `teacher-owner` sends `DELETE /api/sessions/{id}`
 Then its reminder `Notification` is deleted first, followed by the `LiveSession`, returning `{ deleted: true }`
 Evidence:
 
@@ -141,12 +141,12 @@ Evidence:
 
 Role: teacher-owner
 Given a non-existent `courseId` or `sessionId`
-When staff call `GET`/`POST /api/courses/{id}/sessions` or `PATCH`/`DELETE /api/sessions/{id}`
+When the owner calls `GET`/`POST /api/courses/{id}/sessions` or `PATCH`/`DELETE /api/sessions/{id}`
 Then the server responds with 404
 Evidence:
 
-- test: src/app/api/courses/[id]/sessions/route.test.ts › returns 404 when the course does not exist
-- test: src/app/api/sessions/[id]/route.test.ts › returns 404 when the session is missing
+- test: src/app/api/courses/[id]/sessions/route.test.ts › GET /api/courses/[id]/sessions › returns 404 when the course does not exist
+- test: src/app/api/sessions/[id]/route.test.ts › PATCH /api/sessions/[id] › returns 404 when the session is missing
 
 ## Endpoints
 

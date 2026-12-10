@@ -13,8 +13,9 @@ Teaching staff admit learners to an `ACTIVE` `MANAGED` class via `POST /api/clas
 | ------------- | -------------------------------------------------------- |
 | student       | see S-002-8, S-002-9, S-002-10, S-002-11, S-002-12       |
 | teacher-owner | see S-002-1, S-002-2, S-002-4, S-002-5, S-002-6, S-002-7 |
-| co-teacher    | see S-002-3, S-002-4, S-002-5, S-002-6, S-002-7          |
-| admin         | see S-002-1, S-002-2, S-002-4, S-002-5, S-002-6, S-002-7 |
+| co-teacher    | see S-002-3, S-002-4, S-002-5, S-002-6                   |
+| admin         | see S-002-1, S-002-2, S-002-4, S-002-5, S-002-6          |
+| teacher       | see S-002-3 (PENDING co-teacher is denied)               |
 
 ## Rules
 
@@ -55,39 +56,42 @@ Teaching staff admit learners to an `ACTIVE` `MANAGED` class via `POST /api/clas
   - test: src/app/api/classes/[id]/members/[userId]/route.test.ts › người không ở trong lớp ⇒ {removed:false} 200 (idempotent)
 - **BR-002-8:** Resetting a learner's progress (`POST /api/classes/{id}/reset-progress`) deletes `LessonProgress`, `QuizAttempt`, `ModuleUnlock`, `SectionUnlock`, `LessonUnlock`, `VideoWatch`, `CheckpointFirstAnswer`, and `LessonActivity` and clears `Enrollment.completedAt`, while preserving `Submission`, `LessonNote`, `Certificate`, and `Enrollment.classId`, and writes an `AdminAuditLog`.
   Evidence:
+  - code: src/lib/class-lifecycle.ts#resetLearnerProgress
   - test: src/lib/class-lifecycle.admit.test.ts › KHÔNG xoá Submission (bài đã nộp + điểm giáo viên chấm là HỒ SƠ)
   - test: src/lib/class-lifecycle.admit.test.ts › KHÔNG đổi classId (đặt lại tiến độ ≠ chuyển lớp — hai công tắc độc lập, Đ11)
   - test: src/app/api/classes/[id]/reset-progress/route.test.ts › CHỦ KHÓA đặt lại được + ghi audit đúng action/resource
 
 ## Scenarios
 
-### S-002-1 Owner admits enrolled students by userIds
+### S-002-1 Owner or admin admits enrolled students by userIds
 
-Role: teacher-owner
+Role: teacher-owner, admin
 Given an `ACTIVE` `MANAGED` class and students already enrolled in the course
-When the owner sends `POST /api/classes/{id}/members` with `{ userIds }`
+When the owner or admin sends `POST /api/classes/{id}/members` with `{ userIds }`
 Then the students are admitted to the class, seats are consumed, and 200 is returned
 Evidence:
 
 - test: src/app/api/classes/[id]/members/route.test.ts › CHỦ KHÓA nhận học viên bằng userIds
+- test: src/app/api/classes/[id]/members/route.test.ts › ADMIN nhận được
 
-### S-002-2 Owner invites or admits by email
+### S-002-2 Owner or admin invites or admits by email
 
-Role: teacher-owner
+Role: teacher-owner, admin
 Given an `ACTIVE` `MANAGED` class
-When the owner sends `POST /api/classes/{id}/members` with `{ emails }` containing both enrolled students and unknown/unenrolled emails
+When the owner or admin sends `POST /api/classes/{id}/members` with `{ emails }` containing both enrolled students and unknown/unenrolled emails
 Then enrolled students are admitted and the remaining emails receive `PENDING` `ClassInvite` rows
 Evidence:
 
 - test: src/app/api/classes/[id]/members/route.test.ts › email of an enrolled student ⇒ admitted (owner)
+- test: src/app/api/classes/[id]/members/route.test.ts › email of an enrolled student ⇒ admitted as admin
 - test: src/app/api/classes/[id]/members/route.test.ts › email chưa có tài khoản ⇒ invited (batch createMany)
 
 ### S-002-3 Co-teacher admits or invites to a class; pending co-teacher is denied
 
-Role: co-teacher
+Role: co-teacher, teacher
 Given an `ACCEPTED` co-teacher on the course (and contrasting a `PENDING` co-teacher)
-When the `ACCEPTED` co-teacher calls `POST /api/classes/{id}/members`
-Then the request succeeds with 200, whereas a `PENDING` co-teacher receives 403
+When the `ACCEPTED` co-teacher or `PENDING` co-teacher calls `POST /api/classes/{id}/members`
+Then the `ACCEPTED` co-teacher succeeds with 200, whereas the `PENDING` co-teacher receives 403
 Evidence:
 
 - test: src/app/api/classes/[id]/members/route.rbac.test.ts › trợ giảng ACCEPTED ⇒ 200, admit chạy
@@ -95,10 +99,10 @@ Evidence:
 
 ### S-002-4 Teaching staff manage class invites
 
-Role: teacher-owner
+Role: teacher-owner, co-teacher, admin
 Given a `MANAGED` `ACTIVE` class
-When the owner, `ACCEPTED` co-teacher, or admin calls `GET /api/classes/{id}/invites`, `POST /api/classes/{id}/invites`, or `DELETE /api/class-invites/{id}`
-Then invites are listed, created without consuming seats, or deleted
+When the owner creates invites via `POST /api/classes/{id}/invites`, or when the owner, `ACCEPTED` co-teacher, or admin revokes an invite via `DELETE /api/class-invites/{id}`
+Then invites are created without consuming seats (201) or deleted (200)
 Evidence:
 
 - test: src/app/api/classes/[id]/invites/route.test.ts › CHỦ KHÓA tạo lời mời ⇒ 201, KHÔNG gọi assertSeatsAvailable
@@ -108,7 +112,7 @@ Evidence:
 
 ### S-002-5 Teaching staff remove a member from a MANAGED class
 
-Role: co-teacher
+Role: teacher-owner, co-teacher, admin
 Given a student in a `MANAGED` class
 When the owner, `ACCEPTED` co-teacher, or admin calls `DELETE /api/classes/{id}/members/{userId}`
 Then the student's `Enrollment` moves to the `OPEN` class and `ClassMembership.leftAt` is set
@@ -120,7 +124,7 @@ Evidence:
 
 ### S-002-6 Teaching staff reset a learner's progress
 
-Role: admin
+Role: teacher-owner, co-teacher, admin
 Given a learner with an `Enrollment` or `ClassMembership` in the course
 When the owner, `ACCEPTED` co-teacher, or admin calls `POST /api/classes/{id}/reset-progress` with `{ userId }`
 Then learning progress records are deleted, `completedAt` is cleared, and an audit log is written
@@ -134,7 +138,7 @@ Evidence:
 
 Role: teacher-owner
 Given a `userId` with neither `Enrollment` nor `ClassMembership` in the course
-When teaching staff call `POST /api/classes/{id}/reset-progress`
+When the owner calls `POST /api/classes/{id}/reset-progress`
 Then the server responds with 404 without calling `resetLearnerProgress`
 Evidence:
 
@@ -190,7 +194,7 @@ Evidence:
 
 - test: src/app/api/classes/[id]/members/route.test.ts › HỌC VIÊN ⇒ 403
 - test: src/app/api/classes/[id]/members/[userId]/route.test.ts › HỌC VIÊN ⇒ 403
-- test: src/app/api/classes/[id]/invites/route.test.ts › HỌC VIÊN ⇒ 403
+- test: src/app/api/classes/[id]/invites/route.test.ts › GET /api/classes/[id]/invites — 4 vai (D-213) › HỌC VIÊN ⇒ 403
 - test: src/app/api/class-invites/[id]/route.test.ts › HỌC VIÊN ⇒ 403
 - test: src/app/api/classes/[id]/reset-progress/route.test.ts › HỌC VIÊN ⇒ 403
 
@@ -220,7 +224,11 @@ Evidence:
 
 ## Open questions
 
-- **OQ-002-1:** `POST /api/classes/{id}/invites` (unlike `POST /api/classes/{id}/members`) sends notifications to all matching `User` emails without filtering out `role === "teacher"`, even though `acceptClassInvite` rejects `teacher`-role callers with 403 `TEACHERS_CANNOT_ENROLL`.
+- **OQ-002-1:** `POST /api/classes/{id}/invites` (unlike `POST /api/classes/{id}/members`) sends notifications to all matching `User` emails without filtering out `role === "teacher"`, even though `acceptClassInvite` rejects `teacher`-role callers with 403 `TEACHERS_CANNOT_ENROLL`, and its notification text is hard-coded Vietnamese.
   Evidence:
   - code: src/app/api/classes/[id]/invites/route.ts#POST
   - code: src/lib/class-invite-service.ts#acceptClassInvite
+- **OQ-002-2:** `POST /api/classes/{id}/invites` awaits the notification loop inside the response path, whereas `POST /api/classes/{id}/members` moved the same loop into `after()` as a timing-oracle defence (H3), so response time on `POST /api/classes/{id}/invites` can reveal which invited emails have accounts.
+  Evidence:
+  - code: src/app/api/classes/[id]/invites/route.ts#POST
+  - code: src/app/api/classes/[id]/members/route.ts#POST

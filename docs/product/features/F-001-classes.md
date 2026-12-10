@@ -9,12 +9,13 @@ Every course automatically receives one `OPEN` self-study class (`Course.openCla
 
 ## Roles
 
-| Role          | Access                                                     |
-| ------------- | ---------------------------------------------------------- |
-| student       | see S-001-5                                                |
-| teacher-owner | see S-001-1, S-001-2, S-001-6, S-001-8, S-001-10, S-001-11 |
-| co-teacher    | see S-001-3, S-001-7, S-001-9, S-001-12                    |
-| admin         | see S-001-4, S-001-13                                      |
+| Role          | Access                                                               |
+| ------------- | -------------------------------------------------------------------- |
+| student       | see S-001-5, S-001-12                                                |
+| teacher-owner | see S-001-1, S-001-2, S-001-6, S-001-8, S-001-10, S-001-11, S-001-12 |
+| co-teacher    | see S-001-3, S-001-7, S-001-9, S-001-12                              |
+| admin         | see S-001-4, S-001-12, S-001-13                                      |
+| anonymous     | see S-001-12                                                         |
 
 ## Rules
 
@@ -108,9 +109,10 @@ When the student calls `GET` or `POST /api/courses/{id}/classes`, or `PATCH` or 
 Then the server responds with 403
 Evidence:
 
-- test: src/app/api/courses/[id]/classes/route.test.ts › HỌC VIÊN ⇒ 403
+- test: src/app/api/courses/[id]/classes/route.test.ts › POST /api/courses/[id]/classes — 4 vai (D-213) › HỌC VIÊN ⇒ 403
 - test: src/app/api/courses/[id]/classes/route.test.ts › HỌC VIÊN ⇒ 403 (danh sách lớp là dữ liệu quản lý)
-- test: src/app/api/classes/[id]/route.test.ts › HỌC VIÊN ⇒ 403
+- test: src/app/api/classes/[id]/route.test.ts › PATCH /api/classes/[id] — 4 vai (D-213) › HỌC VIÊN ⇒ 403
+- test: src/app/api/classes/[id]/route.test.ts › DELETE /api/classes/[id] — 4 vai (D-213) › HỌC VIÊN ⇒ 403
 
 ### S-001-6 Owner updates a MANAGED class
 
@@ -173,11 +175,11 @@ Then the server responds with 403 `CLASS_OPEN_IMMUTABLE`
 Evidence:
 
 - test: src/app/api/classes/[id]/route.test.ts › lớp OPEN ⇒ 403 CLASS_OPEN_IMMUTABLE
-- test: src/app/api/classes/[id]/route.test.ts › lớp OPEN ⇒ 403
+- test: src/app/api/classes/[id]/route.test.ts › DELETE /api/classes/[id] — 4 vai (D-213) › lớp OPEN ⇒ 403
 
-### S-001-12 Cross-course or missing classId returns 404 before permission check
+### S-001-12 Missing classId returns 404 before permission check
 
-Role: co-teacher
+Role: student, teacher-owner, co-teacher, admin, anonymous
 Given a `classId` that does not exist
 When any caller sends `PATCH /api/classes/{id}`
 Then `resolveClassCourse` throws 404 `CLASS_NOT_FOUND` before `requirePermission` is called

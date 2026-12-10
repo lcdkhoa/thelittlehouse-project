@@ -15,6 +15,7 @@ Course owners and admins can assign, edit, swap, or clear per-class student code
 | teacher-owner | see S-003-1, S-003-4, S-003-5, S-003-6 |
 | co-teacher    | see S-003-2                            |
 | admin         | see S-003-1, S-003-4                   |
+| anonymous     | see S-003-3                            |
 
 ## Rules
 
@@ -46,14 +47,14 @@ Course owners and admins can assign, edit, swap, or clear per-class student code
 
 ### S-003-1 Owner or admin reads class student code context
 
-Role: teacher-owner
+Role: teacher-owner, admin
 Given a `MANAGED` class
 When the course owner or an admin calls `GET /api/classes/{id}/student-codes`
 Then 200 is returned with `{ members, reservedCodes }`
 Evidence:
 
 - test: src/app/api/classes/[id]/student-codes/route.test.ts › chủ khoá ⇒ 200 kèm ngữ cảnh mã
-- test: src/app/api/classes/[id]/student-codes/route.test.ts › ADMIN ⇒ 200
+- test: src/app/api/classes/[id]/student-codes/route.test.ts › GET /api/classes/[id]/student-codes — RBAC thật (không mock requirePermission) › ADMIN ⇒ 200
 
 ### S-003-2 Co-teacher is denied student-code API endpoints
 
@@ -68,25 +69,25 @@ Evidence:
 
 ### S-003-3 Student and anonymous callers are denied student-code endpoints
 
-Role: student
+Role: student, anonymous
 Given a student (or unauthenticated caller)
 When the caller requests `GET` or `PUT /api/classes/{id}/student-codes`
 Then students receive 403 and unauthenticated callers receive 401
 Evidence:
 
 - test: src/app/api/classes/[id]/student-codes/route.test.ts › HỌC SINH ⇒ 403, không đọc mã
-- test: src/app/api/classes/[id]/student-codes/route.test.ts › chưa đăng nhập ⇒ 401
+- test: src/app/api/classes/[id]/student-codes/route.test.ts › GET /api/classes/[id]/student-codes — RBAC thật (không mock requirePermission) › chưa đăng nhập ⇒ 401
 
 ### S-003-4 Owner or admin saves a batch of student codes
 
-Role: admin
+Role: teacher-owner, admin
 Given a `MANAGED` class and valid non-conflicting `assignments`
 When the course owner or admin sends `PUT /api/classes/{id}/student-codes`
 Then all assignments are saved atomically and `{ saved }` is returned with 200
 Evidence:
 
 - test: src/app/api/classes/[id]/student-codes/route.test.ts › chủ khoá ⇒ 200, ghi lô với actorId = owner
-- test: src/app/api/classes/[id]/student-codes/route.test.ts › ADMIN ⇒ 200
+- test: src/app/api/classes/[id]/student-codes/route.test.ts › PUT /api/classes/[id]/student-codes — RBAC thật (không mock requirePermission) › ADMIN ⇒ 200
 
 ### S-003-5 Conflict in batch rejects the entire write with 409
 

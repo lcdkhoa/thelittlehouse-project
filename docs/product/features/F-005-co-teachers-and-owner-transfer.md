@@ -9,19 +9,20 @@ Course owners (and admins) manage co-teachers (`CourseTeacher`) via `GET`/`POST 
 
 ## Roles
 
-| Role          | Access                                            |
-| ------------- | ------------------------------------------------- |
-| student       | see S-005-3, S-005-9                              |
-| teacher-owner | see S-005-1, S-005-2, S-005-5, S-005-6, S-005-7   |
-| co-teacher    | see S-005-4, S-005-8                              |
-| admin         | see S-005-1, S-005-2, S-005-6, S-005-10, S-005-11 |
+| Role          | Access                                 |
+| ------------- | -------------------------------------- |
+| student       | see S-005-3, S-005-9                   |
+| teacher-owner | see S-005-1, S-005-5, S-005-6          |
+| co-teacher    | see S-005-4                            |
+| admin         | see S-005-6, S-005-10, S-005-11        |
+| teacher       | see S-005-2, S-005-7, S-005-8, S-005-9 |
 
 ## Rules
 
 - **BR-005-1:** Managing co-teachers (`GET`/`POST /api/courses/{id}/teachers`, `DELETE /api/courses/{id}/teachers/{userId}`) is owner-only (`requireOwner: true`); `ACCEPTED` co-teachers and students receive 403.
   Evidence:
   - decision: D-139
-  - test: src/app/api/courses/[id]/teachers/route.test.ts › maps an RBAC denial to 403
+  - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › maps an RBAC denial to 403
   - test: src/app/api/courses/[id]/teachers/[userId]/route.test.ts › maps an RBAC denial to 403 (owner-only)
 - **BR-005-2:** Inviting a co-teacher requires an existing `teacher`-role user who is not the course owner, and checks `co_teachers_per_course` (`PENDING` + `ACCEPTED`) against the course owner's tier (403 `FEATURE_LOCKED` if exceeded).
   Evidence:
@@ -50,10 +51,10 @@ Course owners (and admins) manage co-teachers (`CourseTeacher`) via `GET`/`POST 
 
 ## Scenarios
 
-### S-005-1 Owner or admin lists, invites, and removes co-teachers
+### S-005-1 Owner lists, invites, and removes co-teachers
 
 Role: teacher-owner
-Given a course owned by the teacher (or accessed by an admin)
+Given a course owned by the teacher
 When the owner calls `GET /api/courses/{id}/teachers`, `POST /api/courses/{id}/teachers`, or `DELETE /api/courses/{id}/teachers/{userId}`
 Then the co-teacher list is returned, a `PENDING` invite is created (201), or the co-teacher is removed idempotently (`removed: true`)
 Evidence:
@@ -64,7 +65,7 @@ Evidence:
 
 ### S-005-2 Invited teacher accepts or declines a co-teacher invite
 
-Role: co-teacher
+Role: teacher
 Given a `PENDING` `CourseTeacher` invite for the signed-in teacher
 When the invitee sends `POST /api/teacher-invites/{id}/respond` with `{ action: "accept" }` or `{ action: "decline" }`
 Then the invite status updates to `ACCEPTED` or `DECLINED`
@@ -73,15 +74,15 @@ Evidence:
 - test: src/app/api/teacher-invites/[id]/respond/route.test.ts › accepts a pending invite for the invitee
 - test: src/app/api/teacher-invites/[id]/respond/route.test.ts › declines a pending invite
 
-### S-005-3 Student cannot access co-teacher or transfer management endpoints
+### S-005-3 Non-owner caller cannot access co-teacher or transfer management endpoints
 
 Role: student
-Given an authenticated student
-When the student calls co-teacher management or course transfer endpoints
+Given a caller denied by RBAC (such as a student)
+When the caller invokes co-teacher management or course transfer endpoints
 Then the server responds with 403
 Evidence:
 
-- test: src/app/api/courses/[id]/teachers/route.test.ts › maps an RBAC denial to 403
+- test: src/app/api/courses/[id]/teachers/route.test.ts › GET /api/courses/[id]/teachers › maps an RBAC denial to 403
 - test: src/app/api/courses/[id]/transfer/route.test.ts › maps an RBAC denial to 403
 - test: src/app/api/courses/[id]/transfer/preview/route.test.ts › maps an RBAC denial to 403
 
@@ -108,7 +109,7 @@ Evidence:
 
 ### S-005-6 Owner or admin creates, inspects, or cancels a transfer invite
 
-Role: teacher-owner
+Role: teacher-owner, admin
 Given an eligible recipient teacher and no active blockers or cooldown
 When the owner (or admin, using `Course.ownerId` as `fromUserId`) calls `GET`, `POST`, or `DELETE /api/courses/{id}/transfer`
 Then the pending invite + cooldown state is returned, a `PENDING` invite is created (201), or the pending invite is cancelled
@@ -121,7 +122,7 @@ Evidence:
 
 ### S-005-7 Recipient teacher inspects and accepts or declines an owner transfer
 
-Role: co-teacher
+Role: teacher
 Given a `PENDING` `CourseOwnerTransfer` addressed to the signed-in teacher
 When the invitee calls `GET /api/owner-transfers/{id}` or `POST /api/owner-transfers/{id}/respond`
 Then `GET` returns detail + fresh evaluation, `decline` notifies the owner and audits, and `accept` transfers course ownership via `acceptOwnerTransfer`
@@ -133,7 +134,7 @@ Evidence:
 
 ### S-005-8 Recipient cannot accept when ownership changed concurrently
 
-Role: co-teacher
+Role: teacher
 Given a `PENDING` transfer whose `fromUserId` no longer matches `Course.ownerId`
 When the invitee calls `POST /api/owner-transfers/{id}/respond` with `accept`
 Then `acceptOwnerTransfer` returns `OWNER_CHANGED` and ownership is not mutated
@@ -143,7 +144,7 @@ Evidence:
 
 ### S-005-9 Stranger cannot inspect an owner transfer
 
-Role: student
+Role: student, teacher
 Given a `CourseOwnerTransfer` belonging to other users
 When an unrelated user calls `GET /api/owner-transfers/{id}`
 Then the server returns 404 without leaking existence
