@@ -13,13 +13,14 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can sched
 | ------------- | -------------------------------------------------------- |
 | student       | see S-006-2, S-006-3, S-006-6                            |
 | teacher-owner | see S-006-1, S-006-4, S-006-5, S-006-7, S-006-8, S-006-9 |
-| co-teacher    | see S-006-4, S-006-5                                     |
-| admin         | see S-006-4, S-006-5                                     |
+| co-teacher    | see S-006-4, S-006-5, S-006-7, S-006-8                   |
+| admin         | see S-006-4, S-006-5, S-006-7, S-006-8                   |
 
 ## Rules
 
-- **BR-006-1:** `GET /api/courses/{id}/sessions` requires authentication (401) and either course team membership or course enrollment (403 otherwise).
+- **BR-006-1:** `GET /api/courses/{id}/sessions` requires authentication (401) and either course team membership, `admin` role (`isTeamMember` includes `user.role === "admin"` even if not on the course team or enrolled), or course enrollment (403 otherwise).
   Evidence:
+  - code: src/app/api/courses/[id]/sessions/route.ts#GET
   - test: src/app/api/courses/[id]/sessions/route.test.ts › maps an AuthError (401) from requireAuth
   - test: src/app/api/courses/[id]/sessions/route.test.ts › returns 403 for a non-enrolled non-team user
 - **BR-006-2:** Only `isPrivilegedTeacher` (`admin`, or active `role === "teacher"` who is owner or `ACCEPTED` co-teacher) always receives `url`; students and team members whose active role is `student` (D-373) receive `url: null` outside `[startsAt - duration, startsAt + duration]`.
@@ -115,26 +116,28 @@ Evidence:
 - test: src/app/api/courses/[id]/sessions/route.test.ts › maps an AuthError from requirePermission to 403
 - test: src/app/api/sessions/[id]/route.test.ts › maps a 403 from requirePermission
 
-### S-006-7 Owner updates a live session (including changing class scope)
+### S-006-7 Teaching staff update a live session (including changing class scope)
 
-Role: teacher-owner
+Role: teacher-owner, co-teacher, admin
 Given an existing `LiveSession`
-When the `teacher-owner` sends `PATCH /api/sessions/{id}`
-Then the session is updated, a new `classId` is validated if changed, and the reminder `Notification` is re-upserted
+When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PATCH /api/sessions/{id}`
+Then `requirePermission({ courseId })` authorizes the team, the session is updated, a new `classId` is validated if changed, and the reminder `Notification` is re-upserted
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/sessions/[id]/route.test.ts › updates the session and re-upserts the reminder
 - test: src/app/api/sessions/[id]/route.test.ts › đổi sang lớp khác ⇒ kiểm lớp mới, lưu, nhắc chuyển theo
 - test: src/app/api/sessions/[id]/route.test.ts › đổi về cả khoá (classId null) ⇒ lưu null và nhắc chuyển về cả khoá
 
-### S-006-8 Owner deletes a live session
+### S-006-8 Teaching staff delete a live session
 
-Role: teacher-owner
+Role: teacher-owner, co-teacher, admin
 Given an existing `LiveSession`
-When the `teacher-owner` sends `DELETE /api/sessions/{id}`
-Then its reminder `Notification` is deleted first, followed by the `LiveSession`, returning `{ deleted: true }`
+When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `DELETE /api/sessions/{id}`
+Then `requirePermission({ courseId })` authorizes the team, its reminder `Notification` is deleted first, followed by the `LiveSession`, returning `{ deleted: true }`
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/sessions/[id]/route.test.ts › deletes the reminder then the session
 
 ### S-006-9 Missing course or session returns 404
@@ -157,6 +160,16 @@ Evidence:
 | PATCH /api/sessions/{id}        | Update a live session and re-upsert its reminder            |
 | DELETE /api/sessions/{id}       | Delete a live session and its reminder                      |
 
+## UI surfaces
+
+- **teacher-owner, co-teacher, admin:** Create, edit, and delete live sessions via `LiveSessionsPanel` (`isTeacher: true`) inside `CourseEditor`.
+  Evidence:
+  - code: src/app/teach/components/classroom/LiveSessionsPanel.tsx#LiveSessionsPanel
+  - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
+- **student:** View scheduled live sessions and join links (during the join window) via `LiveSessionsPanel` (`isTeacher: false`).
+  Evidence:
+  - code: src/app/teach/components/classroom/LiveSessionsPanel.tsx#LiveSessionsPanel
+
 ## Data
 
 - `LiveSession`
@@ -167,4 +180,6 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-006-1:** `PATCH /api/sessions/{id}` never re-checks `live_sessions` on the course owner's tier, so the teaching team can continue editing existing live sessions after the owner's tier downgrades.
+  Evidence:
+  - code: src/app/api/sessions/[id]/route.ts#PATCH

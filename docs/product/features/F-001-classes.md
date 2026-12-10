@@ -38,7 +38,7 @@ Every course automatically receives one `OPEN` self-study class (`Course.openCla
   Evidence:
   - test: src/lib/class-lifecycle.test.ts › lớp MANAGED chưa có lịch sử ⇒ xoá được (tạo sai tên vẫn sửa được)
   - test: src/lib/class-lifecycle.test.ts › đã có ClassMembership ⇒ 409 CLASS_HAS_HISTORY, không xoá
-- **BR-001-5:** `PATCH /api/classes/[id]` rejects mixing `status` with info fields (`title`, `note`, `startsAt`, `endsAt`, `anchor`) with 400. Editing an `ENDED` `MANAGED` class's info fields is allowed.
+- **BR-001-5:** `PATCH /api/classes/{id}` rejects mixing `status` with info fields (`title`, `note`, `startsAt`, `endsAt`, `anchor`) with 400. Editing an `ENDED` `MANAGED` class's info fields is allowed.
   Evidence:
   - decision: D-290
   - test: src/app/api/classes/[id]/route.test.ts › F6: trộn status với field sửa thông tin ⇒ 400, không endClass
@@ -48,13 +48,15 @@ Every course automatically receives one `OPEN` self-study class (`Course.openCla
   - decision: D-288
   - code: src/lib/class-seats.ts#countOwnerSeats
   - test: src/lib/class-seats.test.ts › S8: trần LUÔN giải trên tier CHỦ KHÓA — không có tham số nào cho admin vượt
-- **BR-001-7:** When seat capacity is exceeded, `assertSeatsAvailable` throws `FeatureError` (`FEATURE_LOCKED`) for teachers and a plain 403 error without upsell for students.
+- **BR-001-7:** When seat capacity is exceeded, `assertSeatsAvailable` throws `FeatureError` (`FEATURE_LOCKED`) for teachers and a plain 403 `DomainError("CLASS_FULL", 403)` without upsell for students.
   Evidence:
+  - code: src/lib/class-seats.ts#assertSeatsAvailable
   - test: src/lib/class-seats.test.ts › GIÁO VIÊN chạm trần MỖI LỚP ⇒ FeatureError kèm limit/current
   - test: src/lib/class-seats.test.ts › HỌC VIÊN chạm trần ⇒ 403 TRƠN, KHÔNG upsell (không phải FeatureError)
-- **BR-001-8:** Only admins can grant or revoke `User.bonusSeats` via `PATCH /api/admin/users/[id]/seats`, requiring `days` and `reason` and logging an `AdminAuditLog` entry.
+- **BR-001-8:** Only admins can grant or revoke `User.bonusSeats` via `PATCH /api/admin/users/{id}/seats`, requiring `days` and `reason` and logging an `AdminAuditLog` entry.
   Evidence:
   - decision: D-289
+  - decision: D-290
   - test: src/app/api/admin/users/[id]/seats/route.test.ts › admin cấp 40 ghế trong 60 ngày ⇒ gán tuyệt đối + hạn = now+60d
   - test: src/app/api/admin/users/[id]/seats/route.test.ts › ghi AdminAuditLog với action=user.seats, resource=seat_grant, có reason
 
@@ -89,6 +91,7 @@ When the co-teacher sends `POST /api/courses/{id}/classes` with a non-empty `tit
 Then a new `ACTIVE` `MANAGED` class is created with 201 because the route authorizes via `courseId`
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/courses/[id]/classes/route.test.ts › TRỢ GIẢNG ACCEPTED tạo được lớp (requirePermission dùng courseId, team-aware)
 
 ### S-001-4 Admin creates a MANAGED class
@@ -132,6 +135,7 @@ When the co-teacher sends `PATCH /api/classes/{id}` with info fields
 Then `resolveClassCourse` resolves `courseId` from `classId` and the class is updated with 200
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/classes/[id]/route.test.ts › TRỢ GIẢNG ACCEPTED sửa được (authorize theo courseId đã giải — S4)
 - code: src/lib/class-route-guard.ts#resolveClassCourse
 
@@ -154,6 +158,7 @@ When the co-teacher sends `DELETE /api/classes/{id}`
 Then the class is deleted and 200 is returned
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/classes/[id]/route.test.ts › TRỢ GIẢNG ACCEPTED xoá được
 
 ### S-001-10 Owner cannot delete a class with membership history
@@ -207,6 +212,19 @@ Evidence:
 | PATCH /api/classes/{id}           | Update `MANAGED` class info or end an `ACTIVE` class |
 | DELETE /api/classes/{id}          | Delete a `MANAGED` class with no membership history  |
 | PATCH /api/admin/users/{id}/seats | Grant or revoke temporary bonus seats for a user     |
+
+## UI surfaces
+
+- **teacher-owner, co-teacher, admin:** Switch classes and create/edit/end/delete `MANAGED` classes via `ClassBar` in the classroom header; view seat usage and caps on `/teach/usage`.
+  Evidence:
+  - code: src/app/teach/classroom/[courseId]/components/ClassBar.tsx#ClassBar
+  - code: src/app/teach/usage/page.tsx#TeachUsagePage
+- **admin:** Grant or revoke temporary `bonusSeats` from user actions on `/admin/users`.
+  Evidence:
+  - code: src/app/admin/users/GrantSeatsDialog.tsx#GrantSeatsDialog
+- **student:** View enrolled class status chip (`MANAGED` title, `OPEN`, or `ENDED`) on `/my-learning`.
+  Evidence:
+  - code: src/app/my-learning/page.tsx#MyLearningPage
 
 ## Data
 

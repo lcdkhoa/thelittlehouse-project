@@ -9,13 +9,13 @@ Course owners (and admins) manage co-teachers (`CourseTeacher`) via `GET`/`POST 
 
 ## Roles
 
-| Role          | Access                                 |
-| ------------- | -------------------------------------- |
-| student       | see S-005-3, S-005-9                   |
-| teacher-owner | see S-005-1, S-005-5, S-005-6          |
-| co-teacher    | see S-005-4                            |
-| admin         | see S-005-6, S-005-10, S-005-11        |
-| teacher       | see S-005-2, S-005-7, S-005-8, S-005-9 |
+| Role          | Access                                    |
+| ------------- | ----------------------------------------- |
+| student       | see S-005-3, S-005-9                      |
+| teacher-owner | see S-005-1, S-005-5, S-005-6             |
+| co-teacher    | see S-005-4                               |
+| admin         | see S-005-6, S-005-10, S-005-11, S-005-12 |
+| teacher       | see S-005-2, S-005-7, S-005-8, S-005-9    |
 
 ## Rules
 
@@ -24,8 +24,9 @@ Course owners (and admins) manage co-teachers (`CourseTeacher`) via `GET`/`POST 
   - decision: D-139
   - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › maps an RBAC denial to 403
   - test: src/app/api/courses/[id]/teachers/[userId]/route.test.ts › maps an RBAC denial to 403 (owner-only)
-- **BR-005-2:** Inviting a co-teacher requires an existing `teacher`-role user who is not the course owner, and checks `co_teachers_per_course` (`PENDING` + `ACCEPTED`) against the course owner's tier (403 `FEATURE_LOCKED` if exceeded).
+- **BR-005-2:** Inviting a co-teacher requires an existing `teacher`-role user who is not the course owner, and checks `co_teachers_per_course` (`PENDING` + `ACCEPTED`) against the course owner's tier (403 `FEATURE_LOCKED` if exceeded), unless the requester is an `admin` (who bypasses the quota check).
   Evidence:
+  - code: src/app/api/courses/[id]/teachers/route.ts#POST
   - test: src/app/api/courses/[id]/teachers/route.test.ts › returns 400 when the invitee is not a teacher-role user
   - test: src/app/api/courses/[id]/teachers/route.test.ts › returns 400 when inviting the owner
   - test: src/app/api/courses/[id]/teachers/route.test.ts › returns 403 FEATURE_LOCKED when the co-teacher quota is exceeded
@@ -172,6 +173,19 @@ Evidence:
 
 - test: src/app/api/owner-transfers/[id]/route.test.ts › returns 404 when a non-invitee (including admin) tries to respond
 
+### S-005-12 Admin lists, invites, and removes co-teachers bypassing quota
+
+Role: admin
+Given an authenticated admin
+When the admin calls `GET /api/courses/{id}/teachers`, `POST /api/courses/{id}/teachers`, or `DELETE /api/courses/{id}/teachers/{userId}`
+Then `requirePermission` allows the action and `POST` bypasses the `co_teachers_per_course` quota check
+Evidence:
+
+- code: src/lib/auth.ts#requirePermission
+- code: src/app/api/courses/[id]/teachers/route.ts#GET
+- code: src/app/api/courses/[id]/teachers/route.ts#POST
+- code: src/app/api/courses/[id]/teachers/[userId]/route.ts#DELETE
+
 ## Endpoints
 
 | Method & Path                              | Purpose                                                        |
@@ -187,6 +201,17 @@ Evidence:
 | GET /api/owner-transfers/{id}              | Get owner transfer detail and fresh evaluation (invitee/admin) |
 | POST /api/owner-transfers/{id}/respond     | Accept or decline an owner transfer (invitee only)             |
 
+## UI surfaces
+
+- **teacher-owner, admin:** Manage co-teachers via `CoTeachersManager` and initiate/cancel ownership transfers via `OwnerTransferPanel` in classroom settings.
+  Evidence:
+  - code: src/app/teach/components/classroom/CoTeachersManager.tsx#CoTeachersManager
+  - code: src/app/teach/components/classroom/OwnerTransferPanel.tsx#OwnerTransferPanel
+- **teacher:** Inspect and accept/decline an incoming ownership transfer via `OwnerTransferAcceptView` at `/teach/transfers/[id]`.
+  Evidence:
+  - code: src/app/teach/components/classroom/OwnerTransferAcceptView.tsx#OwnerTransferAcceptView
+- **co-teacher, student:** None — co-teacher management and ownership transfers are owner/admin/recipient flows.
+
 ## Data
 
 - `CourseTeacher`
@@ -199,4 +224,6 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-005-1:** Re-inviting an already `ACCEPTED` co-teacher via `POST /api/courses/{id}/teachers` upserts their `CourseTeacher.status` back to `PENDING`, revoking their co-teacher access until they accept again.
+  Evidence:
+  - code: src/app/api/courses/[id]/teachers/route.ts#POST

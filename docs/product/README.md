@@ -65,6 +65,6 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-001](./features/F-001-classes.md)                        | Classes (OPEN, MANAGED, Lifecycle, Seats) | Classes & rosters | 13        | 0              |
 | [F-002](./features/F-002-roster-and-class-invites.md)       | Roster & Class Invites                    | Classes & rosters | 12        | 2              |
 | [F-003](./features/F-003-class-student-codes.md)            | Class Student Codes                       | Classes & rosters | 6         | 0              |
-| [F-004](./features/F-004-class-schedule.md)                 | Class Schedule & Overrides                | Classes & rosters | 7         | 0              |
-| [F-005](./features/F-005-co-teachers-and-owner-transfer.md) | Co-Teachers & Owner Transfer              | Classes & rosters | 11        | 0              |
-| [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 0              |
+| [F-004](./features/F-004-class-schedule.md)                 | Class Schedule & Overrides                | Classes & rosters | 7         | 1              |
+| [F-005](./features/F-005-co-teachers-and-owner-transfer.md) | Co-Teachers & Owner Transfer              | Classes & rosters | 12        | 1              |
+| [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 1              |

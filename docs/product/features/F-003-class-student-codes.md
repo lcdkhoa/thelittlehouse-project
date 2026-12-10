@@ -112,6 +112,7 @@ Evidence:
 - test: src/app/api/classes/[id]/student-codes/route.test.ts › lô rỗng ⇒ 400, không ghi
 - test: src/app/api/classes/[id]/student-codes/route.test.ts › mã 41 ký tự ⇒ 400, không ghi
 - test: src/app/api/classes/[id]/student-codes/route.test.ts › thiếu expected ⇒ 400, không ghi
+- test: src/app/api/classes/[id]/student-codes/route.test.ts › JSON hỏng ⇒ 400, không ghi
 
 ## Endpoints
 
@@ -119,6 +120,19 @@ Evidence:
 | ----------------------------------- | -------------------------------------------------------------- |
 | GET /api/classes/{id}/student-codes | Get class members with their current codes and `reservedCodes` |
 | PUT /api/classes/{id}/student-codes | Atomically save or clear a batch of student codes              |
+
+## UI surfaces
+
+- **teacher-owner, admin:** Manage codes via `StudentCodesDialog` (`XX-##` auto-generation and `email, code` paste import) and inline `StudentCodeCell` on `/teach/classroom/[courseId]/students`, and see missing-code warnings before `.xlsx` export on `/teach/classroom/[courseId]/gradebook`.
+  Evidence:
+  - code: src/app/teach/classroom/[courseId]/students/StudentCodesDialog.tsx#StudentCodesDialog
+  - code: src/app/teach/classroom/[courseId]/students/StudentCodeCell.tsx#StudentCodeCell
+  - code: src/app/teach/classroom/[courseId]/gradebook/page.tsx#ClassroomGradebookPage
+- **co-teacher:** View student codes read-only in `RosterTable` and missing-code warnings on `/teach/classroom/[courseId]/gradebook` (no edit controls).
+  Evidence:
+  - code: src/app/teach/classroom/[courseId]/students/RosterTable.tsx#RosterTable
+  - code: src/app/teach/classroom/[courseId]/gradebook/page.tsx#ClassroomGradebookPage
+- **student:** None — staff-only identifier.
 
 ## Data
 

@@ -25,9 +25,12 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view 
   Evidence:
   - test: src/lib/class-schedule-write.test.ts › lớp OPEN ⇒ 403; lớp ENDED ⇒ 409; không ghi gì
   - test: src/lib/class-schedule-write.test.ts › shiftClassSchedule › lớp ENDED ⇒ 409
-- **BR-004-3:** Setting a new date window or password on an override checks `module_access_lock` on the **course owner's** tier; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
+- **BR-004-3:** Setting a new date window or password via `setClassOverride` or `shiftClassSchedule` checks `module_access_lock` on the **course owner's** tier by calling `requireFeatureForTier` (which hardcodes `isAdmin: false`), so an `admin` enabling a window/lock on a free-tier owner's class also receives 403 `FEATURE_LOCKED`; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
   Evidence:
   - decision: D-410
+  - code: src/lib/class-schedule-write.ts#setClassOverride
+  - code: src/lib/class-schedule-write.ts#shiftClassSchedule
+  - code: src/lib/entitlements.ts#requireFeatureForTier
   - test: src/lib/class-schedule-write.test.ts › đặt ngày mới (lớp đang không có ngày) ⇒ gác module_access_lock trên tier CHỦ KHOÁ rồi tạo hàng
   - test: src/lib/class-schedule-write.test.ts › chủ khoá hết gói ⇒ đặt ngày mới bị chặn, KHÔNG ghi
   - test: src/lib/class-schedule-write.test.ts › 'Bỏ' và 'Theo khoá' KHÔNG bao giờ bị gác gói
@@ -57,6 +60,7 @@ When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` calls `GET /api/cl
 Then `resolveClassCourse` resolves `courseId` from `classId` and 200 is returned with the schedule tree and overrides
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/classes/[id]/schedule/route.test.ts › GET /api/classes/[id]/schedule — 4 vai (D-213) › %s ⇒ 200
 
 ### S-004-2 Teaching staff set or clear a schedule override
@@ -64,9 +68,11 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given an `ACTIVE` `MANAGED` class and a valid `scope` (`module`, `section`, or `lesson`) belonging to the same course
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PUT /api/classes/{id}/schedule/{scope}/{targetId}`
-Then `setClassOverride` updates or removes the `ClassScheduleOverride` row and returns 200
+Then `setClassOverride` updates or removes the `ClassScheduleOverride` row and returns 200 (or 403 `FEATURE_LOCKED` for any caller, including `admin`, if enabling a lock on a free-tier owner's class)
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
+- code: src/lib/entitlements.ts#requireFeatureForTier
 - test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › PUT /api/classes/[id]/schedule/[scope]/[targetId] — 4 vai (D-213) › %s ⇒ 200
 - test: src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.test.ts › body hợp lệ ⇒ setClassOverride nhận đúng tham số
 
@@ -75,9 +81,12 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given an `ACTIVE` `MANAGED` class
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `POST /api/classes/{id}/schedule/shift` with `{ days: 30 }`
-Then dated items are shifted by 30 days and `{ updated }` is returned with 200
+Then dated items are shifted by 30 days and `{ updated }` is returned with 200 (or 403 `FEATURE_LOCKED` for any caller, including `admin`, if shifting enables a lock on a free-tier owner's class)
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
+- code: src/lib/class-schedule-write.ts#shiftClassSchedule
+- code: src/lib/entitlements.ts#requireFeatureForTier
 - test: src/app/api/classes/[id]/schedule/shift/route.test.ts › POST /api/classes/[id]/schedule/shift — 4 vai (D-213) › %s ⇒ 200
 - test: src/app/api/classes/[id]/schedule/shift/route.test.ts › { days: 30 } ⇒ 200 data.updated
 
@@ -133,6 +142,16 @@ Evidence:
 | PUT /api/classes/{id}/schedule/{scope}/{targetId} | Set or clear a class override for a module, section, or lesson |
 | POST /api/classes/{id}/schedule/shift             | Shift all dated course items by N days for a class             |
 
+## UI surfaces
+
+- **teacher-owner, co-teacher, admin:** View/edit per-class overrides and shift dates in `ClassScheduleView` under `/teach/classroom/[courseId]/schedule`. In the course player, staff (`isStaff: true`) receive `NO_OVERRIDES` from `loadViewerOverrides`.
+  Evidence:
+  - code: src/app/teach/classroom/[courseId]/schedule/ClassScheduleView.tsx#ClassScheduleView
+  - code: src/lib/class-schedule.ts#loadViewerOverrides
+- **student:** Experiences their enrolled `MANAGED` class's schedule and password overrides transparently in the course player via `loadViewerOverrides`.
+  Evidence:
+  - code: src/lib/class-schedule.ts#loadViewerOverrides
+
 ## Data
 
 - `ClassScheduleOverride`
@@ -144,4 +163,8 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-004-1:** `setClassOverride` and `shiftClassSchedule` call `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a window or lock on a free-tier owner's class receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md`/`CLAUDE.md` "admin role bypasses tier checks", and contrasts with F-005 co-teacher quota and F-006 `live_sessions` which check `role !== "admin"`).
+  Evidence:
+  - code: src/lib/class-schedule-write.ts#setClassOverride
+  - code: src/lib/class-schedule-write.ts#shiftClassSchedule
+  - code: src/lib/entitlements.ts#requireFeatureForTier

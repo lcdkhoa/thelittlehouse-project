@@ -44,7 +44,7 @@ Teaching staff admit learners to an `ACTIVE` `MANAGED` class via `POST /api/clas
   - decision: D-294
   - test: src/app/api/class-invites/route.test.ts › chỉ trả lời mời PENDING của chính mình (lọc theo email)
   - test: src/app/api/class-invites/route.test.ts › lời mời trỏ tới lớp ENDED hoặc OPEN không nằm trong payload (lọc ở where)
-- **BR-002-6:** `acceptClassInvite` rejects `teacher`-role callers (403 `TEACHERS_CANNOT_ENROLL`), mismatched emails (403 `CLASS_INVITE_NOT_YOURS`), non-`PENDING` invites (409 `CLASS_INVITE_ALREADY_ANSWERED`), `OPEN` classes (403 `CLASS_OPEN_IMMUTABLE`), and `ENDED` classes (409 `CLASS_ALREADY_ENDED`), without checking `getCourseViewAccess`.
+- **BR-002-6:** `acceptClassInvite` rejects `teacher`-role callers (403 `TEACHERS_CANNOT_ENROLL`), mismatched emails (403 `CLASS_INVITE_NOT_YOURS`), non-`PENDING` invites (409 `CLASS_INVITE_ALREADY_ANSWERED`), `OPEN` classes (403 `CLASS_OPEN_IMMUTABLE`), and `ENDED` classes (409 `CLASS_ALREADY_ENDED`), without checking `getCourseViewAccess`. It blocks only `role === "teacher"`, so an `admin` whose email matches can accept and be enrolled.
   Evidence:
   - code: src/lib/class-invite-service.ts#acceptClassInvite
   - test: src/app/api/class-invites/[id]/accept/route.test.ts › role teacher ⇒ 403 (S7a / D-150)
@@ -105,6 +105,7 @@ When the owner creates invites via `POST /api/classes/{id}/invites`, or when the
 Then invites are created without consuming seats (201) or deleted (200)
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/classes/[id]/invites/route.test.ts › CHỦ KHÓA tạo lời mời ⇒ 201, KHÔNG gọi assertSeatsAvailable
 - test: src/app/api/class-invites/[id]/route.test.ts › CHỦ KHÓA thu hồi được
 - test: src/app/api/class-invites/[id]/route.test.ts › TRỢ GIẢNG ACCEPTED thu hồi được
@@ -118,6 +119,7 @@ When the owner, `ACCEPTED` co-teacher, or admin calls `DELETE /api/classes/{id}/
 Then the student's `Enrollment` moves to the `OPEN` class and `ClassMembership.leftAt` is set
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/classes/[id]/members/[userId]/route.test.ts › CHỦ KHÓA gỡ được
 - test: src/app/api/classes/[id]/members/[userId]/route.test.ts › TRỢ GIẢNG ACCEPTED gỡ được
 - test: src/app/api/classes/[id]/members/[userId]/route.test.ts › ADMIN gỡ được
@@ -130,6 +132,7 @@ When the owner, `ACCEPTED` co-teacher, or admin calls `POST /api/classes/{id}/re
 Then learning progress records are deleted, `completedAt` is cleared, and an audit log is written
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/classes/[id]/reset-progress/route.test.ts › CHỦ KHÓA đặt lại được + ghi audit đúng action/resource
 - test: src/app/api/classes/[id]/reset-progress/route.test.ts › TRỢ GIẢNG ACCEPTED đặt lại được
 - test: src/app/api/classes/[id]/reset-progress/route.test.ts › ADMIN đặt lại được
@@ -212,6 +215,20 @@ Evidence:
 | POST /api/class-invites/{id}/decline      | Decline a class invite                                             |
 | DELETE /api/class-invites/{id}            | Revoke a class invite                                              |
 
+## UI surfaces
+
+- **teacher-owner, co-teacher, admin:** Manage roster, admit open learners or emails, view/revoke pending invites, and reset learner progress under `/teach/classroom/[courseId]/students`.
+  Evidence:
+  - code: src/app/teach/classroom/[courseId]/students/page.tsx#ClassroomStudentsPage
+  - code: src/app/teach/classroom/[courseId]/students/RosterTable.tsx#RosterTable
+  - code: src/app/teach/classroom/[courseId]/students/OpenLearnersPanel.tsx#OpenLearnersPanel
+  - code: src/app/teach/classroom/[courseId]/students/PendingInvitesList.tsx#PendingInvitesList
+  - code: src/app/teach/classroom/[courseId]/students/ResetProgressDialog.tsx#ResetProgressDialog
+- **student:** View and accept/decline pending class invites on `/my-learning` (`ClassInvitesPanel`) and on the course overview page (`ClassInviteBanner`).
+  Evidence:
+  - code: src/app/my-learning/components/ClassInvitesPanel.tsx#ClassInvitesPanel
+  - code: src/app/courses/components/overview/ClassInviteBanner.tsx#ClassInviteBanner
+
 ## Data
 
 - `Class`
@@ -228,7 +245,7 @@ Evidence:
   Evidence:
   - code: src/app/api/classes/[id]/invites/route.ts#POST
   - code: src/lib/class-invite-service.ts#acceptClassInvite
-- **OQ-002-2:** `POST /api/classes/{id}/invites` awaits the notification loop inside the response path, whereas `POST /api/classes/{id}/members` moved the same loop into `after()` as a timing-oracle defence (H3), so response time on `POST /api/classes/{id}/invites` can reveal which invited emails have accounts.
+- **OQ-002-2:** `POST /api/classes/{id}/invites` awaits the notification loop inside the response path and has no rate limit, whereas `POST /api/classes/{id}/members` moved the same loop into `after()` as a timing-oracle defence (H3) and enforces a 30/60s rate limit (`enforceRateLimit`), so response time and unthrottled requests on `/invites` can reveal which invited emails have accounts.
   Evidence:
   - code: src/app/api/classes/[id]/invites/route.ts#POST
   - code: src/app/api/classes/[id]/members/route.ts#POST
