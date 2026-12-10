@@ -37,7 +37,7 @@ Course owners and admins configure per-course exam proctoring (`CourseProctorCon
   - code: src/lib/proctor-config.ts#getProctorPolicy
   - test: src/lib/proctor-config.test.ts › getProctorPolicy › returns the policy when the course is proctored
   - test: src/lib/proctor-config.test.ts › getProctorPolicy › collapses a disabled config to null
-- **BR-016-3:** `useQuizProctor` is armed only when `policy !== null && active === true` (`hasStarted && !result` in `QuizRunner`, D-350): before start and after result it attaches no listeners and records nothing; while active, it records `visibilitychange` away intervals (firing the pledge overlay when an absence exceeds `awayGraceSeconds`, cleared only by exact `pledgeText` match), poisons copy/cut selections with `buildPoisonBlock`, counts paste events without reading clipboard text, and accumulates per-question visible time.
+- **BR-016-3:** `useQuizProctor` is armed only when `policy !== null && active === true` (`hasStarted && !result` in `QuizRunner`, D-350): before start and after result it attaches no listeners and records nothing; while active, it records `visibilitychange` away intervals (firing the pledge overlay when an absence exceeds `awayGraceSeconds`, cleared when `norm(input) === norm(pledgeText)` using trim + case-insensitive matching), poisons copy/cut selections with `buildPoisonBlock`, counts paste events without reading clipboard text, and accumulates per-question visible time.
   Evidence:
   - decision: D-182
   - decision: D-350
@@ -128,14 +128,16 @@ Evidence:
 
 - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › proctoring (D-182) › ignores integrity signals when the course is NOT proctored
 
-### S-016-7 Anonymous visitors receive 401 on proctor config endpoints
+### S-016-7 Anonymous visitors receive 401 on proctor config endpoints (or 400 on invalid PUT body)
 
 Role: anonymous
 Given an unauthenticated visitor
 When the visitor calls `GET /api/courses/{id}/proctor` or `PUT /api/courses/{id}/proctor`
-Then `requireProctorOwner` (`requireAuth`) rejects the request with 401
+Then `GET` rejects with 401 via `requireProctorOwner` (`requireAuth`), while `PUT` runs `proctorConfigSchema.parse` first (returning 400 on an invalid body before auth, or 401 on a valid body)
 Evidence:
 
+- code: src/app/api/courses/[id]/proctor/route.ts#GET
+- code: src/app/api/courses/[id]/proctor/route.ts#PUT
 - code: src/lib/proctor-config.ts#requireProctorOwner
 
 ## Endpoints
@@ -147,22 +149,30 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, admin:** In `CourseEditor` on `/teach/courses/[id]` (`CourseEditorPage`), `CourseActionMenu` renders the proctoring item only when `isOwner` is true (`user.role === "admin" || course.ownerId === user.id`), opening `ProctorSettings` inside a `ModernFormDrawer` to read/update `GET`/`PUT /api/courses/{id}/proctor`.
+- **teacher-owner, admin:** In `CourseEditor` on `/teach/courses/[id]` (`CourseEditorPage`), `isOwner` is `user?.role === "admin" || !course.ownerId || course.ownerId === user?.id`; `CourseActionMenu` renders the proctoring item when `isOwner` is true, opening `ProctorSettings` inside a `ModernFormDrawer` (`ProctorSettings` padlocks enabling on actor-scoped `useFeature(FEATURES.QUIZ_PROCTORING)`). In `QuizRunner` (preview or simulate), `useQuizProctor` also arms when `quiz.proctor` is non-null and `hasStarted && !result` (client-side only; preview submit persists nothing).
   Evidence:
   - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
   - code: src/app/teach/components/CourseActionMenu.tsx#CourseActionMenu
   - code: src/app/teach/components/ProctorSettings.tsx#ProctorSettings
-- **co-teacher:** `CourseActionMenu` hides the proctoring menu item because `isOwner` is false.
+  - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
+- **co-teacher:** `CourseActionMenu` hides the proctoring menu item when `course.ownerId` is set (`isOwner` is false); on an unowned course (`!course.ownerId`), `isOwner` evaluates true so the menu item appears, and `GET`/`PUT /proctor` fail with 403. In `QuizRunner` (`?preview=1` / `?simulate=1`), `useQuizProctor` arms client-side when `quiz.proctor` is non-null and `hasStarted && !result`.
   Evidence:
+  - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
   - code: src/app/teach/components/CourseActionMenu.tsx#CourseActionMenu
+  - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
 - **student:** In `QuizRunner` (mounted by `LessonPane` for `QUIZ` lessons on `/courses/[slug]/learn`), when `quiz.proctor` is non-null, the start gate displays a proctoring notice and `useQuizProctor` is armed while `hasStarted && !result`, showing the pledge overlay when an away interval exceeds `awayGraceSeconds` and sending `integrity` + `questionTimes` on `POST /submit`.
   Evidence:
   - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
   - code: src/hooks/useQuizProctor.ts#useQuizProctor
-- **teacher, anonymous:** None for configuration; `QuizRunner` mounts `useQuizProctor` for any viewer when `quiz.proctor` is non-null and `hasStarted && !result` (e.g. non-team `teacher` on a `PUBLIC` course, though `submit` fails with 403 `assertLearner`).
+- **teacher:** None for configuration (`/teach/courses/[id]` returns `notFound()`); in `QuizRunner` on a `PUBLIC` course, `useQuizProctor` arms client-side if `quiz.proctor` is non-null and `hasStarted && !result`, though `submit` fails with 403 `assertLearner`.
   Evidence:
   - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
+- **anonymous:** None — `/courses/[slug]/learn` redirects to `/login?next=…` (D-465), and `/teach/courses/[id]` returns `notFound()`.
+  Evidence:
+  - decision: D-465
+  - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
+  - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
 
 ## Data
 
