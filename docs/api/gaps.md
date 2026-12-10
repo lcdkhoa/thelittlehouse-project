@@ -4,15 +4,11 @@
 
 > Static, handler-body level analysis. Helpers imported from other modules are not followed. This is an inventory, not proof of authorization.
 
-## Handlers with no detected auth gate (11)
+## Handlers with no detected auth gate (10)
 
 ### /api/account
 
 - `POST /api/account/verify-email` (src/app/api/account/verify-email/route.ts)
-
-### /api/attachments
-
-- `POST /api/attachments/bulk` (src/app/api/attachments/bulk/route.ts)
 
 ### /api/courses
 

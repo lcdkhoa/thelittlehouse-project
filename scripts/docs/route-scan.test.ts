@@ -134,6 +134,45 @@ describe("scanRouteSource", () => {
     expect(row.gates[0].action).toBeUndefined();
   });
 
+  it("ternary of two non-read string literals enforces auth", () => {
+    const src = `
+      import { requirePermission } from "@/lib/auth";
+      export async function POST(req: Request, cond: boolean) {
+        await requirePermission(req, cond ? "delete" : "update", "course", { courseId: "1" });
+        return Response.json({});
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/attachments/bulk/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
+    expect(row.gates[0].action).toBe("delete|update");
+  });
+
+  it("ternary with a read branch does not enforce auth", () => {
+    const src = `
+      import { requirePermission } from "@/lib/auth";
+      export async function POST(req: Request, cond: boolean) {
+        await requirePermission(req, cond ? "read" : "update", "course");
+        return Response.json({});
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/courses/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("none detected");
+    expect(row.gates[0].action).toBe("read|update");
+  });
+
+  it("ternary with a variable branch does not enforce auth", () => {
+    const src = `
+      import { requirePermission } from "@/lib/auth";
+      export async function POST(req: Request, cond: boolean, x: string) {
+        await requirePermission(req, cond ? "delete" : x, "course");
+        return Response.json({});
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/courses/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("none detected");
+    expect(row.gates[0].action).toBeUndefined();
+  });
+
   it("checks never count toward auth", () => {
     const src = `
       import { getCourseViewAccess } from "@/lib/course-access";

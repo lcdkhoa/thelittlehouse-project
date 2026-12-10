@@ -101,7 +101,7 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| POST | `/api/attachments/bulk` | none detected | requirePermission(lesson; courseId) | — |
+| POST | `/api/attachments/bulk` | required | requirePermission(delete|update lesson; courseId) | — |
 | PATCH | `/api/attachments/{id}` | required | requirePermission(update lesson; courseId) | — |
 | DELETE | `/api/attachments/{id}` | required | requirePermission(delete lesson; courseId) | — |
 | GET | `/api/attachments/{id}/download` | required | requireAuth | — |

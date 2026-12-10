@@ -718,12 +718,13 @@
       "path": "/api/attachments/bulk",
       "method": "POST",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "required",
       "gates": [
         {
           "name": "requirePermission",
           "kind": "gate",
           "unconditional": true,
+          "action": "delete|update",
           "resource": "lesson",
           "scope": [
             "courseId"

@@ -73,6 +73,19 @@ function extractStringLiteral(node: ts.Expression | undefined): string | undefin
   return undefined;
 }
 
+function extractActionLiteral(node: ts.Expression | undefined): string | undefined {
+  const single = extractStringLiteral(node);
+  if (single !== undefined) return single;
+  if (node && ts.isConditionalExpression(node)) {
+    const whenTrue = extractStringLiteral(node.whenTrue);
+    const whenFalse = extractStringLiteral(node.whenFalse);
+    if (whenTrue !== undefined && whenFalse !== undefined) {
+      return `${whenTrue}|${whenFalse}`;
+    }
+  }
+  return undefined;
+}
+
 function extractObjectKeys(node: ts.Expression | undefined): string[] | undefined {
   if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
   const keys: string[] = [];
@@ -99,7 +112,7 @@ function buildGuardCall(
   };
 
   if (entry.name === "requirePermission") {
-    const action = extractStringLiteral(callExpr.arguments[1]);
+    const action = extractActionLiteral(callExpr.arguments[1]);
     const resource = extractStringLiteral(callExpr.arguments[2]);
     const scope = extractObjectKeys(callExpr.arguments[3]);
     if (action !== undefined) call.action = action;
@@ -236,10 +249,13 @@ function classifyAuth(
     if (entry.enforcesAuth === true) {
       enforces = true;
     } else if (entry.enforcesAuth === "unless-read") {
-      if (call.action === "read") {
-        hasReadPermission = true;
-      } else if (call.action !== undefined) {
-        enforces = true;
+      if (call.action !== undefined) {
+        const branches = call.action.split("|");
+        if (branches.includes("read")) {
+          if (call.action === "read") hasReadPermission = true;
+        } else {
+          enforces = true;
+        }
       }
     }
 

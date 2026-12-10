@@ -7809,10 +7809,11 @@
         "tags": [
           "Attachments"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "required",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
+            "action": "delete|update",
             "name": "requirePermission",
             "resource": "lesson",
             "scope": [
