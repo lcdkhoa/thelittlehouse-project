@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Summary
 
-Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` status on unlocked lessons via `POST /api/lessons/{id}/progress`, which moves `Enrollment.lastLessonId`, enforces server-side completion prerequisites (`QUIZ` requires quiz submission, `ASSIGNMENT` requires a `Submission`, and `VIDEO`/`AUDIO` with a required quiz require `LessonProgress.score >= passingScore` when `completionEnforced !== false`), and triggers `checkAndIssueCert` on completion. Enrolled `student` users (excluding `admin`, `teacher`, and staff) also send periodic `open`/`beat` heartbeats via `POST /api/lessons/{id}/activity` into `LessonActivity`. Completion rules per lesson type are defined in `rulesForType`, course completion percentage counts only `optional: false` lessons via `computeCourseProgress`, and admins can wipe `LessonProgress` for a course, learner, or lesson via `POST /api/admin/courses/{id}/reset-progress` (while class-level resets live in F-002 BR-002-8).
+Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` status on unlocked lessons via `POST /api/lessons/{id}/progress`, which moves `Enrollment.lastLessonId`, enforces server-side completion prerequisites (`QUIZ` requires quiz submission, `ASSIGNMENT` requires a `Submission`, and `VIDEO`/`AUDIO` with a required quiz require `LessonProgress.score >= passingScore` when `completionEnforced !== false`), and triggers `checkAndIssueCert` on completion. (`POST /api/lessons/{id}/quiz/submit` and `POST /api/lessons/{id}/submissions`, in the Assessment domain, are the other `LessonProgress` writers.) Enrolled `student` users (excluding `admin`, `teacher`, and staff) also send periodic `open`/`beat` heartbeats via `POST /api/lessons/{id}/activity` into `LessonActivity`, which is read only by the teacher research export (`addVideoSheet` / `classroom-excel-research.ts`, D-469) and wiped by the teacher reset (D-468). Completion rules per lesson type are defined in `rulesForType`, course completion percentage counts only `optional: false` lessons via `computeCourseProgress`, and admins can wipe `LessonProgress` for a course, learner, or lesson via `POST /api/admin/courses/{id}/reset-progress` (while class-level resets live in F-002 BR-002-8).
 
 ## Roles
 
@@ -20,14 +20,18 @@ Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` st
 
 ## Rules
 
-- **BR-008-1:** `POST /api/lessons/{id}/progress` requires `assertLearner` (blocking `teacher`-role callers with 403), a viewable unlocked lesson (`getLessonGate`), and an existing `Enrollment` (`updateMany` count > 0, else 403), and ignores any client-supplied `score`.
+- **BR-008-1:** `POST /api/lessons/{id}/progress` requires `assertLearner` (blocking `teacher`-role callers with 403), a viewable unlocked lesson (`getLessonGate`, where `admin` bypasses locks as staff), and an existing `Enrollment` (`updateMany` count > 0, else 403), and ignores any client-supplied `score`.
   Evidence:
+  - decision: D-150
+  - decision: D-151
   - code: src/app/api/lessons/[id]/progress/route.ts#POST
+  - code: src/lib/course-access.ts#getLessonGate
   - test: src/app/api/lessons/[id]/progress/route.test.ts › ignores a client-supplied score and leaves LessonProgress.score untouched
   - test: src/app/api/lessons/[id]/progress/route.test.ts › returns 403 when the learner is not enrolled (updateMany count 0)
   - test: src/app/api/lessons/[id]/progress/route.test.ts › blocks a teacher via assertLearner (403)
 - **BR-008-2:** Marking a lesson `COMPLETED` via `POST /api/lessons/{id}/progress` is rejected with 400 for `QUIZ` lessons (which are graded via quiz submission), and when `completionEnforced !== false`, requires a `Submission` for `ASSIGNMENT` (`SUBMIT_REQUIRED`) or `LessonProgress.score >= passingScore` for `VIDEO`/`AUDIO` with `quiz.required === true` (`QUIZ_PASS_REQUIRED`); `WATCH_END`, `MIN_TIME`, and `SCROLL_END` remain client-enforced.
   Evidence:
+  - decision: D-464
   - code: src/app/api/lessons/[id]/progress/route.ts#POST
   - test: src/app/api/lessons/[id]/progress/route.test.ts › rejects declaring a QUIZ lesson COMPLETED (400 — graded via quiz submit)
   - test: src/app/api/lessons/[id]/progress/route.test.ts › rejects COMPLETED on an ASSIGNMENT lesson with no submission (400 SUBMIT_REQUIRED)
@@ -42,18 +46,21 @@ Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` st
   - test: src/lib/lesson-completion.test.ts › effectiveThreshold › falls back to per-rule defaults for missing / non-positive values
 - **BR-008-4:** `computeCourseProgress` counts only `optional: false` lessons across all modules, returning `{ total: 0, completed: 0, percent: 0 }` when there are no required lessons.
   Evidence:
+  - decision: D-203
   - code: src/utils/course-progress.ts#computeCourseProgress
   - test: src/utils/course-progress.test.ts › computeCourseProgress — only required lessons count (D-203) › counts only required lessons, so an optional lesson cannot block completion
   - test: src/utils/course-progress.test.ts › computeCourseProgress — only required lessons count (D-203) › is 0% for a course made entirely of optional lessons
-- **BR-008-5:** `POST /api/lessons/{id}/activity` is rate-limited (12/60s per `userId:lessonId` and 60/60s per `userId`), rejects `teacher`, `admin`, `isOwnerOrAdmin`, locked modules, and unenrolled users with 403, and credits `activeSeconds` (capped at `ACTIVITY_MAX_GAP_SEC` = 45s per beat) and `visitCount` (incremented when `kind === "open"` after `ACTIVITY_REVISIT_GAP_SEC` = 600s) in a `Serializable` transaction.
+- **BR-008-5:** `POST /api/lessons/{id}/activity` is rate-limited (12/60s per `userId:lessonId` and 60/60s per `userId`), rejects `teacher` (`assertLearner`), `admin` (`role === "admin"`), `gate.isOwnerOrAdmin` (defence in depth, since `getLessonGate` sets `isOwnerOrAdmin` only for `admin`/`teacher`), locked modules, and unenrolled users with 403; `applyActivityEvent` credits `activeSeconds` only when `0 < deltaSec <= ACTIVITY_MAX_GAP_SEC` (45s; longer gaps credit `0`) and increments `visitCount` when `kind === "open"` after `ACTIVITY_REVISIT_GAP_SEC` (600s) in a `Serializable` transaction.
   Evidence:
+  - decision: D-469
   - code: src/app/api/lessons/[id]/activity/route.ts#POST
+  - code: src/lib/course-access.ts#getLessonGate
   - code: src/lib/lesson-activity.ts#recordLessonActivity
   - code: src/lib/lesson-activity.ts#applyActivityEvent
   - test: src/app/api/lessons/[id]/activity/route.test.ts › học sinh ghi được
   - test: src/app/api/lessons/[id]/activity/route.test.ts › admin 403
   - test: src/app/api/lessons/[id]/activity/route.test.ts › rate limit 429 (theo học sinh × bài)
-- **BR-008-6:** `POST /api/admin/courses/{id}/reset-progress` requires `requireAdmin`, validates optional `userId` and `lessonId` (confirming `lessonId` belongs to the course), deletes matching `LessonProgress` rows while preserving `Enrollment` and other tables, and records an `AdminAuditLog` (`course.progress.reset`). Class-level reset (`POST /api/classes/{id}/reset-progress`) is specified in F-002 BR-002-8.
+- **BR-008-6:** `POST /api/admin/courses/{id}/reset-progress` requires `requireAdmin`, validates optional `userId` and `lessonId` (confirming `lessonId` belongs to the course), deletes ONLY `LessonProgress` rows while preserving `Enrollment`, `QuizAttempt`, `VideoWatch`, `CheckpointFirstAnswer`, `LessonActivity`, unlock rows, and `Certificate` (`D-468` kept the admin route unchanged, contrasting with the F-002 teacher reset), and records an `AdminAuditLog` (`course.progress.reset`).
   Evidence:
   - decision: D-47
   - decision: D-468
@@ -65,11 +72,12 @@ Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` st
 ### S-008-1 Enrolled student or admin marks a lesson IN_PROGRESS or COMPLETED
 
 Role: student, admin
-Given an enrolled `student` (or enrolled `admin`) viewing an unlocked non-`QUIZ` lesson whose completion prerequisites are met
+Given an enrolled `student` (on an unlocked non-`QUIZ` lesson) or enrolled `admin` (on any non-`QUIZ` lesson, including learner-locked ones since `getLessonGate` bypasses locks for staff) whose completion prerequisites are met
 When the user sends `POST /api/lessons/{id}/progress` with `{ status: "COMPLETED" }` (or `"IN_PROGRESS"`)
 Then `Enrollment.lastLessonId` is updated, `LessonProgress` is upserted, `checkAndIssueCert` runs when `COMPLETED`, and 200 is returned
 Evidence:
 
+- code: src/lib/course-access.ts#getLessonGate
 - test: src/app/api/lessons/[id]/progress/route.test.ts › records COMPLETED on an existing enrollment and issues a cert
 - test: src/app/api/lessons/[id]/progress/route.test.ts › allows IN_PROGRESS on an ASSIGNMENT lesson without a submission (rule only applies to COMPLETED)
 
@@ -107,16 +115,17 @@ Evidence:
 - test: src/app/api/lessons/[id]/activity/route.test.ts › học sinh ghi được
 - test: src/app/api/lessons/[id]/activity/route.test.ts › bài READING vẫn ghi được (không chặn loại bài)
 
-### S-008-5 Unenrolled, locked, or rate-limited student is rejected on activity
+### S-008-5 Unenrolled, locked, missing, or rate-limited student is rejected on activity
 
 Role: student
-Given a `student` who is unenrolled, viewing a locked lesson, or exceeding the rate limit
+Given a `student` who is unenrolled, viewing a locked lesson, targeting a missing lesson, or exceeding the rate limit
 When the student calls `POST /api/lessons/{id}/activity`
-Then the server responds with 403 (unenrolled/locked) or 429 (rate limit) without calling `recordLessonActivity`
+Then the server responds with 403 (unenrolled/locked), 404 (missing/unviewable), or 429 (rate limit) without calling `recordLessonActivity`
 Evidence:
 
 - test: src/app/api/lessons/[id]/activity/route.test.ts › chưa enroll 403
 - test: src/app/api/lessons/[id]/activity/route.test.ts › module khoá 403
+- test: src/app/api/lessons/[id]/activity/route.test.ts › bài không tồn tại 404
 - test: src/app/api/lessons/[id]/activity/route.test.ts › rate limit 429 (theo học sinh × bài)
 
 ### S-008-6 Teaching staff and non-team teachers are denied progress and activity writes
@@ -124,9 +133,10 @@ Evidence:
 Role: teacher-owner, co-teacher, teacher
 Given a `teacher-owner`, `co-teacher`, or non-team `teacher`
 When the user calls `POST /api/lessons/{id}/progress` or `POST /api/lessons/{id}/activity`
-Then `assertLearner` or `isOwnerOrAdmin` rejects the request with 403
+Then `assertLearner` rejects `teacher`-role callers with 403 (with `gate.isOwnerOrAdmin` acting as defence in depth on `/activity`)
 Evidence:
 
+- code: src/lib/course-access.ts#getLessonGate
 - test: src/app/api/lessons/[id]/progress/route.test.ts › blocks a teacher via assertLearner (403)
 - test: src/app/api/lessons/[id]/activity/route.test.ts › giáo viên (assertLearner ném) 403
 - test: src/app/api/lessons/[id]/activity/route.test.ts › chủ khoá 403 không gọi service
@@ -166,14 +176,15 @@ Evidence:
 - test: src/app/api/lessons/[id]/progress/route.test.ts › returns 400 on an invalid status (zod)
 - test: src/app/api/lessons/[id]/activity/route.test.ts › kind lạ 400
 
-### S-008-10 Anonymous callers receive 401 on progress
+### S-008-10 Anonymous callers receive 401 on progress and activity
 
 Role: anonymous
 Given an unauthenticated visitor
-When the visitor calls `POST /api/lessons/{id}/progress`
+When the visitor calls `POST /api/lessons/{id}/progress` or `POST /api/lessons/{id}/activity`
 Then `requireAuth` rejects the request with 401
 Evidence:
 
+- code: src/lib/auth.ts#requireAuth
 - test: src/app/api/lessons/[id]/progress/route.test.ts › returns 401 when unauthenticated (anon)
 
 ## Endpoints
