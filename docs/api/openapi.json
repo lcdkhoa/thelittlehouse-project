@@ -13392,7 +13392,7 @@
         "x-lh-checks": [
           {
             "name": "withCronRun",
-            "unconditional": true
+            "unconditional": false
           }
         ],
         "x-lh-gates": [
@@ -15160,11 +15160,11 @@
           },
           {
             "name": "assertLearner",
-            "unconditional": true
+            "unconditional": false
           },
           {
             "name": "enforceRateLimit",
-            "unconditional": true
+            "unconditional": false
           }
         ],
         "x-lh-gates": [
@@ -15508,7 +15508,7 @@
           },
           {
             "name": "assertLearner",
-            "unconditional": true
+            "unconditional": false
           }
         ],
         "x-lh-gates": [
@@ -15887,12 +15887,12 @@
         "tags": [
           "Lessons"
         ],
-        "x-lh-auth": "required",
+        "x-lh-auth": "conditional",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
             "name": "handleUnlock",
-            "unconditional": true
+            "unconditional": false
           }
         ]
       }
@@ -17201,12 +17201,12 @@
         "tags": [
           "Modules"
         ],
-        "x-lh-auth": "required",
+        "x-lh-auth": "conditional",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
             "name": "handleUnlock",
-            "unconditional": true
+            "unconditional": false
           }
         ]
       }
@@ -18467,12 +18467,12 @@
         "tags": [
           "Sections"
         ],
-        "x-lh-auth": "required",
+        "x-lh-auth": "conditional",
         "x-lh-checks": [],
         "x-lh-gates": [
           {
             "name": "handleUnlock",
-            "unconditional": true
+            "unconditional": false
           }
         ]
       }

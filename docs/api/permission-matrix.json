@@ -2690,7 +2690,7 @@
         {
           "name": "withCronRun",
           "kind": "check",
-          "unconditional": true
+          "unconditional": false
         }
       ]
     },
@@ -3332,12 +3332,12 @@
         {
           "name": "assertLearner",
           "kind": "check",
-          "unconditional": true
+          "unconditional": false
         },
         {
           "name": "enforceRateLimit",
           "kind": "check",
-          "unconditional": true
+          "unconditional": false
         }
       ]
     },
@@ -3472,7 +3472,7 @@
         {
           "name": "assertLearner",
           "kind": "check",
-          "unconditional": true
+          "unconditional": false
         }
       ]
     },
@@ -3605,12 +3605,12 @@
       "path": "/api/lessons/{id}/unlock",
       "method": "POST",
       "exportForm": "function",
-      "auth": "required",
+      "auth": "conditional",
       "gates": [
         {
           "name": "handleUnlock",
           "kind": "gate",
-          "unconditional": true
+          "unconditional": false
         }
       ],
       "checks": []
@@ -4046,12 +4046,12 @@
       "path": "/api/modules/{id}/unlock",
       "method": "POST",
       "exportForm": "function",
-      "auth": "required",
+      "auth": "conditional",
       "gates": [
         {
           "name": "handleUnlock",
           "kind": "gate",
-          "unconditional": true
+          "unconditional": false
         }
       ],
       "checks": []
@@ -4442,12 +4442,12 @@
       "path": "/api/sections/{id}/unlock",
       "method": "POST",
       "exportForm": "function",
-      "auth": "required",
+      "auth": "conditional",
       "gates": [
         {
           "name": "handleUnlock",
           "kind": "gate",
-          "unconditional": true
+          "unconditional": false
         }
       ],
       "checks": []

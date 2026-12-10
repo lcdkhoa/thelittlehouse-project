@@ -216,7 +216,7 @@
 | GET | `/api/cron/health-check` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/media-purge` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/notifications-cleanup` | required | isCronAuthorized | withCronRun |
-| GET | `/api/cron/subscriptions` | required | isCronAuthorized | withCronRun |
+| GET | `/api/cron/subscriptions` | required | isCronAuthorized | withCronRun (if) |
 | GET | `/api/cron/unverified-accounts` | required | isCronAuthorized | withCronRun |
 
 ## /api/csp-report
@@ -269,18 +269,18 @@
 | GET | `/api/lessons/{id}/quiz` | required | requireAuth | getLessonGate |
 | PUT | `/api/lessons/{id}/quiz` | required | requirePermission(update quiz; courseId) · requireFeatureForTier (if) · requireFeatureForTier (if) · requireFeatureForTier (if) · requireFeatureForTier (if) · requireFeatureForTier (if) | getLessonContext |
 | DELETE | `/api/lessons/{id}/quiz` | required | requirePermission(update quiz; courseId) | getLessonContext |
-| POST | `/api/lessons/{id}/quiz/audio-play` | required | requireAuth | getLessonGate · assertLearner · enforceRateLimit |
+| POST | `/api/lessons/{id}/quiz/audio-play` | required | requireAuth | getLessonGate · assertLearner (if) · enforceRateLimit (if) |
 | POST | `/api/lessons/{id}/quiz/check` | required | requireAuth | getLessonGate |
 | POST | `/api/lessons/{id}/quiz/import-docx` | required | withFeature · requirePermission(update quiz; courseId) | getLessonContext |
 | POST | `/api/lessons/{id}/quiz/import-json` | required | withFeature · requirePermission(update quiz; courseId) | getLessonContext |
 | POST | `/api/lessons/{id}/quiz/start` | required | requireAuth | getLessonGate · assertLearner (if) |
-| POST | `/api/lessons/{id}/quiz/submit` | required | requireAuth | getLessonGate · assertLearner |
+| POST | `/api/lessons/{id}/quiz/submit` | required | requireAuth | getLessonGate · assertLearner (if) |
 | POST | `/api/lessons/{id}/reminders` | required | requireAuth · requirePermission(update submission; courseId) | — |
 | POST | `/api/lessons/{id}/resume` | required | requireAuth | getLessonGate |
 | GET | `/api/lessons/{id}/submissions` | required | requireAuth | getLessonGate |
 | POST | `/api/lessons/{id}/submissions` | required | requireAuth | assertLearner · getLessonGate |
 | POST | `/api/lessons/{id}/submissions/upload` | required | requireAuth | enforceRateLimit · assertLearner · getLessonGate |
-| POST | `/api/lessons/{id}/unlock` | required | handleUnlock | — |
+| POST | `/api/lessons/{id}/unlock` | conditional | handleUnlock (if) | — |
 | POST | `/api/lessons/{id}/video-play` | required | requireAuth | enforceRateLimit · getLessonGate |
 | POST | `/api/lessons/{id}/video-watch` | required | requireAuth | enforceRateLimit · assertLearner · getLessonGate |
 
@@ -311,7 +311,7 @@
 | DELETE | `/api/modules/{id}` | required | requirePermission(delete module; courseId) | getModuleContext |
 | POST | `/api/modules/{id}/lessons` | required | requirePermission(create lesson; courseId) | getModuleContext · requireWithinForTier (if) |
 | POST | `/api/modules/{id}/sections` | required | requirePermission(create section; courseId) | getModuleContext |
-| POST | `/api/modules/{id}/unlock` | required | handleUnlock | — |
+| POST | `/api/modules/{id}/unlock` | conditional | handleUnlock (if) | — |
 
 ## /api/notes
 
@@ -358,7 +358,7 @@
 | --- | --- | --- | --- | --- |
 | PATCH | `/api/sections/{id}` | required | requirePermission(update section; courseId) | getSectionContext |
 | DELETE | `/api/sections/{id}` | required | requirePermission(delete section; courseId) | getSectionContext |
-| POST | `/api/sections/{id}/unlock` | required | handleUnlock | — |
+| POST | `/api/sections/{id}/unlock` | conditional | handleUnlock (if) | — |
 
 ## /api/series
 

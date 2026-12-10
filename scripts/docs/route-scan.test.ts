@@ -9,6 +9,8 @@ const TEST_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/auth",
     kind: "gate",
     enforcesAuth: true,
+    async: true,
+    returns: "throws",
     meaning: "Requires auth",
   },
   {
@@ -16,6 +18,8 @@ const TEST_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/auth",
     kind: "gate",
     enforcesAuth: "unless-read",
+    async: true,
+    returns: "throws",
     meaning: "Requires permission",
   },
   {
@@ -23,6 +27,8 @@ const TEST_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/with-feature",
     kind: "gate",
     enforcesAuth: false,
+    async: false,
+    returns: "throws",
     meaning: "Feature wrapper",
   },
   {
@@ -30,12 +36,16 @@ const TEST_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/cron/cron-auth",
     kind: "gate",
     enforcesAuth: true,
+    async: false,
+    returns: "boolean",
     meaning: "Cron secret",
   },
   {
     name: "getCourseViewAccess",
     module: "@/lib/course-access",
     kind: "check",
+    async: true,
+    returns: "throws",
     meaning: "View access check",
   },
 ];
@@ -49,7 +59,7 @@ describe("scanRouteSource", () => {
           const u = await requireAuth(req);
           return Response.json(u);
         } catch (e) {
-          return new Response("err", { status: 500 });
+          return handleApiError(e, "GET /api/x");
         }
       }
     `;
@@ -57,6 +67,75 @@ describe("scanRouteSource", () => {
     expect(row.auth).toBe("required");
     expect(row.gates).toHaveLength(1);
     expect(row.gates[0].name).toBe("requireAuth");
+    expect(row.gates[0].unconditional).toBe(true);
+  });
+
+  it("swallowing try yields conditional", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        try {
+          await requireAuth(req);
+        } catch {}
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("unawaited async gate yields conditional", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        requireAuth(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("boolean gate not negated-and-returning yields conditional", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request) {
+        if (isCronAuthorized(req)) console.log("ok");
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("success return before gate yields conditional", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request, x: boolean) {
+        if (x) return jsonOk({ secret: 1 });
+        await requireAuth(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("error return before gate keeps required", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request, row: unknown) {
+        if (!row) return jsonError(404, "x");
+        await requireAuth(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
     expect(row.gates[0].unconditional).toBe(true);
   });
 
@@ -224,8 +303,8 @@ describe("scanRouteSource", () => {
         try {
           await guardIt(req);
           return Response.json({});
-        } catch {
-          return new Response("err", { status: 500 });
+        } catch (e) {
+          return handleApiError(e, "POST /api/x");
         }
       });
     `;

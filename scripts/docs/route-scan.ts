@@ -127,12 +127,14 @@ function buildGuardCall(
   return call;
 }
 
-function unwrapDirectExpr(expr: ts.Expression): ts.Expression {
+function unwrapDirectExpr(expr: ts.Expression): { expr: ts.Expression; awaited: boolean } {
   let cur = expr;
+  let awaited = false;
   while (true) {
     if (ts.isParenthesizedExpression(cur)) {
       cur = cur.expression;
     } else if (ts.isAwaitExpression(cur)) {
+      awaited = true;
       cur = cur.expression;
     } else if (ts.isPrefixUnaryExpression(cur)) {
       cur = cur.operand;
@@ -140,7 +142,79 @@ function unwrapDirectExpr(expr: ts.Expression): ts.Expression {
       break;
     }
   }
-  return cur;
+  return { expr: cur, awaited };
+}
+
+function isErrorReturnCall(expr: ts.Expression): boolean {
+  let cur = expr;
+  while (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
+    cur = cur.expression;
+  }
+  return (
+    ts.isCallExpression(cur) &&
+    ts.isIdentifier(cur.expression) &&
+    (cur.expression.text === "handleApiError" || cur.expression.text === "jsonError")
+  );
+}
+
+function isNestedFunctionBoundary(node: ts.Node): boolean {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isClassDeclaration(node)
+  );
+}
+
+function catchHandlesOrThrows(catchClause: ts.CatchClause | undefined): boolean {
+  if (!catchClause) return false;
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found || isNestedFunctionBoundary(node)) return;
+    if (ts.isThrowStatement(node)) {
+      found = true;
+      return;
+    }
+    if (ts.isReturnStatement(node) && node.expression && isErrorReturnCall(node.expression)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(catchClause.block);
+  return found;
+}
+
+function containsNonErrorReturn(root: ts.Node): boolean {
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found || isNestedFunctionBoundary(node)) return;
+    if (ts.isReturnStatement(node)) {
+      if (!node.expression || !isErrorReturnCall(node.expression)) {
+        found = true;
+        return;
+      }
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(root);
+  return found;
+}
+
+function thenUnconditionallyExits(stmt: ts.Statement): boolean {
+  if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)) return true;
+  if (ts.isBlock(stmt)) {
+    return stmt.statements.some((s) => ts.isReturnStatement(s) || ts.isThrowStatement(s));
+  }
+  return false;
+}
+
+function isNegatedExpr(expr: ts.Expression): boolean {
+  let cur = expr;
+  while (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
+    cur = cur.expression;
+  }
+  return ts.isPrefixUnaryExpression(cur) && cur.operator === ts.SyntaxKind.ExclamationToken;
 }
 
 function scanBody(
@@ -182,10 +256,23 @@ function scanBody(
     ts.forEachChild(node, visitConditional);
   }
 
-  function visitDirectExpr(expr: ts.Expression, allowUnconditional: boolean): void {
-    const unwrapped = unwrapDirectExpr(expr);
+  function visitDirectExpr(
+    expr: ts.Expression,
+    allowUnconditional: boolean,
+    booleanGateExits = false,
+  ): void {
+    const { expr: unwrapped, awaited } = unwrapDirectExpr(expr);
     if (ts.isCallExpression(unwrapped)) {
-      recordCall(unwrapped, allowUnconditional);
+      let effectiveUnconditional = allowUnconditional;
+      if (ts.isIdentifier(unwrapped.expression)) {
+        const entry = importedCatalog.get(unwrapped.expression.text);
+        if (entry && entry.kind === "gate") {
+          const asyncOk = !entry.async || awaited;
+          const boolOk = entry.returns !== "boolean" || booleanGateExits;
+          effectiveUnconditional = allowUnconditional && asyncOk && boolOk;
+        }
+      }
+      recordCall(unwrapped, effectiveUnconditional);
       visitConditional(unwrapped.expression);
       for (const arg of unwrapped.arguments) {
         visitConditional(arg);
@@ -201,27 +288,36 @@ function scanBody(
       return;
     }
 
+    let sawNonErrorReturn = false;
     for (const stmt of block.statements) {
+      const canBeUnconditional = !sawNonErrorReturn;
       if (ts.isTryStatement(stmt)) {
-        visitBlock(stmt.tryBlock, true);
+        const tryUnconditional = canBeUnconditional && catchHandlesOrThrows(stmt.catchClause);
+        visitBlock(stmt.tryBlock, tryUnconditional);
         if (stmt.catchClause) visitConditional(stmt.catchClause);
         if (stmt.finallyBlock) visitConditional(stmt.finallyBlock);
       } else if (ts.isIfStatement(stmt)) {
-        visitDirectExpr(stmt.expression, true);
+        const boolGateExits =
+          isNegatedExpr(stmt.expression) && thenUnconditionallyExits(stmt.thenStatement);
+        visitDirectExpr(stmt.expression, canBeUnconditional, boolGateExits);
         visitConditional(stmt.thenStatement);
         if (stmt.elseStatement) visitConditional(stmt.elseStatement);
       } else if (ts.isExpressionStatement(stmt)) {
-        visitDirectExpr(stmt.expression, true);
+        visitDirectExpr(stmt.expression, canBeUnconditional);
       } else if (ts.isReturnStatement(stmt) && stmt.expression) {
-        visitDirectExpr(stmt.expression, true);
+        visitDirectExpr(stmt.expression, canBeUnconditional);
       } else if (ts.isVariableStatement(stmt)) {
         for (const decl of stmt.declarationList.declarations) {
           if (decl.initializer) {
-            visitDirectExpr(decl.initializer, true);
+            visitDirectExpr(decl.initializer, canBeUnconditional);
           }
         }
       } else {
         visitConditional(stmt);
+      }
+
+      if (containsNonErrorReturn(stmt)) {
+        sawNonErrorReturn = true;
       }
     }
   }

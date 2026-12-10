@@ -16,6 +16,8 @@ export interface GuardEntry {
   module: string; // "@/lib/auth"
   kind: "gate" | "check";
   enforcesAuth?: EnforcesAuth; // required when kind === "gate"
+  async: boolean; // true when function returns a Promise
+  returns: "throws" | "boolean";
   meaning: string; // one English line for the README legend
 }
 
