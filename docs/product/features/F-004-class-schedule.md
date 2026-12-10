@@ -28,6 +28,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view 
 - **BR-004-3:** Setting a new date window or password via `setClassOverride` or `shiftClassSchedule` checks `module_access_lock` on the **course owner's** tier by calling `requireFeatureForTier` (which hardcodes `isAdmin: false`), so an `admin` enabling a window/lock on a free-tier owner's class also receives 403 `FEATURE_LOCKED`; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
   Evidence:
   - decision: D-410
+  - code: src/lib/access-lock-write.ts#resolveLockWrite
   - code: src/lib/class-schedule-write.ts#setClassOverride
   - code: src/lib/class-schedule-write.ts#shiftClassSchedule
   - code: src/lib/entitlements.ts#requireFeatureForTier
@@ -163,8 +164,9 @@ Evidence:
 
 ## Open questions
 
-- **OQ-004-1:** `setClassOverride` and `shiftClassSchedule` call `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a window or lock on a free-tier owner's class receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md`/`CLAUDE.md` "admin role bypasses tier checks", and contrasts with F-005 co-teacher quota and F-006 `live_sessions` which check `role !== "admin"`).
+- **OQ-004-1:** `setClassOverride` (via `resolveLockWrite`) and `shiftClassSchedule` call `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a window or lock on a free-tier owner's class receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md`/`CLAUDE.md` "admin role bypasses tier checks", and contrasts with F-005 co-teacher quota and F-006 `live_sessions` which check `role !== "admin"`).
   Evidence:
+  - code: src/lib/access-lock-write.ts#resolveLockWrite
   - code: src/lib/class-schedule-write.ts#setClassOverride
   - code: src/lib/class-schedule-write.ts#shiftClassSchedule
   - code: src/lib/entitlements.ts#requireFeatureForTier

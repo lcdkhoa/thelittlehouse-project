@@ -203,14 +203,19 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, admin:** Manage co-teachers via `CoTeachersManager` and initiate/cancel ownership transfers via `OwnerTransferPanel` in classroom settings.
+- **teacher-owner, admin:** Manage co-teachers via `CoTeachersManager` (classroom tab in `CourseEditor`) and initiate/cancel ownership transfers via `OwnerTransferPanel` inside the course-settings drawer of `CourseEditor`.
   Evidence:
   - code: src/app/teach/components/classroom/CoTeachersManager.tsx#CoTeachersManager
   - code: src/app/teach/components/classroom/OwnerTransferPanel.tsx#OwnerTransferPanel
+  - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
+- **co-teacher:** Sees the Co-teachers tab in `CourseEditor` with an owner-only message (`CoTeachersManager` with `isOwner={false}`); `OwnerTransferPanel` is hidden in the course-settings drawer.
+  Evidence:
+  - code: src/app/teach/components/classroom/CoTeachersManager.tsx#CoTeachersManager
+  - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
 - **teacher:** Inspect and accept/decline an incoming ownership transfer via `OwnerTransferAcceptView` at `/teach/transfers/[id]`.
   Evidence:
   - code: src/app/teach/components/classroom/OwnerTransferAcceptView.tsx#OwnerTransferAcceptView
-- **co-teacher, student:** None — co-teacher management and ownership transfers are owner/admin/recipient flows.
+- **student:** None — teaching-team and ownership flow.
 
 ## Data
 

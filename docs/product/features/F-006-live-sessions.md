@@ -162,13 +162,11 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin:** Create, edit, and delete live sessions via `LiveSessionsPanel` (`isTeacher: true`) inside `CourseEditor`.
+- **teacher-owner, co-teacher, admin:** Create, edit, and delete live sessions via `LiveSessionsPanel` (`isTeacher={true}`) inside `CourseEditor`.
   Evidence:
   - code: src/app/teach/components/classroom/LiveSessionsPanel.tsx#LiveSessionsPanel
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
-- **student:** View scheduled live sessions and join links (during the join window) via `LiveSessionsPanel` (`isTeacher: false`).
-  Evidence:
-  - code: src/app/teach/components/classroom/LiveSessionsPanel.tsx#LiveSessionsPanel
+- **student:** None — API only.
 
 ## Data
 
@@ -183,3 +181,7 @@ Evidence:
 - **OQ-006-1:** `PATCH /api/sessions/{id}` never re-checks `live_sessions` on the course owner's tier, so the teaching team can continue editing existing live sessions after the owner's tier downgrades.
   Evidence:
   - code: src/app/api/sessions/[id]/route.ts#PATCH
+- **OQ-006-2:** Students have a read API (`GET /api/courses/{id}/sessions` with class filtering and join-window URL gating), but no in-app UI renders live sessions for students (`LiveSessionsPanel` is mounted only in `CourseEditor` with `isTeacher={true}`).
+  Evidence:
+  - code: src/app/api/courses/[id]/sessions/route.ts#GET
+  - code: src/app/teach/components/CourseEditor.tsx#CourseEditor

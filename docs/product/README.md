@@ -67,4 +67,4 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-003](./features/F-003-class-student-codes.md)            | Class Student Codes                       | Classes & rosters | 6         | 0              |
 | [F-004](./features/F-004-class-schedule.md)                 | Class Schedule & Overrides                | Classes & rosters | 7         | 1              |
 | [F-005](./features/F-005-co-teachers-and-owner-transfer.md) | Co-Teachers & Owner Transfer              | Classes & rosters | 12        | 1              |
-| [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 1              |
+| [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 2              |

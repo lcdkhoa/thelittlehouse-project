@@ -215,16 +215,18 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin:** Switch classes and create/edit/end/delete `MANAGED` classes via `ClassBar` in the classroom header; view seat usage and caps on `/teach/usage`.
+- **teacher-owner, co-teacher, admin:** Switch classes and create/edit/end/delete `MANAGED` classes via `ClassBar` in the classroom header. On `/teach/usage`, `TeachUsagePage` calls `getUsageSummary(user.id)` so each viewer sees only their own account's seats (a co-teacher or admin does not see the course owner's seats).
   Evidence:
   - code: src/app/teach/classroom/[courseId]/components/ClassBar.tsx#ClassBar
   - code: src/app/teach/usage/page.tsx#TeachUsagePage
 - **admin:** Grant or revoke temporary `bonusSeats` from user actions on `/admin/users`.
   Evidence:
   - code: src/app/admin/users/GrantSeatsDialog.tsx#GrantSeatsDialog
-- **student:** View enrolled class status chip (`MANAGED` title, `OPEN`, or `ENDED`) on `/my-learning`.
+- **student:** View the enrolled class title or self-study caption in `SideCourses` on `/my-learning`, and view the class chip and `ENDED` chip in `CourseList` on `/my-learning/completed`.
   Evidence:
-  - code: src/app/my-learning/page.tsx#MyLearningPage
+  - code: src/app/my-learning/components/today/SideCourses.tsx#SideCourses
+  - code: src/app/my-learning/components/CourseList.tsx#CourseList
+  - code: src/app/my-learning/completed/page.tsx#MyLearningCompletedPage
 
 ## Data
 
