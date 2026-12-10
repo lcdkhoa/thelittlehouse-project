@@ -45,7 +45,7 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     kind: "gate",
     enforcesAuth: true,
     async: true,
-    returns: "throws",
+    returns: "response",
     meaning:
       "Password-unlock handler that enforces session auth, learner role (unless simulating), rate limit, and course view access.",
   },
@@ -116,7 +116,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/auth",
     kind: "check",
     async: false,
-    returns: "throws",
     meaning: "Blocks teacher role from learner-only writes (admin is exempt).",
   },
   {
@@ -124,7 +123,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/auth",
     kind: "check",
     async: true,
-    returns: "boolean",
     meaning: "Checks whether a user is the course owner or an accepted co-teacher.",
   },
   {
@@ -132,7 +130,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/auth",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Reads the current session user if present (returns null user when unauthenticated).",
   },
   {
@@ -140,7 +137,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/auth",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning:
       "Reads the current session user from request headers (returns null when unauthenticated).",
   },
@@ -149,7 +145,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Evaluates course view access and module/section/lesson lock status for a viewer.",
   },
   {
@@ -157,7 +152,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Loads the course owner ID and effective tier for a course.",
   },
   {
@@ -165,7 +159,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Determines whether a viewer can see a course, its content, and its draft state.",
   },
   {
@@ -173,7 +166,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Loads lesson hierarchy context (module, course) for access checks.",
   },
   {
@@ -181,7 +173,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Loads module and parent course context for access checks.",
   },
   {
@@ -189,7 +180,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Loads section, module, and parent course context for access checks.",
   },
   {
@@ -197,7 +187,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/entitlements",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Enforces a numeric quota limit on the caller's effective tier.",
   },
   {
@@ -205,7 +194,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/entitlements",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Enforces a numeric quota limit on an explicit tier (e.g. course owner's tier).",
   },
   {
@@ -213,7 +201,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/entitlements",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Reads a numeric quota limit for the caller's effective tier.",
   },
   {
@@ -221,7 +208,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/entitlements",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Reads a numeric quota limit for an explicit tier.",
   },
   {
@@ -229,7 +215,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/rate-limit",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Applies rate limiting for the caller key (throws 429 when exceeded).",
   },
   {
@@ -237,7 +222,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/rate-limit",
     kind: "check",
     async: true,
-    returns: "boolean",
     meaning: "Claims an idempotency key to prevent duplicate processing.",
   },
   {
@@ -245,7 +229,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/class-route-guard",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Resolves courseId from classId (404 if missing) for IDOR-safe ownership checks.",
   },
   {
@@ -253,7 +236,6 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
     module: "@/lib/cron/with-cron-run",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "Records CronRun execution telemetry in DB around the handler (no auth check).",
   },
 ];

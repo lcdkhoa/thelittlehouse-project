@@ -333,7 +333,8 @@ function scanBody(
         if (entry && entry.kind === "gate") {
           const asyncOk = !entry.async || awaited || returned;
           const boolOk = entry.returns !== "boolean" || booleanGateExits;
-          effectiveUnconditional = allowUnconditional && asyncOk && boolOk;
+          const respOk = entry.returns !== "response" || (returned && canPropagateReturnExit);
+          effectiveUnconditional = allowUnconditional && asyncOk && boolOk && respOk;
         } else if (localHelpers.has(name)) {
           const helper = localHelpers.get(name)!;
           const asyncOk = !helper.isAsync || awaited || returned;

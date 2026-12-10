@@ -41,11 +41,19 @@ const TEST_CATALOG: readonly GuardEntry[] = [
     meaning: "Cron secret",
   },
   {
+    name: "handleUnlock",
+    module: "@/lib/access-unlock",
+    kind: "gate",
+    enforcesAuth: true,
+    async: true,
+    returns: "response",
+    meaning: "Unlock delegate",
+  },
+  {
     name: "getCourseViewAccess",
     module: "@/lib/course-access",
     kind: "check",
     async: true,
-    returns: "throws",
     meaning: "View access check",
   },
 ];
@@ -136,6 +144,31 @@ describe("scanRouteSource", () => {
       }
     `;
     const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
+    expect(row.gates[0].unconditional).toBe(true);
+  });
+
+  it("response-returning gate ignored (awaited without returning) yields conditional", () => {
+    const src = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      export async function POST(req: Request) {
+        await handleUnlock(req, "module", "1");
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/modules/[id]/unlock/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("response-returning gate returned directly yields required", () => {
+    const src = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      export async function POST(req: Request) {
+        return handleUnlock(req, "module", "1");
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/modules/[id]/unlock/route.ts", src, TEST_CATALOG);
     expect(row.auth).toBe("required");
     expect(row.gates[0].unconditional).toBe(true);
   });

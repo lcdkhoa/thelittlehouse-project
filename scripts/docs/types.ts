@@ -17,7 +17,7 @@ export interface GuardEntry {
   kind: "gate" | "check";
   enforcesAuth?: EnforcesAuth; // required when kind === "gate"
   async: boolean; // true when function returns a Promise
-  returns: "throws" | "boolean";
+  returns?: "throws" | "boolean" | "response"; // required when kind === "gate"
   meaning: string; // one English line for the README legend
 }
 
