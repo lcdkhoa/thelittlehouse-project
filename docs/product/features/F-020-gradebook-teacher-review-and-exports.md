@@ -11,11 +11,11 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
 
 | Role          | Access                                                                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-020-2, S-020-5, S-020-7, S-020-8, S-020-10 (own gradebook row without proctoring fields; 403 on export, audio-plays, review, ops)                        |
+| student       | see S-020-2, S-020-5, S-020-8, S-020-10 (own gradebook row without proctoring fields; 403 on export, audio-plays, review, ops)                                 |
 | teacher-owner | see S-020-1, S-020-3, S-020-4, S-020-6, S-020-7, S-020-9 (full matrix, export when Ultra, audio plays, integrity review, ops-summary)                          |
 | co-teacher    | see S-020-1, S-020-3, S-020-4, S-020-6, S-020-7, S-020-8, S-020-9 (via `isOwnerOrAdmin` / `requirePermission`; export gated on owner's tier; `PENDING` denied) |
 | admin         | see S-020-1, S-020-3, S-020-4, S-020-6, S-020-7, S-020-9 (bypasses ownership and `gradebook_export` tier gate)                                                 |
-| teacher       | see S-020-2, S-020-5, S-020-7, S-020-8, S-020-10 (non-team `teacher` with view access gets empty student row on gradebook; 403 elsewhere)                      |
+| teacher       | see S-020-2, S-020-5, S-020-8, S-020-10 (non-team `teacher` with view access gets empty student row on gradebook; 403 elsewhere)                               |
 | anonymous     | see S-020-11 (401 via `requireAuth` / `requirePermission` on all five endpoints)                                                                               |
 
 ## Rules
@@ -95,7 +95,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given a `teacher-owner` or `ACCEPTED` `co-teacher` whose course owner has `gradebook_export` (or `admin`, who bypasses the gate) and a `MANAGED` class `?class=` in the course
 When they call `GET /api/courses/{id}/gradebook/export` (default CSV, or `format=xlsx` with optional `sheets=` and `finalModule=`)
-Then the server returns UTF-8 BOM CSV or an `.xlsx` workbook in the request locale/brand with `Asia/Ho_Chi_Minh` timestamps (and `sanitizeExcelText` applied to `.xlsx` cells)
+Then the server returns UTF-8 BOM CSV (no locale/brand/timestamp formatting) or an `.xlsx` workbook in the request locale/brand with `Asia/Ho_Chi_Minh` timestamps and `sanitizeExcelText` applied to `.xlsx` cells
 Evidence:
 
 - code: src/lib/course-access.ts#getCourseViewAccess
@@ -254,7 +254,8 @@ Evidence:
   Evidence:
   - code: src/app/api/courses/[id]/gradebook/route.ts#GET
   - code: src/app/teach/components/GradebookView.tsx#GradebookView
-- **OQ-020-2:** `gradebookToCsv` (`src/lib/gradebook.ts#gradebookToCsv`) escapes only `",\n` without formula-injection prefixing (`=`, `+`, `-`, `@`, tab, CR), unlike `.xlsx` exports which run `sanitizeExcelText`, so formula-prefixed student names or item titles reach the CSV response verbatim. Tracked in #TBD.
+- **OQ-020-2:** `gradebookToCsv` (`src/lib/gradebook.ts#gradebookToCsv`) escapes only `",\n` without CWE-1236 formula-injection prefixing (`=`, `+`, `-`, `@`, tab, CR), unlike `.xlsx` exports which run `sanitizeExcelText` (`D-406`), so formula-prefixed student names or item titles reach the CSV response verbatim. Tracked in #TBD.
   Evidence:
+  - decision: D-406
   - code: src/lib/gradebook.ts#gradebookToCsv
   - code: src/lib/classroom-excel.ts#sanitizeExcelText
