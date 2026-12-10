@@ -172,13 +172,14 @@ Source:
 
 ### Lesson progress
 
-Per-learner status (`LessonProgress`, `ProgressStatus`: `IN_PROGRESS`, `COMPLETED`) and optional quiz `score` for a single `Lesson`, keyed by `(userId, lessonId)`. Course completion percentage (`computeCourseProgress`) counts only `optional: false` lessons.
+Per-learner status (`LessonProgress`, `ProgressStatus`: `IN_PROGRESS`, `COMPLETED`) and optional quiz `score` (written only by quiz submit) for a single `Lesson`, keyed by `(userId, lessonId)`. Course completion percentage (`computeCourseProgress`) counts only `optional: false` lessons.
 
 Code: `LessonProgress`, `ProgressStatus` (`IN_PROGRESS`, `COMPLETED`), `computeCourseProgress`
 
 Source:
 
 - code: src/app/api/lessons/[id]/progress/route.ts#POST
+- code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
 - code: src/utils/course-progress.ts#computeCourseProgress
 
 ### Completion criteria
@@ -195,7 +196,7 @@ Source:
 
 ### Module gating
 
-Server-enforced access control (`computeModuleLock`) on a `Module`, `Section`, or `Lesson` using an availability window (`availableFrom`, `availableUntil`) and/or password (`passwordHash`). Applies equally to all learners regardless of `ClassKind`, while teaching staff (`isOwnerOrAdmin`) bypass it unless simulating (`?simulate=1`).
+Server-enforced access control (`computeModuleLock`) on a `Module`, `Section`, or `Lesson` using an availability window (`availableFrom`, `availableUntil`) and/or password (`passwordHash`). Applies equally to all learners regardless of `ClassKind`, except that learners in a `MANAGED` class receive that class's schedule/password overrides (F-004), while teaching staff (`isOwnerOrAdmin`) bypass it unless simulating (`?simulate=1`).
 
 Code: `computeModuleLock`, `ModuleLock`, `LockReason` (`schedule_before`, `schedule_after`, `password`)
 
@@ -243,7 +244,7 @@ Source:
 
 ### Checkpoint
 
-An in-video `Question` with `atSeconds` set, graded mid-playback via `POST /api/lessons/{id}/quiz/check` without revealing answer keys. Enrolled students' initial responses are recorded once in `CheckpointFirstAnswer` keyed by `(userId, lessonId, ordinal)` via `checkpointOrdinal`.
+An in-video `Question` with `atSeconds` set, graded mid-playback via `POST /api/lessons/{id}/quiz/check` without revealing answer keys. Enrolled non-`teacher`, non-`admin` viewers' initial responses on `VIDEO` lessons are recorded once in `CheckpointFirstAnswer` keyed by `(userId, lessonId, ordinal)` via `checkpointOrdinal`.
 
 Code: `CheckpointFirstAnswer`, `checkpointOrdinal`
 
