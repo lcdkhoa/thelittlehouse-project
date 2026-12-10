@@ -4858,6 +4858,15 @@
         "59 kịch bản, 327 bằng chứng, 6 open question ⇒ issue #34 (route /invites: báo cả giáo viên, chữ tiếng Việt cứng, thiếu after()+rate limit của H3), #35 (admin bị `requireFeatureForTier` isAdmin:false chặn đặt lịch theo lớp của chủ khoá gói free — trái \"admin bypass tier\"), #36 (mời lại co-teacher ACCEPTED đẩy về PENDING), #37 (PATCH live session không kiểm lại gói; học sinh có API nhưng KHÔNG có UI xem buổi học). Script chỉ chứng minh bằng chứng TỒN TẠI, không chứng minh nó nói đúng — review phải mở code: vòng 2 bắt một dòng UI bịa (LiveSessionsPanel cho học sinh). Bẫy: test route mock `requirePermission` không chứng minh quyền co-teacher — phải trích `src/lib/auth.ts#requirePermission`; tiêu đề test ngắn (`HỌC VIÊN ⇒ 403`) khớp nhiều test — dùng `describe › it`. Review 3 vòng (BLOCK, BLOCK, SHIP-WITH-NITS). Còn lại: luật UI surfaces đếm bằng chứng theo mục, chưa theo từng dòng; 9 miền còn lại mỗi miền một PR; tầng C gắn `docs:specs:check` + `docs:api` vào CI.",
       tags: ["Docs", "Process", "Testing"],
     },
+    {
+      id: "D-484",
+      date: "2026-12-10",
+      decision:
+        "**CI chỉ chạy trên `master` (owner chốt 2026-12-10), sửa phần trigger của D-478.** `ci.yml` bỏ `pull_request` và `deploy/**`; chỉ còn `push: master` (sau khi owner bấm Merge) + `workflow_dispatch` (chạy tay trên nhánh bất kỳ). Push chỉ đổi `docs/**`, `**/*.md`, `.memory-backup/**` không chạy CI. Thêm `concurrency` huỷ lượt cũ khi hai lần merge liền nhau. Lý do: GitHub Actions đã dùng 1.808/2.000 phút của tháng (90%), phần lớn do mỗi lần push nhánh PR chạy 4 shard vitest + coverage, rồi chạy lại ở master và ở `deploy/oracle`.",
+      notes:
+        "Hệ quả phải nhớ: **PR không còn dấu xanh CI trước khi merge** — controller/implementer chạy cổng local (lint, `tsc`, vitest phần liên quan, build) trước khi mời owner merge, hoặc dispatch CI trên nhánh khi thay đổi rủi ro. PR Dependabot cũng không còn CI tự động. `deploy-oracle.yml` KHÔNG đổi: job `verify` (lint + typecheck + i18n) vẫn là cổng deploy theo tag (D-393), vì nó chặn deploy hỏng và chỉ chạy khi tag. Luật PR + owner bấm Merge (D-478) giữ nguyên. CLAUDE.md và AGENTS.md cập nhật cùng đoạn. Tầng C của tài liệu BE (cổng drift trong CI) sẽ phải tính lại vì `docs/**` giờ bị `paths-ignore`.",
+      tags: ["CI", "Process"],
+    },
   ];
 
   // <</DECISIONS>>

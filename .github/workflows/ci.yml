@@ -1,14 +1,24 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [master]
+  # D-484 (owner 2026-12-10): Actions gần cạn quota tháng (1.808/2.000 phút) ⇒ CI
+  # CHỈ chạy khi push lên `master` (tức sau khi owner bấm Merge PR). Bỏ trigger
+  # `pull_request` (mỗi lần push nhánh PR là một lượt 4 shard) và `deploy/**`
+  # (cùng cây với master, chạy lại vô ích). Cần kiểm một nhánh trước khi merge ⇒
+  # Actions → CI → "Run workflow" chọn nhánh (workflow_dispatch).
   push:
-    # Từ 2026-12-08 (luật owner): mọi thay đổi đi qua Pull Request (owner bấm
-    # Merge), nên `pull_request` ở trên là cổng chính. `master` vẫn giữ làm
-    # cổng hậu-merge; `deploy/**` là nhánh môi trường, chạy lại cùng bộ cổng
-    # sau khi merge xuống.
-    branches: [master, "deploy/**"]
+    branches: [master]
+    # Thay đổi chỉ có tài liệu thì không đốt phút chạy test.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".memory-backup/**"
+  workflow_dispatch:
+
+# Hai lần merge liền nhau: huỷ lượt cũ, chỉ lượt mới nhất của cùng nhánh chạy.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:

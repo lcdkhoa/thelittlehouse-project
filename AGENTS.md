@@ -248,9 +248,11 @@ files** are listed in `scripts/check-layout-guard.ts`. Touching any of them ⇒
 i18n; its full-vitest step is commented out today, so red tests do **not** block deploy — D-478).
 `layout-smoke` runs after deploy and only alarms — the real block is running `npm run test:layout`
 locally before tagging. **Every change reaches `master` through a pull request; the owner presses
-Merge (D-478).** `ci.yml` runs `checks` + 4 parallel vitest shards on every PR to `master`, plus a
-`coverage (report-only)` job that merges the shards and runs the ratchet without blocking (D-479), and
-again on `push: master`.
+Merge (D-478).** `ci.yml` runs `checks` + 4 parallel vitest shards, plus a `coverage (report-only)`
+job that merges the shards and runs the ratchet without blocking (D-479), **only on `push: master`**
+(after Merge) and on manual `workflow_dispatch` — no PR, no `deploy/**` runs, and docs/`*.md`-only
+pushes are skipped (D-484, Actions quota). A PR is therefore not checked by CI: run the gates locally
+(or dispatch CI on the branch) before asking the owner to merge.
 
 ## Conventions
 

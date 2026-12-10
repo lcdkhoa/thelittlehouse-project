@@ -1,5 +1,6 @@
 # Từ 2026-12-08 (luật owner, D-478): mọi thay đổi đi qua Pull Request, owner bấm
-# Merge. PR Dependabot đi cùng đường đó; CI (`checks` + 4 shard vitest) phải xanh.
+# Merge. PR Dependabot đi cùng đường đó. Từ D-484 CI KHÔNG chạy trên PR (chỉ push master):
+# muốn kiểm PR Dependabot trước khi merge ⇒ Actions → CI → "Run workflow" trên nhánh đó.
 # Nhóm minor-and-patch gộp các bản nâng nhỏ vào một PR để đỡ nhiễu (D-466).
 version: 2
 updates:
