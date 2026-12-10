@@ -376,21 +376,25 @@ describe("POST route", () => {
       "test: src/dup.test.ts › returns 403",
     );
     const ambIssues = checkSpecSource("F-001.md", ambiguousSpec, ctx);
-    expect(ambIssues.some((i) => i.message.includes("2"))).toBe(true);
+    expect(
+      ambIssues.some((i) => i.message.includes("matched 2 test(s) (expected exactly 1)")),
+    ).toBe(true);
 
     const disambSpec = VALID_SPEC.replace(
       "test: src/lib/class-roster.test.ts › khóa không có lớp nào",
       "test: src/dup.test.ts › POST route › returns 403",
     );
     const disambIssues = checkSpecSource("F-001.md", disambSpec, ctx);
-    expect(disambIssues.some((i) => i.message.includes("POST route"))).toBe(false);
+    expect(disambIssues.some((i) => i.message.includes("matched"))).toBe(false);
 
     const descOnlySpec = VALID_SPEC.replace(
       "test: src/lib/class-roster.test.ts › khóa không có lớp nào",
       "test: src/dup.test.ts › GET route",
     );
     const descIssues = checkSpecSource("F-001.md", descOnlySpec, ctx);
-    expect(descIssues.some((i) => i.message.includes("0"))).toBe(true);
+    expect(
+      descIssues.some((i) => i.message.includes("matched 0 test(s) (expected exactly 1)")),
+    ).toBe(true);
   });
 
   it("E3: rejects paths outside repo root", () => {
