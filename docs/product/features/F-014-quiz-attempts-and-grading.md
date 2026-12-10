@@ -9,14 +9,14 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
 
 ## Roles
 
-| Role          | Access                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| student       | see S-014-1, S-014-2, S-014-3, S-014-4, S-014-5, S-014-6, S-014-7, S-014-8, S-014-13, S-014-14                                       |
-| teacher-owner | see S-014-9, S-014-11 (ephemeral preview/simulate; non-preview submit denied by `assertLearner`)                                     |
-| co-teacher    | see S-014-9, S-014-11 (ephemeral preview/simulate; non-preview submit denied by `assertLearner`)                                     |
-| admin         | see S-014-9, S-014-10 (exempt from `assertLearner` on non-preview/non-simulate real attempt paths)                                   |
-| teacher       | see S-014-11, S-014-13 (denied `start`, `submit`, and limited `audio-play` by `assertLearner`; 404 on `?share=` without view access) |
-| anonymous     | see S-014-12 (401 via `requireAuth`; anonymous `?share=` access was removed in D-465)                                                |
+| Role          | Access                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-014-1, S-014-2, S-014-3, S-014-4, S-014-5, S-014-6, S-014-7, S-014-8, S-014-13, S-014-14                                                                |
+| teacher-owner | see S-014-9, S-014-11 (ephemeral preview/simulate; non-preview submit denied: 403 non-exam, 400/409 exam)                                                     |
+| co-teacher    | see S-014-9, S-014-11 (ephemeral preview/simulate; non-preview submit denied: 403 non-exam, 400/409 exam)                                                     |
+| admin         | see S-014-9, S-014-10 (exempt from `assertLearner` on non-preview/non-simulate real attempt paths)                                                            |
+| teacher       | see S-014-11, S-014-13 (denied `start`, limited `audio-play`, and non-exam `submit` with 403; 400/409 on exam `submit`; 404 on `?share=` without view access) |
+| anonymous     | see S-014-12 (401 via `requireAuth`; anonymous `?share=` access was removed in D-465)                                                                         |
 
 ## Rules
 
@@ -61,8 +61,9 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › enrolled student, first play: returns the url and one play left, and PERSISTS the count
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › budget exhausted: 403 and NO url is handed out
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — play timeline (D-251) › trims the timeline back to the cap, keeping the earliest entries
-- **BR-014-5:** For a non-`QUIZ` lesson (`VIDEO` or `AUDIO` quizzes submitted via `POST /api/lessons/{id}/quiz/submit` from `VideoLessonPlayer`), submit creates no `QuizAttempt` row, applies no `maxAttempts` cap, never raises `LessonProgress.status` to `COMPLETED` (D-466), and persists no proctoring `integrity`.
+- **BR-014-5:** For a non-`QUIZ` lesson (`VIDEO` or `AUDIO`) without exam settings (`QuizEditor` nulls exam fields in `videoMode`), `POST /api/lessons/{id}/quiz/submit` creates no `QuizAttempt` row, applies no `maxAttempts` cap, never raises `LessonProgress.status` to `COMPLETED` (D-466), and persists no proctoring `integrity`.
   Evidence:
+  - decision: D-466
   - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — gate & persistence branches › keeps a VIDEO checkpoint COMPLETED and never re-gates retries
 
@@ -172,8 +173,8 @@ When the staff member calls `GET ?simulate=1`, `POST /start?preview=1|simulate=1
 Then `ephemeral` is true: `?simulate=1` enforces module locks and strips answer keys on `GET`, `/start` draws questions without creating a `QuizAttempt`, `/submit` grades (using `servedQuestionIds` if sent) without writing `QuizAttempt` or `LessonProgress`, and `/audio-play` short-circuits as unlimited
 Evidence:
 
-- code: src/lib/auth.ts#isCourseTeacher
-- test: src/lib/auth.test.ts › allows an accepted co-teacher
+- code: src/lib/course-access.ts#getLessonGate
+- test: src/lib/course-access.test.ts › getLessonGate › D-410: co-teacher ACCEPTED bỏ qua khoá nhóm
 - test: src/app/api/lessons/[id]/quiz/route.test.ts › GET /api/lessons/[id]/quiz › simulate (D-349) › CHỦ KHÓA mô phỏng nhận payload ĐÃ STRIP: không isCorrect, không explanation
 - test: src/app/api/lessons/[id]/quiz/start/route.test.ts › POST /api/lessons/[id]/quiz/start — preview (D-227) › draws the served set for an owner preview without creating an attempt or requiring enrollment
 - test: src/app/api/lessons/[id]/quiz/start/route.test.ts › POST /api/lessons/[id]/quiz/start — simulate (D-349) › không tạo QuizAttempt nào cho chủ khóa đang mô phỏng
@@ -191,12 +192,12 @@ Evidence:
 - code: src/app/api/lessons/[id]/quiz/start/route.ts#POST
 - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
 
-### S-014-11 Teachers are denied real attempt writes by assertLearner
+### S-014-11 Teachers are denied real attempt writes
 
 Role: teacher-owner, co-teacher, teacher
-Given a `teacher`-role user (`teacher-owner` or `co-teacher` without `?preview=1`/`?simulate=1`, or a non-team `teacher`)
-When the user calls `POST /api/lessons/{id}/quiz/start`, `POST /api/lessons/{id}/quiz/submit` (with `attemptId` when the quiz has exam settings), or `POST /api/lessons/{id}/quiz/audio-play` (for a non-team teacher on limited audio)
-Then `assertLearner` rejects the request with 403 `"Teachers cannot participate in courses as learners"` (note: a `teacher` submitting an exam quiz without `attemptId` receives 400 `"Missing attemptId"` before `assertLearner` runs)
+Given a `teacher`-role user (`teacher-owner` or `co-teacher` without `?preview=1`/`?simulate=1`, or a non-team `teacher` with view access on a `PUBLIC` or invited course)
+When the user calls `POST /api/lessons/{id}/quiz/start`, `POST /api/lessons/{id}/quiz/submit` on a non-exam quiz, or `POST /api/lessons/{id}/quiz/audio-play` (for a non-team teacher on limited audio)
+Then `assertLearner` rejects the request with 403 `"Teachers cannot participate in courses as learners"` (note: on an exam quiz, `/submit` looks up the caller's pending `QuizAttempt` before `assertLearner`; since a teacher cannot start one, omitting `attemptId` returns 400 `"Missing attemptId for a timed/pooled quiz"` and sending any `attemptId` returns 409 `"No active attempt — start the quiz again"`)
 Evidence:
 
 - code: src/lib/auth.ts#assertLearner
@@ -239,8 +240,12 @@ When the student calls `POST /start` on a non-exam quiz (400 `"This quiz has no 
 Then the server responds with 400 or 409 without recording a grade or play
 Evidence:
 
+- code: src/app/api/lessons/[id]/quiz/start/route.ts#POST
 - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
+- code: src/app/api/lessons/[id]/quiz/audio-play/route.ts#POST
 - test: src/app/api/lessons/[id]/quiz/start/route.test.ts › POST /api/lessons/[id]/quiz/start › 400 when the quiz has no exam settings
+- test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — exam attempts › 400 when an exam submission omits attemptId
+- test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — exam attempts › 409 when the pending attempt no longer exists
 - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › 400 when the question has no audio on its prompt
 
 ## Endpoints
@@ -296,15 +301,16 @@ Evidence:
   - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
   - code: src/lib/quiz-grade.ts#gradeQuestion
   - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
+  - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral path › a learner without preview=1 who has canView takes the persisted path unchanged
 - **OQ-014-2:** `POST /api/lessons/{id}/quiz/audio-play` trusts any client-supplied `attemptId` (`quizAudioPlaySchema`, `attemptKeyOf`) without checking `QuizAttempt` existence or ownership, so a client sending a fresh random `attemptId` per call receives a fresh audio play budget; contradicts `D-250`. Tracked in #TBD.
   Evidence:
   - decision: D-250
   - code: src/app/api/lessons/[id]/quiz/audio-play/route.ts#POST
   - code: src/lib/quiz-audio-plays.ts#attemptKeyOf
-- **OQ-014-3:** `PUT /api/lessons/{id}/quiz` replace-all save (D-23) deletes and recreates `Question` rows with new IDs (`quiz/route.ts#PUT`). Because `QuizAudioPlay.questionId` has no FK, play counts orphan and the budget resets after any teacher save; additionally, an in-flight exam attempt's `servedQuestions` no longer match the new `Question.id` values on submit, so `gradableQuestions` becomes `[]` and scores 0 (`submit/route.ts#POST`), contradicting `D-205` ("grade against the served snapshot") and `D-250`. Tracked in #TBD.
+- **OQ-014-3:** `PUT /api/lessons/{id}/quiz` replace-all save (D-23) deletes and recreates `Question` rows with new IDs (`quiz/route.ts#PUT`). Because `QuizAudioPlay.questionId` has no FK, play counts orphan and the budget resets after any teacher save; additionally, an in-flight exam attempt's `servedQuestions` no longer match the new `Question.id` values on submit, so `gradableQuestions` becomes `[]` and scores 0 (`submit/route.ts#POST`), contradicting `D-137` ("`submit` accepts `attemptId`, grades ONLY the served snapshot") and `D-250`. Tracked in #TBD.
   Evidence:
   - decision: D-23
-  - decision: D-205
+  - decision: D-137
   - decision: D-250
   - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
   - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
