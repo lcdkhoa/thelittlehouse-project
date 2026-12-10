@@ -9,10 +9,9 @@ function makeFakeContext(overrides: Partial<CheckContext> = {}): CheckContext {
     repoRoot: "/fake/repo",
     decisionIds: new Set(["D-287", "D-288", "D-482"]),
     endpoints: new Set(["GET /api/classes/{id}/members", "POST /api/classes/{id}/members"]),
+    schemaModels: new Set(["Class", "ClassMembership"]),
     hasTopLevelSymbol: (filePath, symbol) =>
       filePath === "src/lib/class-roster.ts" && symbol === "listClasses",
-    hasTestTitle: (filePath, title) =>
-      filePath === "src/lib/class-roster.test.ts" && title === "khóa không có lớp nào",
     countMatchingTests: (filePath, segments) =>
       filePath === "src/lib/class-roster.test.ts" &&
       segments.length > 0 &&
@@ -70,6 +69,9 @@ Evidence:
 | --- | --- |
 | GET /api/classes/{id}/members | List class members |
 
+## UI surfaces
+None — API only.
+
 ## Data
 - \`Class\`
 - \`ClassMembership\`
@@ -104,6 +106,7 @@ describe("spec-check", () => {
       "## Rules",
       "## Scenarios",
       "## Endpoints",
+      "## UI surfaces",
       "## Data",
       "## Open questions",
     ];
@@ -115,7 +118,11 @@ describe("spec-check", () => {
         stripped,
         makeFakeContext(),
       );
-      expect(issues.length, `expected failure when removing ${section}`).toBeGreaterThan(0);
+      const expected = section === "# F-001" ? "# F-NNN" : section;
+      expect(
+        issues.some((i) => i.message.includes(expected)),
+        `expected issue naming "${expected}"`,
+      ).toBe(true);
     }
 
     const outOfOrder = VALID_SPEC.replace("## Summary", "## Temp")
@@ -202,9 +209,9 @@ describe("real suite", () => {
     );
 
     const ctx = loadCheckContext(dir);
-    expect(ctx.hasTestTitle("src/sample.test.ts", "actual test title")).toBe(true);
-    expect(ctx.hasTestTitle("src/sample.test.ts", "comment only title")).toBe(false);
-    expect(ctx.hasTestTitle("src/sample.test.ts", "expect message only")).toBe(false);
+    expect(ctx.countMatchingTests("src/sample.test.ts", ["actual test title"])).toBe(1);
+    expect(ctx.countMatchingTests("src/sample.test.ts", ["comment only title"])).toBe(0);
+    expect(ctx.countMatchingTests("src/sample.test.ts", ["expect message only"])).toBe(0);
   });
 
   it("code evidence must be top-level", () => {
@@ -261,13 +268,20 @@ describe("real suite", () => {
       duplicateInFile,
       makeFakeContext(),
     );
-    expect(inFileIssues.some((i) => i.message.includes("S-001-1"))).toBe(true);
+    expect(
+      inFileIssues.some((i) => i.message.includes("Duplicate") && i.message.includes("S-001-1")),
+    ).toBe(true);
 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-uniq-"));
     tempDirs.push(dir);
     fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
     fs.mkdirSync(path.join(dir, "docs/product/features"), { recursive: true });
     fs.mkdirSync(path.join(dir, "src/lib"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "prisma"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "prisma/schema.prisma"),
+      "model Class {\n  id String @id\n}\nmodel ClassMembership {\n  id String @id\n}\n",
+    );
     fs.writeFileSync(
       path.join(dir, "docs/changelogs.html"),
       'const DECISIONS = [{ id: "D-287" }];',
@@ -299,8 +313,11 @@ describe("real suite", () => {
     const ctx = loadCheckContext(process.cwd());
     expect(ctx.decisionIds.has("D-482")).toBe(true);
     expect(ctx.endpoints.has("GET /api/classes/{id}/schedule")).toBe(true);
+    expect(ctx.schemaModels.has("Class")).toBe(true);
     expect(ctx.hasTopLevelSymbol("src/lib/class-roster.ts", "listClasses")).toBe(true);
-    expect(ctx.hasTestTitle("src/lib/class-roster.test.ts", "khóa không có lớp nào")).toBe(true);
+    expect(ctx.countMatchingTests("src/lib/class-roster.test.ts", ["khóa không có lớp nào"])).toBe(
+      1,
+    );
   });
 
   it("E1: comma-separated role list passes when all listed roles reference scenario in Roles table", () => {
@@ -409,5 +426,113 @@ describe("POST route", () => {
         "khóa không có lớp nào",
       ]),
     ).toBe(0);
+  });
+
+  it("C1: ignores fenced code blocks when splitting sections and fails on zero scenarios", () => {
+    const withFence = VALID_SPEC.replace(
+      "### S-001-2",
+      "```markdown\n## Endpoints\n```\n\n### S-001-2",
+    );
+    expect(checkSpecSource("F-001.md", withFence, makeFakeContext())).toEqual([]);
+
+    const noScenarios = VALID_SPEC.replace(/### S-001-1[\s\S]*?(?=## Endpoints)/, "");
+    const issues = checkSpecSource("F-001.md", noScenarios, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("scenario"))).toBe(true);
+  });
+
+  it("C2: every BR- rule needs at least one evidence line", () => {
+    const ruleNoEvidence = VALID_SPEC.replace(
+      "  Evidence:\n  - decision: D-287\n  - code: src/lib/class-roster.ts#listClasses\n",
+      "",
+    );
+    const issues = checkSpecSource("F-001.md", ruleNoEvidence, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("BR-001-1"))).toBe(true);
+  });
+
+  it("C3: it.skip, test.skip, it.todo, test.todo, and describe.skip ancestors do not count", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-c3-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "docs/changelogs.html"), "const DECISIONS = [];");
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({ handlers: [] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/skip.test.ts"),
+      `import { describe, it, test } from "vitest";
+it.skip("skipped it", () => {});
+test.skip("skipped test", () => {});
+it.todo("todo it");
+test.todo("todo test");
+describe.skip("skipped suite", () => {
+  it("inside skipped describe", () => {});
+});
+`,
+    );
+    const ctx = loadCheckContext(dir);
+    expect(ctx.countMatchingTests("src/skip.test.ts", ["skipped it"])).toBe(0);
+    expect(ctx.countMatchingTests("src/skip.test.ts", ["skipped test"])).toBe(0);
+    expect(ctx.countMatchingTests("src/skip.test.ts", ["todo it"])).toBe(0);
+    expect(ctx.countMatchingTests("src/skip.test.ts", ["todo test"])).toBe(0);
+    expect(ctx.countMatchingTests("src/skip.test.ts", ["inside skipped describe"])).toBe(0);
+  });
+
+  it("C4: invalid bullet inside Evidence block fails", () => {
+    const badBullet = VALID_SPEC.replace(
+      "- code: src/lib/class-roster.ts#listClasses\n- endpoint: GET /api/classes/{id}/members",
+      "- code: src/lib/class-roster.ts#listClasses\n- tset: typo line",
+    );
+    const issues = checkSpecSource("F-001.md", badBullet, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("tset:"))).toBe(true);
+  });
+
+  it("C5: METHOD /api/... in prose outside Endpoints table must exist in matrix", () => {
+    const badProseEp = VALID_SPEC.replace(
+      "Courses have one OPEN class",
+      "Courses call DELETE /api/classes/bad-prose-route",
+    );
+    const issues = checkSpecSource("F-001.md", badProseEp, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("DELETE /api/classes/bad-prose-route"))).toBe(
+      true,
+    );
+  });
+
+  it("C6: ## Data names must exist in prisma/schema.prisma", () => {
+    const badModel = VALID_SPEC.replace("- `ClassMembership`", "- `NonExistentModel`");
+    const issues = checkSpecSource("F-001.md", badModel, makeFakeContext());
+    expect(issues.some((i) => i.message.includes("NonExistentModel"))).toBe(true);
+  });
+
+  it("C7: path case must match on disk exactly", () => {
+    const ctx = loadCheckContext(process.cwd());
+    expect(ctx.fileExists("src/lib/class-roster.ts")).toBe(true);
+    expect(ctx.fileExists("src/lib/Class-Roster.ts")).toBe(false);
+  });
+
+  it("CRLF input and GLOSSARY.md Source lines", () => {
+    const crlf = VALID_SPEC.replace(/\n/g, "\r\n");
+    expect(checkSpecSource("F-001.md", crlf, makeFakeContext())).toEqual([]);
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-glossary-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "docs/product/features"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "prisma"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "prisma/schema.prisma"), "");
+    fs.writeFileSync(path.join(dir, "docs/changelogs.html"), "const DECISIONS = [];");
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({ handlers: [] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "GLOSSARY.md"),
+      "### BadTerm\nDefinition.\n\nSource:\n- decision: D-99999\n",
+    );
+    const issues = checkAll(dir);
+    expect(issues.some((i) => i.file === "GLOSSARY.md" && i.message.includes("D-99999"))).toBe(
+      true,
+    );
   });
 });

@@ -12,8 +12,8 @@ export interface CheckContext {
   repoRoot: string;
   decisionIds: ReadonlySet<string>;
   endpoints: ReadonlySet<string>;
+  schemaModels: ReadonlySet<string>;
   hasTopLevelSymbol(filePath: string, symbol: string): boolean;
-  hasTestTitle(filePath: string, title: string): boolean;
   countMatchingTests(filePath: string, segments: string[]): number;
   fileExists(filePath: string): boolean;
 }
@@ -24,6 +24,7 @@ const REQUIRED_SECTIONS = [
   "## Rules",
   "## Scenarios",
   "## Endpoints",
+  "## UI surfaces",
   "## Data",
   "## Open questions",
 ] as const;
@@ -48,7 +49,22 @@ function getTestCallKind(expr: ts.Expression): "describe" | "test" | null {
   return null;
 }
 
-function resolveInsideRepo(repoRoot: string, relPath: string): string | null {
+function isSkippedOrTodo(expr: ts.Expression): boolean {
+  if (ts.isPropertyAccessExpression(expr)) {
+    if (expr.name.text === "skip" || expr.name.text === "todo") return true;
+    return isSkippedOrTodo(expr.expression);
+  }
+  if (ts.isCallExpression(expr)) {
+    return isSkippedOrTodo(expr.expression);
+  }
+  return false;
+}
+
+function resolveInsideRepo(
+  repoRoot: string,
+  relPath: string,
+  dirCache: Map<string, Set<string>>,
+): string | null {
   if (
     !relPath ||
     path.isAbsolute(relPath) ||
@@ -64,6 +80,22 @@ function resolveInsideRepo(repoRoot: string, relPath: string): string | null {
   if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
     return null;
   }
+  if (!fs.existsSync(resolved)) return null;
+
+  // Verify exact path casing segment-by-segment (Windows is case-insensitive, CI is Linux).
+  let cur = root;
+  for (const seg of rel.split(path.sep)) {
+    let entries = dirCache.get(cur);
+    if (!entries) {
+      entries = new Set(fs.readdirSync(cur));
+      dirCache.set(cur, entries);
+    }
+    if (!entries.has(seg)) {
+      return null;
+    }
+    cur = path.join(cur, seg);
+  }
+
   return resolved;
 }
 
@@ -106,15 +138,27 @@ export function loadCheckContext(repoRoot: string): CheckContext {
     }
   }
 
+  const schemaModels = new Set<string>();
+  const schemaPath = path.join(repoRoot, "prisma", "schema.prisma");
+  if (fs.existsSync(schemaPath)) {
+    const schema = fs.readFileSync(schemaPath, "utf8");
+    const re = /^(?:model|enum)\s+(\w+)\s*\{/gm;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(schema)) !== null) {
+      schemaModels.add(match[1]);
+    }
+  }
+
+  const dirCache = new Map<string, Set<string>>();
   const astCache = new Map<string, ts.SourceFile | null>();
   function getSourceFile(relPath: string): ts.SourceFile | null {
-    const absPath = resolveInsideRepo(repoRoot, relPath);
+    const absPath = resolveInsideRepo(repoRoot, relPath, dirCache);
     if (!absPath) return null;
     const normalized = relPath.replace(/\\/g, "/");
     if (astCache.has(normalized)) {
       return astCache.get(normalized) ?? null;
     }
-    if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) {
+    if (!fs.statSync(absPath).isFile()) {
       astCache.set(normalized, null);
       return null;
     }
@@ -148,6 +192,9 @@ export function loadCheckContext(repoRoot: string): CheckContext {
     function visit(node: ts.Node) {
       if (ts.isCallExpression(node) && node.arguments.length > 0) {
         const kind = getTestCallKind(node.expression);
+        if (kind !== null && isSkippedOrTodo(node.expression)) {
+          return;
+        }
         const first = node.arguments[0];
         const title =
           ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)
@@ -179,9 +226,10 @@ export function loadCheckContext(repoRoot: string): CheckContext {
     repoRoot,
     decisionIds,
     endpoints,
+    schemaModels,
     fileExists(filePath: string): boolean {
-      const absPath = resolveInsideRepo(repoRoot, filePath);
-      return absPath !== null && fs.existsSync(absPath) && fs.statSync(absPath).isFile();
+      const absPath = resolveInsideRepo(repoRoot, filePath, dirCache);
+      return absPath !== null && fs.statSync(absPath).isFile();
     },
     hasTopLevelSymbol(filePath: string, symbol: string): boolean {
       const sf = getSourceFile(filePath);
@@ -219,31 +267,6 @@ export function loadCheckContext(repoRoot: string): CheckContext {
       return false;
     },
     countMatchingTests,
-    hasTestTitle(filePath: string, title: string): boolean {
-      const sf = getSourceFile(filePath);
-      if (!sf) return false;
-      let found = false;
-      function visit(node: ts.Node) {
-        if (found) return;
-        if (
-          ts.isCallExpression(node) &&
-          getTestCallKind(node.expression) !== null &&
-          node.arguments.length > 0
-        ) {
-          const first = node.arguments[0];
-          if (
-            (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)) &&
-            first.text.includes(title)
-          ) {
-            found = true;
-            return;
-          }
-        }
-        ts.forEachChild(node, visit);
-      }
-      visit(sf);
-      return found;
-    },
   };
 }
 
@@ -385,6 +408,15 @@ export function checkSpecSource(
   const lines = text.split("\n");
   const localIds = seenIds ?? new Map<string, string>();
 
+  let inFence = false;
+  const isFenced = lines.map((line) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      return true;
+    }
+    return inFence;
+  });
+
   function registerId(id: string) {
     const existing = localIds.get(id);
     if (existing) {
@@ -398,7 +430,7 @@ export function checkSpecSource(
   }
 
   // 1. Header check
-  const titleLine = lines.find((l) => /^#\s+F-\d+\s+\S/.test(l));
+  const titleLine = lines.find((l, idx) => !isFenced[idx] && /^#\s+F-\d+\s+\S/.test(l));
   if (!titleLine) {
     issues.push({ file, message: `Missing "# F-NNN <Title>" header` });
   }
@@ -409,9 +441,10 @@ export function checkSpecSource(
     issues.push({ file, message: `Missing "Status: as-is (verified YYYY-MM-DD)" line` });
   }
 
-  // 2. Section presence & order
+  // 2. Section presence & order (ignoring fenced code blocks)
   const sectionLineIndices = new Map<string, number>();
   for (let i = 0; i < lines.length; i++) {
+    if (isFenced[i]) continue;
     const trimmed = lines[i].trim();
     if ((REQUIRED_SECTIONS as readonly string[]).includes(trimmed)) {
       if (!sectionLineIndices.has(trimmed)) {
@@ -432,24 +465,69 @@ export function checkSpecSource(
     }
   }
 
-  function getSectionLines(sec: string): string[] {
+  function getSectionLines(sec: string): Array<{ line: string; fenced: boolean }> {
     const start = sectionLineIndices.get(sec);
     if (start === undefined) return [];
     let end = lines.length;
     for (let i = start + 1; i < lines.length; i++) {
-      if (lines[i].startsWith("## ")) {
+      if (!isFenced[i] && lines[i].startsWith("## ")) {
         end = i;
         break;
       }
     }
-    return lines.slice(start + 1, end);
+    const result: Array<{ line: string; fenced: boolean }> = [];
+    for (let i = start + 1; i < end; i++) {
+      result.push({ line: lines[i], fenced: isFenced[i] });
+    }
+    return result;
+  }
+
+  function scanEvidenceLines(entries: Array<{ line: string; fenced: boolean }>): {
+    testOrCodeCount: number;
+    totalEvidenceCount: number;
+  } {
+    let inEvidence = false;
+    let testOrCodeCount = 0;
+    let totalEvidenceCount = 0;
+
+    for (const { line, fenced } of entries) {
+      if (fenced) continue;
+      const trimmed = line.trim();
+      if (/^Evidence:\s*$/.test(trimmed)) {
+        inEvidence = true;
+        continue;
+      }
+      if (!inEvidence) continue;
+      if (trimmed === "") continue;
+      if (/^[-*+]\s+/.test(trimmed)) {
+        if (/^-\s+(code|test|decision|endpoint):/.test(trimmed)) {
+          const kind = validateEvidenceLine(line, file, ctx, issues);
+          if (kind) {
+            totalEvidenceCount++;
+            if (statsOut) statsOut.evidenceLines++;
+            if (kind === "test" || kind === "code") {
+              testOrCodeCount++;
+            }
+          }
+        } else {
+          issues.push({
+            file,
+            message: `Invalid evidence bullet "${trimmed}" inside Evidence: block`,
+          });
+        }
+      } else {
+        inEvidence = false;
+      }
+    }
+    return { testOrCodeCount, totalEvidenceCount };
   }
 
   // 3. Roles table check
   const rolesLines = getSectionLines("## Roles");
   const seenRoles = new Set<string>();
   const rolesTableAccess = new Map<string, string>();
-  for (const line of rolesLines) {
+  for (const { line, fenced } of rolesLines) {
+    if (fenced) continue;
     const trimmed = line.trim();
     if (!trimmed.startsWith("|")) continue;
     const cells = trimmed
@@ -477,37 +555,60 @@ export function checkSpecSource(
 
   // 4. Rules check
   const rulesLines = getSectionLines("## Rules");
-  for (const line of rulesLines) {
-    const idMatch = line.match(/\b(BR-\d+-\d+)\b/);
-    if (idMatch) {
-      registerId(idMatch[1]);
+  const ruleBlocks: Array<{ id: string; body: Array<{ line: string; fenced: boolean }> }> = [];
+  let currentRule: { id: string; body: Array<{ line: string; fenced: boolean }> } | null = null;
+  for (const entry of rulesLines) {
+    if (!entry.fenced) {
+      const idMatch = entry.line.match(/\b(BR-\d+-\d+)\b/);
+      if (idMatch) {
+        if (currentRule) ruleBlocks.push(currentRule);
+        currentRule = { id: idMatch[1], body: [entry] };
+        continue;
+      }
     }
-    if (/^\s*-\s+(code|test|decision|endpoint):/.test(line)) {
-      const kind = validateEvidenceLine(line, file, ctx, issues);
-      if (kind && statsOut) statsOut.evidenceLines++;
+    if (currentRule) currentRule.body.push(entry);
+  }
+  if (currentRule) ruleBlocks.push(currentRule);
+
+  for (const rule of ruleBlocks) {
+    registerId(rule.id);
+    const { totalEvidenceCount } = scanEvidenceLines(rule.body);
+    if (totalEvidenceCount === 0) {
+      issues.push({
+        file,
+        message: `Rule ${rule.id} needs at least one evidence line`,
+      });
     }
   }
 
   // 5. Scenarios check
   const scenarioLines = getSectionLines("## Scenarios");
-  const scenarioBlocks: Array<{ id: string; body: string[] }> = [];
-  let currentScenario: { id: string; body: string[] } | null = null;
-  for (const line of scenarioLines) {
-    const headingMatch = line.match(/^###\s+(S-\d+-\d+)\b/);
-    if (headingMatch) {
-      if (currentScenario) scenarioBlocks.push(currentScenario);
-      currentScenario = { id: headingMatch[1], body: [] };
-    } else if (currentScenario) {
-      currentScenario.body.push(line);
+  const scenarioBlocks: Array<{ id: string; body: Array<{ line: string; fenced: boolean }> }> = [];
+  let currentScenario: { id: string; body: Array<{ line: string; fenced: boolean }> } | null = null;
+  for (const entry of scenarioLines) {
+    if (!entry.fenced) {
+      const headingMatch = entry.line.match(/^###\s+(S-\d+-\d+)\b/);
+      if (headingMatch) {
+        if (currentScenario) scenarioBlocks.push(currentScenario);
+        currentScenario = { id: headingMatch[1], body: [] };
+        continue;
+      }
+    }
+    if (currentScenario) {
+      currentScenario.body.push(entry);
     }
   }
   if (currentScenario) scenarioBlocks.push(currentScenario);
+
+  if (sectionLineIndices.has("## Scenarios") && scenarioBlocks.length === 0) {
+    issues.push({ file, message: `No scenarios found under "## Scenarios"` });
+  }
 
   for (const sc of scenarioBlocks) {
     if (statsOut) statsOut.scenarios++;
     registerId(sc.id);
 
-    const roleLine = sc.body.find((l) => /^Role:\s*/.test(l));
+    const roleLine = sc.body.find((e) => !e.fenced && /^Role:\s*/.test(e.line))?.line;
     if (!roleLine) {
       issues.push({ file, message: `Scenario ${sc.id} is missing "Role: ..."` });
     } else {
@@ -538,26 +639,15 @@ export function checkSpecSource(
       }
     }
 
-    const hasGiven = sc.body.some((l) => /^Given\s+\S/.test(l));
-    const hasWhen = sc.body.some((l) => /^When\s+\S/.test(l));
-    const hasThen = sc.body.some((l) => /^Then\s+\S/.test(l));
+    const hasGiven = sc.body.some((e) => !e.fenced && /^Given\s+\S/.test(e.line));
+    const hasWhen = sc.body.some((e) => !e.fenced && /^When\s+\S/.test(e.line));
+    const hasThen = sc.body.some((e) => !e.fenced && /^Then\s+\S/.test(e.line));
     if (!hasGiven) issues.push({ file, message: `Scenario ${sc.id} is missing "Given ..."` });
     if (!hasWhen) issues.push({ file, message: `Scenario ${sc.id} is missing "When ..."` });
     if (!hasThen) issues.push({ file, message: `Scenario ${sc.id} is missing "Then ..."` });
 
-    let hasTestOrCode = false;
-    for (const line of sc.body) {
-      if (/^\s*-\s+(code|test|decision|endpoint):/.test(line)) {
-        const kind = validateEvidenceLine(line, file, ctx, issues);
-        if (kind) {
-          if (statsOut) statsOut.evidenceLines++;
-          if (kind === "test" || kind === "code") {
-            hasTestOrCode = true;
-          }
-        }
-      }
-    }
-    if (!hasTestOrCode) {
+    const { testOrCodeCount } = scanEvidenceLines(sc.body);
+    if (testOrCodeCount === 0) {
       issues.push({
         file,
         message: `Scenario ${sc.id} needs at least one test: or code: evidence line`,
@@ -565,9 +655,10 @@ export function checkSpecSource(
     }
   }
 
-  // 6. Endpoints table check
+  // 6. Endpoints table check + prose METHOD /api/... check (C5)
   const endpointLines = getSectionLines("## Endpoints");
-  for (const line of endpointLines) {
+  for (const { line, fenced } of endpointLines) {
+    if (fenced) continue;
     const trimmed = line.trim();
     if (!trimmed.startsWith("|")) continue;
     const cells = trimmed
@@ -583,18 +674,57 @@ export function checkSpecSource(
     }
   }
 
-  // 7. Open questions IDs check
+  const epStart = sectionLineIndices.get("## Endpoints");
+  let epEnd = lines.length;
+  if (epStart !== undefined) {
+    for (let i = epStart + 1; i < lines.length; i++) {
+      if (!isFenced[i] && lines[i].startsWith("## ")) {
+        epEnd = i;
+        break;
+      }
+    }
+  }
+  const proseEndpointRe = /\b(GET|POST|PUT|PATCH|DELETE)\s+(\/api\/[^\s`|),.;:'"]+)/gi;
+  for (let i = 0; i < lines.length; i++) {
+    if (isFenced[i]) continue;
+    if (epStart !== undefined && i > epStart && i < epEnd) continue;
+    if (/^\s*-\s+endpoint:/.test(lines[i])) continue;
+    let m: RegExpExecArray | null;
+    while ((m = proseEndpointRe.exec(lines[i])) !== null) {
+      validateEndpoint(`${m[1].toUpperCase()} ${m[2]}`, file, ctx, issues);
+    }
+  }
+
+  // 7. UI surfaces check
+  const uiLines = getSectionLines("## UI surfaces");
+  scanEvidenceLines(uiLines);
+
+  // 8. Data check (C6)
+  const dataLines = getSectionLines("## Data");
+  for (const { line, fenced } of dataLines) {
+    if (fenced) continue;
+    const m = line.match(/^\s*-\s+`?([A-Za-z_][A-Za-z0-9_]*)`?\s*$/);
+    if (m) {
+      const modelName = m[1];
+      if (!ctx.schemaModels.has(modelName)) {
+        issues.push({
+          file,
+          message: `Unknown Prisma model or enum "${modelName}" in ## Data`,
+        });
+      }
+    }
+  }
+
+  // 9. Open questions IDs & evidence check
   const oqLines = getSectionLines("## Open questions");
-  for (const line of oqLines) {
+  for (const { line, fenced } of oqLines) {
+    if (fenced) continue;
     const oqMatch = line.match(/\b(OQ-\d+-\d+)\b/);
     if (oqMatch) {
       registerId(oqMatch[1]);
     }
-    if (/^\s*-\s+(code|test|decision|endpoint):/.test(line)) {
-      const kind = validateEvidenceLine(line, file, ctx, issues);
-      if (kind && statsOut) statsOut.evidenceLines++;
-    }
   }
+  scanEvidenceLines(oqLines);
 
   return issues;
 }
