@@ -32,7 +32,7 @@ Learners (`student` and `admin`) create free-standing notes, reading/assignment 
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a highlight on a VIDEO lesson (400)
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a timestamped note on a non-VIDEO lesson (400)
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › defaults highlight color to yellow when omitted
-- **BR-011-3:** All note read/write routes scope strictly to `userId === session.user.id`: `GET /api/courses/{id}/notes` returns only the caller's own notes in the course, `GET /api/lessons/{id}/notes` returns only the caller's own notes in a viewable unlocked lesson, and `PATCH`/`DELETE /api/notes/{id}` return 404 (never 403) for notes owned by another user.
+- **BR-011-3:** All note read/write routes scope strictly to `userId === session.user.id`: `GET /api/courses/{id}/notes` returns only the caller's own notes in the course, `GET /api/lessons/{id}/notes` returns only the caller's own notes in a viewable unlocked lesson, and `PATCH`/`DELETE /api/notes/{id}` return 404 (never 403) for notes owned by another user; `GET /api/courses/{id}/notes` and `PATCH`/`DELETE /api/notes/{id}` have no lock or enrollment gate, so notes remain readable and editable after unenrollment or when content is later locked.
   Evidence:
   - code: src/app/api/courses/[id]/notes/route.ts#GET
   - code: src/app/api/lessons/[id]/notes/route.ts#GET
@@ -51,11 +51,12 @@ Learners (`student` and `admin`) create free-standing notes, reading/assignment 
 ### S-011-1 Student or admin creates a note, highlight, or video timestamp note
 
 Role: student, admin
-Given an authenticated `student` or `admin` viewing a lesson (unlocked for `student`, any lock state for `admin`)
+Given an authenticated `student` (on an unlocked lesson) or `admin` (on any lesson, including learner-locked ones since `getLessonGate` sets `lock.locked` to `false` for staff)
 When the user posts a valid plain note, reading/assignment `anchor` highlight, or `VIDEO` `timestampSec` note to `POST /api/lessons/{id}/notes`
 Then `LessonNote` is created with server-derived `courseId` and returned with 201
 Evidence:
 
+- code: src/lib/course-access.ts#getLessonGate
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › creates a highlight on a reading lesson and returns 201
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › accepts a timestamped note on a VIDEO lesson
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › creates a plain note with no anchor: anchor/color stay undefined/null
@@ -110,6 +111,7 @@ Evidence:
 
 - code: src/app/api/lessons/[id]/notes/route.ts#GET
 - code: src/app/api/courses/[id]/notes/route.ts#GET
+- code: src/app/api/notes/[id]/route.ts#PATCH
 - code: src/app/api/notes/[id]/route.ts#DELETE
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › blocks a teacher via assertLearner (403)
 
@@ -118,9 +120,10 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given a lesson in a locked module/section/lesson
 When a `student`, `teacher`, or `admin` calls `POST /api/lessons/{id}/notes`
-Then `student` receives 403, `teacher`-role callers receive 403 from `assertLearner`, and `admin` succeeds with 201
+Then `student` receives 403, `teacher`-role callers receive 403 from `assertLearner`, and `admin` succeeds with 201 (because `getLessonGate` sets `lock.locked` to `false` for staff)
 Evidence:
 
+- code: src/lib/course-access.ts#getLessonGate
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › returns 403 when the module is locked for a non-owner
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › allows an owner/admin to create a note in a locked module
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › blocks a teacher via assertLearner (403)
@@ -149,7 +152,7 @@ Evidence:
 
 ## UI surfaces
 
-- **student, admin:** In `LessonPane` (when `isAuthenticated && !preview && !lesson.lock.locked`), `ReadingAnnotator` renders inline highlights on `READING`/`ASSIGNMENT` lessons and `LessonNotesSection` (via `useLessonNotes`) manages per-lesson notes. In `CoursePlayerPage` (`?view=notes`, non-preview), `CourseNotes` fetches `GET /api/courses/{id}/notes` and edits/deletes via `/api/notes/{id}`. Under `/my-learning/notes`, `MyLearningNotesPage` and `MyNotesList` display all non-`DRAFT` notes across courses.
+- **student, admin:** In `LessonPane` (when `isAuthenticated && !preview && !lesson.lock.locked`), `ReadingAnnotator` renders inline highlights on `READING`/`ASSIGNMENT` lessons and `LessonNotesSection` (via `useLessonNotes`) manages per-lesson notes. In `CoursePlayerPage` (`?view=notes`, non-preview), `CourseNotes` fetches `GET /api/courses/{id}/notes` and edits/deletes via `/api/notes/{id}`. Under `/my-learning/notes`, `MyLearningNotesPage` and `MyNotesList` display notes across non-`DRAFT` courses for `student` and across all courses (including `DRAFT`) for `admin`.
   Evidence:
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/components/notes/ReadingAnnotator.tsx#ReadingAnnotator
@@ -157,6 +160,10 @@ Evidence:
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/app/my-learning/notes/page.tsx#MyLearningNotesPage
   - code: src/app/my-learning/notes/MyNotesList.tsx#MyNotesList
+- **teacher-owner, co-teacher, teacher:** In `LessonPane`, `notesEnabled` has no role check, so outside `?preview=1` the Save-note button and `ReadingAnnotator` highlighter still render for teachers, and saving fails with 403 (`assertLearner`) shown as a generic save error; in `?preview=1`, notes are hidden.
+  Evidence:
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
+  - code: src/app/api/lessons/[id]/notes/route.ts#POST
 
 ## Data
 
@@ -166,4 +173,8 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-011-1:** On `AUDIO` lessons, `LessonPane` sets `hasMedia = true` so Save note sends `timestampSec`, while `POST /api/lessons/{id}/notes` rejects `timestampSec` on non-`VIDEO` lessons with 400 `"Timestamped notes are only supported on video lessons"` and `useLessonNotes` shows a generic save error, preventing learners from saving notes on `AUDIO` lessons (contradicts `D-192`, which states the notes engine is reused unchanged for audio). Tracked in #TBD.
+  Evidence:
+  - decision: D-192
+  - code: src/app/api/lessons/[id]/notes/route.ts#POST
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
