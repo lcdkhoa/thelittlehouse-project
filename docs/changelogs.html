@@ -4840,6 +4840,15 @@
         "Số đo 2026-12-10 trên `master`: ~152k dòng production (route API 15k, `src/lib` 32k, components 29k, page 75k); 169 file route / 224 handler; 95 server component, 42 file page gọi thẳng Prisma, 41 module `server-only` dùng trực tiếp ở page; 56 file metadata SEO + `sitemap.ts`; Better Auth qua `toNextJsHandler` + `nextCookies`; 978 file test / 11.216 test (167 file test route, 142 dựng `NextRequest`). Ước tính tách hẳn: ~34–52 tuần công (8–12 tháng), mất SSR/SEO nếu FE thành Vite SPA. Phương án để ngỏ nếu sau này cần: monorepo + `packages/core` thuần TS rồi mới thêm Nest. Rủi ro tải đọc từ code (chưa đo): 1 container / 1 tiến trình Node trên máy 4 nhân; PDF/Excel/docx chạy trong request; 0 chỗ cache (`unstable_cache`/`revalidate`/`use cache`); heartbeat 30 s mỗi học viên; `PrismaPg` không đặt `max` (mặc định node-postgres 10); 1 máy 1 AZ. Owner chưa có mục tiêu tải ⇒ chưa đo.",
       tags: ["Architecture", "Process"],
     },
+    {
+      id: "D-482",
+      date: "2026-12-10",
+      decision:
+        "**Tầng B tài liệu tham chiếu BE: `npm run docs:api` sinh `docs/api/` (tiếng Anh) từ code.** Ma trận quyền (TypeScript compiler API quét guard từng handler, cột `auth` = required / conditional / public / alternative / none detected), ERD Mermaid theo 10 miền (parser `schema.prisma` riêng, bảng miền tay `scripts/docs/erd-domains.ts`), OpenAPI 3.1 do `next-openapi-gen` 1.11.0 (ghim cứng) sinh rồi làm giàu `x-lh-auth/gates/checks`, và `gaps.md`. Đầu ra tất định để tầng C chỉ cần sinh lại + `git diff --exit-code`. Trang xem `npm run docs:api:view` chỉ chạy local (127.0.0.1), không route trong app, không `public/`.",
+      notes:
+        "Kết quả 2026-12-10: 224 handler = 214 required, 6 public, 4 alternative (10 `ROUTE_ANNOTATIONS` controller đọc code xác nhận: health, csp-report, device-link ×2, verify-email, vietqr webhook, IPN ×2, GET catalog ×2); 0 conditional, 0 none detected. 224 operation OpenAPI khớp 224 dòng ma trận (generator dừng nếu lệch). Request body suy được 76; response 0/224 có schema (thư viện không nhìn xuyên `jsonOk`) — nợ ghi trong `gaps.md`. Spike thư viện: crash khi file trong `schemaDir` có tên top-level trùng `Object.prototype` (`valueOf` trong `security-headers.test.ts` đã đổi tên, test chặn tái phát); mặc định ghi `public/openapi.json` — đã chuyển sang `.docs-tmp/`. Ma trận là **kiểm kê tĩnh**, không phải bằng chứng phân quyền: không theo helper import; `required` từ `requireAuth` chỉ nghĩa là đã đăng nhập. Review 3 vòng (SHIP-WITH-NITS cả 3); nit còn lại là dạng code giả định, chưa route nào dùng — issue riêng, làm trước tầng C. Bẫy: test từng ghi stub vào `.docs-tmp/` thật làm `docs:api` đọc file cũ — nay `workDir` tạm + dọn thư mục trước khi chạy CLI.",
+      tags: ["Docs", "Architecture", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>
