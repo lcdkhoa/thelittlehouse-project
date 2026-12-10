@@ -27,7 +27,7 @@ Source:
 
 ### MANAGED class
 
-A teacher-created cohort (`ClassKind.MANAGED`) with its own roster, gradebook, and optional schedule overrides. Active members of `MANAGED` classes count toward the course owner's seat limits.
+A teacher-created cohort (`ClassKind.MANAGED`) with its own roster, gradebook, and optional schedule overrides. Active members of `ACTIVE` `MANAGED` classes count toward the course owner's seat limits.
 
 Code: `ClassKind.MANAGED`, `createManagedClass`
 

@@ -42,6 +42,12 @@ Evidence:
 | --------------------- | ----------------- |
 | GET /api/example/{id} | Short description |
 
+## UI surfaces
+
+- **Role:** Where and what the role sees (`None — API only.` if none).
+  Evidence:
+  - code: path/to/Component.tsx#ComponentName
+
 ## Data
 
 - `ModelName`

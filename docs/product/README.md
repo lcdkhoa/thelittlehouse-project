@@ -21,8 +21,9 @@ Required sections in exact order:
 4. `## Rules` — `BR-NNN-k` items with `Evidence:`
 5. `## Scenarios` — `### S-NNN-k <title>` with `Role:` (comma-separated list of allowed roles), `Given`, `When`, `Then`, and `Evidence:`
 6. `## Endpoints` — table of `METHOD /api/...` matching `docs/api/permission-matrix.json`
-7. `## Data` — Prisma model names matching the ERD
-8. `## Open questions` — `OQ-NNN-k` items, or `None.`
+7. `## UI surfaces` — per role, what the user sees and where (`code: <path>#<Component>`), or `None — API only.`
+8. `## Data` — Prisma model or enum names matching `prisma/schema.prisma`
+9. `## Open questions` — `OQ-NNN-k` items, or `None.`
 
 ## Evidence syntax
 
