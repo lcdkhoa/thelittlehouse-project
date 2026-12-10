@@ -9,26 +9,27 @@ Learners submit assignment work through `POST /api/lessons/{id}/submissions` (wr
 
 ## Roles
 
-| Role          | Access                                                                                                                                                |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-018-1, S-018-2, S-018-3, S-018-4, S-018-5, S-018-6, S-018-7, S-018-8, S-018-10, S-018-12, S-018-14 (own submissions; 403 on version file route) |
-| teacher-owner | see S-018-9, S-018-10, S-018-11 (lists managed-class submissions; 302 version file download if owner has `gradebook_export`; 403 on submit)           |
-| co-teacher    | see S-018-9, S-018-10, S-018-11 (via `getLessonGate` / `isCourseTeacher`; file download gated on owner's `gradebook_export`)                          |
-| admin         | see S-018-9, S-018-10, S-018-11 (bypasses `assertLearner` on submit/upload if enrolled, and bypasses `gradebook_export` on version file download)     |
-| teacher       | see S-018-8, S-018-10, S-018-11, S-018-12 (non-team `teacher` denied submit/upload via `assertLearner` and file download with 403)                    |
-| anonymous     | see S-018-13 (401 via `requireAuth` on all four endpoints)                                                                                            |
+| Role          | Access                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-018-1, S-018-2, S-018-3, S-018-4, S-018-5, S-018-6, S-018-7, S-018-8, S-018-12, S-018-14 (own submissions; 403 on version file route)       |
+| teacher-owner | see S-018-9, S-018-10, S-018-11 (lists managed-class submissions; 302 version file download if owner has `gradebook_export`; 403 on submit)       |
+| co-teacher    | see S-018-9, S-018-10, S-018-11 (via `getLessonGate` / `isCourseTeacher`; file download gated on owner's `gradebook_export`)                      |
+| admin         | see S-018-9, S-018-10, S-018-11 (bypasses `assertLearner` on submit/upload if enrolled, and bypasses `gradebook_export` on version file download) |
+| teacher       | see S-018-8, S-018-10, S-018-12 (non-team `teacher` denied submit/upload via `assertLearner` and file download with 403)                          |
+| anonymous     | see S-018-13 (401 via `requireAuth` on all four endpoints)                                                                                        |
 
 ## Rules
 
-- **BR-018-1:** `GET /api/lessons/{id}/submissions` requires `requireAuth` and `getLessonGate` (`canView` 404, non-owner `lock.locked` 403); for `gate.isOwnerOrAdmin` it returns `{ role: "teacher", assignment, submissions }` scoped to `getManagedMemberIds(gate.courseId)` (any user who has ever held a `ClassMembership` in any `MANAGED` class of the course, including former members with `leftAt` set and `ENDED` classes, optionally filtered by `?class=` — 404 if the class is not in the course) including student `{ id, name, email, image }`, while for non-staff callers it returns `{ role: "student", assignment: publicAssignment, submission, versionCount, selfCheckOnly }` with `dueAt` resolved via `resolveDueAt` and answer keys stripped via `stripQuestionHints`.
+- **BR-018-1:** `GET /api/lessons/{id}/submissions` requires `requireAuth` and `getLessonGate` (`canView` 404, non-owner `lock.locked` 403); for `gate.isOwnerOrAdmin` it returns `{ role: "teacher", assignment, submissions }` scoped to `getManagedMemberIds(gate.courseId)` (any user who has ever held a `ClassMembership` in any `MANAGED` class of the course, including former members with `leftAt` set and `ENDED` classes; when `?class=` is provided, it intersects with `getClassMemberIds(classId)`, which drops members with `leftAt` set unless the class is `ENDED` — 404 if the class is not in the course) including student `{ id, name, email, image }`, while for non-staff callers it returns `{ role: "student", assignment: publicAssignment, submission, versionCount, selfCheckOnly }` with `dueAt` resolved via `resolveDueAt` and answer keys stripped via `stripQuestionHints`.
   Evidence:
   - decision: D-256
   - code: src/app/api/lessons/[id]/submissions/route.ts#GET
   - code: src/lib/class-roster.ts#getManagedMemberIds
+  - code: src/lib/class-roster.ts#getClassMemberIds
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › GET /api/lessons/[id]/submissions › returns every submission to the teaching team
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › GET /api/lessons/[id]/submissions › Đ9: teacher list empty when course has no MANAGED members
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › GET /api/lessons/[id]/submissions › Đ9: free learner GET has selfCheckOnly: true
-- **BR-018-2:** `POST /api/lessons/{id}/submissions/upload` enforces `requireAuth` (401), `enforceRateLimit` (20 requests per 60s per `user.id`, 429), `assertLearner` (403 for `teacher`, exempting `admin`), `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), `assignment` existence (404) and `submissionTypes.includes("FILE")` (400), an existing `Enrollment` (403), `hasManagedMembership` (403 `FREE_LEARNER_NO_ATTACHMENTS`), and server-side file presence / client-declared `file.type` against `ALLOWED_MIME` (content is not sniffed) / `maxFileSizeMB` checks (400) before uploading to R2 and returning `{ key, name, size, mime }`; it does not check `dueAt`/`allowLate`, `GRADED` status, or cumulative `maxFiles` (see `OQ-018-3`).
+- **BR-018-2:** `POST /api/lessons/{id}/submissions/upload` enforces `requireAuth` (401), `enforceRateLimit` (20 requests per 60s per `user.id`, 429), `assertLearner` (403 for `teacher`, exempting `admin`), `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), `assignment` existence (404) and `submissionTypes.includes("FILE")` (400), an existing `Enrollment` (403), `hasManagedMembership` (403 `FREE_LEARNER_NO_ATTACHMENTS`), and server-side file presence / client-declared `file.type` against `ALLOWED_MIME` (content is not sniffed) / `maxFileSizeMB` checks (400) before uploading to R2 and returning `{ key, name, size, mime }`; it does not check `dueAt`/`allowLate`, `GRADED` status, or cumulative `maxFiles` (see `OQ-018-2`).
   Evidence:
   - code: src/app/api/lessons/[id]/submissions/upload/route.ts#POST
   - code: src/lib/auth.ts#assertLearner
@@ -44,7 +45,7 @@ Learners submit assignment work through `POST /api/lessons/{id}/submissions` (wr
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › POST /api/lessons/[id]/submissions › rejects resubmitting an already-GRADED submission (409)
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › POST /api/lessons/[id]/submissions › allows resubmitting when the prior submission was RETURNED, not GRADED
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › POST /api/lessons/[id]/submissions › P3-2: lớp gia hạn qua ngày mai ⇒ nộp được dù hạn khoá đã qua
-- **BR-018-4:** On a valid `POST /api/lessons/{id}/submissions`, the server writes the immutable version object (`submissionVersionKey`) and current R2 key (`writeSubmissionContent`) after calling `preserveCurrentVersion`, then inside `prisma.$transaction` verifies `Enrollment` (`updateMany` `lastLessonId`, throwing 403 if `count === 0` per `D-151`), upserts `Submission` (`status: "SUBMITTED"`, clearing prior `grade`, `rubricScores`, `feedback`, `gradedById`, `gradedAt`), creates a `SubmissionVersion` (`recordSubmissionVersion` with one retry on `P2002` `versionNo` conflict; two concurrent first submits hit `P2002` on `@@unique([assignmentId, userId])` and the second returns 409; storing `revisionReason` only when `askRevisionReason && existing`), and marks `LessonProgress` `COMPLETED` (`SUBMIT_ASSIGNMENT`); because the `409` `GRADED` check runs outside `$transaction` (and `PATCH` has no status precondition), a concurrent grade landing before upsert is cleared or mirrored onto the new version. After `$transaction` commits, `checkAndIssueCert` runs and `ownerId` + `ACCEPTED` co-teachers are notified only when `hasManagedMembership` is true.
+- **BR-018-4:** On a valid `POST /api/lessons/{id}/submissions`, the server writes the immutable version object (`submissionVersionKey`) and current R2 key (`writeSubmissionContent`) after calling `preserveCurrentVersion`, then inside `prisma.$transaction` verifies `Enrollment` (`updateMany` `lastLessonId`, throwing 403 if `count === 0` per `D-151`), upserts `Submission` (`status: "SUBMITTED"`, clearing prior `grade`, `rubricScores`, `feedback`, `gradedById`, `gradedAt`), creates a `SubmissionVersion` (`recordSubmissionVersion`; any `P2002` inside the transaction triggers exactly one retry because `isVersionNoConflict` treats a missing `meta.target` as a version conflict and Prisma 7 driver-adapter errors carry no `target`, so a concurrent first submit retries as an update and returns 201, whereas 409 occurs only if the retry hits `P2002` again — note that the route test mocks `meta.target: ["submissionId", "versionNo"]`, a shape Prisma 7 does not produce; storing `revisionReason` only when `askRevisionReason && existing`), and marks `LessonProgress` `COMPLETED` (`SUBMIT_ASSIGNMENT`); because the `409` `GRADED` check runs outside `$transaction` (and `PATCH` has no status precondition), a concurrent grade landing before upsert is cleared or mirrored onto the new version. After `$transaction` commits, `checkAndIssueCert` runs and `ownerId` + `ACCEPTED` co-teachers are notified only when `hasManagedMembership` is true.
   Evidence:
   - decision: D-151
   - decision: D-469
@@ -227,7 +228,7 @@ Evidence:
 Role: student
 Given an enrolled `student` whose `Submission.status` is `RETURNED` after `dueAt` has passed with `allowLate: false`
 When the student receives the `"Bài của bạn cần chỉnh sửa"` notification and opens `/courses/[slug]/learn` or calls `POST /api/lessons/{id}/submissions`
-Then `AssignmentSubmit` hides editing (`canEdit = !graded && !closed`), `POST` returns 403 `"The due date has passed"`, and there is no per-student deadline extension (see `OQ-018-2`)
+Then `AssignmentSubmit` hides editing (`canEdit = !graded && !closed`), `POST` returns 403 `"The due date has passed"`, and there is no per-student deadline extension (see `OQ-018-1`)
 Evidence:
 
 - code: src/app/api/lessons/[id]/submissions/route.ts#POST
@@ -244,7 +245,7 @@ Evidence:
 
 ## UI surfaces
 
-- **student:** On `/courses/[slug]/learn` (`LessonPane`, when `type === "ASSIGNMENT"` and `!lesson.lock.locked`), `AssignmentSubmit` loads `GET /api/lessons/{id}/submissions`, renders text/per-question (`AssignmentQuestionField` for `SHORT`/`LONG`/`CHOICE`) and file upload inputs (hiding file dropzone when `selfCheckOnly` is true), shows `revisionReason` when `askRevisionReason` is enabled on resubmissions, and displays status (`SUBMITTED`, `GRADED`, `RETURNED`, or `selfCheckOnly` note), `versionCount`, and attachments.
+- **student:** On `/courses/[slug]/learn` (`LessonPane`, when `type === "ASSIGNMENT"` and `!lesson.lock.locked`), `AssignmentSubmit` loads `GET /api/lessons/{id}/submissions`, renders text/per-question (`AssignmentQuestionField` for `SHORT`/`LONG`/`CHOICE`) and renders the file dropzone whenever `FILE` is allowed (also for `selfCheckOnly` learners, whose upload then fails with `403 FREE_LEARNER_NO_ATTACHMENTS` — a UI product gap), shows `revisionReason` when `askRevisionReason` is enabled on resubmissions, and displays status (`SUBMITTED`, `GRADED`, `RETURNED`, or `selfCheckOnly` note), `versionCount`, and attachments.
   Evidence:
   - decision: D-424
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
@@ -254,8 +255,9 @@ Evidence:
   Evidence:
   - decision: D-349
   - code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
-- **teacher:** On viewable `PUBLIC` courses at `/courses/[slug]/learn`, `LessonPane` mounts `AssignmentSubmit` without an `isTeacher` check; `GET /api/lessons/{id}/submissions` returns `role: "student"` (the non-staff branch), so `readOnly` evaluates to `false` and the non-team `teacher` sees an editable submission form and file dropzone, though submitting or uploading fails with 403 from `assertLearner` (see `OQ-018-1`).
+- **teacher:** On viewable `PUBLIC` courses at `/courses/[slug]/learn`, `LessonPane` mounts `AssignmentSubmit` without an `isTeacher` check; `GET /api/lessons/{id}/submissions` returns `role: "student"` (the non-staff branch), so `readOnly` evaluates to `false` and the non-team `teacher` sees an editable submission form and file dropzone, though submitting or uploading fails with 403 from `assertLearner` (accepted edge per `D-150`).
   Evidence:
+  - decision: D-150
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
   - code: src/app/api/lessons/[id]/submissions/route.ts#GET
@@ -275,17 +277,13 @@ Evidence:
 
 ## Open questions
 
-- **OQ-018-1:** For a non-team `teacher` viewing a `PUBLIC` course at `/courses/[slug]/learn`, `GET /api/lessons/{id}/submissions` returns `role: "student"` and `LessonPane` mounts `AssignmentSubmit` without an `isTeacher` check, leaving `readOnly = false` so the teacher sees an editable submission form and file dropzone even though `POST /submissions` and `POST /submissions/upload` reject them with 403 (`assertLearner`, `D-150`). Tracked in #TBD.
+- **OQ-018-1:** When `allowLate: false` and `dueAt` has passed, returning a submission (`PATCH /api/submissions/{id}` with `status: "RETURNED"`) still sends the `"Bài của bạn cần chỉnh sửa"` notification, yet `AssignmentSubmit` hides editing (`canEdit = !graded && !closed`), `POST /api/lessons/{id}/submissions` rejects resubmission with 403 `"The due date has passed"`, and there is no per-student deadline extension — contradicting `D-136` / `SubmissionStatus` (`RETURNED` — teacher asked for a revision; student may edit and resubmit). Tracked in #TBD.
   Evidence:
-  - decision: D-150
-  - code: src/app/courses/components/LessonPane.tsx#LessonPane
-  - code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
-  - code: src/app/api/lessons/[id]/submissions/route.ts#GET
-- **OQ-018-2:** When `allowLate: false` and `dueAt` has passed, returning a submission (`PATCH /api/submissions/{id}` with `status: "RETURNED"`) still sends the `"Bài của bạn cần chỉnh sửa"` notification, yet `AssignmentSubmit` hides editing (`canEdit = !graded && !closed`), `POST /api/lessons/{id}/submissions` rejects resubmission with 403 `"The due date has passed"`, and there is no per-student deadline extension. Tracked in #TBD.
-  Evidence:
+  - decision: D-136
   - code: src/app/api/submissions/[id]/route.ts#PATCH
   - code: src/app/api/lessons/[id]/submissions/route.ts#POST
   - code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
-- **OQ-018-3:** `POST /api/lessons/{id}/submissions/upload` is not gated by `dueAt`/`allowLate`, `Submission.status === "GRADED"`, or cumulative `maxFiles`, allowing managed-class learners to upload orphaned R2 objects after deadline close or grading (and MIME validation trusts client-declared `file.type` without content sniffing). Tracked in #TBD.
+- **OQ-018-2:** `POST /api/lessons/{id}/submissions/upload` is not gated by `dueAt`/`allowLate`, `Submission.status === "GRADED"`, or cumulative `maxFiles` (contradicting `D-136`'s "per-assignment size/count limits" on upload), allowing managed-class learners to upload orphaned R2 objects after deadline close or grading (and MIME validation trusts client-declared `file.type` without content sniffing). Tracked in #TBD.
   Evidence:
+  - decision: D-136
   - code: src/app/api/lessons/[id]/submissions/upload/route.ts#POST
