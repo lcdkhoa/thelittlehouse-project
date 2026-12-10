@@ -341,6 +341,73 @@ describe("scanRouteSource", () => {
     expect(reqAuth?.via).toEqual(["guardIt"]);
   });
 
+  it("unawaited async helper makes inner gate conditional", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      async function guardIt(req: Request) {
+        await requireAuth(req);
+      }
+      export async function GET(req: Request) {
+        guardIt(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("helper returning error without caller using result makes boolean gate conditional", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        guardCron(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("helper returning response used via return guard(req) is required", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return jsonOk({ ok: true });
+      }
+      export async function GET(req: Request) {
+        return guardCron(req);
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
+    expect(row.gates[0].unconditional).toBe(true);
+  });
+
+  it("helper returning error checked via const r = await guard(req); if (r) return r is required", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        const r = await guardCron(req);
+        if (r) return r;
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
+    expect(row.gates[0].unconditional).toBe(true);
+  });
+
   it("recursion terminates on mutually recursive helpers", () => {
     const src = `
       function a() { b(); }
