@@ -200,7 +200,70 @@ export const GUARD_CATALOG: readonly GuardEntry[] = [
   },
 ];
 
-export const ROUTE_ANNOTATIONS: readonly RouteAnnotation[] = [];
+export const ROUTE_ANNOTATIONS: readonly RouteAnnotation[] = [
+  {
+    path: "/api/health",
+    method: "GET",
+    kind: "public",
+    reason: "Liveness probe for Docker and deploy; returns static status, no data.",
+  },
+  {
+    path: "/api/csp-report",
+    method: "POST",
+    kind: "public",
+    reason: "Browser CSP violation report collector; rate-limited; returns 204.",
+  },
+  {
+    path: "/api/device-link",
+    method: "POST",
+    kind: "public",
+    reason: "Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.",
+  },
+  {
+    path: "/api/device-link/{requestId}",
+    method: "GET",
+    kind: "public",
+    reason:
+      "QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.",
+  },
+  {
+    path: "/api/account/verify-email",
+    method: "POST",
+    kind: "alternative",
+    reason:
+      "Email-verification token from the link plus the account password; rate-limited per IP and per email.",
+  },
+  {
+    path: "/api/payments/vietqr/webhook",
+    method: "POST",
+    kind: "alternative",
+    reason: "HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited.",
+  },
+  {
+    path: "/api/payments/{provider}/ipn",
+    method: "GET",
+    kind: "alternative",
+    reason: "Payment gateway IPN; provider signature checked by verifyIpn.",
+  },
+  {
+    path: "/api/payments/{provider}/ipn",
+    method: "POST",
+    kind: "alternative",
+    reason: "Payment gateway IPN; provider signature checked by verifyIpn.",
+  },
+  {
+    path: "/api/courses",
+    method: "GET",
+    kind: "public",
+    reason: "Public catalog list; rows filtered by courseListWhere(viewer).",
+  },
+  {
+    path: "/api/courses/{id}",
+    method: "GET",
+    kind: "public",
+    reason: "Course overview; 404 unless getCourseViewAccess(...).canView.",
+  },
+];
 
 export function validateAnnotations(
   annotations: readonly RouteAnnotation[],

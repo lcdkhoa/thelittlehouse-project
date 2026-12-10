@@ -128,7 +128,7 @@
       "path": "/api/account/verify-email",
       "method": "POST",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "alternative",
       "gates": [],
       "checks": [
         {
@@ -141,7 +141,8 @@
           "kind": "check",
           "unconditional": true
         }
-      ]
+      ],
+      "authNote": "Email-verification token from the link plus the account password; rate-limited per IP and per email."
     },
     {
       "file": "src/app/api/admin/audit-logs/route.ts",
@@ -1436,7 +1437,7 @@
       "path": "/api/courses",
       "method": "GET",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "public",
       "gates": [],
       "checks": [
         {
@@ -1444,7 +1445,8 @@
           "kind": "check",
           "unconditional": true
         }
-      ]
+      ],
+      "authNote": "Public catalog list; rows filtered by courseListWhere(viewer)."
     },
     {
       "file": "src/app/api/courses/route.ts",
@@ -1474,7 +1476,7 @@
       "path": "/api/courses/{id}",
       "method": "GET",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "public",
       "gates": [],
       "checks": [
         {
@@ -1487,7 +1489,8 @@
           "kind": "check",
           "unconditional": true
         }
-      ]
+      ],
+      "authNote": "Course overview; 404 unless getCourseViewAccess(...).canView."
     },
     {
       "file": "src/app/api/courses/[id]/route.ts",
@@ -2717,16 +2720,17 @@
       "path": "/api/csp-report",
       "method": "POST",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "public",
       "gates": [],
-      "checks": []
+      "checks": [],
+      "authNote": "Browser CSP violation report collector; rate-limited; returns 204."
     },
     {
       "file": "src/app/api/device-link/route.ts",
       "path": "/api/device-link",
       "method": "POST",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "public",
       "gates": [],
       "checks": [
         {
@@ -2734,16 +2738,18 @@
           "kind": "check",
           "unconditional": true
         }
-      ]
+      ],
+      "authNote": "Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s."
     },
     {
       "file": "src/app/api/device-link/[requestId]/route.ts",
       "path": "/api/device-link/{requestId}",
       "method": "GET",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "public",
       "gates": [],
-      "checks": []
+      "checks": [],
+      "authNote": "QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device."
     },
     {
       "file": "src/app/api/device-link/[requestId]/approve/route.ts",
@@ -2801,9 +2807,10 @@
       "path": "/api/health",
       "method": "GET",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "public",
       "gates": [],
-      "checks": []
+      "checks": [],
+      "authNote": "Liveness probe for Docker and deploy; returns static status, no data."
     },
     {
       "file": "src/app/api/lessons/[id]/route.ts",
@@ -4347,7 +4354,7 @@
       "path": "/api/payments/vietqr/webhook",
       "method": "POST",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "alternative",
       "gates": [],
       "checks": [
         {
@@ -4355,25 +4362,28 @@
           "kind": "check",
           "unconditional": true
         }
-      ]
+      ],
+      "authNote": "HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited."
     },
     {
       "file": "src/app/api/payments/[provider]/ipn/route.ts",
       "path": "/api/payments/{provider}/ipn",
       "method": "GET",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "alternative",
       "gates": [],
-      "checks": []
+      "checks": [],
+      "authNote": "Payment gateway IPN; provider signature checked by verifyIpn."
     },
     {
       "file": "src/app/api/payments/[provider]/ipn/route.ts",
       "path": "/api/payments/{provider}/ipn",
       "method": "POST",
       "exportForm": "function",
-      "auth": "none detected",
+      "auth": "alternative",
       "gates": [],
-      "checks": []
+      "checks": [],
+      "authNote": "Payment gateway IPN; provider signature checked by verifyIpn."
     },
     {
       "file": "src/app/api/sections/[id]/route.ts",

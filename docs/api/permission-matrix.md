@@ -52,7 +52,7 @@
 | POST | `/api/account/role` | required | requireAuth | — |
 | GET | `/api/account/role-stats` | required | requireAuth | — |
 | PATCH | `/api/account/theme` | required | requireAuth | — |
-| POST | `/api/account/verify-email` | none detected | — | enforceRateLimit · enforceRateLimit |
+| POST | `/api/account/verify-email` | alternative (Email-verification token from the link plus the account password; rate-limited per IP and per email.) | — | enforceRateLimit · enforceRateLimit |
 
 ## /api/admin
 
@@ -155,9 +155,9 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| GET | `/api/courses` | none detected | — | getAuthContext |
+| GET | `/api/courses` | public (Public catalog list; rows filtered by courseListWhere(viewer).) | — | getAuthContext |
 | POST | `/api/courses` | required | requirePermission(create course) | requireWithin (if) |
-| GET | `/api/courses/{id}` | none detected | — | getAuthContext · getCourseViewAccess |
+| GET | `/api/courses/{id}` | public (Course overview; 404 unless getCourseViewAccess(...).canView.) | — | getAuthContext · getCourseViewAccess |
 | PATCH | `/api/courses/{id}` | required | requirePermission(update course; courseId) · requirePermission(update course; courseId, requireOwner) (if) · requireFeature (if) · requireFeature (if) | requireWithinForTier (if) |
 | DELETE | `/api/courses/{id}` | required | requirePermission(delete course; ownerId) | — |
 | GET | `/api/courses/{id}/announcements` | required | requirePermission(update course; courseId) | getCourseOwner |
@@ -223,14 +223,14 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| POST | `/api/csp-report` | none detected | — | — |
+| POST | `/api/csp-report` | public (Browser CSP violation report collector; rate-limited; returns 204.) | — | — |
 
 ## /api/device-link
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| POST | `/api/device-link` | none detected | — | enforceRateLimit |
-| GET | `/api/device-link/{requestId}` | none detected | — | — |
+| POST | `/api/device-link` | public (Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.) | — | enforceRateLimit |
+| GET | `/api/device-link/{requestId}` | public (QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.) | — | — |
 | POST | `/api/device-link/{requestId}/approve` | required | requireAuth | — |
 
 ## /api/discussion
@@ -244,7 +244,7 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| GET | `/api/health` | none detected | — | — |
+| GET | `/api/health` | public (Liveness probe for Docker and deploy; returns static status, no data.) | — | — |
 
 ## /api/lessons
 
@@ -348,9 +348,9 @@
 | POST | `/api/payments/downgrade` | required | requireAuth | — |
 | GET | `/api/payments/orders/by-id/{orderId}` | required | requireAuth | — |
 | GET | `/api/payments/orders/{orderCode}/status` | required | requireAuth | — |
-| POST | `/api/payments/vietqr/webhook` | none detected | — | enforceRateLimit |
-| GET | `/api/payments/{provider}/ipn` | none detected | — | — |
-| POST | `/api/payments/{provider}/ipn` | none detected | — | — |
+| POST | `/api/payments/vietqr/webhook` | alternative (HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited.) | — | enforceRateLimit |
+| GET | `/api/payments/{provider}/ipn` | alternative (Payment gateway IPN; provider signature checked by verifyIpn.) | — | — |
+| POST | `/api/payments/{provider}/ipn` | alternative (Payment gateway IPN; provider signature checked by verifyIpn.) | — | — |
 
 ## /api/sections
 

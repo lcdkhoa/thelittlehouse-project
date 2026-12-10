@@ -5374,7 +5374,8 @@
         "tags": [
           "Account"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "alternative",
+        "x-lh-auth-note": "Email-verification token from the link plus the account password; rate-limited per IP and per email.",
         "x-lh-checks": [
           {
             "name": "enforceRateLimit",
@@ -9726,7 +9727,8 @@
         "tags": [
           "Courses"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "public",
+        "x-lh-auth-note": "Public catalog list; rows filtered by courseListWhere(viewer).",
         "x-lh-checks": [
           {
             "name": "getAuthContext",
@@ -9900,7 +9902,8 @@
         "tags": [
           "Courses"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "public",
+        "x-lh-auth-note": "Course overview; 404 unless getCourseViewAccess(...).canView.",
         "x-lh-checks": [
           {
             "name": "getAuthContext",
@@ -13483,7 +13486,8 @@
         "tags": [
           "Csp-report"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "public",
+        "x-lh-auth-note": "Browser CSP violation report collector; rate-limited; returns 204.",
         "x-lh-checks": [],
         "x-lh-gates": []
       }
@@ -13522,7 +13526,8 @@
         "tags": [
           "Device-link"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "public",
+        "x-lh-auth-note": "Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.",
         "x-lh-checks": [
           {
             "name": "enforceRateLimit",
@@ -13577,7 +13582,8 @@
         "tags": [
           "Device-link"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "public",
+        "x-lh-auth-note": "QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.",
         "x-lh-checks": [],
         "x-lh-gates": []
       }
@@ -13778,7 +13784,8 @@
         "tags": [
           "Health"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "public",
+        "x-lh-auth-note": "Liveness probe for Docker and deploy; returns static status, no data.",
         "x-lh-checks": [],
         "x-lh-gates": []
       }
@@ -18164,7 +18171,8 @@
         "tags": [
           "Payments"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "alternative",
+        "x-lh-auth-note": "HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited.",
         "x-lh-checks": [
           {
             "name": "enforceRateLimit",
@@ -18219,7 +18227,8 @@
         "tags": [
           "Payments"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "alternative",
+        "x-lh-auth-note": "Payment gateway IPN; provider signature checked by verifyIpn.",
         "x-lh-checks": [],
         "x-lh-gates": []
       },
@@ -18267,7 +18276,8 @@
         "tags": [
           "Payments"
         ],
-        "x-lh-auth": "none detected",
+        "x-lh-auth": "alternative",
+        "x-lh-auth-note": "Payment gateway IPN; provider signature checked by verifyIpn.",
         "x-lh-checks": [],
         "x-lh-gates": []
       }

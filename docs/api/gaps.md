@@ -4,35 +4,9 @@
 
 > Static, handler-body level analysis. Helpers imported from other modules are not followed. This is an inventory, not proof of authorization.
 
-## Handlers with no detected auth gate (10)
+## Handlers with no detected auth gate (0)
 
-### /api/account
-
-- `POST /api/account/verify-email` (src/app/api/account/verify-email/route.ts)
-
-### /api/courses
-
-- `GET /api/courses` (src/app/api/courses/route.ts)
-- `GET /api/courses/{id}` (src/app/api/courses/[id]/route.ts)
-
-### /api/csp-report
-
-- `POST /api/csp-report` (src/app/api/csp-report/route.ts)
-
-### /api/device-link
-
-- `POST /api/device-link` (src/app/api/device-link/route.ts)
-- `GET /api/device-link/{requestId}` (src/app/api/device-link/[requestId]/route.ts)
-
-### /api/health
-
-- `GET /api/health` (src/app/api/health/route.ts)
-
-### /api/payments
-
-- `POST /api/payments/vietqr/webhook` (src/app/api/payments/vietqr/webhook/route.ts)
-- `GET /api/payments/{provider}/ipn` (src/app/api/payments/[provider]/ipn/route.ts)
-- `POST /api/payments/{provider}/ipn` (src/app/api/payments/[provider]/ipn/route.ts)
+None.
 
 ## Handlers with conditional auth (0)
 
@@ -393,6 +367,15 @@ jsonOk() payloads are untyped; see layer B spec §2.
 - [warning] `unresolved-zod-enum` (src/lib/course-backup-schema.ts): Unable to resolve values for enum identifier "MEDIA_KINDS"; approximated as a string schema.
 - [warning] `unresolved-zod-enum` (src/lib/validation.http-url.test.ts): Unable to resolve values for enum identifier "MEDIA_KINDS"; approximated as a string schema.
 
-## Route annotations (0)
+## Route annotations (10)
 
-none yet
+- `GET /api/health` (public): Liveness probe for Docker and deploy; returns static status, no data.
+- `POST /api/csp-report` (public): Browser CSP violation report collector; rate-limited; returns 204.
+- `POST /api/device-link` (public): Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.
+- `GET /api/device-link/{requestId}` (public): QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.
+- `POST /api/account/verify-email` (alternative): Email-verification token from the link plus the account password; rate-limited per IP and per email.
+- `POST /api/payments/vietqr/webhook` (alternative): HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited.
+- `GET /api/payments/{provider}/ipn` (alternative): Payment gateway IPN; provider signature checked by verifyIpn.
+- `POST /api/payments/{provider}/ipn` (alternative): Payment gateway IPN; provider signature checked by verifyIpn.
+- `GET /api/courses` (public): Public catalog list; rows filtered by courseListWhere(viewer).
+- `GET /api/courses/{id}` (public): Course overview; 404 unless getCourseViewAccess(...).canView.
