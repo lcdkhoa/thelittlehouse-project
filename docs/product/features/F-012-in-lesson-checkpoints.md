@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Summary
 
-`POST /api/lessons/{id}/quiz/check` grades a single mid-video checkpoint question (`atSeconds !== null`) during playback and returns `{ correct }` (without ever revealing the answer key or explanation), or `{ recorded: true }` when `recordOnly: true` is sent for optional checkpoints. For enrolled `student` users on `VIDEO` lessons, it also records the learner's first answer into `CheckpointFirstAnswer` keyed by `(userId, lessonId, ordinal)` using `createMany(..., { skipDuplicates: true })` so later retries never overwrite the initial response. `teacher`, `admin`, staff (`isOwnerOrAdmin`), unenrolled viewers, and `AUDIO` lessons still receive `{ correct }` grading without writing `CheckpointFirstAnswer`.
+`POST /api/lessons/{id}/quiz/check` grades a single mid-video checkpoint question (`atSeconds !== null`) during playback and returns `{ correct }` (without ever revealing the answer key or explanation), or `{ recorded: true }` when `recordOnly: true` is sent for optional checkpoints. For enrolled `student` users on `VIDEO` lessons, it also records the learner's first answer into `CheckpointFirstAnswer` keyed by `(userId, lessonId, ordinal)` using `createMany(..., { skipDuplicates: true })` so later retries never overwrite the initial response; `CheckpointFirstAnswer` is read only by the teacher research export (`addVideoSheet` / `classroom-excel-research.ts`, D-467) and wiped by the teacher reset (D-468). `teacher`, `admin`, staff (`isOwnerOrAdmin`), unenrolled viewers, and `AUDIO` lessons still receive `{ correct }` grading without writing `CheckpointFirstAnswer`.
 
 ## Roles
 
@@ -20,17 +20,19 @@ Status: as-is (verified 2026-12-10)
 
 ## Rules
 
-- **BR-012-1:** `POST /api/lessons/{id}/quiz/check` returns `{ correct }` only (never answer keys or explanations), or `{ recorded: true }` when `recordOnly === true`, and rejects choice questions with zero options (400) or non-checkpoint questions (`atSeconds: null`, 404).
+- **BR-012-1:** `POST /api/lessons/{id}/quiz/check` returns `{ correct }` only (never answer keys or explanations), or `{ recorded: true }` when `recordOnly === true`, has no rate limit so required checkpoints can be retried without limit (consistent with `D-143`), and rejects choice questions with zero options (400) or non-checkpoint questions (`atSeconds: null`, 404).
   Evidence:
+  - decision: D-143
   - decision: D-467
   - code: src/app/api/lessons/[id]/quiz/check/route.ts#POST
   - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › phản hồi không bao giờ chứa đáp án
   - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › recordOnly ⇒ trả {recorded:true}, không có correct
   - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › 400 when a CHOICE question has no options (nothing to grade against)
-- **BR-012-2:** `CheckpointFirstAnswer` is written best-effort only when `user.role !== "teacher"`, `user.role !== "admin"`, `!gate.isOwnerOrAdmin`, `gate.type === "VIDEO"`, and an `Enrollment` exists; `createMany` with `skipDuplicates: true` preserves the first answer per `(userId, lessonId, ordinal)`, and recording errors are logged via `reportError` without failing the response.
+- **BR-012-2:** `CheckpointFirstAnswer` is written best-effort only when `user.role !== "teacher"`, `user.role !== "admin"`, `!gate.isOwnerOrAdmin` (defence in depth, since `getLessonGate` sets `isOwnerOrAdmin` only for `admin`/`teacher`), `gate.type === "VIDEO"`, and an `Enrollment` exists; `createMany` with `skipDuplicates: true` preserves the first answer per `(userId, lessonId, ordinal)`, and recording errors are logged via `reportError` without failing the response.
   Evidence:
   - decision: D-467
   - code: src/app/api/lessons/[id]/quiz/check/route.ts#POST
+  - code: src/lib/course-access.ts#getLessonGate
   - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › học sinh ghi danh: ghi lần trả lời đầu với ordinal đúng
   - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › trả lời sai rồi đúng: lần 2 vẫn gọi createMany với skipDuplicates (DB giữ lần đầu)
   - test: src/app/api/lessons/[id]/quiz/check/route.test.ts › POST /api/lessons/[id]/quiz/check › createMany ném lỗi ⇒ vẫn 200 {correct}, reportError được gọi
@@ -127,10 +129,14 @@ Evidence:
 
 ## UI surfaces
 
-- **student, teacher-owner, co-teacher, admin:** In `VideoLessonPlayer` (mounted by `LessonPane`), mid-video checkpoints pause playback and submit to `POST /api/lessons/{id}/quiz/check` (passing `recordOnly: true` for non-required checkpoints).
+- **student:** On `VIDEO` and `AUDIO` (`mediaTag="audio"`) lessons in `VideoLessonPlayer` (mounted by `LessonPane`), required checkpoints pause playback and post to `POST /api/lessons/{id}/quiz/check`; a wrong answer keeps playback paused, shows `courses.video.checkpointWrong`, clears the selection, and reshuffles options until answered correctly. Non-required checkpoints on `VIDEO` outside `?preview=1`/`?simulate=1` (`trackingEnabled`) send one fire-and-forget `recordOnly: true` post to `POST /api/lessons/{id}/quiz/check` when continuing, with no grading.
   Evidence:
+  - decision: D-143
   - code: src/app/courses/components/VideoLessonPlayer.tsx#VideoLessonPlayer
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
+- **teacher-owner, co-teacher, admin, teacher:** Required checkpoints in `VideoLessonPlayer` are graded via `POST /api/lessons/{id}/quiz/check` (including in `?preview=1` and `?simulate=1`, without sending a `?preview` flag), without recording `CheckpointFirstAnswer`; non-required checkpoints send no request because `trackingEnabled` is false.
+  Evidence:
+  - code: src/app/courses/components/VideoLessonPlayer.tsx#VideoLessonPlayer
 
 ## Data
 
