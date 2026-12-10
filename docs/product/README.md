@@ -60,21 +60,25 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 
 ## Feature Index
 
-| ID                                                          | Title                                     | Domain            | Scenarios | Open questions |
-| ----------------------------------------------------------- | ----------------------------------------- | ----------------- | --------- | -------------- |
-| [F-001](./features/F-001-classes.md)                        | Classes (OPEN, MANAGED, Lifecycle, Seats) | Classes & rosters | 13        | 0              |
-| [F-002](./features/F-002-roster-and-class-invites.md)       | Roster & Class Invites                    | Classes & rosters | 12        | 2              |
-| [F-003](./features/F-003-class-student-codes.md)            | Class Student Codes                       | Classes & rosters | 6         | 0              |
-| [F-004](./features/F-004-class-schedule.md)                 | Class Schedule & Overrides                | Classes & rosters | 7         | 1              |
-| [F-005](./features/F-005-co-teachers-and-owner-transfer.md) | Co-Teachers & Owner Transfer              | Classes & rosters | 12        | 1              |
-| [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 2              |
-| [F-007](./features/F-007-enrollment-and-my-learning.md)     | Enrollment & My Learning                  | Learner progress  | 11        | 1              |
-| [F-008](./features/F-008-lesson-progress-and-completion.md) | Lesson Progress & Completion              | Learner progress  | 10        | 0              |
-| [F-009](./features/F-009-content-gating-and-unlocks.md)     | Content Gating & Unlocks                  | Learner progress  | 9         | 2              |
-| [F-010](./features/F-010-video-watch-tracking.md)           | Video Watch Tracking                      | Learner progress  | 7         | 0              |
-| [F-011](./features/F-011-notes-and-highlights.md)           | Notes & Highlights                        | Learner progress  | 7         | 1              |
-| [F-012](./features/F-012-in-lesson-checkpoints.md)          | In-Lesson Checkpoints                     | Learner progress  | 7         | 0              |
-| [F-013](./features/F-013-quiz-authoring.md)                 | Quiz Authoring                            | Assessment        | 9         | 2              |
-| [F-014](./features/F-014-quiz-attempts-and-grading.md)      | Quiz Attempts & Grading                   | Assessment        | 14        | 3              |
-| [F-015](./features/F-015-question-bank.md)                  | Question Bank                             | Assessment        | 9         | 2              |
-| [F-016](./features/F-016-quiz-proctoring.md)                | Quiz Proctoring                           | Assessment        | 7         | 0              |
+| ID                                                                | Title                                     | Domain            | Scenarios | Open questions |
+| ----------------------------------------------------------------- | ----------------------------------------- | ----------------- | --------- | -------------- |
+| [F-001](./features/F-001-classes.md)                              | Classes (OPEN, MANAGED, Lifecycle, Seats) | Classes & rosters | 13        | 0              |
+| [F-002](./features/F-002-roster-and-class-invites.md)             | Roster & Class Invites                    | Classes & rosters | 12        | 2              |
+| [F-003](./features/F-003-class-student-codes.md)                  | Class Student Codes                       | Classes & rosters | 6         | 0              |
+| [F-004](./features/F-004-class-schedule.md)                       | Class Schedule & Overrides                | Classes & rosters | 7         | 1              |
+| [F-005](./features/F-005-co-teachers-and-owner-transfer.md)       | Co-Teachers & Owner Transfer              | Classes & rosters | 12        | 1              |
+| [F-006](./features/F-006-live-sessions.md)                        | Live Sessions                             | Classes & rosters | 9         | 2              |
+| [F-007](./features/F-007-enrollment-and-my-learning.md)           | Enrollment & My Learning                  | Learner progress  | 11        | 1              |
+| [F-008](./features/F-008-lesson-progress-and-completion.md)       | Lesson Progress & Completion              | Learner progress  | 10        | 0              |
+| [F-009](./features/F-009-content-gating-and-unlocks.md)           | Content Gating & Unlocks                  | Learner progress  | 9         | 2              |
+| [F-010](./features/F-010-video-watch-tracking.md)                 | Video Watch Tracking                      | Learner progress  | 7         | 0              |
+| [F-011](./features/F-011-notes-and-highlights.md)                 | Notes & Highlights                        | Learner progress  | 7         | 1              |
+| [F-012](./features/F-012-in-lesson-checkpoints.md)                | In-Lesson Checkpoints                     | Learner progress  | 7         | 0              |
+| [F-013](./features/F-013-quiz-authoring.md)                       | Quiz Authoring                            | Assessment        | 9         | 2              |
+| [F-014](./features/F-014-quiz-attempts-and-grading.md)            | Quiz Attempts & Grading                   | Assessment        | 14        | 3              |
+| [F-015](./features/F-015-question-bank.md)                        | Question Bank                             | Assessment        | 9         | 2              |
+| [F-016](./features/F-016-quiz-proctoring.md)                      | Quiz Proctoring                           | Assessment        | 7         | 0              |
+| [F-017](./features/F-017-assignment-authoring.md)                 | Assignment Authoring                      | Assessment        | 11        | 2              |
+| [F-018](./features/F-018-submissions-and-versions.md)             | Submissions & Versions                    | Assessment        | 14        | 1              |
+| [F-019](./features/F-019-grading-and-feedback.md)                 | Grading & Feedback                        | Assessment        | 13        | 1              |
+| [F-020](./features/F-020-gradebook-teacher-review-and-exports.md) | Gradebook, Teacher Review & Exports       | Assessment        | 11        | 2              |

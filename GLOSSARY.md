@@ -390,3 +390,144 @@ Source:
 - code: src/lib/proctor-config.ts#requireProctorOwner
 - code: src/lib/quiz-proctor.ts#summarizeIntegrity
 - code: src/hooks/useQuizProctor.ts#useQuizProctor
+
+### Assignment
+
+A teacher-graded task (`Assignment`) attached 1:1 to a `Lesson` (`LessonType.ASSIGNMENT`), holding `maxPoints`, `dueAt`, `allowLate`, `askRevisionReason`, `submissionTypes` (`TEXT` / `FILE`), file limits (`maxFileSizeMB`, `maxFiles`), and either a `rubric` or multi-question `questions`.
+
+Code: `Assignment`, `LessonType.ASSIGNMENT`, `assignmentSchema`
+
+Source:
+
+- decision: D-136
+- decision: D-255
+- code: src/app/api/lessons/[id]/assignment/route.ts#PUT
+- code: src/lib/validation.ts#assignmentSchema
+
+### Assignment question
+
+One prompt inside `Assignment.questions` (up to `MAX_ASSIGNMENT_QUESTIONS = 20`) with `inputKind` in `ASSIGNMENT_INPUT_KINDS` (`"SHORT"`, `"LONG"`, or `"CHOICE"`), warning-only word/character bounds, public `context`/`hint`, and secret `sample`/`explanation` unlocked via `hintsUnlocked`; mutually exclusive with `Assignment.rubric` and always manually graded.
+
+Code: `ASSIGNMENT_INPUT_KINDS`, `AssignmentQuestion`, `stripQuestionHints`, `hintsUnlocked`
+
+Source:
+
+- decision: D-256
+- decision: D-420
+- code: src/lib/assignment-questions.ts#ASSIGNMENT_INPUT_KINDS
+- code: src/lib/assignment-questions.ts#hintsUnlocked
+
+### Submission
+
+A learner's current assignment hand-in (`Submission`), uniquely keyed by `(assignmentId, userId)` with lifecycle `SubmissionStatus` (`SUBMITTED`, `GRADED`, `RETURNED`), R2 body at `submissionContentKey` (`{ answers }` or legacy ProseMirror doc), and `attachments` descriptors.
+
+Code: `Submission`, `SubmissionStatus` (`SUBMITTED`, `GRADED`, `RETURNED`), `submissionContentKey`
+
+Source:
+
+- decision: D-136
+- code: src/app/api/lessons/[id]/submissions/route.ts#POST
+- code: src/utils/submission-content.ts#submissionContentKey
+
+### Submission version
+
+An immutable snapshot (`SubmissionVersion`) created on every successful `POST /api/lessons/{id}/submissions` (`versionNo = max + 1`), pointing to an immutable R2 body key (`submissionVersionKey`), optional `revisionReason`, `attachments`, and a mirrored grade snapshot (`mirrorGradeToLatestVersion`).
+
+Code: `SubmissionVersion`, `recordSubmissionVersion`, `mirrorGradeToLatestVersion`, `submissionVersionKey`
+
+Source:
+
+- decision: D-469
+- code: src/lib/submission-versions.ts#recordSubmissionVersion
+- code: src/lib/submission-versions.ts#mirrorGradeToLatestVersion
+- code: src/utils/submission-content.ts#submissionVersionKey
+
+### Grade / Score
+
+An integer point score (`Submission.grade`, `0..Assignment.maxPoints`, with optional per-criterion or per-question `Submission.rubricScores` summing to `grade`) awarded by teaching staff via `PATCH /api/submissions/{id}` (required for both `GRADED` and `RETURNED` statuses, so a `RETURNED` submission also carries a `grade` — see `OQ-019-1`), or a percentage score (`QuizAttempt.score`, `LessonProgress.score`) for quizzes.
+
+Code: `Submission.grade`, `Submission.rubricScores`, `submissionGradeSchema`
+
+Source:
+
+- decision: D-136
+- decision: D-256
+- code: src/app/api/submissions/[id]/route.ts#PATCH
+- code: src/lib/validation.ts#submissionGradeSchema
+
+### Feedback
+
+Written teacher commentary (`Submission.feedback`, up to 5000 characters, mirrored to `SubmissionVersion.feedback`) attached when grading or returning a submission via `PATCH /api/submissions/{id}` and displayed to the learner in `AssignmentSubmit`.
+
+Code: `Submission.feedback`, `SubmissionVersion.feedback`
+
+Source:
+
+- decision: D-136
+- code: src/app/api/submissions/[id]/route.ts#PATCH
+- code: src/app/courses/components/AssignmentSubmit.tsx#AssignmentSubmit
+
+### Rubric
+
+An optional grading breakdown (`Assignment.rubric`, `{ criteria: [{ title, description?, maxPoints }] }`) gated on the course owner's `grading_rubric` entitlement (`requireFeatureForTier`), whose unique criterion `maxPoints` must sum to `Assignment.maxPoints`; mutually exclusive with `Assignment.questions`.
+
+Code: `Assignment.rubric`, `rubricSchema`, `FEATURES.GRADING_RUBRIC`
+
+Source:
+
+- decision: D-136
+- decision: D-439
+- code: src/app/api/lessons/[id]/assignment/route.ts#PUT
+- code: src/lib/validation.ts#rubricSchema
+
+### Comment template
+
+A teacher or admin's personal reusable grading comment (`CommentTemplate`, max 50 per account, deduplicated per `(ownerId, text)` via `withAdvisoryLock`), strictly scoped to `ownerId === user.id` on read, create, and delete.
+
+Code: `CommentTemplate`, `commentTemplateCreateSchema`
+
+Source:
+
+- decision: D-439
+- code: src/app/api/comment-templates/route.ts#POST
+- code: src/app/api/comment-templates/[id]/route.ts#DELETE
+
+### Gradebook
+
+The per-course students × graded-items (`QUIZ` best percentage and `ASSIGNMENT` points) matrix assembled by `buildGradebook`, served via `GET /api/courses/{id}/gradebook` (with proctoring fields stripped for non-staff) and rendered in `/teach/classroom/[courseId]/gradebook` (`GradebookView`).
+
+Code: `buildGradebook`, `Gradebook`, `GradebookView`
+
+Source:
+
+- decision: D-136
+- decision: D-440
+- decision: D-442
+- code: src/lib/gradebook.ts#buildGradebook
+- code: src/app/teach/components/GradebookView.tsx#GradebookView
+
+### Gradebook export
+
+A single-`MANAGED`-class download via `GET /api/courses/{id}/gradebook/export` (gated on the course owner's `gradebook_export`, bypassed by `admin`) producing either UTF-8 BOM CSV (`gradebookToCsv`) or multi-sheet `.xlsx` (`buildClassroomWorkbook` + `addResearchExportSheets`, with `Asia/Ho_Chi_Minh` timestamps and `D-473` study-time columns).
+
+Code: `gradebookToCsv`, `buildClassroomWorkbook`, `addResearchExportSheets`, `EXPORT_SHEET_IDS`
+
+Source:
+
+- decision: D-407
+- decision: D-469
+- decision: D-473
+- code: src/app/api/courses/[id]/gradebook/export/route.ts#GET
+- code: src/lib/classroom-excel.ts#buildClassroomWorkbook
+- code: src/lib/export-sheets.ts#EXPORT_SHEET_IDS
+
+### Integrity review
+
+The teaching team's acknowledgement of flagged `QuizAttempt.integrity` alerts via `POST /api/lessons/{id}/integrity-review`, stamping `integrityReviewedAt` and `integrityReviewedById` on matching unreviewed `QUIZ` attempts.
+
+Code: `QuizAttempt.integrityReviewedAt`, `QuizAttempt.integrityReviewedById`, `integrityReviewSchema`
+
+Source:
+
+- code: src/app/api/lessons/[id]/integrity-review/route.ts#POST
+- code: src/lib/validation.ts#integrityReviewSchema
