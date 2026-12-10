@@ -97,7 +97,7 @@ Evidence:
 Role: student
 Given an enrolled `student` on an unlocked quiz (with an active `attemptId` if exam)
 When the student calls `POST /api/lessons/{id}/quiz/submit` within the time limit and attempt cap
-Then the server grades all served questions, records `QuizAttempt`, updates `Enrollment.lastLessonId` and `LessonProgress` (best score, `COMPLETED` if `isQuiz && passed`), runs `checkAndIssueCert` if completed, and returns `{ score, passed, passingScore, earned, totalPoints, results, durationSeconds, lessonCompleted }`
+Then the server grades all served questions, records the `QuizAttempt` (finalizes the pending exam attempt, or creates one for a `QUIZ` lesson), updates `Enrollment.lastLessonId` and `LessonProgress` (best score, `COMPLETED` if `isQuiz && passed`), runs `checkAndIssueCert` if completed, and returns `{ score, passed, passingScore, earned, totalPoints, results, durationSeconds, lessonCompleted }`
 Evidence:
 
 - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit › grades a correct answer as 100 and marks the lesson complete
@@ -294,7 +294,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-014-1:** `POST /api/lessons/{id}/quiz/submit` returns `results[]` containing `correctOptionIds`, `correctBlanks`, `correctPairs`, `correctOrdering`, and `explanation` (`gradeQuestion`) on every graded submit, pass or fail. `D-228` hides review after a failed required quiz "so retries stay fair", but that gate is enforced only on the client (`QuizRunner` `reviewAllowed`), while `D-216` documents revealing the answer key on review. Tracked in #TBD.
+- **OQ-014-1:** `POST /api/lessons/{id}/quiz/submit` returns `results[]` containing `correctOptionIds`, `correctBlanks`, `correctPairs`, `correctOrdering`, and `explanation` (`gradeQuestion`) on every graded submit, pass or fail. `D-228` hides review after a failed required quiz "so retries stay fair", but that gate is enforced only on the client (`QuizRunner` `reviewAllowed`), while `D-216` documents revealing the answer key on review. Tracked in #43.
   Evidence:
   - decision: D-216
   - decision: D-228
@@ -302,12 +302,12 @@ Evidence:
   - code: src/lib/quiz-grade.ts#gradeQuestion
   - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral path › a learner without preview=1 who has canView takes the persisted path unchanged
-- **OQ-014-2:** `POST /api/lessons/{id}/quiz/audio-play` trusts any client-supplied `attemptId` (`quizAudioPlaySchema`, `attemptKeyOf`) without checking `QuizAttempt` existence or ownership, so a client sending a fresh random `attemptId` per call receives a fresh audio play budget; contradicts `D-250`. Tracked in #TBD.
+- **OQ-014-2:** `POST /api/lessons/{id}/quiz/audio-play` trusts any client-supplied `attemptId` (`quizAudioPlaySchema`, `attemptKeyOf`) without checking `QuizAttempt` existence or ownership, so a client sending a fresh random `attemptId` per call receives a fresh audio play budget; contradicts `D-250`. Tracked in #44.
   Evidence:
   - decision: D-250
   - code: src/app/api/lessons/[id]/quiz/audio-play/route.ts#POST
   - code: src/lib/quiz-audio-plays.ts#attemptKeyOf
-- **OQ-014-3:** `PUT /api/lessons/{id}/quiz` replace-all save (D-23) deletes and recreates `Question` rows with new IDs (`quiz/route.ts#PUT`). Because `QuizAudioPlay.questionId` has no FK, play counts orphan and the budget resets after any teacher save; additionally, an in-flight exam attempt's `servedQuestions` no longer match the new `Question.id` values on submit, so `gradableQuestions` becomes `[]` and scores 0 (`submit/route.ts#POST`), contradicting `D-137` ("`submit` accepts `attemptId`, grades ONLY the served snapshot") and `D-250`. Tracked in #TBD.
+- **OQ-014-3:** `PUT /api/lessons/{id}/quiz` replace-all save (D-23) deletes and recreates `Question` rows with new IDs (`quiz/route.ts#PUT`). Because `QuizAudioPlay.questionId` has no FK, play counts orphan and the budget resets after any teacher save; additionally, an in-flight exam attempt's `servedQuestions` no longer match the new `Question.id` values on submit, so `gradableQuestions` becomes `[]` and scores 0 (`submit/route.ts#POST`), contradicting `D-137` ("`submit` accepts `attemptId`, grades ONLY the served snapshot") and `D-250`. Tracked in #45.
   Evidence:
   - decision: D-23
   - decision: D-137
