@@ -133,8 +133,8 @@ function normalizeRoutePath(rawPath: string | undefined, repoRoot: string): stri
   return normFile;
 }
 
-function readDiagnostics(repoRoot: string): Diagnostic[] {
-  const manifestPath = path.join(repoRoot, ".openapi-gen", "manifest.json");
+function readDiagnostics(workDir: string, repoRoot: string): Diagnostic[] {
+  const manifestPath = path.join(workDir, ".openapi-gen", "manifest.json");
   if (!fs.existsSync(manifestPath)) return [];
   const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
     diagnostics?: Array<{
@@ -155,10 +155,12 @@ function readDiagnostics(repoRoot: string): Diagnostic[] {
 
 export function generateAll(opts: {
   repoRoot: string;
+  workDir?: string;
   outDir: string;
   runOpenApiGen: (repoRoot: string) => void;
 }): Map<string, string> {
   const { repoRoot, outDir, runOpenApiGen } = opts;
+  const workDir = opts.workDir ?? repoRoot;
 
   const matrix = buildMatrix(repoRoot);
   const schemaSrc = fs.readFileSync(path.join(repoRoot, "prisma/schema.prisma"), "utf8");
@@ -167,7 +169,7 @@ export function generateAll(opts: {
 
   runOpenApiGen(repoRoot);
 
-  const rawOpenApiPath = path.join(repoRoot, OPENAPI_TMP_DIR, "openapi.json");
+  const rawOpenApiPath = path.join(workDir, OPENAPI_TMP_DIR, "openapi.json");
   const rawOpenApi = JSON.parse(fs.readFileSync(rawOpenApiPath, "utf8")) as OpenApiDoc;
   const enrichedOpenApi = enrichOpenApi(rawOpenApi, matrix);
   const dangling = findDanglingRefs(enrichedOpenApi);
@@ -175,7 +177,27 @@ export function generateAll(opts: {
     throw new Error(`Dangling $ref(s) in OpenAPI output: ${dangling.join(", ")}`);
   }
 
-  const diagnostics = readDiagnostics(repoRoot);
+  const httpMethods = new Set(["get", "post", "put", "patch", "delete"]);
+  const opKeys = new Set<string>();
+  for (const [pathKey, pathItem] of Object.entries(enrichedOpenApi.paths ?? {})) {
+    if (!pathItem || typeof pathItem !== "object") continue;
+    const fullPath = pathKey.startsWith("/api") ? pathKey : `/api${pathKey}`;
+    for (const methodKey of Object.keys(pathItem)) {
+      if (httpMethods.has(methodKey.toLowerCase())) {
+        opKeys.add(`${methodKey.toUpperCase()} ${fullPath}`);
+      }
+    }
+  }
+  const matrixKeys = new Set(matrix.map((r) => `${r.method} ${r.path}`));
+  const missingInOpenApi = [...matrixKeys].filter((k) => !opKeys.has(k)).sort();
+  const extraInOpenApi = [...opKeys].filter((k) => !matrixKeys.has(k)).sort();
+  if (missingInOpenApi.length > 0 || extraInOpenApi.length > 0) {
+    throw new Error(
+      `OpenAPI operations differ from matrix. Missing in OpenAPI (${missingInOpenApi.length}): [${missingInOpenApi.join(", ")}]. Extra in OpenAPI (${extraInOpenApi.length}): [${extraInOpenApi.join(", ")}].`,
+    );
+  }
+
+  const diagnostics = readDiagnostics(workDir, repoRoot);
   const gapsMd = renderGaps({ matrix, openapi: enrichedOpenApi, diagnostics });
 
   const files = new Map<string, string>();
@@ -214,6 +236,8 @@ export function generateAll(opts: {
 }
 
 export function runOpenApiGenCli(repoRoot: string): void {
+  fs.rmSync(path.join(repoRoot, OPENAPI_TMP_DIR), { recursive: true, force: true });
+  fs.rmSync(path.join(repoRoot, ".openapi-gen"), { recursive: true, force: true });
   const bin = path.join(
     repoRoot,
     "node_modules",

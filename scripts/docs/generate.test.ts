@@ -4,29 +4,54 @@ import os from "node:os";
 import path from "node:path";
 import { generateAll } from "./generate";
 import { OPENAPI_TMP_DIR } from "./openapi-enrich";
+import { buildMatrix } from "./route-scan";
+
+function buildStubOpenApiFromMatrix(repoRoot: string, dropFirst = false) {
+  const matrix = buildMatrix(repoRoot);
+  const paths: Record<string, Record<string, unknown>> = {};
+  const rows = dropFirst ? matrix.slice(1) : matrix;
+  for (const r of rows) {
+    const p = r.path.replace(/^\/api/, "") || "/";
+    if (!paths[p]) paths[p] = {};
+    paths[p][r.method.toLowerCase()] = { summary: r.method, responses: {} };
+  }
+  return {
+    dropped: dropFirst ? `${matrix[0].method} ${matrix[0].path}` : null,
+    doc: {
+      openapi: "3.1.0",
+      info: { title: "Stub", version: "1.0.0" },
+      paths,
+    },
+  };
+}
+
+function statMtimeOrNull(p: string): number | null {
+  try {
+    return fs.statSync(p).mtimeMs;
+  } catch {
+    return null;
+  }
+}
 
 describe("generateAll", () => {
-  it("two runs are byte-identical, LF-only, and every .md starts with generated marker", () => {
+  it("two runs are byte-identical, LF-only, every .md starts with generated marker, and repoRoot temp dirs are untouched", () => {
     const repoRoot = process.cwd();
     const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "lh-docs-gen-"));
+    const work1 = path.join(tmpBase, "work1");
+    const work2 = path.join(tmpBase, "work2");
     const out1 = path.join(tmpBase, "out1");
     const out2 = path.join(tmpBase, "out2");
 
-    const stubDoc = {
-      openapi: "3.1.0",
-      info: { title: "Stub", version: "1.0.0" },
-      paths: {
-        "/health": {
-          get: { summary: "Health", responses: {} },
-        },
-      },
-    };
+    const { doc: stubDoc } = buildStubOpenApiFromMatrix(repoRoot, false);
 
-    const runOpenApiGen = (root: string) => {
-      const tmpOut = path.join(root, OPENAPI_TMP_DIR);
+    const beforeTmp = statMtimeOrNull(path.join(repoRoot, OPENAPI_TMP_DIR, "openapi.json"));
+    const beforeGen = statMtimeOrNull(path.join(repoRoot, ".openapi-gen", "manifest.json"));
+
+    const makeRunner = (w: string) => () => {
+      const tmpOut = path.join(w, OPENAPI_TMP_DIR);
       fs.mkdirSync(tmpOut, { recursive: true });
       fs.writeFileSync(path.join(tmpOut, "openapi.json"), JSON.stringify(stubDoc), "utf8");
-      const genDir = path.join(root, ".openapi-gen");
+      const genDir = path.join(w, ".openapi-gen");
       fs.mkdirSync(genDir, { recursive: true });
       fs.writeFileSync(
         path.join(genDir, "manifest.json"),
@@ -36,8 +61,18 @@ describe("generateAll", () => {
     };
 
     try {
-      const map1 = generateAll({ repoRoot, outDir: out1, runOpenApiGen });
-      const map2 = generateAll({ repoRoot, outDir: out2, runOpenApiGen });
+      const map1 = generateAll({
+        repoRoot,
+        workDir: work1,
+        outDir: out1,
+        runOpenApiGen: makeRunner(work1),
+      });
+      const map2 = generateAll({
+        repoRoot,
+        workDir: work2,
+        outDir: out2,
+        runOpenApiGen: makeRunner(work2),
+      });
 
       expect([...map1.keys()]).toEqual([...map2.keys()]);
       for (const [relPath, content1] of map1.entries()) {
@@ -50,6 +85,41 @@ describe("generateAll", () => {
           ).toBe(true);
         }
       }
+
+      expect(statMtimeOrNull(path.join(repoRoot, OPENAPI_TMP_DIR, "openapi.json"))).toBe(beforeTmp);
+      expect(statMtimeOrNull(path.join(repoRoot, ".openapi-gen", "manifest.json"))).toBe(beforeGen);
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+  });
+
+  it("throws naming the missing operation when OpenAPI doc differs from matrix", () => {
+    const repoRoot = process.cwd();
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "lh-docs-mismatch-"));
+    const work = path.join(tmpBase, "work");
+    const out = path.join(tmpBase, "out");
+    const { doc: stubDoc, dropped } = buildStubOpenApiFromMatrix(repoRoot, true);
+
+    try {
+      expect(() =>
+        generateAll({
+          repoRoot,
+          workDir: work,
+          outDir: out,
+          runOpenApiGen: () => {
+            const tmpOut = path.join(work, OPENAPI_TMP_DIR);
+            fs.mkdirSync(tmpOut, { recursive: true });
+            fs.writeFileSync(path.join(tmpOut, "openapi.json"), JSON.stringify(stubDoc), "utf8");
+            const genDir = path.join(work, ".openapi-gen");
+            fs.mkdirSync(genDir, { recursive: true });
+            fs.writeFileSync(
+              path.join(genDir, "manifest.json"),
+              JSON.stringify({ diagnostics: [] }),
+              "utf8",
+            );
+          },
+        }),
+      ).toThrow(dropped!);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }
