@@ -264,3 +264,129 @@ Source:
 
 - code: src/app/api/lessons/[id]/notes/route.ts#POST
 - code: src/app/api/notes/[id]/route.ts#PATCH
+
+### Quiz
+
+An auto-graded assessment (`Quiz`) attached 1:1 to a `Lesson` (`lessonId`), holding `Question` and `QuestionOption` rows, saved replace-all via `PUT /api/lessons/{id}/quiz` and graded server-side via `gradeQuestion`.
+
+Code: `Quiz`, `Question`, `QuestionOption`, `gradeQuestion`
+
+Source:
+
+- decision: D-23
+- decision: D-419
+- code: src/app/api/lessons/[id]/quiz/route.ts#PUT
+- code: src/lib/quiz-grade.ts#gradeQuestion
+
+### Question type
+
+The `QuestionType` enum governing question authoring, answer-key stripping, and grading: `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_BLANK`, `MATCHING`, `CHART`, `CLASSIFICATION`, `ORDERING`, and `GROUP`.
+
+Code: `QuestionType`, `QuizMediaKind` (`IMAGE`, `VIDEO`, `AUDIO`)
+
+Source:
+
+- decision: D-254
+- code: src/lib/validation.ts#QUESTION_TYPES
+- code: src/lib/quiz-grade.ts#gradeQuestion
+
+### Question pool
+
+Per-attempt randomization (`Quiz.poolSize`, `Quiz.shuffleQuestions`, `Quiz.shuffleOptions`) gated on `quiz_random_pool` (owner tier) and drawn by `drawServed` into `QuizAttempt.servedQuestions` at `POST /api/lessons/{id}/quiz/start`.
+
+Code: `Quiz.poolSize`, `Quiz.shuffleQuestions`, `Quiz.shuffleOptions`, `drawServed`, `isExamQuiz`
+
+Source:
+
+- decision: D-205
+- code: src/lib/quiz-exam.ts#drawServed
+- code: src/app/api/lessons/[id]/quiz/start/route.ts#POST
+
+### Quiz attempt
+
+A learner's submission record (`QuizAttempt`) for a `QUIZ` lesson, storing `score`, `passed`, `answers`, `questionResults`, `retakeReflection`, `durationSeconds`, and (for exam quizzes) `servedQuestions` and `startedAt` created at `start` and finalized at `submit`.
+
+Code: `QuizAttempt` (`servedQuestions`, `startedAt`, `questionResults`, `integrity`)
+
+Source:
+
+- decision: D-220
+- decision: D-225
+- code: src/app/api/lessons/[id]/quiz/start/route.ts#POST
+- code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
+
+### Retry cap
+
+A teacher-authored limit (`Quiz.maxAttempts`, `null` = unlimited) on how many attempts a learner may make on a `QUIZ` lesson, enforced at `POST /api/lessons/{id}/quiz/start` (for exam quizzes) or `POST /api/lessons/{id}/quiz/submit` (for legacy quizzes) with 429 when exhausted.
+
+Code: `Quiz.maxAttempts`
+
+Source:
+
+- decision: D-226
+- code: src/app/api/lessons/[id]/quiz/start/route.ts#POST
+- code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
+
+### Pass threshold
+
+The minimum percentage score (`Quiz.passingScore`, 0–100, default `70`) required to pass a quiz (`score >= passingScore`); any passed `QUIZ` lesson becomes `COMPLETED` in `LessonProgress` regardless of `Quiz.required`.
+
+Code: `Quiz.passingScore`, `Quiz.required`
+
+Source:
+
+- decision: D-23
+- code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
+
+### Answer review
+
+Per-question feedback (`lastAttempt.results` in `GET /api/lessons/{id}/quiz` and `results` from `POST /submit`) carrying `correct`, `correctOptionIds`/`correctBlanks`/`correctPairs`/`correctOrdering`, and `explanation`. `GET` reveals it only once the lesson is `COMPLETED` (non-exam); `POST /submit` returns it immediately on every graded submit regardless of pass/fail (`OQ-014-1`, whereas 409 `QUIZ_TIME_EXPIRED` carries no results), while `QuizRunner` hides review on failed required quizzes per D-228.
+
+Code: `gradeQuestion`, `buildQuestionResults`
+
+Source:
+
+- decision: D-216
+- decision: D-220
+- decision: D-228
+- code: src/app/api/lessons/[id]/quiz/route.ts#GET
+- code: src/lib/quiz-question-results.ts#buildQuestionResults
+
+### Audio play cap
+
+A server-enforced limit (`Question.data.audioMaxPlays`, `0`/absent = unlimited) on how many times a learner may play a question's audio prompt, tracked in `QuizAudioPlay` keyed by `(userId, questionId, attemptKey)` with `playedAt` capped at `PLAY_TIMELINE_CAP` (12).
+
+Code: `QuizAudioPlay`, `resolveAudioMaxPlays`, `attemptKeyOf`, `PLAY_TIMELINE_CAP`
+
+Source:
+
+- decision: D-250
+- decision: D-252
+- code: src/app/api/lessons/[id]/quiz/audio-play/route.ts#POST
+- code: src/lib/quiz-audio-plays.ts#resolveAudioMaxPlays
+
+### Question bank
+
+A teacher's personal, cross-course repository of reusable questions (`BankQuestion`, `BankQuestionOption`), gated on actor-scoped `question_bank_size` and copied into quizzes via copy-on-use snapshots (`BankPickerDialog`) so later bank edits never mutate live quizzes.
+
+Code: `BankQuestion`, `BankQuestionOption`
+
+Source:
+
+- decision: D-137
+- code: src/app/api/bank/questions/route.ts#GET
+- code: src/app/api/bank/questions/route.ts#POST
+
+### Proctoring
+
+Per-course exam integrity monitoring configured in `CourseProctorConfig` (`enabled`, `awayGraceSeconds`, `pledgeText`, gated on `quiz_proctoring` when enabling), armed on the learner client only while an attempt is active (`useQuizProctor`), and server-scored into `QuizAttempt.integrity` (`risk`: `low` / `medium` / `high`) via `summarizeIntegrity`.
+
+Code: `CourseProctorConfig`, `requireProctorOwner`, `getProctorPolicy`, `summarizeIntegrity`, `useQuizProctor`
+
+Source:
+
+- decision: D-182
+- decision: D-350
+- code: src/lib/proctor-config.ts#requireProctorOwner
+- code: src/lib/quiz-proctor.ts#summarizeIntegrity
+- code: src/hooks/useQuizProctor.ts#useQuizProctor
