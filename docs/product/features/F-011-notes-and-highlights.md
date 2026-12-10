@@ -176,7 +176,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-011-1:** On `AUDIO` lessons, `LessonPane` sets `hasMedia = true` so Save note sends `timestampSec`, while `POST /api/lessons/{id}/notes` rejects `timestampSec` on non-`VIDEO` lessons with 400 `"Timestamped notes are only supported on video lessons"` and `useLessonNotes` shows a generic save error, preventing learners from saving notes on `AUDIO` lessons (contradicts `D-192`, which states the notes engine is reused unchanged for audio). Tracked in #TBD.
+- **OQ-011-1:** On `AUDIO` lessons, `LessonPane` sets `hasMedia = true` so Save note sends `timestampSec`, while `POST /api/lessons/{id}/notes` rejects `timestampSec` on non-`VIDEO` lessons with 400 `"Timestamped notes are only supported on video lessons"` and `useLessonNotes` shows a generic save error, preventing learners from saving notes on `AUDIO` lessons (contradicts `D-192`, which states the notes engine is reused unchanged for audio). Tracked in #39.
   Evidence:
   - decision: D-192
   - code: src/app/api/lessons/[id]/notes/route.ts#POST

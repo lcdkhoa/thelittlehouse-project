@@ -195,7 +195,7 @@ Evidence:
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
   - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
   - code: src/app/courses/components/UnlockForm.tsx#UnlockForm
-- **teacher:** On viewable locked lessons in `/courses/[slug]/learn`, a non-team `teacher` sees `LockedView` → `UnlockForm` without `?simulate=1`; submitting a password fails with 403 from `assertLearner`.
+- **teacher:** On viewable password-locked lessons in `/courses/[slug]/learn`, a non-team `teacher` sees `LockedView` → `UnlockForm` without `?simulate=1`; submitting a password fails with 403 from `assertLearner`.
   Evidence:
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/components/UnlockForm.tsx#UnlockForm
@@ -213,11 +213,11 @@ Evidence:
 
 ## Open questions
 
-- **OQ-009-1:** `resolveLockWrite` calls `requireFeatureForTier(opts.ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a password or schedule lock on a free-tier owner's module, section, or lesson receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md` "admin role bypasses tier checks"; same root cause as `OQ-004-1`). Tracked in #TBD.
+- **OQ-009-1:** `resolveLockWrite` calls `requireFeatureForTier(opts.ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a password or schedule lock on a free-tier owner's module, section, or lesson receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md` "admin role bypasses tier checks"; same root cause as `OQ-004-1`). Tracked in #35.
   Evidence:
   - code: src/lib/access-lock-write.ts#resolveLockWrite
   - code: src/lib/entitlements.ts#requireFeatureForTier
-- **OQ-009-2:** `docs/learning-platform-redesign.md` §5 ("Password gate") describes showing locked module content blurred behind an unlock prompt, whereas the code replaces `LessonBody` with `LockedView` and skips the R2 body fetch when locked (presentation-only difference). Tracked in #TBD.
+- **OQ-009-2:** `docs/learning-platform-redesign.md` §5 ("Password gate") describes showing locked module content blurred behind an unlock prompt, whereas the code replaces `LessonBody` with `LockedView` and skips the R2 body fetch when locked (presentation-only difference). Tracked in #40.
   Evidence:
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage

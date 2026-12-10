@@ -20,7 +20,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Rules
 
-- **BR-012-1:** `POST /api/lessons/{id}/quiz/check` returns `{ correct }` only (never answer keys or explanations), or `{ recorded: true }` when `recordOnly === true`, has no rate limit (no rate limit in code; `D-143` requires retry until correct — `D-143` originally persisted nothing, and `D-467` later added first-answer recording), and rejects choice questions with zero options (400) or non-checkpoint questions (`atSeconds: null`, 404).
+- **BR-012-1:** `POST /api/lessons/{id}/quiz/check` returns `{ correct }` only (never answer keys or explanations), or `{ recorded: true }` when `recordOnly === true`, has no rate limit in code (`D-143` requires retry until correct; `D-143` originally persisted nothing, and `D-467` later added first-answer recording), and rejects choice questions with zero options (400) or non-checkpoint questions (`atSeconds: null`, 404).
   Evidence:
   - decision: D-143
   - decision: D-467
