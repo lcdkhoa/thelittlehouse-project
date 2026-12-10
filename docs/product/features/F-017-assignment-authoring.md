@@ -12,9 +12,9 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
 | Role          | Access                                                                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | student       | see S-017-5, S-017-6, S-017-7, S-017-9, S-017-10 (read config with stripped keys; unlock hints only after submit or permanent close; denied writes) |
-| teacher-owner | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8, S-017-9 (read/write/delete assignment config and read hints)                                       |
+| teacher-owner | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8 (read/write/delete assignment config and read hints)                                                |
 | co-teacher    | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8, S-017-9 (via `requirePermission` / `getLessonGate`; rubric gated on owner tier)                    |
-| admin         | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8, S-017-9 (bypasses `requirePermission`; hits `requireFeatureForTier` bug, OQ-017-1)                 |
+| admin         | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8 (bypasses `requirePermission`; hits `requireFeatureForTier` bug, OQ-017-1)                          |
 | teacher       | see S-017-6, S-017-9, S-017-10 (non-team `teacher` denied `PUT`/`DELETE`; `GET` follows `canView` and strips keys)                                  |
 | anonymous     | see S-017-11 (401 via `requireAuth` on `GET`, or 401 via `requirePermission` on `PUT`/`DELETE` after lesson lookup)                                 |
 
@@ -224,7 +224,7 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, which calls `notFound()` unless `admin` or `isCourseTeacher`), when `lesson.type === "ASSIGNMENT"`, `LessonEditor` renders the instructions `BlockEditor` and `AssignmentConfigPanel` (always sending the full config on save, with `AssignmentQuestionList` and `AssignmentQuestionEditor` for `SHORT`/`LONG`/`CHOICE` questions, `askRevisionReason` toggle, and `rubric` builder gated via `useOwnerFeature(FEATURES.GRADING_RUBRIC)` from `OwnerEntitlementProvider`). On `/courses/[slug]/learn`, preview (`sp.preview === "1" && data.isOwnerOrAdmin`) shows no rail (`railEnabled` requires `!preview` in `LessonPane`) and no answer key in the player (`AssignmentAnswerKey` renders only inside `StatusCard`, which requires a submission; the key is visible only in `AssignmentConfigPanel`). Non-preview staff: `LessonSideRail`'s hints tab is unlocked (`hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}`).
+- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, which calls `notFound()` unless `admin` or `isCourseTeacher`), when `lesson.type === "ASSIGNMENT"`, `LessonEditor` renders the instructions `BlockEditor` and `AssignmentConfigPanel` (always sending the full config on save, with `AssignmentQuestionList` and `AssignmentQuestionEditor` for `SHORT`/`LONG`/`CHOICE` questions, `askRevisionReason` toggle, and `rubric` builder gated via `useOwnerFeature(FEATURES.GRADING_RUBRIC)` from `OwnerEntitlementProvider`). On `/courses/[slug]/learn`, in non-simulated preview (`sp.preview === "1" && data.isOwnerOrAdmin && !simulate`), no rail renders (`railEnabled` requires `!preview` in `LessonPane`) and no answer key appears in the player (`AssignmentAnswerKey` renders only inside `StatusCard`, which requires a submission; the key is visible only in `AssignmentConfigPanel`); in `simulate` with a closed deadline, a local mock submission renders `StatusCard` and `AssignmentAnswerKey` (the hints route unlocks for staff). Non-preview staff: `LessonSideRail`'s hints tab is unlocked (`hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}`).
   Evidence:
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
   - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
@@ -264,7 +264,7 @@ Evidence:
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
   - code: src/lib/entitlements.ts#requireFeatureForTier
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
-- **OQ-017-2:** `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier`) is enforced only on `POST /api/modules/{id}/lessons` and is not checked when `PATCH /api/lessons/{id}` switches an existing lesson's `type` to `"ASSIGNMENT"` (nor in `LessonEditor`'s type picker), allowing courses to exceed `free`/`premium` assignment caps (2/20) defined in `docs/learning-platform-redesign.md`. Tracked in #TBD.
+- **OQ-017-2:** `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier`) is enforced only on `POST /api/modules/{id}/lessons` and is not checked when `PATCH /api/lessons/{id}` switches an existing lesson's `type` to `"ASSIGNMENT"` (nor in `LessonEditor`'s type picker), allowing courses to exceed `free`/`premium` assignment caps (2/20 in `docs/learning-platform-redesign.md`, seeded as 3/40 in `prisma/seed-content/plans.ts`). Tracked in #TBD.
   Evidence:
   - code: src/app/api/modules/[id]/lessons/route.ts#POST
   - code: src/app/api/lessons/[id]/route.ts#PATCH
