@@ -169,3 +169,97 @@ Source:
 
 - decision: D-287
 - code: src/lib/class-lifecycle.ts#removeFromClass
+
+### Lesson progress
+
+Per-learner status (`LessonProgress`, `ProgressStatus`: `IN_PROGRESS`, `COMPLETED`) and optional quiz `score` for a single `Lesson`, keyed by `(userId, lessonId)`. Course completion percentage (`computeCourseProgress`) counts only `optional: false` lessons.
+
+Code: `LessonProgress`, `ProgressStatus` (`IN_PROGRESS`, `COMPLETED`), `computeCourseProgress`
+
+Source:
+
+- code: src/app/api/lessons/[id]/progress/route.ts#POST
+- code: src/utils/course-progress.ts#computeCourseProgress
+
+### Completion criteria
+
+The rule (`Lesson.completionRule` / `CompletionRule`) and optional `completionThreshold` governing how a learner completes a lesson, mapped per `LessonType` by `rulesForType` (`MANUAL`, `SCROLL_END`, `MIN_TIME`, `WATCH_END`, `PASS_QUIZ`, `SUBMIT_ASSIGNMENT`) with defaults `WATCH_END_DEFAULT_PCT` (90%) and `MIN_TIME_DEFAULT_SEC` (30s).
+
+Code: `rulesForType`, `CompletionRule`, `effectiveThreshold`, `WATCH_THRESHOLD_TOLERANCE_PCT`
+
+Source:
+
+- decision: D-282
+- code: src/lib/lesson-completion.ts#rulesForType
+- code: src/lib/lesson-completion.ts#effectiveThreshold
+
+### Module gating
+
+Server-enforced access control (`computeModuleLock`) on a `Module`, `Section`, or `Lesson` using an availability window (`availableFrom`, `availableUntil`) and/or password (`passwordHash`). Applies equally to all learners regardless of `ClassKind`, while teaching staff (`isOwnerOrAdmin`) bypass it unless simulating (`?simulate=1`).
+
+Code: `computeModuleLock`, `ModuleLock`, `LockReason` (`schedule_before`, `schedule_after`, `password`)
+
+Source:
+
+- decision: D-17
+- decision: D-307
+- code: src/lib/module-gating.ts#computeModuleLock
+
+### Access lock
+
+The effective three-tier lock (`AccessLock`) evaluated outermost-first (`module` → `section` → `lesson`) by `computeAccessLock` inside `getLessonGate`, returning the outermost locked `LockScope` and `targetId`. Setting a new password or schedule date is gated on `module_access_lock` via `resolveLockWrite`.
+
+Code: `AccessLock`, `LockScope` (`module`, `section`, `lesson`), `computeAccessLock`, `resolveLockWrite`
+
+Source:
+
+- decision: D-410
+- code: src/lib/module-gating.ts#computeAccessLock
+- code: src/lib/access-lock-write.ts#resolveLockWrite
+
+### Unlock
+
+A per-user record (`ModuleUnlock`, `SectionUnlock`, `LessonUnlock`) created by `handleUnlock` when a learner submits the matching password for a gated tier; unlocking a parent tier never unlocks a child tier, and staff using `?simulate=1` store unlocks in an httpOnly session cookie (`lh-sim-unlock-{courseId}`) instead of the database.
+
+Code: `ModuleUnlock`, `SectionUnlock`, `LessonUnlock`, `handleUnlock`
+
+Source:
+
+- decision: D-410
+- decision: D-413
+- code: src/lib/access-unlock.ts#handleUnlock
+
+### Video watch
+
+An aggregated per-learner, per-`VIDEO`-lesson watch record (`VideoWatch`) tracking `durationSec`, rate-capped `maxWatchedSec` (`2×` elapsed time + 20s), `fullWatchedAt` (set once at 99% via `isFullyWatched`), and `rewatchCount`.
+
+Code: `VideoWatch`, `applyWatchEvent`, `isFullyWatched`, `recordWatchEvent`
+
+Source:
+
+- decision: D-467
+- code: src/lib/video-watch.ts#applyWatchEvent
+- code: src/lib/video-watch-service.ts#recordWatchEvent
+
+### Checkpoint
+
+An in-video `Question` with `atSeconds` set, graded mid-playback via `POST /api/lessons/{id}/quiz/check` without revealing answer keys. Enrolled students' initial responses are recorded once in `CheckpointFirstAnswer` keyed by `(userId, lessonId, ordinal)` via `checkpointOrdinal`.
+
+Code: `CheckpointFirstAnswer`, `checkpointOrdinal`
+
+Source:
+
+- decision: D-467
+- code: src/app/api/lessons/[id]/quiz/check/route.ts#POST
+- code: src/lib/video-watch.ts#checkpointOrdinal
+
+### Note / Highlight
+
+A private learner annotation (`LessonNote`) scoped strictly to `userId` and denormalized with `courseId`: either a free-standing note, a reading/assignment text highlight (`anchor` + `color`), or a video timestamped note (`timestampSec`).
+
+Code: `LessonNote` (`body`, `anchor`, `color`, `timestampSec`)
+
+Source:
+
+- code: src/app/api/lessons/[id]/notes/route.ts#POST
+- code: src/app/api/notes/[id]/route.ts#PATCH
