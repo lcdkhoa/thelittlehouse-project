@@ -80,6 +80,27 @@ Layout Options như Word, kéo thả ảnh tự do, bảng biểu, biểu đồ,
   CỘT (`xSplit: 4` ở `src/lib/classroom-excel.ts`). Loại: fork `@protobi/exceljs` vẫn kéo
   unzipper 0.10; `xlsx` (SheetJS) trên npm còn lỗ, tô màu cần bản Pro.
 
+## Hạ tầng — đo tải & profiling (ghi nhận 2026-12-10, D-481, chưa làm)
+
+Owner lo app không tải nổi khi người học, bài giảng và người online tăng. Chưa có mục tiêu tải nên
+chưa đo. Khi có số (học viên online giờ cao điểm; số người vào **cùng một bài kiểm tra trong cùng
+một phút**), làm theo thứ tự — mốc tạm nếu owner chưa có số: 500 online, 200 vào bài cùng phút.
+
+1. **Mốc từ dữ liệu sẵn có** (2–3 ngày): `access.log` production đã ghi `durMs` mỗi request ⇒ p50/p95/
+   p99 theo route; Supabase Query Performance (`pg_stat_statements`) ⇒ query chậm nhất.
+2. **Load test k6** (1–1,5 tuần) trên môi trường có **DB riêng** (Docker Postgres hoặc project
+   Supabase riêng) với dữ liệu giả theo quy mô mục tiêu. **Không bao giờ chạy vào production** (DB
+   dùng chung, dữ liệu thật, quota Upstash). Bốn kịch bản: khách duyệt catalog; học viên học bài
+   (heartbeat 30 s, tiến độ); cả lớp vào bài kiểm tra cùng phút rồi nộp; giáo viên mở sổ điểm + xuất Excel.
+3. **Profiling dưới tải** (3–5 ngày): `node --cpu-prof` / clinic.js, độ trễ event loop, log query chậm
+   của Prisma ⇒ 5 điểm nghẽn lớn nhất có số đo.
+4. **Sửa theo số đo.** Ứng viên đọc từ code (chưa đo): 1 container / 1 tiến trình Node trên máy 4 nhân
+   (chạy 3–4 bản app — session đã ở Upstash nên app không giữ trạng thái); PDF chứng chỉ / Excel / docx
+   chạy trong request (dời sang worker); 0 chỗ cache cho catalog; heartbeat 30 s mỗi học viên;
+   `PrismaPg` không đặt `max` (mặc định 10); giới hạn kết nối + Realtime theo gói Supabase; 1 máy 1 AZ.
+
+Tách BE/FE (NestJS + React SPA) **không** nằm trong danh sách sửa: nó không tăng tải chịu được (D-481).
+
 ## Nền móng cho mọi món trên — ĐÃ XONG
 
 Trước khi thêm loại thứ 10, hai đợt dọn đã đặt lưới an toàn:
