@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Summary
 
-Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` status on unlocked lessons via `POST /api/lessons/{id}/progress`, which moves `Enrollment.lastLessonId`, enforces server-side completion prerequisites (`QUIZ` requires quiz submission, `ASSIGNMENT` requires a `Submission`, and `VIDEO`/`AUDIO` with a required quiz require `LessonProgress.score >= passingScore` when `completionEnforced !== false`), and triggers `checkAndIssueCert` on completion. (`POST /api/lessons/{id}/quiz/submit` and `POST /api/lessons/{id}/submissions`, in the Assessment domain, are the other `LessonProgress` writers.) Enrolled `student` users (excluding `admin`, `teacher`, and staff) also send periodic `open`/`beat` heartbeats via `POST /api/lessons/{id}/activity` into `LessonActivity`, which is read only by the teacher research export (`addVideoSheet` / `classroom-excel-research.ts`, D-469) and wiped by the teacher reset (D-468). Completion rules per lesson type are defined in `rulesForType`, course completion percentage counts only `optional: false` lessons via `computeCourseProgress`, and admins can wipe `LessonProgress` for a course, learner, or lesson via `POST /api/admin/courses/{id}/reset-progress` (while class-level resets live in F-002 BR-002-8).
+Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` status on unlocked lessons via `POST /api/lessons/{id}/progress`, which moves `Enrollment.lastLessonId`, enforces server-side completion prerequisites (`QUIZ` requires quiz submission, `ASSIGNMENT` requires a `Submission`, and `VIDEO`/`AUDIO` with a required quiz require `LessonProgress.score >= passingScore` when `completionEnforced !== false`), and triggers `checkAndIssueCert` on completion. (`POST /api/lessons/{id}/quiz/submit` and `POST /api/lessons/{id}/submissions`, in the Assessment domain, are the other `LessonProgress` writers.) Enrolled `student` users (excluding `admin`, `teacher`, and staff) also send periodic `open`/`beat` heartbeats via `POST /api/lessons/{id}/activity` into `LessonActivity`, which is read by the classroom/research progress exports (`buildClassroomWorkbook` in `classroom-excel.ts` and `addItemProgressSheet` in `research-export-progress.ts`, D-469) and wiped by the teacher reset (`resetLearnerProgress`, D-469). Completion rules per lesson type are defined in `rulesForType`, course completion percentage counts only `optional: false` lessons via `computeCourseProgress`, and admins can wipe `LessonProgress` for a course, learner, or lesson via `POST /api/admin/courses/{id}/reset-progress` (while class-level resets live in F-002 BR-002-8).
 
 ## Roles
 
@@ -57,6 +57,8 @@ Enrolled learners (`student` and `admin`) record `IN_PROGRESS` or `COMPLETED` st
   - code: src/lib/course-access.ts#getLessonGate
   - code: src/lib/lesson-activity.ts#recordLessonActivity
   - code: src/lib/lesson-activity.ts#applyActivityEvent
+  - code: src/lib/classroom-excel.ts#buildClassroomWorkbook
+  - code: src/lib/research-export-progress.ts#addItemProgressSheet
   - test: src/app/api/lessons/[id]/activity/route.test.ts › học sinh ghi được
   - test: src/app/api/lessons/[id]/activity/route.test.ts › admin 403
   - test: src/app/api/lessons/[id]/activity/route.test.ts › rate limit 429 (theo học sinh × bài)
@@ -203,14 +205,19 @@ Evidence:
   - code: src/app/courses/components/useLessonActivity.ts#useLessonActivity
   - code: src/app/my-learning/components/ResumeHero.tsx#ResumeHero
   - code: src/app/my-learning/components/CourseList.tsx#CourseList
-- **teacher-owner, co-teacher:** In `LessonEditor`, staff select `completionRule` (`rulesForType`) and `completionThreshold` per lesson type. In `LessonPane` preview mode (`preview=true`), completion stays local without calling `/progress` and `useLessonActivity` is disabled.
+- **teacher-owner, co-teacher:** In `LessonEditor`, staff select `completionRule` (`rulesForType`) and `completionThreshold` per lesson type. In `LessonPane` outside preview (`!preview`), Complete & Next is hidden (`!(isTeacher && !preview)`) and `useLessonActivity` is off (`!isTeacher`); in preview mode (`preview=true`), completion stays local without calling `/progress`.
   Evidence:
   - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
-- **admin:** Under `/admin/courses/[id]` (`AdminCourseProgressPage` → `CourseProgressPanel`), admins inspect per-learner and per-lesson progress and trigger `POST /api/admin/courses/{id}/reset-progress`.
+- **teacher:** In `LessonPane` (`!preview` is always true for non-team teachers), Complete & Next is hidden (`!(isTeacher && !preview)`) and `useLessonActivity` is off (`!isTeacher`).
+  Evidence:
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
+- **admin:** Under `/admin/courses/[id]` (`AdminCourseProgressPage` → `CourseProgressPanel`), admins inspect per-learner and per-lesson progress and trigger `POST /api/admin/courses/{id}/reset-progress`. In `LessonPane` outside preview/simulate, an enrolled `admin` can post `POST /api/lessons/{id}/progress` via Complete & Next (`isTeacher` is false), and `useLessonActivity` is enabled so every heartbeat receives 403 `"Admins are not tracked"` from `POST /api/lessons/{id}/activity`.
   Evidence:
   - code: src/app/admin/courses/[id]/page.tsx#AdminCourseProgressPage
   - code: src/app/admin/courses/[id]/CourseProgressPanel.tsx#CourseProgressPanel
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
+  - code: src/app/api/lessons/[id]/activity/route.ts#POST
 
 ## Data
 
