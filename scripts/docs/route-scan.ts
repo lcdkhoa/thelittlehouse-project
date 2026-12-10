@@ -1,0 +1,386 @@
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { GUARD_CATALOG, ROUTE_ANNOTATIONS } from "./api-guards";
+import { BETTER_AUTH_ROUTE, findHandlerExports, listRouteHandlers } from "./route-files";
+import type {
+  AuthStatus,
+  GuardCall,
+  GuardEntry,
+  MatrixRow,
+  RouteAnnotation,
+  RouteHandler,
+} from "./types";
+
+function collectImportedCatalog(
+  sf: ts.SourceFile,
+  catalog: readonly GuardEntry[],
+): Map<string, GuardEntry> {
+  const byModuleAndName = new Map<string, GuardEntry>();
+  for (const entry of catalog) {
+    byModuleAndName.set(`${entry.module}::${entry.name}`, entry);
+  }
+
+  const imported = new Map<string, GuardEntry>();
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+    const mod = stmt.moduleSpecifier.text;
+    const nb = stmt.importClause?.namedBindings;
+    if (!nb || !ts.isNamedImports(nb)) continue;
+
+    for (const el of nb.elements) {
+      const exportedName = (el.propertyName ?? el.name).text;
+      const localName = el.name.text;
+      const entry = byModuleAndName.get(`${mod}::${exportedName}`);
+      if (entry) {
+        imported.set(localName, entry);
+      }
+    }
+  }
+  return imported;
+}
+
+function collectLocalHelpers(
+  sf: ts.SourceFile,
+  handlerNames: Set<string>,
+): Map<string, ts.ConciseBody> {
+  const helpers = new Map<string, ts.ConciseBody>();
+
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      if (!handlerNames.has(stmt.name.text)) {
+        helpers.set(stmt.name.text, stmt.body);
+      }
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
+        if (handlerNames.has(decl.name.text)) continue;
+        if (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer)) {
+          helpers.set(decl.name.text, decl.initializer.body);
+        }
+      }
+    }
+  }
+
+  return helpers;
+}
+
+function extractStringLiteral(node: ts.Expression | undefined): string | undefined {
+  if (!node) return undefined;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return node.text;
+  }
+  return undefined;
+}
+
+function extractObjectKeys(node: ts.Expression | undefined): string[] | undefined {
+  if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+  const keys: string[] = [];
+  for (const prop of node.properties) {
+    if (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) {
+      if (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) {
+        keys.push(prop.name.text);
+      }
+    }
+  }
+  return keys.length > 0 ? keys : undefined;
+}
+
+function buildGuardCall(
+  entry: GuardEntry,
+  callExpr: ts.CallExpression,
+  unconditional: boolean,
+  via: readonly string[],
+): GuardCall {
+  const call: GuardCall = {
+    name: entry.name,
+    kind: entry.kind,
+    unconditional,
+  };
+
+  if (entry.name === "requirePermission") {
+    const action = extractStringLiteral(callExpr.arguments[1]);
+    const resource = extractStringLiteral(callExpr.arguments[2]);
+    const scope = extractObjectKeys(callExpr.arguments[3]);
+    if (action !== undefined) call.action = action;
+    if (resource !== undefined) call.resource = resource;
+    if (scope !== undefined) call.scope = scope;
+  }
+
+  if (via.length > 0) {
+    call.via = [...via];
+  }
+
+  return call;
+}
+
+function unwrapDirectExpr(expr: ts.Expression): ts.Expression {
+  let cur = expr;
+  while (true) {
+    if (ts.isParenthesizedExpression(cur)) {
+      cur = cur.expression;
+    } else if (ts.isAwaitExpression(cur)) {
+      cur = cur.expression;
+    } else if (ts.isPrefixUnaryExpression(cur)) {
+      cur = cur.operand;
+    } else {
+      break;
+    }
+  }
+  return cur;
+}
+
+function scanBody(
+  body: ts.ConciseBody,
+  importedCatalog: Map<string, GuardEntry>,
+  localHelpers: Map<string, ts.ConciseBody>,
+  parentUnconditional: boolean,
+  via: readonly string[],
+  visited: ReadonlySet<string>,
+  out: GuardCall[],
+): void {
+  function recordCall(callExpr: ts.CallExpression, unconditional: boolean): void {
+    if (ts.isIdentifier(callExpr.expression)) {
+      const calleeName = callExpr.expression.text;
+      const entry = importedCatalog.get(calleeName);
+      if (entry) {
+        out.push(buildGuardCall(entry, callExpr, unconditional, via));
+      } else if (localHelpers.has(calleeName) && !visited.has(calleeName)) {
+        const helperBody = localHelpers.get(calleeName)!;
+        const nextVisited = new Set(visited);
+        nextVisited.add(calleeName);
+        scanBody(
+          helperBody,
+          importedCatalog,
+          localHelpers,
+          unconditional,
+          [...via, calleeName],
+          nextVisited,
+          out,
+        );
+      }
+    }
+  }
+
+  function visitConditional(node: ts.Node): void {
+    if (ts.isCallExpression(node)) {
+      recordCall(node, false);
+    }
+    ts.forEachChild(node, visitConditional);
+  }
+
+  function visitDirectExpr(expr: ts.Expression, allowUnconditional: boolean): void {
+    const unwrapped = unwrapDirectExpr(expr);
+    if (ts.isCallExpression(unwrapped)) {
+      recordCall(unwrapped, allowUnconditional);
+      visitConditional(unwrapped.expression);
+      for (const arg of unwrapped.arguments) {
+        visitConditional(arg);
+      }
+    } else {
+      visitConditional(expr);
+    }
+  }
+
+  function visitBlock(block: ts.Block, isUnconditional: boolean): void {
+    if (!isUnconditional) {
+      visitConditional(block);
+      return;
+    }
+
+    for (const stmt of block.statements) {
+      if (ts.isTryStatement(stmt)) {
+        visitBlock(stmt.tryBlock, true);
+        if (stmt.catchClause) visitConditional(stmt.catchClause);
+        if (stmt.finallyBlock) visitConditional(stmt.finallyBlock);
+      } else if (ts.isIfStatement(stmt)) {
+        visitDirectExpr(stmt.expression, true);
+        visitConditional(stmt.thenStatement);
+        if (stmt.elseStatement) visitConditional(stmt.elseStatement);
+      } else if (ts.isExpressionStatement(stmt)) {
+        visitDirectExpr(stmt.expression, true);
+      } else if (ts.isReturnStatement(stmt) && stmt.expression) {
+        visitDirectExpr(stmt.expression, true);
+      } else if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (decl.initializer) {
+            visitDirectExpr(decl.initializer, true);
+          }
+        }
+      } else {
+        visitConditional(stmt);
+      }
+    }
+  }
+
+  if (ts.isBlock(body)) {
+    visitBlock(body, parentUnconditional);
+  } else {
+    visitDirectExpr(body, parentUnconditional);
+  }
+}
+
+function classifyAuth(
+  gates: readonly GuardCall[],
+  catalogByName: Map<string, GuardEntry>,
+): { auth: AuthStatus; authNote?: string } {
+  let hasRequired = false;
+  let hasConditional = false;
+  let hasReadPermission = false;
+
+  for (const call of gates) {
+    const entry = catalogByName.get(call.name);
+    if (!entry || entry.kind !== "gate") continue;
+
+    let enforces = false;
+    if (entry.enforcesAuth === true) {
+      enforces = true;
+    } else if (entry.enforcesAuth === "unless-read") {
+      if (call.action === "read") {
+        hasReadPermission = true;
+      } else if (call.action !== undefined) {
+        enforces = true;
+      }
+    }
+
+    if (enforces) {
+      if (call.unconditional) {
+        hasRequired = true;
+      } else {
+        hasConditional = true;
+      }
+    }
+  }
+
+  if (hasRequired) return { auth: "required" };
+  if (hasConditional) return { auth: "conditional" };
+  if (hasReadPermission) {
+    return { auth: "none detected", authNote: "read is public in requirePermission" };
+  }
+  return { auth: "none detected" };
+}
+
+export function scanRouteSource(
+  file: string,
+  source: string,
+  catalog: readonly GuardEntry[],
+): MatrixRow[] {
+  const handlers = findHandlerExports(file, source);
+  if (handlers.length === 0) return [];
+
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const importedCatalog = collectImportedCatalog(sf, catalog);
+  const catalogByName = new Map(catalog.map((e) => [e.name, e]));
+  const handlerNames = new Set<string>(handlers.map((h) => h.method));
+  const localHelpers = collectLocalHelpers(sf, handlerNames);
+
+  const handlerBodies = new Map<string, { wrapperCall?: GuardCall; body?: ts.ConciseBody }>();
+
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && handlerNames.has(stmt.name.text)) {
+      handlerBodies.set(stmt.name.text, { body: stmt.body });
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !handlerNames.has(decl.name.text) || !decl.initializer) {
+          continue;
+        }
+        const init = decl.initializer;
+        if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
+          handlerBodies.set(decl.name.text, { body: init.body });
+        } else if (ts.isCallExpression(init)) {
+          let wrapperCall: GuardCall | undefined;
+          if (ts.isIdentifier(init.expression)) {
+            const entry = importedCatalog.get(init.expression.text);
+            if (entry) {
+              wrapperCall = buildGuardCall(entry, init, true, []);
+            }
+          }
+          const innerFn = init.arguments.find(
+            (a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a),
+          ) as ts.ArrowFunction | ts.FunctionExpression | undefined;
+          handlerBodies.set(decl.name.text, {
+            wrapperCall,
+            body: innerFn?.body,
+          });
+        }
+      }
+    }
+  }
+
+  return handlers.map((h) => {
+    const info = handlerBodies.get(h.method);
+    const calls: GuardCall[] = [];
+    if (info?.wrapperCall) {
+      calls.push(info.wrapperCall);
+    }
+    if (info?.body) {
+      scanBody(info.body, importedCatalog, localHelpers, true, [], new Set(), calls);
+    }
+
+    const gates = calls.filter((c) => c.kind === "gate");
+    const checks = calls.filter((c) => c.kind === "check");
+    const { auth, authNote } = classifyAuth(gates, catalogByName);
+
+    const row: MatrixRow = {
+      ...h,
+      auth,
+      gates,
+      checks,
+    };
+    if (authNote !== undefined) {
+      row.authNote = authNote;
+    }
+    return row;
+  });
+}
+
+export function applyAnnotations(
+  rows: MatrixRow[],
+  annotations: readonly RouteAnnotation[],
+): MatrixRow[] {
+  const byKey = new Map<string, RouteAnnotation>();
+  for (const ann of annotations) {
+    byKey.set(`${ann.method} ${ann.path}`, ann);
+  }
+
+  return rows.map((row) => {
+    const ann = byKey.get(`${row.method} ${row.path}`);
+    if (!ann) return row;
+    return {
+      ...row,
+      auth: ann.kind,
+      authNote: ann.reason,
+    };
+  });
+}
+
+export function buildMatrix(repoRoot: string): MatrixRow[] {
+  const handlers = listRouteHandlers(repoRoot);
+  const byFile = new Map<string, RouteHandler[]>();
+  for (const h of handlers) {
+    if (h.file === BETTER_AUTH_ROUTE) continue;
+    let list = byFile.get(h.file);
+    if (!list) {
+      list = [];
+      byFile.set(h.file, list);
+    }
+    list.push(h);
+  }
+
+  const rows: MatrixRow[] = [];
+  for (const relFile of byFile.keys()) {
+    const source = fs.readFileSync(path.join(repoRoot, relFile), "utf8");
+    rows.push(...scanRouteSource(relFile, source, GUARD_CATALOG));
+  }
+
+  const annotated = applyAnnotations(rows, ROUTE_ANNOTATIONS);
+  const order = new Map<string, number>();
+  handlers.forEach((h, i) => order.set(`${h.method} ${h.path}`, i));
+  annotated.sort((a, b) => {
+    const ia = order.get(`${a.method} ${a.path}`) ?? 0;
+    const ib = order.get(`${b.method} ${b.path}`) ?? 0;
+    return ia - ib;
+  });
+
+  return annotated;
+}

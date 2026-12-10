@@ -25,3 +25,22 @@ export interface RouteAnnotation {
   kind: "public" | "alternative";
   reason: string;
 }
+
+export interface GuardCall {
+  name: string;
+  kind: "gate" | "check";
+  unconditional: boolean;
+  action?: string;
+  resource?: string;
+  scope?: string[];
+  via?: string[];
+}
+
+export type AuthStatus = "required" | "conditional" | "public" | "alternative" | "none detected";
+
+export interface MatrixRow extends RouteHandler {
+  auth: AuthStatus;
+  authNote?: string;
+  gates: GuardCall[];
+  checks: GuardCall[];
+}
