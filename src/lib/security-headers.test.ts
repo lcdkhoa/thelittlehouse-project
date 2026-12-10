@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildContentSecurityPolicy } from "./csp";
 import { buildSecurityHeaders } from "./security-headers";
 
-function valueOf(key: string): string | undefined {
+function headerValue(key: string): string | undefined {
   return buildSecurityHeaders().find((h) => h.key === key)?.value;
 }
 
@@ -17,22 +17,22 @@ describe("buildSecurityHeaders (D-455 F8)", () => {
   });
 
   it("keeps the CSP value identical to buildContentSecurityPolicy()", () => {
-    expect(valueOf("Content-Security-Policy")).toBe(buildContentSecurityPolicy());
+    expect(headerValue("Content-Security-Policy")).toBe(buildContentSecurityPolicy());
   });
 
   it("sets HSTS for one year without includeSubDomains or preload", () => {
-    const hsts = valueOf("Strict-Transport-Security");
+    const hsts = headerValue("Strict-Transport-Security");
     expect(hsts).toBe("max-age=31536000");
     expect(hsts).not.toContain("includeSubDomains");
     expect(hsts).not.toContain("preload");
   });
 
   it("sets nosniff and the strict-origin-when-cross-origin referrer policy", () => {
-    expect(valueOf("X-Content-Type-Options")).toBe("nosniff");
-    expect(valueOf("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(headerValue("X-Content-Type-Options")).toBe("nosniff");
+    expect(headerValue("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   });
 
   it("adds no Permissions-Policy in this wave", () => {
-    expect(valueOf("Permissions-Policy")).toBeUndefined();
+    expect(headerValue("Permissions-Policy")).toBeUndefined();
   });
 });

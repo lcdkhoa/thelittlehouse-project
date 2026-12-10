@@ -1,0 +1,18 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Little House API",
+    "version": "1.0.0"
+  },
+  "apiDir": "src/app/api",
+  "routerType": "app",
+  "schemaDir": ["src/lib", "src/app/api"],
+  "schemaType": "zod",
+  "schemaFiles": [],
+  "outputFile": "openapi.json",
+  "outputDir": "./.docs-tmp/openapi",
+  "docsUrl": "api-docs",
+  "includeOpenApiRoutes": false,
+  "ignoreRoutes": ["/auth/**"],
+  "debug": false
+}

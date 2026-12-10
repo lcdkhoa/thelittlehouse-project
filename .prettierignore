@@ -6,3 +6,4 @@ package-lock.json
 # Ảnh chụp memory (D-385) — binary, prettier không có parser cho nó. `prettier
 # --check .` dạng thư mục vẫn bỏ qua, nhưng dạng glob `**` thì báo lỗi thật.
 .memory-backup/*.zip
+docs/api/
