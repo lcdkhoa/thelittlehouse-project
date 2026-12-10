@@ -28,7 +28,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author qu
   - code: src/lib/validation.ts#quizSchema
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › upserts the quiz and returns ok
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates GROUP questions on the course OWNER's tier (question_groups) and stores the computed points total
-- **BR-013-2:** `PUT /api/lessons/{id}/quiz` gates advanced features on the **course owner's** effective tier via `requireFeatureForTier(ctx.ownerTier, ...)` only when present in the payload (clearing or omitting them is always free): `QUIZ_RANDOM_POOL` (`poolSize > 0`, `shuffleQuestions`, or `shuffleOptions`), `QUIZ_MEDIA` (`questionsUseMedia`), `INTERACTIVE_CHART` (`questionsUseChart`), `INTERACTIVE_CLASSIFICATION` (`questionsUseClassification` or `questionsUseOrdering` — `ORDERING` shares this key per D-254), and `QUESTION_GROUPS` (`questionsUseGroup`); `timeLimitSeconds` and `maxAttempts` are ungated. Because the check inspects the full saved payload, a downgraded owner cannot save any edit to a quiz that still holds gated content until that gated content is removed (`QUIZ_ADVANCED_READONLY`).
+- **BR-013-2:** `PUT /api/lessons/{id}/quiz` gates advanced features on the **course owner's** effective tier via `requireFeatureForTier(ctx.ownerTier, ...)` only when present in the payload (clearing or omitting them is always free): `QUIZ_RANDOM_POOL` (`poolSize > 0`, `shuffleQuestions`, or `shuffleOptions`), `QUIZ_MEDIA` (`questionsUseMedia`), `INTERACTIVE_CHART` (`questionsUseChart`), `INTERACTIVE_CLASSIFICATION` (`questionsUseClassification` or `questionsUseOrdering` — `ORDERING` shares this key per D-254), and `QUESTION_GROUPS` (`questionsUseGroup`); `timeLimitSeconds` and `maxAttempts` are ungated. Because the check inspects the full saved payload, a downgraded owner (as well as any `co-teacher` or `admin` per `OQ-013-1`) cannot save any edit to a quiz that still holds gated content until that gated content is removed (`PUT` returns 403 `FEATURE_LOCKED`; this is the state `BR-013-5`'s `QUIZ_ADVANCED_READONLY` transfer warning predicts).
   Evidence:
   - decision: D-140
   - decision: D-203
@@ -71,9 +71,8 @@ Then `staffBypass` is true and the server returns the full `Quiz` with `isCorrec
 Evidence:
 
 - code: src/app/api/lessons/[id]/quiz/route.ts#GET
-- code: src/lib/auth.ts#isCourseTeacher
 - code: src/lib/course-access.ts#getLessonGate
-- test: src/lib/auth.test.ts › allows an accepted co-teacher
+- test: src/lib/course-access.test.ts › getLessonGate › D-410: co-teacher ACCEPTED bỏ qua khoá nhóm
 - test: src/app/api/lessons/[id]/quiz/route.test.ts › GET /api/lessons/[id]/quiz › returns the full quiz (answer key included) for the owner
 - test: src/app/api/lessons/[id]/quiz/route.test.ts › GET /api/lessons/[id]/quiz › returns null when no quiz exists
 
@@ -206,6 +205,7 @@ Evidence:
   - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
 - **student, teacher, anonymous:** None — `src/proxy.ts` guards `/teach/*` and `LessonEditorPage` returns `notFound()` when unauthenticated or when the caller is neither `admin` nor on the course teaching team.
   Evidence:
+  - code: src/proxy.ts#proxy
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
 
 ## Data
