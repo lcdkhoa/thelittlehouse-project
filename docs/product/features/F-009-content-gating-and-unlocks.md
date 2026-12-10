@@ -9,14 +9,14 @@ Content gating is server-enforced across three independent tiers — `Module`, `
 
 ## Roles
 
-| Role          | Access                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| student       | see S-009-1, S-009-2, S-009-3, S-009-4, S-009-8                                                      |
-| teacher-owner | see S-009-5, S-009-6, S-009-7                                                                        |
-| co-teacher    | see S-009-5, S-009-6, S-009-7                                                                        |
-| admin         | see S-009-1, S-009-5, S-009-6 (without `?simulate=1`, unlock writes a DB row with no visible effect) |
-| teacher       | see S-009-7 (non-team teacher is denied both normal and `?simulate=1`)                               |
-| anonymous     | see S-009-9 (401 on unlock endpoints, even with `?share=` token)                                     |
+| Role          | Access                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| student       | see S-009-1, S-009-2, S-009-3, S-009-4, S-009-8                                                                                            |
+| teacher-owner | see S-009-5, S-009-6, S-009-7                                                                                                              |
+| co-teacher    | see S-009-5, S-009-6, S-009-7                                                                                                              |
+| admin         | see S-009-1, S-009-5, S-009-6 (without `?simulate=1`, DB unlock row has no effect in normal mode, but counts if later using `?simulate=1`) |
+| teacher       | see S-009-7 (non-team teacher is denied both normal and `?simulate=1`)                                                                     |
+| anonymous     | see S-009-9 (401 on unlock endpoints, even with `?share=` token)                                                                           |
 
 ## Rules
 
@@ -71,11 +71,12 @@ Content gating is server-enforced across three independent tiers — `Module`, `
 Role: student, admin
 Given a `student` with `canViewContent` (or an `admin` calling without `?simulate=1`, exempt from `assertLearner`) for a course whose module, section, or lesson is password-locked
 When the user submits the matching password to `POST /api/modules/{id}/unlock`, `POST /api/sections/{id}/unlock`, or `POST /api/lessons/{id}/unlock`
-Then the corresponding `ModuleUnlock`, `SectionUnlock`, or `LessonUnlock` row is upserted and `{ unlocked: true }` is returned with 200 (for `admin`, the row has no visible effect since `admin` bypasses every lock)
+Then the corresponding `ModuleUnlock`, `SectionUnlock`, or `LessonUnlock` row is upserted and `{ unlocked: true }` is returned with 200 (for `admin`, the row has no effect in normal mode, where `admin` bypasses every lock, but it still counts as unlocked when that admin later previews with `?simulate=1`, because DB unlock rows are merged with the simulation cookie)
 Evidence:
 
 - code: src/lib/access-unlock.ts#handleUnlock
 - code: src/lib/auth.ts#assertLearner
+- code: src/lib/course-access.ts#loadUnlockedIds
 - test: src/lib/access-unlock.test.ts › đúng mật khẩu ⇒ ghi unlock của ĐÚNG bảng
 - test: src/lib/access-unlock.test.ts › ?simulate=1 (D-349) › HỌC SINH gửi kèm simulate=1 vẫn đi đường thật
 
@@ -194,6 +195,11 @@ Evidence:
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
   - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
   - code: src/app/courses/components/UnlockForm.tsx#UnlockForm
+- **teacher:** On viewable locked lessons in `/courses/[slug]/learn`, a non-team `teacher` sees `LockedView` → `UnlockForm` without `?simulate=1`; submitting a password fails with 403 from `assertLearner`.
+  Evidence:
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
+  - code: src/app/courses/components/UnlockForm.tsx#UnlockForm
+  - code: src/lib/access-unlock.ts#handleUnlock
 
 ## Data
 
@@ -211,3 +217,7 @@ Evidence:
   Evidence:
   - code: src/lib/access-lock-write.ts#resolveLockWrite
   - code: src/lib/entitlements.ts#requireFeatureForTier
+- **OQ-009-2:** `docs/learning-platform-redesign.md` §5 ("Password gate") describes showing locked module content blurred behind an unlock prompt, whereas the code replaces `LessonBody` with `LockedView` and skips the R2 body fetch when locked (presentation-only difference). Tracked in #TBD.
+  Evidence:
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
+  - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
