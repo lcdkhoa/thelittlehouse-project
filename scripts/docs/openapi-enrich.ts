@@ -44,6 +44,24 @@ function compactGuardCall(c: GuardCall): Record<string, unknown> {
   return out;
 }
 
+function cleanSummary(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw.replace(/^[\s─═]+|[\s─═]+$/g, "").trim();
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function buildAuthDescription(
+  auth: string,
+  authNote: string | undefined,
+  gateNames: readonly string[],
+  checkNames: readonly string[],
+): string {
+  const authPart = authNote ? `${auth} — ${authNote}` : auth;
+  const gatesPart = gateNames.length > 0 ? gateNames.join(", ") : "none";
+  const checksPart = checkNames.length > 0 ? checkNames.join(", ") : "none";
+  return `Auth: ${authPart}. Gates: ${gatesPart}. Checks: ${checksPart}.`;
+}
+
 export function enrichOpenApi(doc: OpenApiDoc, matrix: readonly MatrixRow[]): OpenApiDoc {
   const copy = structuredClone(doc);
   const byKey = new Map<string, MatrixRow>();
@@ -66,7 +84,16 @@ export function enrichOpenApi(doc: OpenApiDoc, matrix: readonly MatrixRow[]): Op
       if (!httpMethods.has(methodKey.toLowerCase()) || !op || typeof op !== "object") continue;
 
       const row = byKey.get(`${methodKey.toLowerCase()} ${fullPath}`);
+      let authStr = "none detected";
+      let authNote: string | undefined;
+      let gateNames: string[] = [];
+      let checkNames: string[] = [];
+
       if (row) {
+        authStr = row.auth;
+        authNote = row.authNote;
+        gateNames = row.gates.map((g) => g.name);
+        checkNames = row.checks.map((c) => c.name);
         op["x-lh-auth"] = row.auth;
         if (row.authNote !== undefined) {
           op["x-lh-auth-note"] = row.authNote;
@@ -78,6 +105,19 @@ export function enrichOpenApi(doc: OpenApiDoc, matrix: readonly MatrixRow[]): Op
         op["x-lh-gates"] = [];
         op["x-lh-checks"] = [];
       }
+
+      if ("summary" in op) {
+        const cleanedSummary = cleanSummary(op.summary);
+        if (cleanedSummary !== undefined) {
+          op.summary = cleanedSummary;
+        } else {
+          delete op.summary;
+        }
+      }
+
+      const authDesc = buildAuthDescription(authStr, authNote, gateNames, checkNames);
+      const existingDesc = typeof op.description === "string" ? op.description.trim() : "";
+      op.description = existingDesc ? `${authDesc}\n\n${existingDesc}` : authDesc;
 
       if (!op.responses || typeof op.responses !== "object") {
         op.responses = {};

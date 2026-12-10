@@ -4943,7 +4943,7 @@
   "paths": {
     "/account/avatar": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-account-avatar",
         "parameters": [],
         "responses": {
@@ -4987,7 +4987,7 @@
     },
     "/account/certs/{courseId}": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-account-certs-{courseId}",
         "parameters": [
           {
@@ -5042,7 +5042,7 @@
     },
     "/account/courses": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-account-courses",
         "parameters": [],
         "responses": {
@@ -5086,7 +5086,7 @@
     },
     "/account/password": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-account-password",
         "parameters": [],
         "requestBody": {
@@ -5139,7 +5139,7 @@
     },
     "/account/profile": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "patch-account-profile",
         "parameters": [],
         "requestBody": {
@@ -5192,7 +5192,7 @@
     },
     "/account/role": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-account-role",
         "parameters": [],
         "requestBody": {
@@ -5245,7 +5245,7 @@
     },
     "/account/role-stats": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-account-role-stats",
         "parameters": [],
         "responses": {
@@ -5273,7 +5273,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Account"
         ],
@@ -5289,7 +5288,7 @@
     },
     "/account/theme": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "patch-account-theme",
         "parameters": [],
         "requestBody": {
@@ -5342,7 +5341,7 @@
     },
     "/account/verify-email": {
       "post": {
-        "description": "",
+        "description": "Auth: alternative — Email-verification token from the link plus the account password; rate-limited per IP and per email.. Gates: none. Checks: enforceRateLimit, enforceRateLimit.",
         "operationId": "post-account-verify-email",
         "parameters": [],
         "responses": {
@@ -5391,7 +5390,7 @@
     },
     "/admin/audit-logs": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-audit-logs",
         "parameters": [
           {
@@ -5574,7 +5573,7 @@
     },
     "/admin/certificates/{code}/revoke": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-certificates-{code}-revoke",
         "parameters": [
           {
@@ -5638,7 +5637,7 @@
     },
     "/admin/courses/{id}/reset-progress": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-courses-{id}-reset-progress",
         "parameters": [
           {
@@ -5693,7 +5692,7 @@
     },
     "/admin/demo-accounts": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-demo-accounts",
         "parameters": [],
         "requestBody": {
@@ -5746,7 +5745,7 @@
     },
     "/admin/discounts": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-discounts",
         "parameters": [],
         "responses": {
@@ -5774,7 +5773,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -5788,7 +5786,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-discounts",
         "parameters": [],
         "requestBody": {
@@ -5825,7 +5823,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -5841,7 +5838,7 @@
     },
     "/admin/discounts/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "delete-admin-discounts-{id}",
         "parameters": [
           {
@@ -5883,7 +5880,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -5897,7 +5893,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-discounts-{id}",
         "parameters": [
           {
@@ -5936,7 +5932,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -5950,7 +5945,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-discounts-{id}",
         "parameters": [
           {
@@ -5998,7 +5993,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6014,7 +6008,7 @@
     },
     "/admin/features": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-features",
         "parameters": [],
         "responses": {
@@ -6042,7 +6036,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6056,7 +6049,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-features",
         "parameters": [],
         "requestBody": {
@@ -6093,7 +6086,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6109,7 +6101,7 @@
     },
     "/admin/features/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "delete-admin-features-{id}",
         "parameters": [
           {
@@ -6151,7 +6143,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6165,7 +6156,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-features-{id}",
         "parameters": [
           {
@@ -6213,7 +6204,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6229,7 +6219,7 @@
     },
     "/admin/health/check": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-health-check",
         "parameters": [],
         "responses": {
@@ -6273,7 +6263,7 @@
     },
     "/admin/health/errors": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-health-errors",
         "parameters": [
           {
@@ -6345,7 +6335,7 @@
     },
     "/admin/health/errors/{fp}": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-health-errors-{fp}",
         "parameters": [
           {
@@ -6398,7 +6388,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-health-errors-{fp}",
         "parameters": [
           {
@@ -6462,7 +6452,7 @@
     },
     "/admin/health/logs": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-health-logs",
         "parameters": [
           {
@@ -6552,7 +6542,7 @@
     },
     "/admin/orders": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-orders",
         "parameters": [
           {
@@ -6684,7 +6674,7 @@
     },
     "/admin/orders/{orderCode}/status": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-orders-{orderCode}-status",
         "parameters": [
           {
@@ -6732,7 +6722,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6748,7 +6737,7 @@
     },
     "/admin/plan-features": {
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "put-admin-plan-features",
         "parameters": [],
         "requestBody": {
@@ -6801,7 +6790,7 @@
     },
     "/admin/plans": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-plans",
         "parameters": [],
         "responses": {
@@ -6829,7 +6818,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6843,7 +6831,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-plans",
         "parameters": [],
         "requestBody": {
@@ -6880,7 +6868,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6896,7 +6883,7 @@
     },
     "/admin/plans/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "delete-admin-plans-{id}",
         "parameters": [
           {
@@ -6938,7 +6925,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -6952,7 +6938,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-plans-{id}",
         "parameters": [
           {
@@ -7000,7 +6986,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -7016,7 +7001,7 @@
     },
     "/admin/users/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "delete-admin-users-{id}",
         "parameters": [
           {
@@ -7072,7 +7057,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-users-{id}",
         "parameters": [
           {
@@ -7136,7 +7121,7 @@
     },
     "/admin/users/{id}/ban": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "delete-admin-users-{id}-ban",
         "parameters": [
           {
@@ -7192,7 +7177,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-users-{id}-ban",
         "parameters": [
           {
@@ -7247,7 +7232,7 @@
     },
     "/admin/users/{id}/login-warning": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-users-{id}-login-warning",
         "parameters": [
           {
@@ -7286,7 +7271,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -7302,7 +7286,7 @@
     },
     "/admin/users/{id}/logins": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "get-admin-users-{id}-logins",
         "parameters": [
           {
@@ -7341,7 +7325,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Admin"
         ],
@@ -7357,7 +7340,7 @@
     },
     "/admin/users/{id}/reset-password": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-users-{id}-reset-password",
         "parameters": [
           {
@@ -7412,7 +7395,7 @@
     },
     "/admin/users/{id}/role": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-users-{id}-role",
         "parameters": [
           {
@@ -7476,7 +7459,7 @@
     },
     "/admin/users/{id}/seats": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-users-{id}-seats",
         "parameters": [
           {
@@ -7531,7 +7514,7 @@
     },
     "/admin/users/{id}/sessions/revoke": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-users-{id}-sessions-revoke",
         "parameters": [
           {
@@ -7595,7 +7578,7 @@
     },
     "/admin/users/{id}/sessions/revoke-all": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-users-{id}-sessions-revoke-all",
         "parameters": [
           {
@@ -7650,7 +7633,7 @@
     },
     "/admin/users/{id}/set-password": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "post-admin-users-{id}-set-password",
         "parameters": [
           {
@@ -7705,7 +7688,7 @@
     },
     "/admin/users/{id}/tier": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: none.",
         "operationId": "patch-admin-users-{id}-tier",
         "parameters": [
           {
@@ -7769,7 +7752,7 @@
     },
     "/attachments/bulk": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "post-attachments-bulk",
         "parameters": [],
         "requestBody": {
@@ -7827,7 +7810,7 @@
     },
     "/attachments/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "delete-attachments-{id}",
         "parameters": [
           {
@@ -7888,7 +7871,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "patch-attachments-{id}",
         "parameters": [
           {
@@ -7957,7 +7940,7 @@
     },
     "/attachments/{id}/download": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-attachments-{id}-download",
         "parameters": [
           {
@@ -8012,7 +7995,7 @@
     },
     "/bank/questions": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-bank-questions",
         "parameters": [
           {
@@ -8123,7 +8106,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requirePermission, requireFeature, requireFeature. Checks: requireWithin.",
         "operationId": "post-bank-questions",
         "parameters": [],
         "requestBody": {
@@ -8198,7 +8181,7 @@
     },
     "/bank/questions/import-docx": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: withFeature, requireAuth, requirePermission. Checks: requireWithin.",
         "operationId": "post-bank-questions-import-docx",
         "parameters": [],
         "responses": {
@@ -8260,7 +8243,7 @@
     },
     "/bank/questions/import-json": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: withFeature, requireAuth, requirePermission, requireFeature. Checks: getLimit, requireWithin.",
         "operationId": "post-bank-questions-import-json",
         "parameters": [],
         "responses": {
@@ -8330,7 +8313,7 @@
     },
     "/bank/questions/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "delete-bank-questions-{id}",
         "parameters": [
           {
@@ -8372,7 +8355,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── DELETE /api/bank/questions/[id] ──────────────────────────────────────────",
+        "summary": "DELETE /api/bank/questions/[id]",
         "tags": [
           "Bank"
         ],
@@ -8391,7 +8374,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requireFeature, requireFeature. Checks: none.",
         "operationId": "patch-bank-questions-{id}",
         "parameters": [
           {
@@ -8468,7 +8451,7 @@
     },
     "/class-invites": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-class-invites",
         "parameters": [],
         "responses": {
@@ -8512,7 +8495,7 @@
     },
     "/class-invites/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "delete-class-invites-{id}",
         "parameters": [
           {
@@ -8580,7 +8563,7 @@
     },
     "/class-invites/{id}/accept": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-class-invites-{id}-accept",
         "parameters": [
           {
@@ -8635,7 +8618,7 @@
     },
     "/class-invites/{id}/decline": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-class-invites-{id}-decline",
         "parameters": [
           {
@@ -8690,7 +8673,7 @@
     },
     "/classes/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "delete-classes-{id}",
         "parameters": [
           {
@@ -8756,7 +8739,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "patch-classes-{id}",
         "parameters": [
           {
@@ -8821,7 +8804,7 @@
     },
     "/classes/{id}/invites": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "get-classes-{id}-invites",
         "parameters": [
           {
@@ -8884,7 +8867,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "post-classes-{id}-invites",
         "parameters": [
           {
@@ -8949,7 +8932,7 @@
     },
     "/classes/{id}/members": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse, enforceRateLimit.",
         "operationId": "post-classes-{id}-members",
         "parameters": [
           {
@@ -9018,7 +9001,7 @@
     },
     "/classes/{id}/members/{userId}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "delete-classes-{id}-members-{userId}",
         "parameters": [
           {
@@ -9096,7 +9079,7 @@
     },
     "/classes/{id}/reset-progress": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "post-classes-{id}-reset-progress",
         "parameters": [
           {
@@ -9161,7 +9144,7 @@
     },
     "/classes/{id}/schedule": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "get-classes-{id}-schedule",
         "parameters": [
           {
@@ -9226,7 +9209,7 @@
     },
     "/classes/{id}/schedule/shift": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "post-classes-{id}-schedule-shift",
         "parameters": [
           {
@@ -9300,7 +9283,7 @@
     },
     "/classes/{id}/schedule/{scope}/{targetId}": {
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "put-classes-{id}-schedule-{scope}-{targetId}",
         "parameters": [
           {
@@ -9394,7 +9377,7 @@
     },
     "/classes/{id}/student-codes": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "get-classes-{id}-student-codes",
         "parameters": [
           {
@@ -9458,7 +9441,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
         "operationId": "put-classes-{id}-student-codes",
         "parameters": [
           {
@@ -9524,7 +9507,7 @@
     },
     "/comment-templates": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-comment-templates",
         "parameters": [],
         "responses": {
@@ -9566,7 +9549,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requirePermission. Checks: none.",
         "operationId": "post-comment-templates",
         "parameters": [],
         "requestBody": {
@@ -9628,7 +9611,7 @@
     },
     "/comment-templates/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requirePermission. Checks: none.",
         "operationId": "delete-comment-templates-{id}",
         "parameters": [
           {
@@ -9695,7 +9678,7 @@
     },
     "/courses": {
       "get": {
-        "description": "",
+        "description": "Auth: public — Public catalog list; rows filtered by courseListWhere(viewer).. Gates: none. Checks: getAuthContext.",
         "operationId": "get-courses",
         "parameters": [],
         "responses": {
@@ -9738,7 +9721,7 @@
         "x-lh-gates": []
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: requireWithin.",
         "operationId": "post-courses",
         "parameters": [],
         "requestBody": {
@@ -9798,7 +9781,7 @@
     },
     "/courses/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "delete-courses-{id}",
         "parameters": [
           {
@@ -9859,7 +9842,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: public — Course overview; 404 unless getCourseViewAccess(...).canView.. Gates: none. Checks: getAuthContext, getCourseViewAccess.",
         "operationId": "get-courses-{id}",
         "parameters": [
           {
@@ -9917,7 +9900,7 @@
         "x-lh-gates": []
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requirePermission, requireFeature, requireFeature. Checks: requireWithinForTier.",
         "operationId": "patch-courses-{id}",
         "parameters": [
           {
@@ -9965,7 +9948,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── PATCH /api/courses/[id] ──────────────────────────────────────────────────",
+        "summary": "PATCH /api/courses/[id]",
         "tags": [
           "Courses"
         ],
@@ -10009,7 +9992,7 @@
     },
     "/courses/{id}/announcements": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "get-courses-{id}-announcements",
         "parameters": [
           {
@@ -10081,7 +10064,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: getCourseOwner, enforceRateLimit.",
         "operationId": "post-courses-{id}-announcements",
         "parameters": [
           {
@@ -10163,7 +10146,7 @@
     },
     "/courses/{id}/attachments": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess, getLimitForTier.",
         "operationId": "get-courses-{id}-attachments",
         "parameters": [
           {
@@ -10243,7 +10226,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLimitForTier.",
         "operationId": "post-courses-{id}-attachments",
         "parameters": [
           {
@@ -10317,7 +10300,7 @@
     },
     "/courses/{id}/attachments/upload-url": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLimitForTier.",
         "operationId": "post-courses-{id}-attachments-upload-url",
         "parameters": [
           {
@@ -10391,7 +10374,7 @@
     },
     "/courses/{id}/audio-plays": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess.",
         "operationId": "get-courses-{id}-audio-plays",
         "parameters": [
           {
@@ -10471,7 +10454,7 @@
     },
     "/courses/{id}/backup": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCourseBackupAccess. Checks: enforceRateLimit.",
         "operationId": "get-courses-{id}-backup",
         "parameters": [
           {
@@ -10531,7 +10514,7 @@
     },
     "/courses/{id}/backup/restore": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCourseBackupAccess. Checks: enforceRateLimit.",
         "operationId": "post-courses-{id}-backup-restore",
         "parameters": [
           {
@@ -10591,7 +10574,7 @@
     },
     "/courses/{id}/backup/restore/preview": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCourseBackupAccess. Checks: enforceRateLimit.",
         "operationId": "post-courses-{id}-backup-restore-preview",
         "parameters": [
           {
@@ -10651,7 +10634,7 @@
     },
     "/courses/{id}/certificate": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "get-courses-{id}-certificate",
         "parameters": [
           {
@@ -10704,7 +10687,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "put-courses-{id}-certificate",
         "parameters": [
           {
@@ -10768,7 +10751,7 @@
     },
     "/courses/{id}/certificate/issued": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "get-courses-{id}-certificate-issued",
         "parameters": [
           {
@@ -10823,7 +10806,7 @@
     },
     "/courses/{id}/certificate/preview": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "post-courses-{id}-certificate-preview",
         "parameters": [
           {
@@ -10887,7 +10870,7 @@
     },
     "/courses/{id}/certificate/revoke-request": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "post-courses-{id}-certificate-revoke-request",
         "parameters": [
           {
@@ -10951,7 +10934,7 @@
     },
     "/courses/{id}/certificate/template-url": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "get-courses-{id}-certificate-template-url",
         "parameters": [
           {
@@ -11015,7 +10998,7 @@
     },
     "/courses/{id}/certificate/upload": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
         "operationId": "post-courses-{id}-certificate-upload",
         "parameters": [
           {
@@ -11070,7 +11053,7 @@
     },
     "/courses/{id}/classes": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "get-courses-{id}-classes",
         "parameters": [
           {
@@ -11128,7 +11111,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "post-courses-{id}-classes",
         "parameters": [
           {
@@ -11197,7 +11180,7 @@
     },
     "/courses/{id}/edit-log": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: isCourseTeacher.",
         "operationId": "get-courses-{id}-edit-log",
         "parameters": [
           {
@@ -11266,7 +11249,7 @@
     },
     "/courses/{id}/enroll": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requirePermission. Checks: none.",
         "operationId": "delete-courses-{id}-enroll",
         "parameters": [
           {
@@ -11340,7 +11323,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: assertLearner, getCourseViewAccess.",
         "operationId": "post-courses-{id}-enroll",
         "parameters": [
           {
@@ -11413,7 +11396,7 @@
     },
     "/courses/{id}/favorite": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "delete-courses-{id}-favorite",
         "parameters": [
           {
@@ -11469,7 +11452,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess.",
         "operationId": "post-courses-{id}-favorite",
         "parameters": [
           {
@@ -11529,7 +11512,7 @@
     },
     "/courses/{id}/gradebook": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess.",
         "operationId": "get-courses-{id}-gradebook",
         "parameters": [
           {
@@ -11613,7 +11596,7 @@
     },
     "/courses/{id}/gradebook/export": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requireFeatureForTier. Checks: getCourseViewAccess, getCourseOwner.",
         "operationId": "get-courses-{id}-gradebook-export",
         "parameters": [
           {
@@ -11717,7 +11700,7 @@
     },
     "/courses/{id}/invites": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "get-courses-{id}-invites",
         "parameters": [
           {
@@ -11780,7 +11763,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "post-courses-{id}-invites",
         "parameters": [
           {
@@ -11854,7 +11837,7 @@
     },
     "/courses/{id}/invites/{inviteId}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "delete-courses-{id}-invites-{inviteId}",
         "parameters": [
           {
@@ -11932,7 +11915,7 @@
     },
     "/courses/{id}/modules": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: getCourseOwner.",
         "operationId": "post-courses-{id}-modules",
         "parameters": [
           {
@@ -12010,7 +11993,7 @@
     },
     "/courses/{id}/notes": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-courses-{id}-notes",
         "parameters": [
           {
@@ -12065,7 +12048,7 @@
     },
     "/courses/{id}/ops-summary": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "get-courses-{id}-ops-summary",
         "parameters": [
           {
@@ -12125,7 +12108,7 @@
     },
     "/courses/{id}/proctor": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireProctorOwner. Checks: none.",
         "operationId": "get-courses-{id}-proctor",
         "parameters": [
           {
@@ -12178,7 +12161,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requireProctorOwner. Checks: none.",
         "operationId": "put-courses-{id}-proctor",
         "parameters": [
           {
@@ -12242,7 +12225,7 @@
     },
     "/courses/{id}/sessions": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-courses-{id}-sessions",
         "parameters": [
           {
@@ -12295,7 +12278,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: getCourseOwner.",
         "operationId": "post-courses-{id}-sessions",
         "parameters": [
           {
@@ -12373,7 +12356,7 @@
     },
     "/courses/{id}/settings": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-courses-{id}-settings",
         "parameters": [
           {
@@ -12426,7 +12409,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "put-courses-{id}-settings",
         "parameters": [
           {
@@ -12490,7 +12473,7 @@
     },
     "/courses/{id}/share": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "delete-courses-{id}-share",
         "parameters": [
           {
@@ -12557,7 +12540,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "post-courses-{id}-share",
         "parameters": [
           {
@@ -12623,7 +12606,7 @@
     },
     "/courses/{id}/teachers": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "get-courses-{id}-teachers",
         "parameters": [
           {
@@ -12687,7 +12670,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner, requireWithinForTier.",
         "operationId": "post-courses-{id}-teachers",
         "parameters": [
           {
@@ -12766,7 +12749,7 @@
     },
     "/courses/{id}/teachers/{userId}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getCourseOwner.",
         "operationId": "delete-courses-{id}-teachers-{userId}",
         "parameters": [
           {
@@ -12845,7 +12828,7 @@
     },
     "/courses/{id}/transfer": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "delete-courses-{id}-transfer",
         "parameters": [
           {
@@ -12907,7 +12890,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "get-courses-{id}-transfer",
         "parameters": [
           {
@@ -12966,7 +12949,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: enforceRateLimit.",
         "operationId": "post-courses-{id}-transfer",
         "parameters": [
           {
@@ -13014,7 +12997,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── POST /api/courses/[id]/transfer ──────────────────────────────────────────",
+        "summary": "POST /api/courses/[id]/transfer",
         "tags": [
           "Courses"
         ],
@@ -13041,7 +13024,7 @@
     },
     "/courses/{id}/transfer/preview": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "post-courses-{id}-transfer-preview",
         "parameters": [
           {
@@ -13111,7 +13094,7 @@
     },
     "/cron/asr-sweep": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-asr-sweep",
         "parameters": [],
         "responses": {
@@ -13160,7 +13143,7 @@
     },
     "/cron/course-edit-log-purge": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-course-edit-log-purge",
         "parameters": [],
         "responses": {
@@ -13209,7 +13192,7 @@
     },
     "/cron/health-check": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-health-check",
         "parameters": [],
         "responses": {
@@ -13237,7 +13220,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Cron"
         ],
@@ -13258,7 +13240,7 @@
     },
     "/cron/media-purge": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-media-purge",
         "parameters": [],
         "responses": {
@@ -13307,7 +13289,7 @@
     },
     "/cron/notifications-cleanup": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-notifications-cleanup",
         "parameters": [],
         "responses": {
@@ -13356,7 +13338,7 @@
     },
     "/cron/subscriptions": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-subscriptions",
         "parameters": [],
         "responses": {
@@ -13384,7 +13366,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Cron"
         ],
@@ -13405,7 +13386,7 @@
     },
     "/cron/unverified-accounts": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: isCronAuthorized. Checks: withCronRun.",
         "operationId": "get-cron-unverified-accounts",
         "parameters": [],
         "responses": {
@@ -13454,7 +13435,7 @@
     },
     "/csp-report": {
       "post": {
-        "description": "",
+        "description": "Auth: public — Browser CSP violation report collector; rate-limited; returns 204.. Gates: none. Checks: none.",
         "operationId": "post-csp-report",
         "parameters": [],
         "responses": {
@@ -13482,7 +13463,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Csp-report"
         ],
@@ -13494,7 +13474,7 @@
     },
     "/device-link": {
       "post": {
-        "description": "",
+        "description": "Auth: public — Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.. Gates: none. Checks: enforceRateLimit.",
         "operationId": "post-device-link",
         "parameters": [],
         "responses": {
@@ -13539,7 +13519,7 @@
     },
     "/device-link/{requestId}": {
       "get": {
-        "description": "",
+        "description": "Auth: public — QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.. Gates: none. Checks: none.",
         "operationId": "get-device-link-{requestId}",
         "parameters": [
           {
@@ -13590,7 +13570,7 @@
     },
     "/device-link/{requestId}/approve": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-device-link-{requestId}-approve",
         "parameters": [
           {
@@ -13645,7 +13625,7 @@
     },
     "/discussion/upload-image": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-discussion-upload-image",
         "parameters": [],
         "responses": {
@@ -13689,7 +13669,7 @@
     },
     "/discussion/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: isCourseTeacher.",
         "operationId": "delete-discussion-{id}",
         "parameters": [
           {
@@ -13752,7 +13732,7 @@
     },
     "/health": {
       "get": {
-        "description": "",
+        "description": "Auth: public — Liveness probe for Docker and deploy; returns static status, no data.. Gates: none. Checks: none.",
         "operationId": "get-health",
         "parameters": [],
         "responses": {
@@ -13792,7 +13772,7 @@
     },
     "/lessons/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext.",
         "operationId": "delete-lessons-{id}",
         "parameters": [
           {
@@ -13834,7 +13814,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── DELETE /api/lessons/[id] ─────────────────────────────────────────────────",
+        "summary": "DELETE /api/lessons/[id]",
         "tags": [
           "Lessons"
         ],
@@ -13858,7 +13838,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}",
         "parameters": [
           {
@@ -13916,7 +13896,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext.",
         "operationId": "patch-lessons-{id}",
         "parameters": [
           {
@@ -13964,7 +13944,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── PATCH /api/lessons/[id] ──────────────────────────────────────────────────",
+        "summary": "PATCH /api/lessons/[id]",
         "tags": [
           "Lessons"
         ],
@@ -13990,7 +13970,7 @@
     },
     "/lessons/{id}/activity": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit, enforceRateLimit, assertLearner, getLessonGate.",
         "operationId": "post-lessons-{id}-activity",
         "parameters": [
           {
@@ -14071,7 +14051,7 @@
     },
     "/lessons/{id}/assignment": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext.",
         "operationId": "delete-lessons-{id}-assignment",
         "parameters": [
           {
@@ -14137,7 +14117,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-assignment",
         "parameters": [
           {
@@ -14195,7 +14175,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: getLessonContext.",
         "operationId": "put-lessons-{id}-assignment",
         "parameters": [
           {
@@ -14273,7 +14253,7 @@
     },
     "/lessons/{id}/assignment/hints": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-assignment-hints",
         "parameters": [
           {
@@ -14333,7 +14313,7 @@
     },
     "/lessons/{id}/content": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-content",
         "parameters": [
           {
@@ -14400,7 +14380,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext.",
         "operationId": "put-lessons-{id}-content",
         "parameters": [
           {
@@ -14474,7 +14454,7 @@
     },
     "/lessons/{id}/discussion": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-discussion",
         "parameters": [
           {
@@ -14532,7 +14512,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "post-lessons-{id}-discussion",
         "parameters": [
           {
@@ -14601,7 +14581,7 @@
     },
     "/lessons/{id}/integrity-review": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requirePermission. Checks: none.",
         "operationId": "post-lessons-{id}-integrity-review",
         "parameters": [
           {
@@ -14665,7 +14645,7 @@
     },
     "/lessons/{id}/notes": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-notes",
         "parameters": [
           {
@@ -14723,7 +14703,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: assertLearner, getLessonGate, enforceRateLimit.",
         "operationId": "post-lessons-{id}-notes",
         "parameters": [
           {
@@ -14800,7 +14780,7 @@
     },
     "/lessons/{id}/progress": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: assertLearner, getLessonGate.",
         "operationId": "post-lessons-{id}-progress",
         "parameters": [
           {
@@ -14873,7 +14853,7 @@
     },
     "/lessons/{id}/quiz": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext.",
         "operationId": "delete-lessons-{id}-quiz",
         "parameters": [
           {
@@ -14939,7 +14919,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-quiz",
         "parameters": [
           {
@@ -15006,7 +14986,7 @@
         ]
       },
       "put": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier, requireFeatureForTier, requireFeatureForTier, requireFeatureForTier, requireFeatureForTier. Checks: getLessonContext.",
         "operationId": "put-lessons-{id}-quiz",
         "parameters": [
           {
@@ -15100,7 +15080,7 @@
     },
     "/lessons/{id}/quiz/audio-play": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate, assertLearner, enforceRateLimit.",
         "operationId": "post-lessons-{id}-quiz-audio-play",
         "parameters": [
           {
@@ -15177,7 +15157,7 @@
     },
     "/lessons/{id}/quiz/check": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "post-lessons-{id}-quiz-check",
         "parameters": [
           {
@@ -15246,7 +15226,7 @@
     },
     "/lessons/{id}/quiz/import-docx": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: withFeature, requirePermission. Checks: getLessonContext.",
         "operationId": "post-lessons-{id}-quiz-import-docx",
         "parameters": [
           {
@@ -15315,7 +15295,7 @@
     },
     "/lessons/{id}/quiz/import-json": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: withFeature, requirePermission. Checks: getLessonContext.",
         "operationId": "post-lessons-{id}-quiz-import-json",
         "parameters": [
           {
@@ -15384,7 +15364,7 @@
     },
     "/lessons/{id}/quiz/start": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate, assertLearner.",
         "operationId": "post-lessons-{id}-quiz-start",
         "parameters": [
           {
@@ -15448,7 +15428,7 @@
     },
     "/lessons/{id}/quiz/submit": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate, assertLearner.",
         "operationId": "post-lessons-{id}-quiz-submit",
         "parameters": [
           {
@@ -15521,7 +15501,7 @@
     },
     "/lessons/{id}/reminders": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requirePermission. Checks: none.",
         "operationId": "post-lessons-{id}-reminders",
         "parameters": [
           {
@@ -15585,7 +15565,7 @@
     },
     "/lessons/{id}/resume": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "post-lessons-{id}-resume",
         "parameters": [
           {
@@ -15645,7 +15625,7 @@
     },
     "/lessons/{id}/submissions": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getLessonGate.",
         "operationId": "get-lessons-{id}-submissions",
         "parameters": [
           {
@@ -15703,7 +15683,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: assertLearner, getLessonGate.",
         "operationId": "post-lessons-{id}-submissions",
         "parameters": [
           {
@@ -15776,7 +15756,7 @@
     },
     "/lessons/{id}/submissions/upload": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit, assertLearner, getLessonGate.",
         "operationId": "post-lessons-{id}-submissions-upload",
         "parameters": [
           {
@@ -15844,7 +15824,7 @@
     },
     "/lessons/{id}/unlock": {
       "post": {
-        "description": "",
+        "description": "Auth: conditional. Gates: handleUnlock. Checks: none.",
         "operationId": "post-lessons-{id}-unlock",
         "parameters": [
           {
@@ -15899,7 +15879,7 @@
     },
     "/lessons/{id}/video-play": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit, getLessonGate.",
         "operationId": "post-lessons-{id}-video-play",
         "parameters": [
           {
@@ -15963,7 +15943,7 @@
     },
     "/lessons/{id}/video-watch": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit, assertLearner, getLessonGate.",
         "operationId": "post-lessons-{id}-video-watch",
         "parameters": [
           {
@@ -16040,7 +16020,7 @@
     },
     "/media/assets": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-media-assets",
         "parameters": [],
         "responses": {
@@ -16084,7 +16064,7 @@
     },
     "/media/assets/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "delete-media-assets-{id}",
         "parameters": [
           {
@@ -16158,7 +16138,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-media-assets-{id}",
         "parameters": [
           {
@@ -16211,7 +16191,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "patch-media-assets-{id}",
         "parameters": [
           {
@@ -16275,7 +16255,7 @@
     },
     "/media/assets/{id}/complete": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-media-assets-{id}-complete",
         "parameters": [
           {
@@ -16330,7 +16310,7 @@
     },
     "/media/assets/{id}/replace": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-media-assets-{id}-replace",
         "parameters": [
           {
@@ -16394,7 +16374,7 @@
     },
     "/media/assets/{id}/restore": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-media-assets-{id}-restore",
         "parameters": [
           {
@@ -16449,7 +16429,7 @@
     },
     "/media/assets/{id}/transcribe": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-media-assets-{id}-transcribe",
         "parameters": [
           {
@@ -16513,7 +16493,7 @@
     },
     "/media/audio-upload-url": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: isCourseTeacher, getLimitForTier, getLimit.",
         "operationId": "post-media-audio-upload-url",
         "parameters": [],
         "requestBody": {
@@ -16579,7 +16559,7 @@
     },
     "/media/upload-image": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-media-upload-image",
         "parameters": [],
         "responses": {
@@ -16623,7 +16603,7 @@
     },
     "/media/video-duration": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "get-media-video-duration",
         "parameters": [
           {
@@ -16661,7 +16641,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Media"
         ],
@@ -16682,7 +16661,7 @@
     },
     "/media/video/create": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: isCourseTeacher, getLimitForTier, getLimitForTier.",
         "operationId": "post-media-video-create",
         "parameters": [],
         "requestBody": {
@@ -16748,7 +16727,7 @@
     },
     "/media/video/{id}/status": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: isCourseTeacher.",
         "operationId": "get-media-video-{id}-status",
         "parameters": [
           {
@@ -16808,7 +16787,7 @@
     },
     "/modules/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getModuleContext.",
         "operationId": "delete-modules-{id}",
         "parameters": [
           {
@@ -16850,7 +16829,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── DELETE /api/modules/[id] ─────────────────────────────────────────────────",
+        "summary": "DELETE /api/modules/[id]",
         "tags": [
           "Modules"
         ],
@@ -16874,7 +16853,7 @@
         ]
       },
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess.",
         "operationId": "get-modules-{id}",
         "parameters": [
           {
@@ -16932,7 +16911,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getModuleContext.",
         "operationId": "patch-modules-{id}",
         "parameters": [
           {
@@ -17006,7 +16985,7 @@
     },
     "/modules/{id}/lessons": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getModuleContext, requireWithinForTier.",
         "operationId": "post-modules-{id}-lessons",
         "parameters": [
           {
@@ -17084,7 +17063,7 @@
     },
     "/modules/{id}/sections": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getModuleContext.",
         "operationId": "post-modules-{id}-sections",
         "parameters": [
           {
@@ -17158,7 +17137,7 @@
     },
     "/modules/{id}/unlock": {
       "post": {
-        "description": "",
+        "description": "Auth: conditional. Gates: handleUnlock. Checks: none.",
         "operationId": "post-modules-{id}-unlock",
         "parameters": [
           {
@@ -17213,7 +17192,7 @@
     },
     "/notes/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "delete-notes-{id}",
         "parameters": [
           {
@@ -17255,7 +17234,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── DELETE /api/notes/[id] ───────────────────────────────────────────────────",
+        "summary": "DELETE /api/notes/[id]",
         "tags": [
           "Notes"
         ],
@@ -17269,7 +17248,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "patch-notes-{id}",
         "parameters": [
           {
@@ -17333,7 +17312,7 @@
     },
     "/notifications": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "get-notifications",
         "parameters": [
           {
@@ -17412,7 +17391,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAdmin. Checks: enforceRateLimit, claimIdempotencyKey.",
         "operationId": "post-notifications",
         "parameters": [],
         "requestBody": {
@@ -17474,7 +17453,7 @@
     },
     "/notifications/preferences": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-notifications-preferences",
         "parameters": [],
         "responses": {
@@ -17502,7 +17481,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── GET /api/notifications/preferences ───────────────────────────────────────",
+        "summary": "GET /api/notifications/preferences",
         "tags": [
           "Notifications"
         ],
@@ -17516,7 +17495,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "patch-notifications-preferences",
         "parameters": [],
         "requestBody": {
@@ -17574,7 +17553,7 @@
     },
     "/notifications/read-all": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "post-notifications-read-all",
         "parameters": [],
         "responses": {
@@ -17623,7 +17602,7 @@
     },
     "/notifications/realtime-token": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "get-notifications-realtime-token",
         "parameters": [],
         "responses": {
@@ -17672,7 +17651,7 @@
     },
     "/notifications/{id}": {
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "patch-notifications-{id}",
         "parameters": [
           {
@@ -17741,7 +17720,7 @@
     },
     "/owner-transfers/{id}": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-owner-transfers-{id}",
         "parameters": [
           {
@@ -17796,7 +17775,7 @@
     },
     "/owner-transfers/{id}/respond": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-owner-transfers-{id}-respond",
         "parameters": [
           {
@@ -17844,7 +17823,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "─── POST /api/owner-transfers/[id]/respond ───────────────────────────────────",
+        "summary": "POST /api/owner-transfers/[id]/respond",
         "tags": [
           "Owner-transfers"
         ],
@@ -17860,7 +17839,7 @@
     },
     "/payments/checkout": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "post-payments-checkout",
         "parameters": [],
         "requestBody": {
@@ -17897,7 +17876,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -17918,7 +17896,7 @@
     },
     "/payments/discounts/validate": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "post-payments-discounts-validate",
         "parameters": [],
         "requestBody": {
@@ -17976,7 +17954,7 @@
     },
     "/payments/downgrade": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-payments-downgrade",
         "parameters": [],
         "requestBody": {
@@ -18013,7 +17991,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -18029,7 +18006,7 @@
     },
     "/payments/orders/by-id/{orderId}": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-payments-orders-by-id-{orderId}",
         "parameters": [
           {
@@ -18068,7 +18045,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -18084,7 +18060,7 @@
     },
     "/payments/orders/{orderCode}/status": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-payments-orders-{orderCode}-status",
         "parameters": [
           {
@@ -18123,7 +18099,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -18139,7 +18114,7 @@
     },
     "/payments/vietqr/webhook": {
       "post": {
-        "description": "",
+        "description": "Auth: alternative — HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited.. Gates: none. Checks: enforceRateLimit.",
         "operationId": "post-payments-vietqr-webhook",
         "parameters": [],
         "responses": {
@@ -18167,7 +18142,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -18184,7 +18158,7 @@
     },
     "/payments/{provider}/ipn": {
       "get": {
-        "description": "",
+        "description": "Auth: alternative — Payment gateway IPN; provider signature checked by verifyIpn.. Gates: none. Checks: none.",
         "operationId": "get-payments-{provider}-ipn",
         "parameters": [
           {
@@ -18223,7 +18197,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -18233,7 +18206,7 @@
         "x-lh-gates": []
       },
       "post": {
-        "description": "",
+        "description": "Auth: alternative — Payment gateway IPN; provider signature checked by verifyIpn.. Gates: none. Checks: none.",
         "operationId": "post-payments-{provider}-ipn",
         "parameters": [
           {
@@ -18272,7 +18245,6 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "",
         "tags": [
           "Payments"
         ],
@@ -18284,7 +18256,7 @@
     },
     "/sections/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getSectionContext.",
         "operationId": "delete-sections-{id}",
         "parameters": [
           {
@@ -18350,7 +18322,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: getSectionContext.",
         "operationId": "patch-sections-{id}",
         "parameters": [
           {
@@ -18424,7 +18396,7 @@
     },
     "/sections/{id}/unlock": {
       "post": {
-        "description": "",
+        "description": "Auth: conditional. Gates: handleUnlock. Checks: none.",
         "operationId": "post-sections-{id}-unlock",
         "parameters": [
           {
@@ -18479,7 +18451,7 @@
     },
     "/series": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-series",
         "parameters": [],
         "responses": {
@@ -18521,7 +18493,7 @@
         ]
       },
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "post-series",
         "parameters": [],
         "requestBody": {
@@ -18576,7 +18548,7 @@
     },
     "/sessions/{id}": {
       "delete": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "delete-sessions-{id}",
         "parameters": [
           {
@@ -18637,7 +18609,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "patch-sessions-{id}",
         "parameters": [
           {
@@ -18706,7 +18678,7 @@
     },
     "/submissions/{id}": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: isCourseTeacher.",
         "operationId": "get-submissions-{id}",
         "parameters": [
           {
@@ -18764,7 +18736,7 @@
         ]
       },
       "patch": {
-        "description": "",
+        "description": "Auth: required. Gates: requirePermission. Checks: none.",
         "operationId": "patch-submissions-{id}",
         "parameters": [
           {
@@ -18833,7 +18805,7 @@
     },
     "/submissions/{id}/versions/{n}/files/{k}": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth, requireFeatureForTier. Checks: isCourseTeacher, getCourseOwner.",
         "operationId": "get-submissions-{id}-versions-{n}-files-{k}",
         "parameters": [
           {
@@ -18930,7 +18902,7 @@
     },
     "/teach/usage": {
       "get": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "get-teach-usage",
         "parameters": [],
         "responses": {
@@ -18974,7 +18946,7 @@
     },
     "/teacher-invites/{id}/respond": {
       "post": {
-        "description": "",
+        "description": "Auth: required. Gates: requireAuth. Checks: none.",
         "operationId": "post-teacher-invites-{id}-respond",
         "parameters": [
           {

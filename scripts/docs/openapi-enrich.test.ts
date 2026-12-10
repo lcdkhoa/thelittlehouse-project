@@ -9,8 +9,11 @@ describe("enrichOpenApi", () => {
       info: { title: "Test", version: "1.0.0" },
       paths: {
         "/courses": {
-          get: { summary: "List", responses: {} },
-          post: { summary: "Create", responses: { "201": { description: "Created" } } },
+          get: { summary: "─── ═══ ───", description: "Existing info.", responses: {} },
+          post: {
+            summary: "─── Create course ═══",
+            responses: { "201": { description: "Created" } },
+          },
         },
       },
     };
@@ -44,6 +47,10 @@ describe("enrichOpenApi", () => {
 
     const postOp = enriched.paths["/courses"].post;
     expect(postOp["x-lh-auth"]).toBe("required");
+    expect(postOp.summary).toBe("Create course");
+    expect(postOp.description).toBe(
+      "Auth: required. Gates: requirePermission. Checks: enforceRateLimit.",
+    );
     expect(postOp["x-lh-gates"]).toEqual([
       { name: "requirePermission", unconditional: true, action: "create", resource: "course" },
     ]);
@@ -56,6 +63,10 @@ describe("enrichOpenApi", () => {
 
     const getOp = enriched.paths["/courses"].get;
     expect(getOp["x-lh-auth"]).toBe("none detected");
+    expect("summary" in getOp).toBe(false);
+    expect(getOp.description).toBe(
+      "Auth: none detected. Gates: none. Checks: none.\n\nExisting info.",
+    );
     expect(getOp["x-lh-gates"]).toEqual([]);
     expect(getOp["x-lh-checks"]).toEqual([]);
     expect(getOp.responses.default).toBeDefined();
