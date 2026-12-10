@@ -1,0 +1,70 @@
+# Product Feature Specs (As-Is)
+
+This directory holds hand-written, English, **as-is** feature specifications for `littlehouse-project`, organized by domain.
+
+## Rules
+
+1. **As-is only:** Every spec describes what the code **actually does today**, never planned or desired behaviour.
+2. **Discrepancies become Open Questions:** Where code disagrees with a Decision Log entry (`D-###`) or the North Star (`docs/learning-platform-redesign.md`), do **not** "fix" the behaviour in prose. Record an `OQ-NNN-k` item under `## Open questions` citing the conflicting `D-###` or file.
+3. **Every claim needs evidence:** Every rule and scenario must cite repo evidence. Scenarios require at least one `test:` or `code:` line (prefer `test:`, quoting `it()`/`test()`/`describe()` titles verbatim).
+4. **No real user data:** Examples must use clearly synthetic names and addresses (e.g. `Student A`, `teacher@example.test`).
+
+## Template
+
+All feature specs live in `docs/product/features/F-NNN-<slug>.md` and follow [`features/_template.md`](./features/_template.md).
+
+Required sections in exact order:
+
+1. `# F-NNN <Title>`, `Domain: ...`, `Status: as-is (verified YYYY-MM-DD)`
+2. `## Summary`
+3. `## Roles` — must include `student`, `teacher-owner`, `co-teacher`, `admin` (plus `teacher` / `anonymous` when relevant). Every role listed in a scenario's `Role:` line must reference that scenario in `## Roles`.
+4. `## Rules` — `BR-NNN-k` items with `Evidence:`
+5. `## Scenarios` — `### S-NNN-k <title>` with `Role:` (comma-separated list of allowed roles), `Given`, `When`, `Then`, and `Evidence:`
+6. `## Endpoints` — table of `METHOD /api/...` matching `docs/api/permission-matrix.json`
+7. `## UI surfaces` — per role, what the user sees and where (`code: <path>#<Component>`), or `None — API only.`
+8. `## Data` — Prisma model or enum names matching `prisma/schema.prisma`
+9. `## Open questions` — `OQ-NNN-k` items, or `None.`
+
+## Evidence syntax
+
+- `code: <path>#<symbol>` — top-level symbol declared in `<path>` (no line numbers).
+- `test: <path> › [<describe> › ]<title>` — verbatim substring of an `it(`/`test(` title (optionally prefixed with enclosing `describe(` title segments, outermost first) matching **exactly one** `it`/`test` call in `<path>`.
+- `decision: D-NNN` — decision ID present in `docs/changelogs.html`.
+- `endpoint: METHOD /api/...` — route present in `docs/api/permission-matrix.json`.
+
+## Roles
+
+- `student` — enrolled or prospective learner.
+- `teacher-owner` — `Course.ownerId`.
+- `co-teacher` — `CourseTeacher` with `status = "ACCEPTED"`.
+- `admin` — `User.role = "admin"`.
+- `teacher` — a `teacher`-role account not on this course's team (e.g., invitee, transfer recipient, stranger).
+- `anonymous` — unauthenticated visitor (when applicable).
+
+## How to add a spec
+
+1. Copy `docs/product/features/_template.md` to `docs/product/features/F-NNN-<slug>.md` using the next sequential `F-NNN` ID.
+2. Read the route handlers, `src/lib/*` modules, their tests, relevant UI pages, and related `D-###` entries.
+3. Fill every section with verified as-is behaviour and run `npm run docs:specs:check`.
+4. Update the index table below.
+
+## Verification
+
+Run:
+
+```bash
+npm run docs:specs:check
+```
+
+Note: `spec-check.ts` verifies that every referenced file, top-level symbol, test title, decision ID, and endpoint exists in the repository; it does **not** prove that the cited evidence semantically supports the prose claim (that is verified by human/controller review).
+
+## Feature Index
+
+| ID                                                          | Title                                     | Domain            | Scenarios | Open questions |
+| ----------------------------------------------------------- | ----------------------------------------- | ----------------- | --------- | -------------- |
+| [F-001](./features/F-001-classes.md)                        | Classes (OPEN, MANAGED, Lifecycle, Seats) | Classes & rosters | 13        | 0              |
+| [F-002](./features/F-002-roster-and-class-invites.md)       | Roster & Class Invites                    | Classes & rosters | 12        | 2              |
+| [F-003](./features/F-003-class-student-codes.md)            | Class Student Codes                       | Classes & rosters | 6         | 0              |
+| [F-004](./features/F-004-class-schedule.md)                 | Class Schedule & Overrides                | Classes & rosters | 7         | 1              |
+| [F-005](./features/F-005-co-teachers-and-owner-transfer.md) | Co-Teachers & Owner Transfer              | Classes & rosters | 12        | 1              |
+| [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 2              |
