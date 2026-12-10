@@ -1,0 +1,299 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { checkAll, checkSpecSource, loadCheckContext, type CheckContext } from "./spec-check";
+
+function makeFakeContext(overrides: Partial<CheckContext> = {}): CheckContext {
+  return {
+    repoRoot: "/fake/repo",
+    decisionIds: new Set(["D-287", "D-288", "D-482"]),
+    endpoints: new Set(["GET /api/classes/{id}/members", "POST /api/classes/{id}/members"]),
+    hasTopLevelSymbol: (filePath, symbol) =>
+      filePath === "src/lib/class-roster.ts" && symbol === "listClasses",
+    hasTestTitle: (filePath, title) =>
+      filePath === "src/lib/class-roster.test.ts" && title === "khóa không có lớp nào",
+    fileExists: (filePath) =>
+      filePath === "src/lib/class-roster.ts" || filePath === "src/lib/class-roster.test.ts",
+    ...overrides,
+  };
+}
+
+const VALID_SPEC = `# F-001 Classes
+Domain: Classes & rosters
+Status: as-is (verified 2026-12-10)
+
+## Summary
+Courses have one OPEN class and zero or more MANAGED classes.
+
+## Roles
+| Role | Access |
+| --- | --- |
+| student | see S-001-1 |
+| teacher-owner | see S-001-2 |
+| co-teacher | not applicable — read-only |
+| admin | see S-001-2 |
+
+## Rules
+- **BR-001-1:** Every course has one OPEN class.
+  Evidence:
+  - decision: D-287
+  - code: src/lib/class-roster.ts#listClasses
+
+## Scenarios
+
+### S-001-1 Student views class
+Role: student
+Given a student enrolled in a course
+When the student views the course classes
+Then the class list is returned
+Evidence:
+- test: src/lib/class-roster.test.ts › khóa không có lớp nào
+
+### S-001-2 Owner lists classes
+Role: teacher-owner
+Given a course owned by the teacher
+When the teacher lists classes
+Then all classes are returned
+Evidence:
+- code: src/lib/class-roster.ts#listClasses
+- endpoint: GET /api/classes/{id}/members
+
+## Endpoints
+| Method & Path | Purpose |
+| --- | --- |
+| GET /api/classes/{id}/members | List class members |
+
+## Data
+- \`Class\`
+- \`ClassMembership\`
+
+## Open questions
+None.
+`;
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("spec-check", () => {
+  it("valid spec passes", () => {
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      VALID_SPEC,
+      makeFakeContext(),
+    );
+    expect(issues).toEqual([]);
+  });
+
+  it("missing section fails", () => {
+    const requiredSections = [
+      "# F-001",
+      "## Summary",
+      "## Roles",
+      "## Rules",
+      "## Scenarios",
+      "## Endpoints",
+      "## Data",
+      "## Open questions",
+    ];
+
+    for (const section of requiredSections) {
+      const stripped = VALID_SPEC.replace(section, "## SomethingElse");
+      const issues = checkSpecSource(
+        "docs/product/features/F-001-classes.md",
+        stripped,
+        makeFakeContext(),
+      );
+      expect(issues.length, `expected failure when removing ${section}`).toBeGreaterThan(0);
+    }
+
+    const outOfOrder = VALID_SPEC.replace("## Summary", "## Temp")
+      .replace("## Roles", "## Summary")
+      .replace("## Temp", "## Roles");
+    const orderIssues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      outOfOrder,
+      makeFakeContext(),
+    );
+    expect(orderIssues.length).toBeGreaterThan(0);
+  });
+
+  it("roles table needs all four roles", () => {
+    const missingCoTeacher = VALID_SPEC.replace(
+      "| co-teacher | not applicable — read-only |\n",
+      "",
+    );
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      missingCoTeacher,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("co-teacher"))).toBe(true);
+  });
+
+  it("scenario needs given-when-then", () => {
+    const missingThen = VALID_SPEC.replace("Then the class list is returned\n", "");
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      missingThen,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("S-001-1") && i.message.includes("Then"))).toBe(
+      true,
+    );
+  });
+
+  it("scenario needs test or code evidence", () => {
+    const onlyEndpoint = VALID_SPEC.replace(
+      "- test: src/lib/class-roster.test.ts › khóa không có lớp nào",
+      "- decision: D-287",
+    );
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      onlyEndpoint,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("S-001-1") && i.message.includes("test:"))).toBe(
+      true,
+    );
+  });
+
+  it("unknown role fails", () => {
+    const badRole = VALID_SPEC.replace("Role: student", "Role: guest");
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      badRole,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("guest"))).toBe(true);
+  });
+
+  it("test evidence must be a test title", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-test-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "docs/changelogs.html"), "const DECISIONS = [];");
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({ handlers: [] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/sample.test.ts"),
+      `import { describe, expect, it } from "vitest";
+// comment only title
+describe("real suite", () => {
+  it("actual test title", () => {
+    expect(true, "expect message only").toBe(true);
+  });
+});
+`,
+    );
+
+    const ctx = loadCheckContext(dir);
+    expect(ctx.hasTestTitle("src/sample.test.ts", "actual test title")).toBe(true);
+    expect(ctx.hasTestTitle("src/sample.test.ts", "comment only title")).toBe(false);
+    expect(ctx.hasTestTitle("src/sample.test.ts", "expect message only")).toBe(false);
+  });
+
+  it("code evidence must be top-level", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-code-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "docs/changelogs.html"), "const DECISIONS = [];");
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({ handlers: [] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/sample.ts"),
+      `export function topFn() {
+  const localVar = 123;
+  return localVar;
+}
+`,
+    );
+
+    const ctx = loadCheckContext(dir);
+    expect(ctx.hasTopLevelSymbol("src/sample.ts", "topFn")).toBe(true);
+    expect(ctx.hasTopLevelSymbol("src/sample.ts", "localVar")).toBe(false);
+  });
+
+  it("decision must exist", () => {
+    const badDecision = VALID_SPEC.replace("decision: D-287", "decision: D-99999");
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      badDecision,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("D-99999"))).toBe(true);
+  });
+
+  it("endpoint must match matrix path", () => {
+    const concreteEndpoint = VALID_SPEC.replace(
+      "GET /api/classes/{id}/members",
+      "GET /api/classes/abc/members",
+    );
+    const issues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      concreteEndpoint,
+      makeFakeContext(),
+    );
+    expect(issues.some((i) => i.message.includes("{id}"))).toBe(true);
+  });
+
+  it("ids are unique", () => {
+    const duplicateInFile = VALID_SPEC.replace("### S-001-2", "### S-001-1");
+    const inFileIssues = checkSpecSource(
+      "docs/product/features/F-001-classes.md",
+      duplicateInFile,
+      makeFakeContext(),
+    );
+    expect(inFileIssues.some((i) => i.message.includes("S-001-1"))).toBe(true);
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-check-uniq-"));
+    tempDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "docs/product/features"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "src/lib"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "docs/changelogs.html"),
+      'const DECISIONS = [{ id: "D-287" }];',
+    );
+    fs.writeFileSync(
+      path.join(dir, "docs/api/permission-matrix.json"),
+      JSON.stringify({
+        handlers: [{ method: "GET", path: "/api/classes/{id}/members" }],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/lib/class-roster.ts"),
+      "export function listClasses() { return []; }\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "src/lib/class-roster.test.ts"),
+      'import { it } from "vitest"; it("khóa không có lớp nào", () => {});\n',
+    );
+    fs.writeFileSync(path.join(dir, "docs/product/features/F-001-a.md"), VALID_SPEC);
+    fs.writeFileSync(path.join(dir, "docs/product/features/F-002-b.md"), VALID_SPEC);
+
+    const crossFileIssues = checkAll(dir);
+    expect(
+      crossFileIssues.some((i) => i.message.includes("Duplicate") && i.message.includes("S-001-1")),
+    ).toBe(true);
+  });
+
+  it("real-context smoke", () => {
+    const ctx = loadCheckContext(process.cwd());
+    expect(ctx.decisionIds.has("D-482")).toBe(true);
+    expect(ctx.endpoints.has("GET /api/classes/{id}/schedule")).toBe(true);
+    expect(ctx.hasTopLevelSymbol("src/lib/class-roster.ts", "listClasses")).toBe(true);
+    expect(ctx.hasTestTitle("src/lib/class-roster.test.ts", "khóa không có lớp nào")).toBe(true);
+  });
+});
