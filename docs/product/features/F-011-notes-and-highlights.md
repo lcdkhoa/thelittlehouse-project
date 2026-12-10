@@ -106,7 +106,7 @@ Evidence:
 Role: teacher-owner, co-teacher, teacher
 Given a `teacher`-role account
 When the teacher calls `POST /api/lessons/{id}/notes` or reads/edits/deletes their own existing notes via `GET /api/courses/{id}/notes`, `GET /api/lessons/{id}/notes`, `PATCH /api/notes/{id}`, or `DELETE /api/notes/{id}`
-Then `POST` is rejected with 403 by `assertLearner`, whereas reads and edits/deletes of own notes succeed with 200
+Then `POST` is rejected with 403 by `assertLearner`, whereas reads and edits/deletes of own notes succeed with 200 (note that `GET /api/lessons/{id}/notes` still applies the view/lock gate, returning 404 if not viewable and 403 if locked for a non-team `teacher`)
 Evidence:
 
 - code: src/app/api/lessons/[id]/notes/route.ts#GET
@@ -132,10 +132,13 @@ Evidence:
 
 Role: anonymous
 Given an unauthenticated visitor
-When the visitor calls `GET /api/courses/{id}/notes`, `GET /api/lessons/{id}/notes`, or `PATCH /api/notes/{id}`
+When the visitor calls `GET /api/courses/{id}/notes`, `GET /api/lessons/{id}/notes`, `POST /api/lessons/{id}/notes`, `PATCH /api/notes/{id}`, or `DELETE /api/notes/{id}`
 Then `requireAuth` rejects the request with 401
 Evidence:
 
+- code: src/lib/auth.ts#requireAuth
+- code: src/app/api/lessons/[id]/notes/route.ts#POST
+- code: src/app/api/notes/[id]/route.ts#DELETE
 - test: src/app/api/courses/[id]/notes/route.test.ts › maps an AuthError (401) from requireAuth
 - test: src/app/api/lessons/[id]/notes/route.test.ts › GET /api/lessons/[id]/notes › returns 401 when unauthenticated (anon)
 - test: src/app/api/notes/[id]/route.test.ts › PATCH /api/notes/[id] › returns 401 when unauthenticated
