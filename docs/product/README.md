@@ -70,7 +70,7 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-006](./features/F-006-live-sessions.md)                  | Live Sessions                             | Classes & rosters | 9         | 2              |
 | [F-007](./features/F-007-enrollment-and-my-learning.md)     | Enrollment & My Learning                  | Learner progress  | 11        | 1              |
 | [F-008](./features/F-008-lesson-progress-and-completion.md) | Lesson Progress & Completion              | Learner progress  | 10        | 0              |
-| [F-009](./features/F-009-content-gating-and-unlocks.md)     | Content Gating & Unlocks                  | Learner progress  | 9         | 1              |
+| [F-009](./features/F-009-content-gating-and-unlocks.md)     | Content Gating & Unlocks                  | Learner progress  | 9         | 2              |
 | [F-010](./features/F-010-video-watch-tracking.md)           | Video Watch Tracking                      | Learner progress  | 7         | 0              |
 | [F-011](./features/F-011-notes-and-highlights.md)           | Notes & Highlights                        | Learner progress  | 7         | 1              |
 | [F-012](./features/F-012-in-lesson-checkpoints.md)          | In-Lesson Checkpoints                     | Learner progress  | 7         | 0              |
