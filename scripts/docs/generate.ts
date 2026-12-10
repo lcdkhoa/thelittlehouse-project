@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GUARD_CATALOG } from "./api-guards";
@@ -238,16 +239,19 @@ export function generateAll(opts: {
 export function runOpenApiGenCli(repoRoot: string): void {
   fs.rmSync(path.join(repoRoot, OPENAPI_TMP_DIR), { recursive: true, force: true });
   fs.rmSync(path.join(repoRoot, ".openapi-gen"), { recursive: true, force: true });
-  const bin = path.join(
-    repoRoot,
-    "node_modules",
-    ".bin",
-    process.platform === "win32" ? "openapi-gen.cmd" : "openapi-gen",
-  );
-  execFileSync(bin, ["generate"], {
+  const require = createRequire(import.meta.url);
+  const pkgPath = require.resolve("next-openapi-gen/package.json");
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
+    bin?: string | Record<string, string>;
+  };
+  const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.["openapi-gen"];
+  if (!binRel) {
+    throw new Error("Could not resolve openapi-gen bin from next-openapi-gen/package.json");
+  }
+  const binJs = path.resolve(path.dirname(pkgPath), binRel);
+  execFileSync(process.execPath, [binJs, "generate"], {
     cwd: repoRoot,
     stdio: "inherit",
-    shell: process.platform === "win32",
   });
 }
 
