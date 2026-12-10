@@ -33,6 +33,15 @@ Generated from source code only by `npm run docs:api`.
 | `alternative` | Annotated in `ROUTE_ANNOTATIONS` as authenticated by a non-session mechanism (e.g., webhook signature). |
 | `none detected` | No `enforcesAuth` gate was detected at handler-body level. Does **not** prove the route is unauthenticated if auth is delegated to an imported helper. |
 
+## Role & ownership model (`src/lib/auth.ts`)
+
+- **`requirePermission` with `courseId` scope**: allows the course owner or an `ACCEPTED` co-teacher.
+- **`requirePermission` with `requireOwner` or `ownerId`**: allows the owner only.
+- **`admin` role**: bypasses ownership and tier checks.
+- **`student` role**: has only the `read` capability in `ROLE_CAPABILITIES` (write actions are rejected with 403).
+- **`required` from `requireAuth`**: means "signed in" only — role and row-level ownership checks happen inside the handler body and appear in the **Checks** column.
+- **Inventory, not proof**: this matrix reflects static handler-body analysis only.
+
 ## Route annotations
 
 Route annotations live in `ROUTE_ANNOTATIONS` in `scripts/docs/api-guards.ts`. Candidate annotations are proposed from code inspection and approved by the controller/owner before being added.

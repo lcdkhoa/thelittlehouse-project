@@ -75,6 +75,10 @@ describe("generateAll", () => {
       });
 
       expect([...map1.keys()]).toEqual([...map2.keys()]);
+      const matrixMd = map1.get("permission-matrix.md")!;
+      expect(matrixMd).toContain("ROLE_CAPABILITIES");
+      expect(matrixMd).toContain("`ACCEPTED` co-teacher");
+      expect(matrixMd).toContain("inventory, not proof");
       for (const [relPath, content1] of map1.entries()) {
         expect(map2.get(relPath)).toBe(content1);
         expect(content1).not.toContain("\r");

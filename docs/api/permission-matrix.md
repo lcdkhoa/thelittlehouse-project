@@ -6,6 +6,15 @@
 
 - `/api/auth/*` — provided by Better Auth, see [docs/auth.md](../auth.md).
 
+## Role & ownership legend
+
+- `requirePermission` with `courseId` scope = course owner or `ACCEPTED` co-teacher.
+- `requirePermission` with `requireOwner` or `ownerId` = owner only.
+- `admin` bypasses ownership and tier checks.
+- Students have only the `read` capability (`ROLE_CAPABILITIES`).
+- `required` from `requireAuth` means "signed in" only — role and row checks happen inside the handler and appear in the **Checks** column.
+- This matrix is an inventory, not proof of authorization.
+
 ## Legend
 
 | Guard | Kind | Meaning |
