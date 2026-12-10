@@ -266,10 +266,18 @@ function varIsCheckedAndExited(varName: string, followingStmts: readonly ts.Stat
 
 function isNegatedExpr(expr: ts.Expression): boolean {
   let cur = expr;
-  while (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
-    cur = cur.expression;
+  let negations = 0;
+  while (true) {
+    if (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
+      cur = cur.expression;
+    } else if (ts.isPrefixUnaryExpression(cur) && cur.operator === ts.SyntaxKind.ExclamationToken) {
+      negations++;
+      cur = cur.operand;
+    } else {
+      break;
+    }
   }
-  return ts.isPrefixUnaryExpression(cur) && cur.operator === ts.SyntaxKind.ExclamationToken;
+  return negations % 2 === 1;
 }
 
 function scanBody(

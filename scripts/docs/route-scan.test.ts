@@ -186,6 +186,19 @@ describe("scanRouteSource", () => {
     expect(row.gates[0].unconditional).toBe(false);
   });
 
+  it("double negation of boolean gate yields conditional", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request) {
+        if (!!isCronAuthorized(req)) return jsonError(401, "x");
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
   it("success return before gate yields conditional", () => {
     const src = `
       import { requireAuth } from "@/lib/auth";
