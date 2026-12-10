@@ -8,6 +8,7 @@ import {
   Nunito,
   Playpen_Sans,
   Roboto_Slab,
+  Space_Grotesk,
 } from "next/font/google";
 
 // ── Theme font union (self-hosted via next/font) — D-126/D-154/D-181 ──
@@ -16,7 +17,8 @@ import {
 // is declared here behind its OWN stable variable and ALL classes are attached
 // to <html> for every request, so any skin can reference the exact family it
 // needs. This is a deliberate, scoped reversal of the earlier "inactive brand
-// fonts never download" optimization — the union is small (one extra family).
+// fonts never download" optimization — the union is kept small (add a family
+// only when a skin needs it).
 // The per-skin `--font-display/body/mono` aliases are emitted at :root (host)
 // and re-scoped per subtree (see src/styles/theme.ts + src/themes/skin-css-vars).
 
@@ -72,5 +74,11 @@ const fontPlaypen = Playpen_Sans({
   variable: "--font-hand",
   display: "swap",
 });
+const fontSpaceGrotesk = Space_Grotesk({
+  subsets: ["latin", "vietnamese"],
+  weight: ["500", "600", "700"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
 
-export const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable}`;
+export const ALL_FONT_CLASSES = `${fontBaloo2.variable} ${fontBeVn.variable} ${fontNunito.variable} ${fontComfortaa.variable} ${fontRobotoSlab.variable} ${fontLiterata.variable} ${fontBricolage.variable} ${monoFont.variable} ${fontPlaypen.variable} ${fontSpaceGrotesk.variable}`;
