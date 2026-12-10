@@ -4849,6 +4849,15 @@
         "Kết quả 2026-12-10: 224 handler = 214 required, 6 public, 4 alternative (10 `ROUTE_ANNOTATIONS` controller đọc code xác nhận: health, csp-report, device-link ×2, verify-email, vietqr webhook, IPN ×2, GET catalog ×2); 0 conditional, 0 none detected. 224 operation OpenAPI khớp 224 dòng ma trận (generator dừng nếu lệch). Request body suy được 76; response 0/224 có schema (thư viện không nhìn xuyên `jsonOk`) — nợ ghi trong `gaps.md`. Spike thư viện: crash khi file trong `schemaDir` có tên top-level trùng `Object.prototype` (`valueOf` trong `security-headers.test.ts` đã đổi tên, test chặn tái phát); mặc định ghi `public/openapi.json` — đã chuyển sang `.docs-tmp/`. Ma trận là **kiểm kê tĩnh**, không phải bằng chứng phân quyền: không theo helper import; `required` từ `requireAuth` chỉ nghĩa là đã đăng nhập. Review 3 vòng (SHIP-WITH-NITS cả 3); nit còn lại là dạng code giả định, chưa route nào dùng — issue riêng, làm trước tầng C. Bẫy: test từng ghi stub vào `.docs-tmp/` thật làm `docs:api` đọc file cũ — nay `workDir` tạm + dọn thư mục trước khi chạy CLI.",
       tags: ["Docs", "Architecture", "Testing"],
     },
+    {
+      id: "D-483",
+      date: "2026-12-10",
+      decision:
+        "**Tầng A tài liệu BE/FE: feature spec tiếng Anh mô tả app ĐANG chạy (as-is), miền thử Classes & rosters.** `docs/product/features/F-001…F-006` theo khuôn cố định (Summary, Roles đủ 4 vai + `teacher`/`anonymous`, Rules `BR-`, Scenarios Given/When/Then, Endpoints, UI surfaces, Data, Open questions), `GLOSSARY.md` ở gốc repo, và `npm run docs:specs:check` kiểm máy móc MỌI dòng bằng chứng (`code:` symbol top-level, `test:` khớp đúng 1 `it`/`test` không skip, `decision:` D-###, `endpoint:` + endpoint trong văn xuôi có trong ma trận tầng B, tên `## Data` là model/enum Prisma, đường dẫn đúng hoa thường). Owner chốt: chỗ code lệch Decision Log/North Star ghi thành `OQ-` + issue, không sửa trong spec.",
+      notes:
+        "59 kịch bản, 327 bằng chứng, 6 open question ⇒ issue #34 (route /invites: báo cả giáo viên, chữ tiếng Việt cứng, thiếu after()+rate limit của H3), #35 (admin bị `requireFeatureForTier` isAdmin:false chặn đặt lịch theo lớp của chủ khoá gói free — trái \"admin bypass tier\"), #36 (mời lại co-teacher ACCEPTED đẩy về PENDING), #37 (PATCH live session không kiểm lại gói; học sinh có API nhưng KHÔNG có UI xem buổi học). Script chỉ chứng minh bằng chứng TỒN TẠI, không chứng minh nó nói đúng — review phải mở code: vòng 2 bắt một dòng UI bịa (LiveSessionsPanel cho học sinh). Bẫy: test route mock `requirePermission` không chứng minh quyền co-teacher — phải trích `src/lib/auth.ts#requirePermission`; tiêu đề test ngắn (`HỌC VIÊN ⇒ 403`) khớp nhiều test — dùng `describe › it`. Review 3 vòng (BLOCK, BLOCK, SHIP-WITH-NITS). Còn lại: luật UI surfaces đếm bằng chứng theo mục, chưa theo từng dòng; 9 miền còn lại mỗi miền một PR; tầng C gắn `docs:specs:check` + `docs:api` vào CI.",
+      tags: ["Docs", "Process", "Testing"],
+    },
   ];
 
   // <</DECISIONS>>
