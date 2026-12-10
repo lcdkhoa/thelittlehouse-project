@@ -177,6 +177,20 @@ describe("generateAll", () => {
         },
       });
       expect(files.get("gaps.md")).not.toContain("validation.http-url.test.ts");
+
+      // Stale erd file cleanup while preserving README.md and viewer.html
+      fs.writeFileSync(path.join(out, "README.md"), "# Keep me\n", "utf8");
+      fs.writeFileSync(path.join(out, "viewer.html"), "<html></html>\n", "utf8");
+      fs.writeFileSync(path.join(out, "erd", "stale-domain.md"), "# Stale\n", "utf8");
+      generateAll({
+        repoRoot,
+        workDir: work,
+        outDir: out,
+        runOpenApiGen: () => {},
+      });
+      expect(fs.existsSync(path.join(out, "erd", "stale-domain.md"))).toBe(false);
+      expect(fs.existsSync(path.join(out, "README.md"))).toBe(true);
+      expect(fs.existsSync(path.join(out, "viewer.html"))).toBe(true);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }

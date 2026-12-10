@@ -262,6 +262,19 @@ export function generateAll(opts: {
     fs.writeFileSync(dest, withNewline, "utf8");
   }
 
+  // Delete stale files under outDir/erd/ not produced in this run
+  const erdOutDir = path.join(outDir, "erd");
+  if (fs.existsSync(erdOutDir)) {
+    const producedErd = new Set(
+      [...normalized.keys()].filter((k) => k.startsWith("erd/")).map((k) => k.slice("erd/".length)),
+    );
+    for (const entry of fs.readdirSync(erdOutDir, { withFileTypes: true })) {
+      if (!producedErd.has(entry.name)) {
+        fs.rmSync(path.join(erdOutDir, entry.name), { recursive: true, force: true });
+      }
+    }
+  }
+
   return normalized;
 }
 

@@ -2,7 +2,7 @@
 
 # Assessment — ERD
 
-> Static, handler-body level analysis. Helpers imported from other modules are not followed. This is an inventory, not proof of authorization.
+> Generated from prisma/schema.prisma. Relations are shown as declared in the schema.
 
 ```mermaid
 erDiagram
