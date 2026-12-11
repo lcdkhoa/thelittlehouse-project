@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { jsonError, jsonOk } from "@/lib/api-helpers";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
-import { withFeature } from "@/lib/with-feature";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
 
 export const runtime = "nodejs";
@@ -18,18 +18,21 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 // ─── POST /api/lessons/[id]/quiz/import-docx ──────────────────────────────────
-// Owner/admin upload a .docx test; the server parses it into a reviewable quiz
-// draft (questions + options + warnings) and returns it. It does NOT persist —
-// the teacher reviews the result in the editor and saves through PUT …/quiz.
-// Gated by withFeature: the plan check runs first; errors funnel to handleApiError.
-export const POST = withFeature(
-  FEATURES.QUIZ_IMPORT_DOCX,
-  async (req: NextRequest, { params }: Params) => {
+// Owner, ACCEPTED co-teacher, or admin uploads a .docx test; the server parses
+// it into a reviewable quiz draft (questions + options + warnings) and returns
+// it. It does NOT persist — the teacher reviews the result in the editor and
+// saves through PUT …/quiz. The feature gate resolves on the course owner's
+// tier (D-489), with admin bypass.
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_IMPORT_DOCX, {
+      isAdmin: perm.user?.role === "admin",
+    });
 
     const form = await req.formData();
     const file = form.get("file");
@@ -66,5 +69,7 @@ export const POST = withFeature(
     }
 
     return jsonOk(parsed);
-  },
-);
+  } catch (error) {
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/import-docx", req);
+  }
+}
