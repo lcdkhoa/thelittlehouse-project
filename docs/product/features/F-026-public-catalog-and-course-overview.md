@@ -212,7 +212,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-026-1:** `courseListWhere` mirrors `canViewOverview` (no co-teacher clause) rather than the `D-139` co-teacher-as-staff rule in `getCourseViewAccess`, whereas its doc comment (`src/utils/get-course.ts`) claims it mirrors the view-access rule. As acknowledged in `src/utils/get-course-overview.ts` (D-147 review D5, which works around it only for the series tab), an `ACCEPTED` `co-teacher` does not see co-taught `PRIVATE` or `DRAFT` courses in `GET /api/courses`, `/courses`, `?fav=1`, or `/instructor/[id]`.
+- **OQ-026-1:** `courseListWhere` mirrors `canViewOverview` (no co-teacher clause) rather than the `D-139` co-teacher-as-staff rule in `getCourseViewAccess`, whereas its doc comment (`src/utils/get-course.ts`) claims it mirrors the view-access rule. As acknowledged in `src/utils/get-course-overview.ts` (D-147 review D5, which works around it only for the series tab), an `ACCEPTED` `co-teacher` does not see co-taught `PRIVATE` or `DRAFT` courses in `GET /api/courses`, `/courses`, `?fav=1`, or `/instructor/[id]`. Tracked in #66.
   Evidence:
   - decision: D-139
   - decision: D-147
@@ -220,7 +220,7 @@ Evidence:
   - code: src/lib/course-access.ts#canViewOverview
   - code: src/lib/course-access.ts#getCourseViewAccess
   - code: src/utils/get-course-overview.ts#getCourseOverviewData
-- **OQ-026-2:** `CourseOverviewPage` redirects `anonymous` callers on an existing non-viewable slug (`PRIVATE`/`DRAFT`) to `/login?next=` while calling `notFound()` for nonexistent slugs (accepted by `D-147` review B1 so invite links do not dead-end), which distinguishes existing hidden slugs from nonexistent slugs despite the code comment claiming `"no existence leak"`, contradicting the existence-oracle principle in `D-133`.
+- **OQ-026-2:** `CourseOverviewPage` redirects `anonymous` callers on an existing non-viewable slug (`PRIVATE`/`DRAFT`) to `/login?next=` while calling `notFound()` for nonexistent slugs (accepted by `D-147` review B1 so invite links do not dead-end), which distinguishes existing hidden slugs from nonexistent slugs despite the code comment claiming `"no existence leak"`, contradicting the existence-oracle principle in `D-133`. Tracked in #67.
   Evidence:
   - decision: D-133
   - decision: D-147

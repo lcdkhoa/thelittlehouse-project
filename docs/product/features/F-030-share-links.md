@@ -183,12 +183,12 @@ Evidence:
 
 ## Open questions
 
-- **OQ-030-1:** `POST` and `DELETE /api/courses/{id}/share` pass `{ courseId: id, requireOwner: true }` to `requirePermission` (denying `ACCEPTED` `co-teacher`s with 403), whereas `D-233` specifies `"owner + accepted co-teacher"` and the route's own comment (`src/app/api/courses/[id]/share/route.ts`) claims `"co-teachers included via the team-aware requireOwner logic"`.
+- **OQ-030-1:** `POST` and `DELETE /api/courses/{id}/share` pass `{ courseId: id, requireOwner: true }` to `requirePermission` (denying `ACCEPTED` `co-teacher`s with 403), whereas `D-233` specifies `"owner + accepted co-teacher"` and the route's own comment (`src/app/api/courses/[id]/share/route.ts`) claims `"co-teachers included via the team-aware requireOwner logic"`. Tracked in #69.
   Evidence:
   - decision: D-233
   - code: src/app/api/courses/[id]/share/route.ts#POST
   - code: src/lib/auth.ts#requirePermission
-- **OQ-030-2:** While `D-233` accepts token grants on `PRIVATE` and `DRAFT` courses (`D-465` reversed only the guest part), `D-391` L2 justifies the non-team `teacher` grant as matching the invited-teacher exception in `course-access.ts`, which is `PRIVATE`-only (`canViewContent` returns `false` for `DRAFT`). In code, `CoursePlayerPage` runs the `!canEnrollByRole` branch before the `DRAFT` check and `getCoursePlayerData` skips `canViewContent` when `shareGranted` is true, opening a read-only player shell on `DRAFT` (while lesson APIs gated by `getLessonGate` return 404).
+- **OQ-030-2:** While `D-233` accepts token grants on `PRIVATE` and `DRAFT` courses (`D-465` reversed only the guest part), `D-391` L2 justifies the non-team `teacher` grant as matching the invited-teacher exception in `course-access.ts`, which is `PRIVATE`-only (`canViewContent` returns `false` for `DRAFT`). In code, `CoursePlayerPage` runs the `!canEnrollByRole` branch before the `DRAFT` check and `getCoursePlayerData` skips `canViewContent` when `shareGranted` is true, opening a read-only player shell on `DRAFT` (while lesson APIs gated by `getLessonGate` return 404). Tracked in #70.
   Evidence:
   - decision: D-233
   - decision: D-391

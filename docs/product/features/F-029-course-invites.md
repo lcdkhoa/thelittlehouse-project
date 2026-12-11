@@ -149,7 +149,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-029-1:** Originating in `D-233`, `ShareCourseDialog` allows adding invites on any visibility (`PUBLIC` and `DRAFT` included) and `POST /api/courses/{id}/invites` does not check `Course.visibility` (while `InvitesManager` is `PRIVATE`-only); on a `DRAFT` course, an existing invitee receives a notification linking to `/courses/<slug>` that 404s, contradicting `D-41` (`"private is invite-only … CourseInvite allowlist"`).
+- **OQ-029-1:** Originating in `D-233`, `ShareCourseDialog` allows adding invites on any visibility (`PUBLIC` and `DRAFT` included) and `POST /api/courses/{id}/invites` does not check `Course.visibility` (while `InvitesManager` is `PRIVATE`-only); on a `DRAFT` course, an existing invitee receives a notification linking to `/courses/<slug>` that 404s, contradicting `D-41` (`"private is invite-only … CourseInvite allowlist"`). Tracked in #68.
   Evidence:
   - decision: D-41
   - decision: D-233
