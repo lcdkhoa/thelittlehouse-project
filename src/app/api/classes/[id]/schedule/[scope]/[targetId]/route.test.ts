@@ -13,6 +13,7 @@ import { AuthError, requirePermission } from "@/lib/auth";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { setClassOverride } from "@/lib/class-schedule-write";
 import { DomainError } from "@/lib/domain-error";
+import { classOverrideSchema } from "@/lib/validation";
 import { PUT } from "./route";
 
 const paramsOf = (scope: string, targetId = "m1") => ({
@@ -92,5 +93,18 @@ describe("PUT /api/classes/[id]/schedule/[scope]/[targetId] — 4 vai (D-213)", 
     } as never);
     await PUT(req({ window: { mode: "none" } }), paramsOf("module"));
     expect(setClassOverride).toHaveBeenLastCalledWith(expect.objectContaining({ isAdmin: true }));
+  });
+
+  it("body mang isAdmin: true và actorId giả từ non-admin không ghi đè được trường server", async () => {
+    vi.spyOn(classOverrideSchema, "parse").mockReturnValueOnce({
+      window: { mode: "none" },
+      isAdmin: true,
+      actorId: "x",
+    } as never);
+    const res = await PUT(req({ window: { mode: "none" } }), paramsOf("module"));
+    expect(res.status).toBe(200);
+    expect(setClassOverride).toHaveBeenCalledWith(
+      expect.objectContaining({ isAdmin: false, actorId: "t1" }),
+    );
   });
 });

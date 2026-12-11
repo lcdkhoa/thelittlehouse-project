@@ -23,12 +23,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await requirePermission(req, "update", "class", { courseId });
     const body = classOverrideSchema.parse(await req.json());
     const result = await setClassOverride({
+      ...body,
       classId,
       scope: scope as LockScope,
       targetId,
       actorId: ctx.user?.id ?? null,
       isAdmin: ctx.user?.role === "admin",
-      ...body,
     });
     return jsonOk(result);
   } catch (error) {
