@@ -284,23 +284,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
       (data.poolSize != null && data.poolSize > 0) ||
       data.shuffleQuestions === true ||
       data.shuffleOptions === true;
-    // Every gate below resolves on the course OWNER's tier, never the acting
-    // author's (D-203): requirePermission admits an ACCEPTED co-teacher, so an
-    // actor gate blocked a free co-teacher from editing content the Ultra owner
-    // paid for, and let an Ultra co-teacher add Ultra-only content to a Premium
-    // owner's course. No admin bypass here: these gates resolve on the owner's
-    // tier for every actor, admin included (only module_access_lock opts in, D-487).
-    if (usesRandom) await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_RANDOM_POOL);
+    // Every gate below resolves on the course OWNER's tier for owner and
+    // ACCEPTED co-teacher (D-203), while admin bypasses via { isAdmin } (D-487).
+    const isAdmin = perm.user?.role === "admin";
+    if (usesRandom) {
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_RANDOM_POOL, { isAdmin });
+    }
 
     // Image/video on any question/answer/pair is premium+ (quiz_media). Only gate
     // when media is present; a media-free save (incl. clearing media) is free.
-    if (questionsUseMedia(data.questions))
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_MEDIA);
+    if (questionsUseMedia(data.questions)) {
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_MEDIA, { isAdmin });
+    }
 
     // Interactive chart questions are Ultra (interactive_chart, D-141). Only
     // gate when the payload contains a CHART question; a CHART-free save is free.
-    if (questionsUseChart(data.questions))
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CHART);
+    if (questionsUseChart(data.questions)) {
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CHART, { isAdmin });
+    }
 
     // Drag-and-drop classification (top-level or inside a group) is premium+
     // (interactive_classification, D-175); composite GROUP questions are premium+
@@ -309,10 +310,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // PlanFeature row on production would resolve to its `false` registry default and lock
     // out paying Premium teachers. One gate call, so a quiz holding both types is not
     // checked twice against the identical key.
-    if (questionsUseClassification(data.questions) || questionsUseOrdering(data.questions))
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION);
-    if (questionsUseGroup(data.questions))
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUESTION_GROUPS);
+    if (questionsUseClassification(data.questions) || questionsUseOrdering(data.questions)) {
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION, { isAdmin });
+    }
+    if (questionsUseGroup(data.questions)) {
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUESTION_GROUPS, { isAdmin });
+    }
 
     const reflectionField =
       data.askRetakeReflection !== undefined

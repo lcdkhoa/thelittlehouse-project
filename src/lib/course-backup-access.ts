@@ -33,7 +33,9 @@ export async function requireCourseBackupAccess(
   }
 
   const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
-  await requireFeatureForTier(ownerTier, FEATURES.COURSE_BACKUP_RESTORE);
+  await requireFeatureForTier(ownerTier, FEATURES.COURSE_BACKUP_RESTORE, {
+    isAdmin: user.role === "admin",
+  });
 
   return { user, course: { id: course.id, title: course.title, ownerId: course.ownerId } };
 }

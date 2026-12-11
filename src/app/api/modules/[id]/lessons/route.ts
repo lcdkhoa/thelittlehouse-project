@@ -38,7 +38,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       const used = await prisma.lesson.count({
         where: { module: { courseId: ctx.courseId }, type: "ASSIGNMENT" },
       });
-      await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used);
+      await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used, {
+        isAdmin: perm.user?.role === "admin",
+      });
     }
 
     // Bài học mới chưa có thân ⇒ CHẮC CHẮN 0 tham chiếu media, nên đóng dấu cầu

@@ -66,7 +66,9 @@ describe("requireCourseBackupAccess", () => {
 
     expect(result.user).toBe(owner);
     expect(result.course).toEqual({ id: "c1", title: "Khóa A", ownerId: "u-owner" });
-    expect(mockedRequireFeature).toHaveBeenCalledWith("ultra", expect.any(String));
+    expect(mockedRequireFeature).toHaveBeenCalledWith("ultra", expect.any(String), {
+      isAdmin: false,
+    });
   });
 
   it("allows an admin even when not the owner", async () => {
@@ -118,6 +120,29 @@ describe("requireCourseBackupAccess", () => {
     mockedEffectiveTier.mockReturnValue("free");
     mockedRequireFeature.mockRejectedValue(new AuthError(403, "Ultra required"));
 
+    await expect(requireCourseBackupAccess(makeReq(), "c1")).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it("admin bypasses course_backup_restore on a free-tier owner's course; owner gets 403", async () => {
+    const { FeatureError } = await import("@/lib/entitlements-core");
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: "c1",
+      title: "Khóa A",
+      ownerId: "u-owner",
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    mockedEffectiveTier.mockReturnValue("free");
+    mockedRequireFeature.mockImplementation(async (tier, feature, opts) => {
+      if (tier === "free" && !opts?.isAdmin) throw new FeatureError(feature, "ultra");
+    });
+
+    mockedRequireAuth.mockResolvedValue(admin as never);
+    const result = await requireCourseBackupAccess(makeReq(), "c1");
+    expect(result.user).toBe(admin);
+
+    mockedRequireAuth.mockResolvedValue(owner as never);
     await expect(requireCourseBackupAccess(makeReq(), "c1")).rejects.toMatchObject({
       status: 403,
     });
