@@ -55,7 +55,7 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — keep best result (D-466) › keeps a COMPLETED score and status when a retake scores lower
   - code: src/lib/quiz-redact.ts#redactAnswerKey
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43) › 1. student, required QUIZ, fail, not completed before => strips answer key, keeps correct
-- **BR-014-4:** `POST /api/lessons/{id}/quiz/audio-play` enforces `assertLearner`, `Enrollment` (403), and a 60/60s rate limit (`enforceRateLimit`) for limited-play audio questions (`audioMaxPlays > 0`) when `!gate.isOwnerOrAdmin`, atomically increments `QuizAudioPlay.plays` and appends to `playedAt` (capped at `PLAY_TIMELINE_CAP = 12` earliest entries) keyed by `(userId, questionId, attemptKey)` (`""` for non-exam, `attemptId` for exam); a supplied `attemptId` must name a `QuizAttempt` of the caller on this lesson, pending or graded (404 `"Attempt not found"` otherwise), and an exam quiz (`isExamQuiz`) without `attemptId` returns 400, both before any `QuizAudioPlay` write; and returns 403 `AUDIO_PLAYS_EXHAUSTED` without the audio URL once `plays > maxPlays` (or 400 when the question has no audio); unlimited (`0`) and `isOwnerOrAdmin` calls return the URL without writing `QuizAudioPlay`.
+- **BR-014-4:** `POST /api/lessons/{id}/quiz/audio-play` enforces `assertLearner`, `Enrollment` (403), and a 60/60s rate limit (`enforceRateLimit`) for limited-play audio questions (`audioMaxPlays > 0`) when `!gate.isOwnerOrAdmin`, atomically increments `QuizAudioPlay.plays` and appends to `playedAt` (capped at `PLAY_TIMELINE_CAP = 12` earliest entries) keyed by `(userId, questionId, attemptKey)`: only an exam quiz (`isExamQuiz`) on a `QUIZ` lesson is budgeted per attempt — it requires `attemptId` (400 without) and the id must be the caller's most recent `QuizAttempt` on this lesson (`orderBy: createdAt desc`; 404 `"Attempt not found"` otherwise), both before any `QuizAudioPlay` write — while every other quiz (plain `QUIZ`, `VIDEO`/`AUDIO` checkpoints) ignores any client `attemptId` and uses the lifetime key `""`; and returns 403 `AUDIO_PLAYS_EXHAUSTED` without the audio URL once `plays > maxPlays` (or 400 when the question has no audio); unlimited (`0`) and `isOwnerOrAdmin` calls return the URL without writing `QuizAudioPlay`.
   Evidence:
   - decision: D-250
   - decision: D-252
@@ -64,8 +64,10 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › enrolled student, first play: returns the url and one play left, and PERSISTS the count
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › budget exhausted: 403 and NO url is handed out
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — play timeline (D-251) › trims the timeline back to the cap, keeping the earliest entries
-  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › random attemptId => 404 and no upsert
-  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › exam quiz with no attemptId => 400 and no upsert
+  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — per-attempt vs lifetime budget (#44) › plain QUIZ + learner's own attemptId => 200, upsert key is '', and quizAttempt.findFirst is NOT called
+  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — per-attempt vs lifetime budget (#44) › exam QUIZ + id of an older attempt (latest is another id) => 404, no upsert
+  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — per-attempt vs lifetime budget (#44) › exam QUIZ + no id => 400, no upsert
+  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — per-attempt vs lifetime budget (#44) › VIDEO lesson quiz with shuffleOptions: true and no attemptId => 200, key ''
 - **BR-014-5:** For a non-`QUIZ` lesson (`VIDEO` or `AUDIO`) without exam settings (`QuizEditor` nulls exam fields in `videoMode`), `POST /api/lessons/{id}/quiz/submit` creates no `QuizAttempt` row, applies no `maxAttempts` cap, never raises `LessonProgress.status` to `COMPLETED` (D-466), and persists no proctoring `integrity`.
   Evidence:
   - decision: D-466
@@ -131,13 +133,13 @@ Evidence:
 Role: student
 Given an enrolled `student` on an unlocked quiz question with `audioMaxPlays > 0`
 When the student calls `POST /api/lessons/{id}/quiz/audio-play`
-Then `QuizAudioPlay.plays` increments (scoped by `attemptKey`), `playedAt` records the timestamp up to `PLAY_TIMELINE_CAP`, and `{ url, maxPlays, playsUsed, remaining, unlimited: false }` is returned with 200 — or 403 `AUDIO_PLAYS_EXHAUSTED` without `url` once `plays > maxPlays`; an `attemptId` that is not the student's own attempt on this lesson returns 404 and spends nothing
+Then `QuizAudioPlay.plays` increments (scoped by `attemptKey`), `playedAt` records the timestamp up to `PLAY_TIMELINE_CAP`, and `{ url, maxPlays, playsUsed, remaining, unlimited: false }` is returned with 200 — or 403 `AUDIO_PLAYS_EXHAUSTED` without `url` once `plays > maxPlays`; on an exam `QUIZ`, an `attemptId` that is not the student's latest attempt on this lesson returns 404 and spends nothing; on a plain quiz a client `attemptId` is ignored
 Evidence:
 
 - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › enrolled student, first play: returns the url and one play left, and PERSISTS the count
 - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › budget exhausted: 403 and NO url is handed out
-- test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › another user's attempt => 404 (query scopes userId and lessonId)
-- test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › own pending attempt => 200 with the budget of that attempt
+- test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — per-attempt vs lifetime budget (#44) › exam QUIZ + id equal to the latest attempt => 200, key = that id (query scoped to userId + lessonId, ordered createdAt desc)
+- test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — per-attempt vs lifetime budget (#44) › exam QUIZ + random id (no attempt at all) => 404, no upsert
 
 ### S-014-6 Unenrolled student is rejected on start, submit, and limited audio-play
 
