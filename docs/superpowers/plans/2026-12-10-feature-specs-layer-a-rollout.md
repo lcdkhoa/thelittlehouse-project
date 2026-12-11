@@ -15,6 +15,7 @@ F-numbers continue in sequence across PRs. One PR is open at a time.
 | 2 | Learner progress | Next to Classes in the Moodle core; gating (D-17, D-307, D-410→414) branches by role and mode. |
 | 3 | Assessment | Largest domain (quizzes, assignments, gradebook, question bank, proctoring). May split into two PRs. |
 | 4 | Catalog & content | Courses, modules, sections, lessons, series, favorites, `CourseInvite` + share links, edit log. |
+|   | ↳ split (2026-12-11) | **4a** authoring & structure: course CRUD + settings, modules, sections, lessons + R2 content, attachments, edit log + its purge cron, backup/restore. **4b** discovery & access: catalog listing, categories, series, favorites, `CourseInvite`, share links. |
 | 5 | Communication | Discussions, notifications, preferences. |
 | 6 | Certificates | Issue, verify, revoke. |
 | 7 | Identity & auth | Sign-up/in, sessions, devices, role switch. |
@@ -26,7 +27,7 @@ F-numbers continue in sequence across PRs. One PR is open at a time.
 
 1. **Coverage.** Every model of the domain appears in some spec's `## Data`. Every matrix handler that mainly reads or writes those models appears in some spec's `## Endpoints`; a handler left to another domain is named in the digest with the reason.
 2. **UI surfaces need the mount site.** Cite the component **and** check where it is rendered and with which props (pilot round 2: a student UI line was invented for a component mounted only with `isTeacher={true}`).
-3. **Admin branches.** Check every tier gate on the admin path: `requireFeatureForTier` hardcodes `isAdmin: false` (pilot round 1, OQ-004-1).
+3. **Admin branches.** Check every tier gate on the admin path. Since D-487 `requireFeatureForTier`/`requireWithinForTier` bypass only when the caller passes `{ isAdmin: true }` (opt-in); a route that omits it still locks admin. Class seats never bypass.
 4. **Co-teacher claims.** A route test that mocks `requirePermission` does not prove team access; add `code: src/lib/auth.ts#requirePermission`.
 5. **Open questions** cite the `D-###` or file they contradict. The controller opens one GitHub issue per OQ and links it ("Tracked in #n.").
 6. **Glossary.** Add the domain's terms to `GLOSSARY.md` with `Source:` evidence.
