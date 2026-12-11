@@ -249,8 +249,8 @@ This is now built (the section previously said "not built now" — stale):
 
 **Token binding (SEC-H3, done 2026-07-02 — superseded by D-464, kept as history):** the poll endpoint returned the one-time login token **only**
 to the device that created the request, matched via a `pollSecret` httpOnly cookie (column
-`DeviceLoginRequest.pollSecret`) — knowing the QR `requestId` alone yields device info but never the
-token. The token is **single-use**: on delivery the request is atomically flipped to `CONSUMED` and the
+`DeviceLoginRequest.pollSecret`) — knowing the QR `requestId` alone yielded device info (since D-486 only `status`; device info goes to a
+signed-in caller) but never the token. The token is **single-use**: on delivery the request is atomically flipped to `CONSUMED` and the
 token cleared. The approval screen now shows the requesting device's **IP** and a warning ("only approve
 if this is your own device") so a phished user can recognise an unfamiliar request.
 

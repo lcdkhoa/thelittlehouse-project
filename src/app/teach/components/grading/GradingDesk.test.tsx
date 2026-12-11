@@ -363,10 +363,24 @@ describe("GradingDesk Component", () => {
         "/api/submissions/sub-1-early",
         expect.objectContaining({
           method: "PATCH",
-          body: JSON.stringify({ grade: 0, feedback: null, status: "RETURNED" }),
+          body: JSON.stringify({ feedback: null, status: "RETURNED" }),
         }),
       );
     });
+  });
+
+  it("Trả lại để sửa: hàng danh sách không hiện điểm số sau khi trả lại", async () => {
+    const u = userEvent.setup();
+    renderDesk();
+    await screen.findByRole("button", { name: "Grade and next student" });
+
+    await u.click(screen.getByRole("button", { name: "Return for revision" }));
+
+    const aliceRow = screen.getByText("Alice Early").closest('[role="button"]') as HTMLElement;
+    await waitFor(() => {
+      expect(within(aliceRow).getByText("Returned")).toBeInTheDocument();
+    });
+    expect(within(aliceRow).queryByText("0/100")).not.toBeInTheDocument();
   });
 
   it("chọn học sinh chưa nộp: hiện câu chưa nộp + bấm Nhắc nộp bài gọi API kèm userIds", async () => {

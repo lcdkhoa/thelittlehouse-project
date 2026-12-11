@@ -46,6 +46,13 @@ export function buildPatchBody({
   rubric?: { criteria: RubricCriterion[] } | null;
   scores: number[];
 }): Record<string, unknown> {
+  if (status === "RETURNED") {
+    return {
+      feedback: feedback || null,
+      status,
+    };
+  }
+
   const body: Record<string, unknown> = {
     grade: effectiveGrade,
     feedback: feedback || null,

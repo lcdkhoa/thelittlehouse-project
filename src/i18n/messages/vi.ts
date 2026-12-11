@@ -3034,6 +3034,7 @@ export const vi = {
         removeConfirm: "Bạn muốn gỡ quyền giáo viên phụ của {email}?",
         notTeacher: "Email này không thuộc tài khoản giáo viên.",
         alreadyOwner: "Người dùng này hiện đã là chủ khoá học.",
+        alreadyCoTeacher: "Người này đã là giáo viên phụ của khoá.",
         inviteNotifTitle: "Lời mời làm giáo viên phụ",
         inviteNotifBody: 'Bạn vừa được mời làm giáo viên phụ cho khoá "{course}".',
         badge: "Giáo viên phụ",

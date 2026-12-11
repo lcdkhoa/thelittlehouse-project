@@ -15,6 +15,7 @@ import {
   getGradebookItems,
   gradebookToCsv,
 } from "./gradebook";
+import { averageOnTen } from "@/utils/gradebook-score";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -782,6 +783,53 @@ describe("buildGradebook — missing (2c-1)", () => {
 
     const gb = await buildGradebook("c1", { classId: "k1", now });
     expect(gb.students[0].cells.l1.missing).toBeUndefined();
+    expect(gb.students[0].cells.l1.score).toBeNull();
+    expect(gb.students[0].cells.l1.status).toBe("RETURNED");
+  });
+
+  it("averageOnTen ignores a RETURNED cell (score: null) when averaging with a GRADED cell", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "A1",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 10 },
+      },
+      {
+        id: "l2",
+        title: "A2",
+        type: "ASSIGNMENT",
+        sortOrder: 1,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a2", maxPoints: 10 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x.com", image: null },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u1", assignmentId: "a1", grade: 8, status: "GRADED" },
+      { userId: "u1", assignmentId: "a2", grade: null, status: "RETURNED" },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: null },
+      { id: "a2", dueAt: null },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(averageOnTen(gb.items, gb.students[0].cells)).toBe(8);
+    expect(
+      averageOnTen(gb.items, {
+        ...gb.students[0].cells,
+        l2: { ...gb.students[0].cells.l2, score: 0 },
+      }),
+    ).toBe(4);
   });
 
   it("override dời hạn về sau `now` ⇒ không missing", async () => {

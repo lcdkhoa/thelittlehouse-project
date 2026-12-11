@@ -788,6 +788,16 @@
             ]
           },
           "content": {},
+          "discussionFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/discussionFieldsSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estimatedMinutes": {
             "exclusiveMinimum": 0,
             "type": [
@@ -4732,7 +4742,10 @@
           },
           "grade": {
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "rubricScores": {
             "items": {
@@ -4769,7 +4782,6 @@
           }
         },
         "required": [
-          "grade",
           "status"
         ],
         "type": "object"
@@ -8867,7 +8879,7 @@
         ]
       },
       "post": {
-        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse.",
+        "description": "Auth: required. Gates: requirePermission. Checks: resolveClassCourse, enforceRateLimit.",
         "operationId": "post-classes-{id}-invites",
         "parameters": [
           {
@@ -8914,6 +8926,10 @@
         "x-lh-checks": [
           {
             "name": "resolveClassCourse",
+            "unconditional": true
+          },
+          {
+            "name": "enforceRateLimit",
             "unconditional": true
           }
         ],
@@ -13519,7 +13535,7 @@
     },
     "/device-link/{requestId}": {
       "get": {
-        "description": "Auth: public — QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.. Gates: none. Checks: none.",
+        "description": "Auth: public — QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).. Gates: none. Checks: getAuthContext.",
         "operationId": "get-device-link-{requestId}",
         "parameters": [
           {
@@ -13558,13 +13574,18 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "Returns { status, userAgent, ipAddress, createdAt } — no token or cookie read (H1).",
+        "summary": "Returns { status } to anyone; device info only to a signed-in caller. Never a token (H1).",
         "tags": [
           "Device-link"
         ],
         "x-lh-auth": "public",
-        "x-lh-auth-note": "QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.",
-        "x-lh-checks": [],
+        "x-lh-auth-note": "QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).",
+        "x-lh-checks": [
+          {
+            "name": "getAuthContext",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": []
       }
     },
@@ -15480,7 +15501,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "explanations are only revealed here, after submission).",
+        "summary": "always reveal.",
         "tags": [
           "Lessons"
         ],

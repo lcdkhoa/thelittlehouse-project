@@ -506,7 +506,9 @@ export default function GradingDesk({
 
       // Update submissions list locally with new status
       const updatedList = submissions.map((s) =>
-        s.id === activeDetail.id ? { ...s, status, grade: effectiveGrade } : s,
+        s.id === activeDetail.id
+          ? { ...s, status, grade: status === "RETURNED" ? null : effectiveGrade }
+          : s,
       );
       setSubmissions(updatedList);
 

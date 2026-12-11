@@ -375,3 +375,31 @@ describe("courseBackupSchema — khoá nhóm / bài (D-410)", () => {
     expect(ok(b)).toBe(false);
   });
 });
+
+describe("courseBackupSchema — discussionFields", () => {
+  it("accepts a backup without discussionFields (older backup)", () => {
+    expect(ok(clone(validBackup))).toBe(true);
+  });
+
+  it("accepts valid discussionFields and null", () => {
+    const b1 = clone(validBackup);
+    b1.modules[0].lessons[0] = {
+      ...b1.modules[0].lessons[0],
+      discussionFields: [{ id: "topic", label: "Topic", kind: "TEXT" }],
+    } as never;
+    expect(ok(b1)).toBe(true);
+
+    const b2 = clone(validBackup);
+    b2.modules[0].lessons[0] = { ...b2.modules[0].lessons[0], discussionFields: null } as never;
+    expect(ok(b2)).toBe(true);
+  });
+
+  it("rejects an invalid discussionFields shape", () => {
+    const b = clone(validBackup);
+    b.modules[0].lessons[0] = {
+      ...b.modules[0].lessons[0],
+      discussionFields: [{ key: "BAD KEY!", label: "", kind: "invalid" }],
+    } as never;
+    expect(ok(b)).toBe(false);
+  });
+});

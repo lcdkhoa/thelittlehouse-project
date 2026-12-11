@@ -683,6 +683,23 @@ describe("submissionCreateSchema / gradebookQuerySchema / submissionGradeSchema"
     expect(submissionGradeSchema.parse({ grade: 80 }).status).toBe("GRADED");
     expect(ok(submissionGradeSchema, { grade: -1 })).toBe(false);
   });
+  it("allows RETURNED without grade and rejects GRADED without grade on path ['grade']", () => {
+    expect(submissionGradeSchema.parse({ status: "RETURNED" })).toEqual({ status: "RETURNED" });
+    expect(submissionGradeSchema.parse({ status: "RETURNED", grade: null })).toEqual({
+      status: "RETURNED",
+      grade: null,
+    });
+    const res = submissionGradeSchema.safeParse({ status: "GRADED" });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.issues[0].path).toEqual(["grade"]);
+    }
+    const resNull = submissionGradeSchema.safeParse({ status: "GRADED", grade: null });
+    expect(resNull.success).toBe(false);
+    if (!resNull.success) {
+      expect(resNull.error.issues[0].path).toEqual(["grade"]);
+    }
+  });
 });
 
 // ─── Discussion & notes ───────────────────────────────────────────────────────

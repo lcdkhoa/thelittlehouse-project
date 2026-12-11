@@ -1,7 +1,7 @@
 # F-002 Roster & Class Invites
 
 Domain: Classes & rosters
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -102,11 +102,16 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given a `MANAGED` `ACTIVE` class
 When the owner creates invites via `POST /api/classes/{id}/invites`, or when the owner, `ACCEPTED` co-teacher, or admin revokes an invite via `DELETE /api/class-invites/{id}`
-Then invites are created without consuming seats (201) or deleted (200)
+Then invites are created without consuming seats (201) or deleted (200); `POST /api/classes/{id}/invites` is rate-limited (30 requests per 60s per caller, 429) and, like `POST /api/classes/{id}/members`, notifies only invitees whose account is not `teacher` through `after()` (`notifyClassInvitees`), so the response does not wait for the notifications (H3); the notification text is stored in Vietnamese, as on `/members`
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
+- code: src/lib/class-invite-notify.ts#notifyClassInvitees
 - test: src/app/api/classes/[id]/invites/route.test.ts › CHỦ KHÓA tạo lời mời ⇒ 201, KHÔNG gọi assertSeatsAvailable
+- test: src/app/api/classes/[id]/invites/route.test.ts › rate limit exceeded ⇒ 429 and nothing written
+- test: src/app/api/classes/[id]/invites/route.test.ts › schedules notification through after() without awaiting it before response
+- test: src/app/api/classes/[id]/invites/route.test.ts › creates invite row for a teacher email but sends no notification
+- test: src/lib/class-invite-notify.test.ts › notifyClassInvitees › skips teacher accounts and notifies student accounts
 - test: src/app/api/class-invites/[id]/route.test.ts › CHỦ KHÓA thu hồi được
 - test: src/app/api/class-invites/[id]/route.test.ts › TRỢ GIẢNG ACCEPTED thu hồi được
 - test: src/app/api/class-invites/[id]/route.test.ts › ADMIN thu hồi được
@@ -241,11 +246,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-002-1:** `POST /api/classes/{id}/invites` (unlike `POST /api/classes/{id}/members`) sends notifications to all matching `User` emails without filtering out `role === "teacher"`, even though `acceptClassInvite` rejects `teacher`-role callers with 403 `TEACHERS_CANNOT_ENROLL`, and its notification text is hard-coded Vietnamese. Tracked in #34.
-  Evidence:
-  - code: src/app/api/classes/[id]/invites/route.ts#POST
-  - code: src/lib/class-invite-service.ts#acceptClassInvite
-- **OQ-002-2:** `POST /api/classes/{id}/invites` awaits the notification loop inside the response path and has no rate limit, whereas `POST /api/classes/{id}/members` moved the same loop into `after()` as a timing-oracle defence (H3) and enforces a 30/60s rate limit (`enforceRateLimit`), so response time and unthrottled requests on `/invites` can reveal which invited emails have accounts. Tracked in #34.
-  Evidence:
-  - code: src/app/api/classes/[id]/invites/route.ts#POST
-  - code: src/app/api/classes/[id]/members/route.ts#POST
+None.
+

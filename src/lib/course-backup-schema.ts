@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   assignmentSchema,
   COMPLETION_RULES,
+  discussionFieldsSchema,
   httpUrl,
   LESSON_TYPES,
   mediaFields,
@@ -126,6 +127,7 @@ const backupLessonSchema = z
     assignment: backupAssignmentSchema.nullable().optional(),
     // `.optional()`: file backup tạo trước D-329 không có khoá này.
     attachments: z.array(backupAttachmentSchema).max(50).optional(),
+    discussionFields: discussionFieldsSchema.nullable().optional(),
     ...backupAccessLockShape,
   })
   .strict();

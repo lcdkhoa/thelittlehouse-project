@@ -248,9 +248,23 @@ export async function restoreCourseBackup(
             availableUntil: lesson.availableUntil ?? null,
           };
           if (state.lessonIds.has(lesson.id)) {
-            await tx.lesson.update({ where: { id: lesson.id }, data: lessonData });
+            await tx.lesson.update({
+              where: { id: lesson.id },
+              data: {
+                ...lessonData,
+                ...(lesson.discussionFields !== undefined
+                  ? { discussionFields: lesson.discussionFields ?? Prisma.JsonNull }
+                  : {}),
+              },
+            });
           } else {
-            await tx.lesson.create({ data: { id: lesson.id, ...lessonData } });
+            await tx.lesson.create({
+              data: {
+                id: lesson.id,
+                ...lessonData,
+                discussionFields: lesson.discussionFields ?? Prisma.JsonNull,
+              },
+            });
           }
 
           // Quiz: upsert by lessonId (preserves Quiz.id), then delete-all +

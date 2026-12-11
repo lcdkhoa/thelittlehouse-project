@@ -264,7 +264,7 @@ export const ROUTE_ANNOTATIONS: readonly RouteAnnotation[] = [
     method: "GET",
     kind: "public",
     reason:
-      "QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.",
+      "QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).",
   },
   {
     path: "/api/account/verify-email",

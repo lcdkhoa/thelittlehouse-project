@@ -1385,23 +1385,34 @@ export const integrityReviewSchema = z.object({
 
 // PATCH /api/submissions/[id] — teacher grades. rubricScores (when present) must
 // sum to `grade` and is validated against the assignment's rubric in the route.
-export const submissionGradeSchema = z.object({
-  grade: z.number().int().min(0),
-  rubricScores: z
-    .array(
-      z.object({
-        title: z.string().trim().min(1),
-        score: z.number().int().min(0),
-        // Per-question scores match on id, not title (D-256): two questions with
-        // the same prompt text would otherwise overwrite each other's score.
-        // Optional so existing rubric payloads stay valid.
-        questionId: z.string().trim().min(1).max(64).optional(),
-      }),
-    )
-    .optional(),
-  feedback: z.string().trim().max(5000).nullable().optional(),
-  status: z.enum(["GRADED", "RETURNED"]).default("GRADED"),
-});
+// When status is RETURNED, grade is omitted/ignored (stored as null).
+export const submissionGradeSchema = z
+  .object({
+    grade: z.number().int().min(0).nullable().optional(),
+    rubricScores: z
+      .array(
+        z.object({
+          title: z.string().trim().min(1),
+          score: z.number().int().min(0),
+          // Per-question scores match on id, not title (D-256): two questions with
+          // the same prompt text would otherwise overwrite each other's score.
+          // Optional so existing rubric payloads stay valid.
+          questionId: z.string().trim().min(1).max(64).optional(),
+        }),
+      )
+      .optional(),
+    feedback: z.string().trim().max(5000).nullable().optional(),
+    status: z.enum(["GRADED", "RETURNED"]).default("GRADED"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === "GRADED" && typeof data.grade !== "number") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["grade"],
+        message: "Grade is required when status is GRADED",
+      });
+    }
+  });
 
 // ─── Discussion ───────────────────────────────────────────────────────────────
 export const discussionMessageSchema = z
