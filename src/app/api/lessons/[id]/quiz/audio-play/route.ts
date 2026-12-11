@@ -3,6 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { isExamQuiz } from "@/lib/quiz-exam";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   attemptKeyOf,
@@ -48,7 +49,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     // would double as a way to fish media urls out of other courses.
     const question = await prisma.question.findFirst({
       where: { id: questionId, quiz: { lessonId: id } },
-      select: { id: true, data: true, mediaUrl: true, mediaKind: true },
+      select: {
+        id: true,
+        data: true,
+        mediaUrl: true,
+        mediaKind: true,
+        quiz: {
+          select: {
+            timeLimitSeconds: true,
+            poolSize: true,
+            shuffleQuestions: true,
+            shuffleOptions: true,
+          },
+        },
+      },
     });
     if (!question) return jsonError(404, "Question not found");
     if (!question.mediaUrl || question.mediaKind !== "AUDIO")
@@ -81,6 +95,16 @@ export async function POST(req: NextRequest, { params }: Params) {
       limit: 60,
       windowSec: 60,
     });
+
+    if (attemptId) {
+      const attempt = await prisma.quizAttempt.findFirst({
+        where: { id: attemptId, userId: user.id, lessonId: id },
+        select: { id: true },
+      });
+      if (!attempt) return jsonError(404, "Attempt not found");
+    } else if (question.quiz && isExamQuiz(question.quiz)) {
+      return jsonError(400, "Missing attemptId for a timed/pooled quiz");
+    }
 
     const attemptKey = attemptKeyOf(attemptId ?? null);
 

@@ -64,6 +64,12 @@ const audioQuestion = {
   data: { audioMaxPlays: 2 },
   mediaUrl: "https://cdn.example/listening.mp3",
   mediaKind: "AUDIO",
+  quiz: {
+    timeLimitSeconds: null,
+    poolSize: null,
+    shuffleQuestions: false,
+    shuffleOptions: false,
+  },
 };
 
 const student = { id: "u-stu", role: "student" };
@@ -106,6 +112,7 @@ describe("POST /api/lessons/[id]/quiz/audio-play", () => {
   });
 
   it("an attemptId scopes the budget to that attempt (a retry gets fresh plays)", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({ id: "att_9" } as never);
     prismaMock.quizAudioPlay.upsert.mockResolvedValue({ plays: 1 } as never);
 
     await POST(makeReq({ questionId: "que1", attemptId: "att_9" }), params);
@@ -309,6 +316,133 @@ describe("POST audio-play — play timeline (D-251)", () => {
 
     await POST(makeReq({ questionId: "que1" }), params);
 
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST audio-play — attempt ownership & exam enforcement (#44)", () => {
+  it("random attemptId => 404 and no upsert", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ questionId: "que1", attemptId: "att_bogus" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(404);
+    expect(body.error).toBe("Attempt not found");
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
+  });
+
+  it("another user's attempt => 404 (query scopes userId and lessonId)", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ questionId: "que1", attemptId: "att_other_user" }), params);
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.quizAttempt.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "att_other_user", userId: "u-stu", lessonId: "l1" },
+      }),
+    );
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
+  });
+
+  it("another lesson's attempt => 404", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ questionId: "que1", attemptId: "att_other_lesson" }), params);
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.quizAttempt.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "att_other_lesson", userId: "u-stu", lessonId: "l1" },
+      }),
+    );
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
+  });
+
+  it("own pending attempt => 200 with the budget of that attempt", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({ id: "att_pending" } as never);
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({ plays: 1 } as never);
+
+    const res = await POST(makeReq({ questionId: "que1", attemptId: "att_pending" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.playsUsed).toBe(1);
+    expect(body.data.remaining).toBe(1);
+    const arg = prismaMock.quizAudioPlay.upsert.mock.calls[0][0] as {
+      where: { userId_questionId_attemptKey: { attemptKey: string } };
+    };
+    expect(arg.where.userId_questionId_attemptKey.attemptKey).toBe("att_pending");
+  });
+
+  it("own graded attempt => 200", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({ id: "att_graded" } as never);
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({ plays: 2 } as never);
+
+    const res = await POST(makeReq({ questionId: "que1", attemptId: "att_graded" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.playsUsed).toBe(2);
+    expect(body.data.remaining).toBe(0);
+  });
+
+  it("exam quiz with no attemptId => 400 and no upsert", async () => {
+    prismaMock.question.findFirst.mockResolvedValue({
+      ...audioQuestion,
+      quiz: {
+        timeLimitSeconds: 600,
+        poolSize: null,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+      },
+    } as never);
+
+    const res = await POST(makeReq({ questionId: "que1" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("Missing attemptId for a timed/pooled quiz");
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
+  });
+
+  it("plain quiz with no attemptId => 200 (lifetime key '')", async () => {
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({ plays: 1 } as never);
+
+    const res = await POST(makeReq({ questionId: "que1" }), params);
+
+    expect(res.status).toBe(200);
+    const arg = prismaMock.quizAudioPlay.upsert.mock.calls[0][0] as {
+      where: { userId_questionId_attemptKey: { attemptKey: string } };
+    };
+    expect(arg.where.userId_questionId_attemptKey.attemptKey).toBe("");
+  });
+
+  it("owner and admin => unlimited even on exam quiz without attemptId", async () => {
+    prismaMock.question.findFirst.mockResolvedValue({
+      ...audioQuestion,
+      quiz: {
+        timeLimitSeconds: 600,
+        poolSize: null,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+      },
+    } as never);
+    for (const user of [
+      { id: "u-teacher", role: "teacher" },
+      { id: "u-admin", role: "admin" },
+    ]) {
+      mockedRequireAuth.mockResolvedValue(user as never);
+      mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+
+      const res = await POST(makeReq({ questionId: "que1" }), params);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.unlimited).toBe(true);
+    }
+    expect(prismaMock.quizAttempt.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
   });
 });
