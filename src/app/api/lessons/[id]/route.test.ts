@@ -40,7 +40,10 @@ vi.mock("@/lib/course-access", () => ({
   getLessonContext: vi.fn(),
 }));
 
-vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({
+  requireFeatureForTier: vi.fn(),
+  requireWithinForTier: vi.fn(),
+}));
 
 vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
@@ -62,7 +65,9 @@ import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { recordCourseEdit } from "@/lib/course-edit-log";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { requireFeatureForTier } from "@/lib/entitlements";
+import { requireFeatureForTier, requireWithinForTier } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
+import { FEATURES } from "@/configs/features";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -72,6 +77,7 @@ const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
+const mockedRequireWithinForTier = vi.mocked(requireWithinForTier);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
 const mockedEnforceRateLimit = vi.mocked(enforceRateLimit);
 
@@ -821,5 +827,130 @@ describe("course edit log on /api/lessons/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(mockedRecordCourseEdit).not.toHaveBeenCalled();
+  });
+});
+
+// ─── #51: Assignment cap on PATCH when turning a lesson into ASSIGNMENT ───────
+describe("PATCH /api/lessons/[id] — assignment cap (#51)", () => {
+  const baseUpdated = {
+    id: "l1",
+    title: "HW",
+    type: "ASSIGNMENT",
+    optional: false,
+    estimatedMinutes: 10,
+    sectionId: null,
+    completionRule: "MANUAL",
+    completionThreshold: null,
+    completionEnforced: false,
+    discussionFields: null,
+    availableFrom: null,
+    availableUntil: null,
+    passwordHash: null,
+  };
+
+  beforeEach(() => {
+    mockedGetLessonContext.mockResolvedValue({
+      courseId: "c1",
+      moduleId: "m1",
+      ownerTier: "free",
+    } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-owner", role: "teacher", impersonatedBy: null },
+    } as never);
+  });
+
+  it("owner, READING -> ASSIGNMENT at the cap => 403 FEATURE_LOCKED, lesson not updated, no Assignment row", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "READING" } as never);
+    prismaMock.lesson.count.mockResolvedValue(2);
+    mockedRequireWithinForTier.mockRejectedValue(
+      new FeatureError(FEATURES.MAX_ASSIGNMENTS_PER_COURSE, "premium", { limit: 2, current: 2 }),
+    );
+
+    const res = await PATCH(makeReq({ type: "ASSIGNMENT" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
+      "free",
+      FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
+      2,
+    );
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("under the cap => 200 and Assignment upserted", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "READING" } as never);
+    prismaMock.lesson.count.mockResolvedValue(1);
+    mockedRequireWithinForTier.mockResolvedValue(undefined);
+    prismaMock.lesson.update.mockResolvedValue(baseUpdated as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1", lessonId: "l1" } as never);
+
+    const res = await PATCH(makeReq({ type: "ASSIGNMENT" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
+      "free",
+      FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
+      1,
+    );
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
+    expect(prismaMock.assignment.upsert).toHaveBeenCalledWith({
+      where: { lessonId: "l1" },
+      update: {},
+      create: { lessonId: "l1" },
+    });
+  });
+
+  it("ASSIGNMENT -> ASSIGNMENT at the cap => 200 (not counted against itself)", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "ASSIGNMENT" } as never);
+    prismaMock.lesson.update.mockResolvedValue(baseUpdated as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1", lessonId: "l1" } as never);
+
+    const res = await PATCH(makeReq({ type: "ASSIGNMENT" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireWithinForTier).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
+  });
+
+  it("ACCEPTED co-teacher on a course whose owner tier is at the cap => 403 (owner tier wins)", async () => {
+    mockedGetLessonContext.mockResolvedValue({
+      courseId: "c1",
+      moduleId: "m1",
+      ownerTier: "free",
+    } as never);
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-coteacher", role: "teacher", tier: "ultra", impersonatedBy: null },
+    } as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "READING" } as never);
+    prismaMock.lesson.count.mockResolvedValue(2);
+    mockedRequireWithinForTier.mockRejectedValue(
+      new FeatureError(FEATURES.MAX_ASSIGNMENTS_PER_COURSE, "premium", { limit: 2, current: 2 }),
+    );
+
+    const res = await PATCH(makeReq({ type: "ASSIGNMENT" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
+      "free",
+      FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
+      2,
+    );
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("PATCH with no type at the cap => 200 (not counted)", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue({ title: "Old" } as never);
+    prismaMock.lesson.update.mockResolvedValue({ ...baseUpdated, type: "READING" } as never);
+
+    const res = await PATCH(makeReq({ title: "New" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireWithinForTier).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
   });
 });
