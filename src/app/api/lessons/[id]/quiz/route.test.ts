@@ -146,6 +146,8 @@ beforeEach(() => {
   // hồi quy thật.
   prismaMock.mediaBodyRef.findMany.mockResolvedValue([]);
   prismaMock.mediaAsset.findMany.mockResolvedValue([]);
+  prismaMock.question.findMany.mockResolvedValue([]);
+  prismaMock.question.create.mockResolvedValue({ id: "que-default", options: [] } as never);
 });
 
 describe("GET /api/lessons/[id]/quiz", () => {
@@ -986,7 +988,10 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true, data: { ok: true } });
+    expect(body).toEqual({
+      success: true,
+      data: { ok: true, questions: [{ id: "que1", optionIds: [] }] },
+    });
     expect(prismaMock.quiz.upsert).toHaveBeenCalledOnce();
     // No media/chart/random → no feature gate.
     expect(mockedRequireFeature).not.toHaveBeenCalled();
@@ -1369,6 +1374,287 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(400);
     expect(body.success).toBe(false);
     expect(prismaMock.quiz.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("PUT — diff-update by id (#45)", () => {
+  function armTx(existing: Array<{ id: string; options: Array<{ id: string }> }>) {
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.findMany.mockResolvedValue(existing as never);
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.questionOption.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.update.mockResolvedValue({ id: "updated" } as never);
+    prismaMock.questionOption.update.mockResolvedValue({ id: "opt-updated" } as never);
+  }
+
+  const baseQ = (
+    id: string | undefined,
+    opts: Array<{ id?: string; text: string; isCorrect: boolean }>,
+  ) => ({
+    ...(id !== undefined ? { id } : {}),
+    prompt: "Edited?",
+    type: "SINGLE_CHOICE",
+    points: 2,
+    options: opts,
+  });
+
+  it("(a) payload with existing ids updates each question in place, no deleteMany, no create", async () => {
+    armTx([
+      { id: "que1", options: [{ id: "o1" }, { id: "o2" }] },
+      { id: "que2", options: [{ id: "o3" }, { id: "o4" }] },
+    ]);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("que1", [
+            { id: "o1", text: "A", isCorrect: true },
+            { id: "o2", text: "B", isCorrect: false },
+          ]),
+          baseQ("que2", [
+            { id: "o3", text: "C", isCorrect: false },
+            { id: "o4", text: "D", isCorrect: true },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.update).toHaveBeenCalledTimes(2);
+    expect(prismaMock.question.update.mock.calls[0][0].where).toEqual({ id: "que1" });
+    expect(prismaMock.question.update.mock.calls[1][0].where).toEqual({ id: "que2" });
+    expect(prismaMock.question.create).not.toHaveBeenCalled();
+    expect(prismaMock.question.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("(b) new question without id is created", async () => {
+    armTx([{ id: "que1", options: [{ id: "o1" }, { id: "o2" }] }]);
+    prismaMock.question.create.mockResolvedValue({
+      id: "que-new",
+      options: [{ id: "o-new-1" }, { id: "o-new-2" }],
+    } as never);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("que1", [
+            { id: "o1", text: "A", isCorrect: true },
+            { id: "o2", text: "B", isCorrect: false },
+          ]),
+          baseQ(undefined, [
+            { text: "X", isCorrect: true },
+            { text: "Y", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("(c) question missing from payload is deleted, and only it", async () => {
+    armTx([
+      { id: "que1", options: [{ id: "o1" }, { id: "o2" }] },
+      { id: "que2", options: [{ id: "o3" }, { id: "o4" }] },
+    ]);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("que1", [
+            { id: "o1", text: "A", isCorrect: true },
+            { id: "o2", text: "B", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.deleteMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["que2"] }, quizId: "q1" },
+    });
+  });
+
+  it("(d) foreign id not in this quiz is created, never updated", async () => {
+    armTx([{ id: "que1", options: [{ id: "o1" }, { id: "o2" }] }]);
+    prismaMock.question.create.mockResolvedValue({
+      id: "que-created",
+      options: [{ id: "o-c1" }, { id: "o-c2" }],
+    } as never);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("foreign-q", [
+            { id: "foreign-o1", text: "A", isCorrect: true },
+            { id: "foreign-o2", text: "B", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.update).not.toHaveBeenCalled();
+    expect(prismaMock.question.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["que1"] }, quizId: "q1" },
+    });
+  });
+
+  it("(e) same id twice: first updates, second is created", async () => {
+    armTx([{ id: "que1", options: [{ id: "o1" }, { id: "o2" }] }]);
+    prismaMock.question.create.mockResolvedValue({
+      id: "que-dup-new",
+      options: [{ id: "o-d1" }, { id: "o-d2" }],
+    } as never);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("que1", [
+            { id: "o1", text: "A", isCorrect: true },
+            { id: "o2", text: "B", isCorrect: false },
+          ]),
+          baseQ("que1", [
+            { id: "o1", text: "A2", isCorrect: true },
+            { id: "o2", text: "B2", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("(f) options: kept id updated, new created, removed deleted, foreign option id created", async () => {
+    armTx([
+      { id: "que1", options: [{ id: "o1" }, { id: "o2" }] },
+      { id: "que2", options: [{ id: "o-other-q" }, { id: "o-other-q2" }] },
+    ]);
+    prismaMock.questionOption.create
+      .mockResolvedValueOnce({ id: "o-new-1" } as never)
+      .mockResolvedValueOnce({ id: "o-new-2" } as never);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("que1", [
+            { id: "o1", text: "Kept", isCorrect: true },
+            { text: "Brand new", isCorrect: false },
+            { id: "o-other-q", text: "From other question", isCorrect: false },
+          ]),
+          baseQ("que2", [
+            { id: "o-other-q", text: "Still in q2", isCorrect: true },
+            { id: "o-other-q2", text: "Still in q2 b", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.questionOption.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["o2"] }, questionId: "que1" },
+    });
+    expect(prismaMock.questionOption.update).toHaveBeenCalledTimes(3); // o1, o-other-q, o-other-q2
+    expect(prismaMock.questionOption.create).toHaveBeenCalledTimes(2); // new + foreign o-other-q on que1
+  });
+
+  it("(g) response lists { id, optionIds } in payload order", async () => {
+    armTx([{ id: "que1", options: [{ id: "o1" }, { id: "o2" }] }]);
+    prismaMock.question.create.mockResolvedValue({
+      id: "que-new",
+      options: [{ id: "o-n1" }, { id: "o-n2" }],
+    } as never);
+    prismaMock.questionOption.create.mockResolvedValueOnce({ id: "o-added" } as never);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ(undefined, [
+            { text: "N1", isCorrect: true },
+            { text: "N2", isCorrect: false },
+          ]),
+          baseQ("que1", [
+            { text: "Added first", isCorrect: false },
+            { id: "o2", text: "Kept second", isCorrect: true },
+            { id: "o1", text: "Kept third", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({
+      success: true,
+      data: {
+        ok: true,
+        questions: [
+          { id: "que-new", optionIds: ["o-n1", "o-n2"] },
+          { id: "que1", optionIds: ["o-added", "o2", "o1"] },
+        ],
+      },
+    });
+  });
+
+  it("(h) type change on a kept id updates the row in place", async () => {
+    armTx([{ id: "que1", options: [{ id: "o1" }, { id: "o2" }] }]);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          {
+            id: "que1",
+            prompt: "The <1>.",
+            type: "FILL_BLANK",
+            points: 1,
+            data: { blanks: [{ accept: ["cat"] }] },
+            options: [],
+          },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.update).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.update.mock.calls[0][0].data.type).toBe("FILL_BLANK");
+    expect(prismaMock.questionOption.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["o1", "o2"] }, questionId: "que1" },
+    });
   });
 });
 
