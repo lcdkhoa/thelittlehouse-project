@@ -5,25 +5,27 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Any visitor (signed-out or signed-in) can verify a certificate's authenticity without authentication via `/verify` (`VerifyLookupPage` + `CertificateLookup`) and `/verify/[code]` (`VerifyPage`), both allowlisted as public paths in `src/proxy.ts`. `CertificateLookup` normalizes typed input client-side with `normalizeCertCode` (`src/lib/cert-code-format.ts`) — tolerating lowercase, spaces, missing dashes, missing `LH` prefix, and `I`/`L`→`1` / `O`→`0` typos while rejecting `U` — and navigates to `/verify/{code}`. `VerifyPage` queries `prisma.certificate.findUnique({ where: { code } })` directly on the server (without calling `normalizeCertCode` and with no rate limit — see `OQ-037-1`, `OQ-037-2`) and renders one of three states: valid (`studentName`, `courseTitle`, `issuedAt`, optional `issuerName`, `code`), revoked (`studentName`, `courseTitle`, `code` with an error `Chip`, omitting `issuedAt` and `issuerName`), or not found (`code` with a not-found notice). Publicly exposing `studentName` without per-learner consent is tracked under `docs/legal-compliance.md` R-05 (`OQ-037-3`).
+Any visitor (signed-out or signed-in) can verify a certificate's authenticity without authentication via `/verify` (`VerifyLookupPage` + `CertificateLookup`) and `/verify/[code]` (`VerifyPage`), both allowlisted as public paths in `src/proxy.ts`. `CertificateLookup` normalizes typed input client-side with `normalizeCertCode` (`src/lib/cert-code-format.ts`) — tolerating lowercase, spaces, missing dashes, missing `LH` prefix, and `I`/`L`→`1` / `O`→`0` typos while rejecting `U` — and navigates to `/verify/{code}`. `VerifyPage` queries `prisma.certificate.findUnique({ where: { code } })` directly on the server (without calling `normalizeCertCode` and with no rate limit — see `OQ-037-1`, `OQ-037-2`) and renders one of three states: valid (`studentName`, `courseTitle`, `issuedAt`, optional `issuerName`, `code`), revoked (`studentName`, `courseTitle`, `code` with an error `Chip`, omitting `issuedAt` and `issuerName`), or not found (`code` with a not-found notice, including when a `Course` or `User` deletion has cascade-deleted `Certificate`). Publicly exposing `studentName` on valid and revoked states falls under `docs/legal-compliance.md` R-05 (`OQ-037-3`).
 
 ## Roles
 
-| Role          | Access                                                        |
-| ------------- | ------------------------------------------------------------- |
-| student       | see S-037-1, S-037-2, S-037-3, S-037-4 (same public view)     |
-| teacher-owner | see S-037-1, S-037-2, S-037-3, S-037-4 (same public view)     |
-| co-teacher    | see S-037-1, S-037-2, S-037-3, S-037-4 (same public view)     |
-| admin         | see S-037-1, S-037-2, S-037-3, S-037-4 (same public view)     |
-| teacher       | see S-037-1, S-037-2, S-037-3, S-037-4 (same public view)     |
-| anonymous     | see S-037-1, S-037-2, S-037-3, S-037-4 (publicly allowlisted) |
+| Role          | Access                                                                 |
+| ------------- | ---------------------------------------------------------------------- |
+| student       | see S-037-1, S-037-2, S-037-3, S-037-4, S-037-5 (same public view)     |
+| teacher-owner | see S-037-1, S-037-2, S-037-3, S-037-4, S-037-5 (same public view)     |
+| co-teacher    | see S-037-1, S-037-2, S-037-3, S-037-4, S-037-5 (same public view)     |
+| admin         | see S-037-1, S-037-2, S-037-3, S-037-4, S-037-5 (same public view)     |
+| teacher       | see S-037-1, S-037-2, S-037-3, S-037-4, S-037-5 (same public view)     |
+| anonymous     | see S-037-1, S-037-2, S-037-3, S-037-4, S-037-5 (publicly allowlisted) |
 
 ## Rules
 
-- **BR-037-1:** `src/proxy.ts` allowlists `/verify` and `/verify/[code]` (`/^\/verify\/[^/]+$/`) as public paths so unauthenticated visitors scanning a certificate QR code are never redirected to `/login`.
+- **BR-037-1:** `src/proxy.ts` allowlists `/verify` and `/verify/[code]` (`/^\/verify\/[^/]+$/`) as public paths so unauthenticated visitors scanning a certificate QR code or entering a paper code are never redirected to `/login`.
   Evidence:
   - decision: D-388
   - code: src/proxy.ts#proxy
+  - test: src/proxy.test.ts › proxy middleware › public-path allowlist › lets ANYONE check a certificate — that is what the QR on it is for
+  - test: src/proxy.test.ts › proxy middleware › public-path allowlist › lets anyone open the code-entry page for a paper certificate
 - **BR-037-2:** `CertificateLookup` on `/verify` normalizes user input via `normalizeCertCode` (`src/lib/cert-code-format.ts`): it uppercases, strips whitespace and hyphens, repairs `I`/`L`→`1` and `O`→`0`, strips a leading `LH` or `1H` prefix only when the cleaned length is 10, validates 8 characters in the 32-char `ALPHABET` (excluding `I`, `L`, `O`, `U`), and formats as `LH-XXXX-XXXX`; invalid or empty submits keep the button enabled, set field error + focus the input, and clear the error as soon as the input becomes valid.
   Evidence:
   - decision: D-388
@@ -87,6 +89,16 @@ Evidence:
 
 - code: src/app/verify/[code]/page.tsx#VerifyPage
 
+### S-037-5 Deleted course or user cascades to remove the verification record
+
+Role: anonymous, student, teacher-owner, co-teacher, admin, teacher
+Given an issued `Certificate` whose `Course` or `User` is later deleted (`onDelete: Cascade` in `prisma/schema.prisma`)
+When any visitor loads `/verify/{code}`
+Then the `Certificate` row no longer exists (and its R2 PDF is orphaned), so `VerifyPage` renders `verify.notFound` (no unit test pins this cascade)
+Evidence:
+
+- code: src/app/verify/[code]/page.tsx#VerifyPage
+
 ## Endpoints
 
 None — server-rendered pages (`/verify`, `/verify/[code]`) query Prisma directly with no `/api/*` route.
@@ -105,13 +117,13 @@ None — server-rendered pages (`/verify`, `/verify/[code]`) query Prisma direct
 
 ## Open questions
 
-- **OQ-037-1:** `VerifyPage` (`/verify/[code]`) queries `prisma.certificate.findUnique({ where: { code } })` with the raw URL parameter instead of calling `normalizeCertCode`, contradicting `D-388`'s tolerance for lowercase or unhyphenated codes when someone visits `/verify/lh7k3d9qx2` directly.
+- **OQ-037-1:** Low-priority UX gap: `D-388` scoped `normalizeCertCode` to `/verify` (`CertificateLookup`), and QR codes embed the canonical `LH-XXXX-XXXX` code, so `VerifyPage` (`/verify/[code]`) queries `prisma.certificate.findUnique({ where: { code } })` with the raw URL parameter; direct URL visits with lowercase or unhyphenated codes (e.g. `/verify/lh7k3d9qx2`) therefore show `verify.notFound`.
   Evidence:
   - decision: D-388
   - code: src/app/verify/[code]/page.tsx#VerifyPage
-- **OQ-037-2:** Neither `/verify` nor `/verify/[code]` enforces a rate limit (`enforceRateLimit` with `clientIp(req)`), contradicting the `rbac` skill rule requiring rate limits on unauthenticated endpoints.
+- **OQ-037-2:** Low-priority: `/verify/[code]` (`VerifyPage`) queries the database on every request without a rate limit (`enforceRateLimit` with `clientIp(req)`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (though the `32^8` code space limits enumeration; `/verify` itself does not touch the DB).
   Evidence:
   - code: src/app/verify/[code]/page.tsx#VerifyPage
-- **OQ-037-3:** `/verify/[code]` publicly displays `Certificate.studentName` to any anonymous visitor without a per-learner (or parental, for minors) publication consent toggle, contradicting `docs/legal-compliance.md` `R-05` (Luật 91 Đ.24, Luật Trẻ em Đ.33).
+- **OQ-037-3:** `/verify/[code]` publicly displays `Certificate.studentName` (on both valid and revoked states) to any anonymous visitor without a per-learner or parental publication consent toggle, falling under open risk `docs/legal-compliance.md` `R-05` (Luật 91 Đ.24, Luật Trẻ em Đ.33), and `docs/legal-compliance.md` §2.2 data inventory has no entry for public certificate verification.
   Evidence:
   - code: src/app/verify/[code]/page.tsx#VerifyPage

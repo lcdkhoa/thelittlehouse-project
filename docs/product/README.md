@@ -96,7 +96,7 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-032](./features/F-032-course-announcements.md)                    | Course Announcements                          | Communication     | 11        | 3              |
 | [F-033](./features/F-033-notification-inbox-and-realtime.md)         | Notification Inbox & Realtime                 | Communication     | 16        | 4              |
 | [F-034](./features/F-034-notification-preferences.md)                | Notification Preferences                      | Communication     | 7         | 0              |
-| [F-035](./features/F-035-certificate-configuration-and-templates.md) | Certificate Configuration & Templates         | Certificates      | 11        | 1              |
-| [F-036](./features/F-036-certificate-issuance-and-learner-access.md) | Certificate Issuance & Learner Access         | Certificates      | 10        | 0              |
-| [F-037](./features/F-037-public-verification.md)                     | Public Verification                           | Certificates      | 4         | 3              |
-| [F-038](./features/F-038-certificate-revocation.md)                  | Certificate Revocation                        | Certificates      | 11        | 3              |
+| [F-035](./features/F-035-certificate-configuration-and-templates.md) | Certificate Configuration & Templates         | Certificates      | 11        | 4              |
+| [F-036](./features/F-036-certificate-issuance-and-learner-access.md) | Certificate Issuance & Learner Access         | Certificates      | 13        | 4              |
+| [F-037](./features/F-037-public-verification.md)                     | Public Verification                           | Certificates      | 5         | 3              |
+| [F-038](./features/F-038-certificate-revocation.md)                  | Certificate Revocation                        | Certificates      | 13        | 3              |

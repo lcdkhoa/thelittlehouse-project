@@ -796,7 +796,7 @@ Source:
 
 ### Certificate
 
-An immutable completion credential (`Certificate`, unique on `(userId, courseId)` and `code`) issued once by `checkAndIssueCert` when a learner with a `MANAGED` `ClassMembership` completes 100% of required (`optional: false`) lessons in a course whose owner holds `FEATURES.COURSE_CERTIFICATE`, freezing `studentName`, `courseTitle`, `issuerName`, `language`, and an R2 PDF (`certs/issued/{id}.pdf`).
+A completion credential (`Certificate`, unique on `(userId, courseId)` and `code`, `onDelete: Cascade` on `User` and `Course`) issued once by `checkAndIssueCert` when `CourseCertConfig.enabled` is `true`, the course owner holds `FEATURES.COURSE_CERTIFICATE`, and a learner with a `MANAGED` `ClassMembership` completes 100% of required (`optional: false`) lessons, freezing `studentName`, `courseTitle`, `issuerName`, `language`, and an R2 PDF (`certs/issued/{id}.pdf`) against subsequent course edits.
 
 Code: `Certificate`, `checkAndIssueCert`, `isCourseComplete`, `isEligibleForCertificate`
 

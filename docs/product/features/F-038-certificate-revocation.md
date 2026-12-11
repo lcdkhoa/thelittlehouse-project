@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Certificate revocation is a two-step, admin-decided workflow. Entitled course owners (`Course.ownerId`) and `admin`s list issued certificates for a course via `GET /api/courses/{id}/certificate/issued` (`requestPending` reflects any `"pending"` `CertRevocationRequest`) and submit revocation requests via `POST /api/courses/{id}/certificate/revoke-request` (creating a `"pending"` `CertRevocationRequest` and notifying all `admin` users in-app and via email — with unescaped HTML interpolation, see `OQ-038-1`). `admin`s resolve revocations via `PATCH /api/admin/certificates/{code}/revoke` (`action: "approve" | "reject"`), which does not require a prior `CertRevocationRequest`: `"approve"` marks `Certificate.revoked = true` (`revokedAt`, `revokedById`), closes all `"pending"` requests for that certificate as `"approved"`, writes an `AdminAuditLog` (`cert.revoke`), and notifies the certificate holder; `"reject"` closes pending requests as `"rejected"` and writes `AdminAuditLog` (`cert.revoke.reject`) without touching the certificate. Revoking a certificate blocks learner downloads (`410` on `GET /api/account/certs/{courseId}`, `code: null` in `GET /api/account/courses`) and marks `/verify/{code}` as revoked, while `checkAndIssueCert` remains idempotent and never re-issues a revoked certificate.
+Certificate revocation is a two-step, admin-decided workflow. Entitled course owners (`Course.ownerId`) and `admin`s list issued certificates for a course via `GET /api/courses/{id}/certificate/issued` (`requestPending` reflects any `"pending"` `CertRevocationRequest`) and submit revocation requests via `POST /api/courses/{id}/certificate/revoke-request` (creating a `"pending"` `CertRevocationRequest` and notifying all `admin` users in-app and via email — with unescaped HTML interpolation, no duplicate-pending check, and post-insert email failure causing retry duplicates; see `OQ-038-1`, `OQ-038-2`, `OQ-038-3`). `admin`s resolve revocations via `PATCH /api/admin/certificates/{code}/revoke` (`action: "approve" | "reject"`), which does not require a prior `CertRevocationRequest`: `"approve"` marks `Certificate.revoked = true` (`revokedAt`, `revokedById`, even if already revoked), closes all `"pending"` requests for that certificate as `"approved"`, writes an `AdminAuditLog` (`cert.revoke`), and notifies the certificate holder; `"reject"` closes pending requests as `"rejected"` and writes `AdminAuditLog` (`cert.revoke.reject`) without touching the certificate. No un-revoke path exists. Revoking a certificate blocks learner downloads (`410` on `GET /api/account/certs/{courseId}`, `code: null` in `GET /api/account/courses`) and marks `/verify/{code}` as revoked, while `checkAndIssueCert` remains idempotent and never re-issues a revoked certificate.
 
 ## Roles
 
-| Role          | Access                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| student       | see S-038-7 (403 on `/issued` and `/revoke-request`, 403 on admin `/revoke`)              |
-| teacher-owner | see S-038-1, S-038-2, S-038-3, S-038-7, S-038-8, S-038-9 (403 on admin `/revoke`)         |
-| co-teacher    | see S-038-7 (403 from `requireCertOwner` and `requireAdmin`; UI hidden)                   |
-| admin         | see S-038-1, S-038-2, S-038-3, S-038-4, S-038-5, S-038-6, S-038-8, S-038-9, S-038-10      |
-| teacher       | see S-038-7 (403 on `/issued`, `/revoke-request`, and admin `/revoke`)                    |
-| anonymous     | see S-038-11 (401 on all endpoints; `/admin/certificates` rejects via `requireAdminPage`) |
+| Role          | Access                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| student       | see S-038-7 (403 on `/issued` and `/revoke-request`, 403 on admin `/revoke`)                             |
+| teacher-owner | see S-038-1, S-038-2, S-038-3, S-038-7, S-038-8, S-038-9, S-038-12 (403 on admin `/revoke`)              |
+| co-teacher    | see S-038-7 (403 from `requireCertOwner` and `requireAdmin`; UI hidden)                                  |
+| admin         | see S-038-1, S-038-2, S-038-3, S-038-4, S-038-5, S-038-6, S-038-8, S-038-9, S-038-10, S-038-12, S-038-13 |
+| teacher       | see S-038-7 (403 on `/issued`, `/revoke-request`, and admin `/revoke`)                                   |
+| anonymous     | see S-038-11 (401 on APIs; `src/proxy.ts` redirects `/admin/certificates` to `/login`)                   |
 
 ## Rules
 
@@ -26,16 +26,17 @@ Certificate revocation is a two-step, admin-decided workflow. Entitled course ow
   - code: src/app/api/courses/[id]/certificate/issued/route.ts#GET
   - test: src/app/api/courses/[id]/certificate/issued/route.test.ts › GET /api/courses/[id]/certificate/issued › maps each cert with a requestPending flag
   - test: src/app/api/courses/[id]/certificate/issued/route.test.ts › GET /api/courses/[id]/certificate/issued › maps a deny (403) from requireCertOwner
-- **BR-038-2:** `POST /api/courses/{id}/certificate/revoke-request` calls `requireCertOwner(req, courseId)` (401/403), validates `certRevokeRequestSchema` (`certificateId` non-empty, `reason` trimmed 3..1000 chars → 400), verifies the certificate exists and belongs to `courseId` (404 `"Certificate not found"` otherwise), rejects already-revoked certificates with 409 `"Certificate already revoked"`, creates a `"pending"` `CertRevocationRequest` (without checking for an existing pending request — see `OQ-038-2`), and notifies all `role = "admin"` users via `createTransactionalNotification` (`ctaUrl: "/admin/certificates"`) and `sendEmail` (interpolating `cert.code`, `cert.studentName`, and `reason` into HTML — see `OQ-038-1`).
+- **BR-038-2:** `POST /api/courses/{id}/certificate/revoke-request` calls `requireCertOwner(req, courseId)` (401/403; no rate limit — see `OQ-038-3`), validates `certRevokeRequestSchema` (`certificateId` non-empty, `reason` trimmed 3..1000 chars → 400), verifies the certificate exists and belongs to `courseId` (404 `"Certificate not found"` otherwise), rejects already-revoked certificates with 409 `"Certificate already revoked"`, creates a `"pending"` `CertRevocationRequest` (without checking for an existing pending request — see `OQ-038-2`), and notifies all `role = "admin"` users via `createTransactionalNotification` (`ctaUrl: "/admin/certificates"`) and `sendEmail` (using default `getBrand().email.name` in the subject, interpolating `cert.code`, `cert.studentName`, and `reason` into HTML unescaped — see `OQ-038-1`; `sendEmail` rethrows on failure after the row is committed — see `OQ-038-2`).
   Evidence:
   - decision: D-124
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
   - code: src/lib/validation.ts#certRevokeRequestSchema
+  - code: src/lib/email/index.ts#sendEmail
   - test: src/app/api/courses/[id]/certificate/revoke-request/route.test.ts › POST /api/courses/[id]/certificate/revoke-request › records a request and notifies admins
   - test: src/app/api/courses/[id]/certificate/revoke-request/route.test.ts › POST /api/courses/[id]/certificate/revoke-request › returns 404 when the cert is not in this course
   - test: src/app/api/courses/[id]/certificate/revoke-request/route.test.ts › POST /api/courses/[id]/certificate/revoke-request › returns 409 when the cert is already revoked
   - test: src/app/api/courses/[id]/certificate/revoke-request/route.test.ts › POST /api/courses/[id]/certificate/revoke-request › returns 400 on a too-short reason (zod)
-- **BR-038-3:** `PATCH /api/admin/certificates/{code}/revoke` calls `requireAdmin(req)` (401/403; no rate limit — see `OQ-038-3`), validates `certRevokeResolveSchema` (`action: "approve" | "reject"` → 400), looks up `Certificate` by `code` (404 `"Certificate not found"` if missing), and does not require an existing `CertRevocationRequest`. When `action === "approve"`, a `$transaction` sets `Certificate.revoked = true`, `revokedAt`, and `revokedById = admin.id`, updates all `"pending"` `CertRevocationRequest` rows for that certificate to `"approved"`, and creates an `AdminAuditLog` (`resource: "certificate"`, `action: "cert.revoke"`), then sends a transactional notification to `cert.userId`. When `action === "reject"`, a `$transaction` updates `"pending"` requests to `"rejected"` and creates an `AdminAuditLog` (`action: "cert.revoke.reject"`) without modifying `Certificate` or notifying the student.
+- **BR-038-3:** `PATCH /api/admin/certificates/{code}/revoke` calls `requireAdmin(req)` (401/403), validates `certRevokeResolveSchema` (`action: "approve" | "reject"` → 400), looks up `Certificate` by `code` (404 `"Certificate not found"` if missing), and does not require an existing `CertRevocationRequest`. When `action === "approve"` (without checking `cert.revoked`, so approving an already-revoked certificate overwrites `revokedAt`/`revokedById`, writes another audit row, and re-notifies the holder), a `$transaction` sets `Certificate.revoked = true`, `revokedAt`, and `revokedById = admin.id`, updates all `"pending"` `CertRevocationRequest` rows for that certificate to `"approved"`, and creates an `AdminAuditLog` (`resource: "certificate"`, `action: "cert.revoke"`), then sends a transactional notification to `cert.userId`. When `action === "reject"`, a `$transaction` updates `"pending"` requests to `"rejected"` and creates an `AdminAuditLog` (`action: "cert.revoke.reject"`) without modifying `Certificate` or notifying the student. No un-revoke path exists.
   Evidence:
   - decision: D-124
   - code: src/app/api/admin/certificates/[code]/revoke/route.ts#PATCH
@@ -177,17 +178,39 @@ Evidence:
 - test: src/app/admin/certificates/RevocationQueue.test.tsx › RevocationQueue › disables and shows a spinner on the clicked row's button while approving
 - test: src/app/admin/certificates/RevocationQueue.test.tsx › RevocationQueue › shows a form banner when the API rejects the action
 
-### S-038-11 Unauthenticated caller is rejected
+### S-038-11 Unauthenticated caller is rejected or redirected
 
 Role: anonymous
 Given an unauthenticated caller
-When they call `/issued`, `/revoke-request`, `PATCH /api/admin/certificates/{code}/revoke`, or load `/admin/certificates`
-Then the API routes return 401 and `AdminCertificatesPage` rejects via `requireAdminPage` (`NEXT_NOT_FOUND`)
+When they call `/issued`, `/revoke-request`, `PATCH /api/admin/certificates/{code}/revoke`, or navigate to `/admin/certificates`
+Then the API routes return 401 and `src/proxy.ts` redirects `/admin/certificates` to `/login?next=/admin/certificates` before `requireAdminPage` runs (`NEXT_NOT_FOUND` is for signed-in non-admins)
 Evidence:
 
 - code: src/lib/cert-config.ts#requireCertOwner
 - code: src/lib/auth.ts#requireAdmin
+- code: src/proxy.ts#proxy
 - test: src/app/admin/certificates/page.test.tsx › AdminCertificatesPage › rejects with NEXT_NOT_FOUND and skips prisma when requireAdminPage rejects
+
+### S-038-12 Email failure on revoke-request returns 500 after persisting the request
+
+Role: teacher-owner, admin
+Given `POST /api/courses/{id}/certificate/revoke-request` persisting `CertRevocationRequest` before calling `sendEmail`
+When `sendEmail` throws (`src/lib/email/index.ts` rethrows)
+Then the handler returns 500 with the `"pending"` request already saved, the `CertificateSettings` dialog stays open, and retrying creates a duplicate `"pending"` request (no unit test pins `sendEmail` failure on this route)
+Evidence:
+
+- code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
+- code: src/lib/email/index.ts#sendEmail
+
+### S-038-13 Admin approving an already-revoked certificate overwrites metadata and re-notifies
+
+Role: admin
+Given an `admin` calling `PATCH /api/admin/certificates/{code}/revoke` with `{ action: "approve" }` on a certificate where `revoked` is already `true`
+When the handler runs without checking `cert.revoked`
+Then it updates `revokedAt`/`revokedById`, writes a second `cert.revoke` `AdminAuditLog` row, and sends another revocation notification to the holder (no unit test pins re-approving a revoked certificate)
+Evidence:
+
+- code: src/app/api/admin/certificates/[code]/revoke/route.ts#PATCH
 
 ## Endpoints
 
@@ -204,7 +227,7 @@ Evidence:
   - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings
   - code: src/app/admin/certificates/page.tsx#AdminCertificatesPage
   - code: src/app/admin/certificates/RevocationQueue.tsx#RevocationQueue
-- **student, co-teacher, teacher, anonymous:** None (`CourseActionMenu` hides the certificate tile when `!isOwner`, and `AdminCertificatesPage` is guarded by `requireAdminPage`).
+- **student, co-teacher, teacher, anonymous:** None (`CourseActionMenu` hides the certificate tile when `!isOwner`, `src/proxy.ts` redirects signed-out visitors on `/admin/certificates` to `/login`, and `AdminCertificatesPage` rejects signed-in non-admins via `requireAdminPage`).
 
 ## Data
 
@@ -214,13 +237,15 @@ Evidence:
 
 ## Open questions
 
-- **OQ-038-1:** `POST /api/courses/{id}/certificate/revoke-request` interpolates `cert.code`, `cert.studentName`, and user-typed `reason` directly into the admin email `html` string without HTML escaping, contradicting the `rbac` skill rule against rendering unescaped user-typed text.
+- **OQ-038-1:** `POST /api/courses/{id}/certificate/revoke-request` interpolates `cert.code`, user-editable `cert.studentName`, and user-typed `reason` directly into the admin email `html` string without HTML escaping (unlike the in-repo `escapeHtml` precedent in `src/lib/email/templates.ts` and `src/app/api/courses/[id]/announcements/route.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("Rules for anything a user typed").
   Evidence:
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
-- **OQ-038-2:** `POST /api/courses/{id}/certificate/revoke-request` does not check for an existing `"pending"` `CertRevocationRequest` for `certificateId` (and there is no unique constraint or advisory lock), so parallel or repeated API calls create duplicate pending requests in `AdminCertificatesPage` (contradicting the `database` skill rule on duplicate-check writes).
+  - code: src/lib/email/templates.ts#escapeHtml
+  - code: src/app/api/courses/[id]/announcements/route.ts#POST
+- **OQ-038-2:** `POST /api/courses/{id}/certificate/revoke-request` has no check for an existing `"pending"` `CertRevocationRequest` (no `withAdvisoryLock` or DB `@@unique` + `P2002` per `.agents/skills/database/SKILL.md` write rule 2), and `sendEmail` runs after `certRevocationRequest.create` and rethrows on failure — so parallel calls or retries after a 500 email failure create duplicate `"pending"` requests in `AdminCertificatesPage`.
   Evidence:
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
-- **OQ-038-3:** `POST /api/courses/{id}/certificate/revoke-request` (which fans out emails and notifications to all admins) and `PATCH /api/admin/certificates/{code}/revoke` have no rate limit (`enforceRateLimit`), contradicting the `rbac` skill rule for privileged or abusable endpoints.
+  - code: src/lib/email/index.ts#sendEmail
+- **OQ-038-3:** `POST /api/courses/{id}/certificate/revoke-request` (which fans out emails and notifications to every `admin`) has no rate limit (`enforceRateLimit`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 for abusable endpoints.
   Evidence:
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
-  - code: src/app/api/admin/certificates/[code]/revoke/route.ts#PATCH

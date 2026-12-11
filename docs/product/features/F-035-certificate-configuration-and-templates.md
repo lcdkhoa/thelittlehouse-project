@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COURSE_CERTIFICATE`, Ultra tier) configure per-course completion certificates (`CourseCertConfig`) via `GET` and `PUT /api/courses/{id}/certificate`, upload branding assets (`logo`/`signature`, PNG ≤ 2 MB) or custom templates (`PNG`/`JPG`/`PDF`, ≤ 10 MB) to R2 via `POST /api/courses/{id}/certificate/upload`, presign custom template URLs via `GET /api/courses/{id}/certificate/template-url`, and render unsaved sample PDFs via `POST /api/courses/{id}/certificate/preview`. Accepted `co-teacher`s, non-team `teacher`s, `student`s, and `anonymous` callers are rejected; all five endpoints delegate to `requireCertOwner`, which returns 401 when unauthenticated, 403 `"Course not found"` when the course is missing (see `OQ-035-1`), 403 for non-owner/non-admin callers, and 403 `FEATURE_LOCKED` when the actor's tier lacks `COURSE_CERTIFICATE`. Built-in mode renders three code-drawn templates (`classic`, `modern`, `elegant`) with `pdf-lib` and `Be Vietnam Pro` / `Dancing Script` fonts; custom mode overlays normalized `0..1` field anchors (`studentName`, `completionDate`, `courseTitle`, `credentialId`, `qr`) onto the uploaded image or PDF page 1.
+Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COURSE_CERTIFICATE`, Ultra tier) configure per-course completion certificates (`CourseCertConfig`) via `GET` and `PUT /api/courses/{id}/certificate`, upload branding assets (`logo`/`signature`, PNG ≤ 2 MB) or custom templates (`PNG`/`JPG`/`PDF`, ≤ 10 MB) to R2 via `POST /api/courses/{id}/certificate/upload`, presign custom template URLs via `GET /api/courses/{id}/certificate/template-url`, and render unsaved sample PDFs via `POST /api/courses/{id}/certificate/preview`. Accepted `co-teacher`s, non-team `teacher`s, `student`s, and `anonymous` callers are rejected; all five endpoints delegate to `requireCertOwner`, which returns 401 when unauthenticated, 403 `"Course not found"` when the course is missing (see `OQ-035-1`), 403 for non-owner/non-admin callers, and 403 `FEATURE_LOCKED` when the actor's tier lacks `COURSE_CERTIFICATE` (locking even the disable path for downgraded owners — see `OQ-035-2`). Built-in mode renders three code-drawn templates (`classic`, `modern`, `elegant`) with `pdf-lib` and `Be Vietnam Pro` / `Dancing Script` fonts; custom mode overlays normalized `0..1` field anchors (`studentName`, `completionDate`, `courseTitle`, `credentialId`, `qr`) onto the uploaded image or PDF page 1.
 
 ## Roles
 
@@ -14,13 +14,13 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
 | student       | see S-035-8 (403 on all certificate config endpoints; no UI mount)                            |
 | teacher-owner | see S-035-1, S-035-2, S-035-3, S-035-4, S-035-5, S-035-6, S-035-7, S-035-8, S-035-9, S-035-10 |
 | co-teacher    | see S-035-8 (403 from `requireCertOwner`; menu tile hidden when `!isOwner`)                   |
-| admin         | see S-035-1, S-035-2, S-035-3, S-035-4, S-035-5, S-035-6, S-035-7, S-035-9, S-035-10          |
+| admin         | see S-035-1, S-035-2, S-035-3, S-035-4, S-035-5, S-035-6, S-035-7, S-035-8, S-035-9           |
 | teacher       | see S-035-8 (403 on all certificate config endpoints)                                         |
 | anonymous     | see S-035-11 (401 from `requireAuth` inside `requireCertOwner`)                               |
 
 ## Rules
 
-- **BR-035-1:** All five configuration endpoints call `requireCertOwner(req, courseId)`, which runs `requireAuth(req)` (401), looks up `course.ownerId` (throwing `AuthError(403, "Course not found")` if missing — see `OQ-035-1`), checks `course.ownerId === user.id || user.role === "admin"` (403 for `student`, `co-teacher`, and non-team `teacher`), and then calls `requireFeature(req, FEATURES.COURSE_CERTIFICATE)` (gating on the actor's tier, with `admin` bypassed inside `requireFeature`).
+- **BR-035-1:** All five configuration endpoints call `requireCertOwner(req, courseId)`, which runs `requireAuth(req)` (401), looks up `course.ownerId` (throwing `AuthError(403, "Course not found")` if missing — see `OQ-035-1`), checks `course.ownerId === user.id || user.role === "admin"` (403 for `student`, `co-teacher`, and non-team `teacher`), and then calls `requireFeature(req, FEATURES.COURSE_CERTIFICATE)` (gating on the actor's tier as intended per `D-124` since co-teachers are excluded and `admin` bypasses inside `requireFeature`, though `.agents/skills/entitlements/SKILL.md` drifts by listing `course_certificate` under `requireFeatureForTier` and `OQ-035-2` notes the lock on downgraded owners).
   Evidence:
   - decision: D-124
   - code: src/lib/cert-config.ts#requireCertOwner
@@ -29,7 +29,7 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
   - test: src/lib/cert-config.test.ts › requireCertOwner › throws 403 when the course does not exist
   - test: src/lib/cert-config.test.ts › requireCertOwner › throws 403 when a non-owner, non-admin caller attempts access
   - test: src/lib/cert-config.test.ts › requireCertOwner › propagates the feature gate rejection
-- **BR-035-2:** `GET /api/courses/{id}/certificate` returns the `CourseCertConfig` row for `courseId` (or `null` when never configured); `PUT /api/courses/{id}/certificate` validates the body against `certConfigSchema` (400 on invalid `language`, `mode`, `accentColor`, `issuerName`/`issuerTitle` > 120 chars, or out-of-range `anchors` `0..1`), maps `anchors: null` to `Prisma.JsonNull`, upserts `CourseCertConfig`, and records an `UPDATE` `CourseEditLog` entry (`fields: ["certificate"]`).
+- **BR-035-2:** `GET /api/courses/{id}/certificate` returns the `CourseCertConfig` row for `courseId` (or `null` when never configured); `PUT /api/courses/{id}/certificate` validates the body against `certConfigSchema` (`.partial()`, so `PUT {}` is valid and upserts a default row; 400 on invalid `language`, `mode`, `accentColor`, `issuerName`/`issuerTitle` > 120 chars, or out-of-range `anchors` `0..1`, while `templateId`, `logoKey`, `signatureKey`, `uploadKey`, and `anchors` have no `.max()` bounds and `logoKey`/`signatureKey`/`uploadKey` are not checked for a course-scoped prefix — see `OQ-035-3`), maps `anchors: null` to `Prisma.JsonNull`, upserts `CourseCertConfig`, and records an `UPDATE` `CourseEditLog` entry (`fields: ["certificate"]`).
   Evidence:
   - decision: D-124
   - code: src/app/api/courses/[id]/certificate/route.ts#GET
@@ -51,7 +51,7 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
   - test: src/app/api/courses/[id]/certificate/upload/route.test.ts › POST /api/courses/[id]/certificate/upload › rejects an oversized template (400)
   - test: src/app/api/courses/[id]/certificate/upload/route.test.ts › POST /api/courses/[id]/certificate/upload › returns 400 on an invalid kind
   - test: src/app/api/courses/[id]/certificate/upload/route.test.ts › POST /api/courses/[id]/certificate/upload › returns 400 when the file is missing
-- **BR-035-4:** `GET /api/courses/{id}/certificate/template-url` requires a `key` query parameter starting with `certs/templates/{courseId}/` (400 otherwise) and returns a 1-hour presigned R2 URL (`{ url }`) or 404 if the object is absent (`NoSuchKey`).
+- **BR-035-4:** `GET /api/courses/{id}/certificate/template-url` requires a `key` query parameter starting with `certs/templates/{courseId}/` (400 otherwise) and calls `getCertAssetUrl(key)` to return a 1-hour presigned R2 URL (`{ url }`); although the handler checks `if (!url)` for 404, `getSignedUrl` signs locally with no network call so `NoSuchKey` never fires in production and a missing R2 object returns 200 with a broken URL (`template-url/route.test.ts` mocks `getCertAssetUrl` to return `null` — see `OQ-035-4`).
   Evidence:
   - decision: D-124
   - code: src/app/api/courses/[id]/certificate/template-url/route.ts#GET
@@ -59,7 +59,7 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
   - test: src/app/api/courses/[id]/certificate/template-url/route.test.ts › GET /api/courses/[id]/certificate/template-url › presigns a key inside the course's templates path
   - test: src/app/api/courses/[id]/certificate/template-url/route.test.ts › GET /api/courses/[id]/certificate/template-url › rejects a key outside the course path (400)
   - test: src/app/api/courses/[id]/certificate/template-url/route.test.ts › GET /api/courses/[id]/certificate/template-url › returns 404 when the asset is absent
-- **BR-035-5:** `POST /api/courses/{id}/certificate/preview` validates the submitted (possibly unsaved) body with `certConfigSchema` (400), fetches referenced R2 assets (`logoKey`, `signatureKey`, and `uploadKey` when `mode === "custom"` — treating missing/failed fetches as `null`), falls back `accentColor` to `(await getRequestBrand()).ramps.primary[600]`, and returns an inline `application/pdf` buffer with sample data (`LH-XXXX-XXXX`).
+- **BR-035-5:** `POST /api/courses/{id}/certificate/preview` validates the submitted (possibly unsaved) body with `certConfigSchema` (400), fetches referenced R2 keys (`logoKey`, `signatureKey`, and `uploadKey` when `mode === "custom"`) without verifying a course-scoped key prefix (see `OQ-035-3`), treats missing/failed fetches as `null`, falls back `accentColor` to `(await getRequestBrand()).ramps.primary[600]`, and returns an inline `application/pdf` buffer with sample data (`LH-XXXX-XXXX`).
   Evidence:
   - decision: D-124
   - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
@@ -67,16 +67,22 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
   - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › returns rendered PDF bytes inline
   - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › returns 400 on an invalid config (zod)
   - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › treats an asset as absent when the presigner returns no URL, or the fetch fails
-- **BR-035-6:** `renderCertificate` embeds local TTF fonts (`DancingScript-Bold`, `BeVietnamPro-Regular`, `BeVietnamPro-Bold`) and draws all text via `pdf-lib` (`page.drawText` — no HTML/SVG string interpolation of user-typed text); built-in mode selects `classic` (default/unknown fallback), `modern`, or `elegant`, using `DancingScript-Bold` for English recipient names and `BeVietnamPro-Bold` for Vietnamese names (`pickNameFont`), while custom mode embeds page 1 of an uploaded PDF or PNG/JPG image and overlays anchors using `drawCustom`.
+- **BR-035-6:** `renderCertificate` embeds local TTF fonts (`DancingScript-Bold`, `BeVietnamPro-Regular`, `BeVietnamPro-Bold`) and draws all text via `pdf-lib` (`page.drawText` — no HTML/SVG string interpolation of user-typed text); built-in mode selects `classic` (default/unknown fallback), `modern`, or `elegant`, while `pickNameFont` selects `DancingScript-Bold` when `language === "en"` and `BeVietnamPro-Bold` when `language === "vi"` (based on config `language`, not the recipient's name, so a Vietnamese name on an `"en"` certificate renders in `DancingScript-Bold` without full diacritics), and custom mode embeds page 1 of an uploaded PDF or PNG/JPG image and overlays anchors using `drawCustom`.
   Evidence:
   - decision: D-124
   - code: src/lib/cert-generator.ts#renderCertificate
   - code: src/lib/cert-generator.ts#pickNameFont
   - code: src/lib/cert-custom.ts#drawCustom
   - test: src/lib/cert-generator.test.ts › pickNameFont › uses Be Vietnam Pro Bold for Vietnamese (diacritics-safe)
+  - test: src/lib/cert-generator.test.ts › pickNameFont › uses the script font for English
   - test: src/lib/cert-generator.test.ts › renderCertificate — built-in templates › falls back to classic for an unknown template id
   - test: src/lib/cert-custom.test.ts › drawCustom › overlays anchors onto an uploaded PNG image and returns PDF bytes
   - test: src/lib/cert-custom.test.ts › drawCustom › embeds an uploaded PDF template (uploadType: pdf) as the background page
+- **BR-035-7:** Accepting a course owner transfer (F-005) clears `CourseCertConfig.issuerName`, `issuerTitle`, `signatureKey`, and `logoKey`, and sets `enabled: false` if the recipient lacks `COURSE_CERTIFICATE` (`src/lib/owner-transfer.ts`); transfer preflight blocks with `CERT_ENABLED_WITH_STUDENTS` (`src/lib/owner-transfer-core.ts`) when `certEnabled && !recipient.flags.courseCertificate && enrollmentCount > 0`.
+  Evidence:
+  - decision: D-263
+  - code: src/lib/owner-transfer.ts#acceptOwnerTransfer
+  - code: src/lib/owner-transfer-core.ts#evaluateTransfer
 
 ## Scenarios
 
@@ -95,7 +101,7 @@ Evidence:
 ### S-035-2 Entitled owner or admin saves certificate configuration and records edit log
 
 Role: teacher-owner, admin
-Given an entitled `teacher-owner` or `admin` submitting a valid `certConfigSchema` payload
+Given an entitled `teacher-owner` or `admin` submitting a valid `certConfigSchema` payload (including `{}` via `.partial()`)
 When they call `PUT /api/courses/{id}/certificate`
 Then the server upserts `CourseCertConfig` (converting `anchors: null` to `Prisma.JsonNull`), records an `UPDATE` `CourseEditLog` with `fields: ["certificate"]`, and returns 200 with the saved row
 Evidence:
@@ -152,7 +158,7 @@ Evidence:
 Role: teacher-owner, admin
 Given an entitled `teacher-owner` or `admin`
 When they call `GET /api/courses/{id}/certificate/template-url` with query `?key=...`
-Then a key starting with `certs/templates/{courseId}/` returns 200 `{ url }` (or 404 if missing in R2), while a missing key or a key outside `certs/templates/{courseId}/` returns 400
+Then a key starting with `certs/templates/{courseId}/` returns 200 `{ url }` (a locally signed URL even if the R2 object is missing; 404 only if `getCertAssetUrl` returns `null` as in unit-test mocks), while a missing key or a key outside `certs/templates/{courseId}/` returns 400
 Evidence:
 
 - code: src/app/api/courses/[id]/certificate/template-url/route.ts#GET
@@ -176,8 +182,8 @@ Evidence:
 
 ### S-035-8 Non-owner, non-entitled owner, or missing course is rejected with 403
 
-Role: student, co-teacher, teacher, teacher-owner
-Given a `student`, `ACCEPTED` `co-teacher`, non-team `teacher`, a non-Ultra `teacher-owner`, or any signed-in caller targeting a missing `courseId`
+Role: student, co-teacher, teacher, teacher-owner, admin
+Given a `student`, `ACCEPTED` `co-teacher`, non-team `teacher`, a non-Ultra `teacher-owner` (including when trying to disable certificates), or any signed-in caller (including `admin`) targeting a missing `courseId`
 When they call any of the five `/api/courses/{id}/certificate*` config endpoints
 Then `requireCertOwner` rejects the request with 403 (ownership, missing course, or `FEATURE_LOCKED`)
 Evidence:
@@ -207,13 +213,14 @@ Evidence:
 
 ### S-035-10 Non-entitled owner sees upgrade prompt in CertificateSettings
 
-Role: teacher-owner, admin
-Given `CertificateSettings` mounted in `CourseEditor` when `useFeature(FEATURES.COURSE_CERTIFICATE).allowed` is `false`
+Role: teacher-owner
+Given `CertificateSettings` mounted in `CourseEditor` when `useFeature(FEATURES.COURSE_CERTIFICATE).allowed` is `false` (never `admin`, because `resolveValue` returns `adminValue = true` for `admin`)
 When the drawer opens
 Then `CertificateSettings` renders the locked upgrade card linking to `/pricing` without fetching config or issued certificates
 Evidence:
 
 - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings
+- code: src/lib/entitlements-core.ts#resolveValue
 - test: src/app/teach/components/CertificateSettings.test.tsx › CertificateSettings locked state › shows an upgrade prompt when course_certificate is not entitled
 
 ### S-035-11 Unauthenticated caller is rejected with 401
@@ -252,8 +259,21 @@ Evidence:
 
 ## Open questions
 
-- **OQ-035-1:** `requireCertOwner` throws `AuthError(403, "Course not found")` when `course` does not exist instead of 404, contradicting the `rbac` skill rule ("A row the viewer may not know about returns 404, not 403"). It also gates on the actor's tier via `requireFeature` (and `CertificateSettings` uses `useFeature` instead of `useOwnerFeature`), which only stays aligned because co-teachers are excluded and `requireFeature` bypasses `admin`.
+- **OQ-035-1:** `requireCertOwner` throws `AuthError(403, "Course not found")` when `course` does not exist instead of 404, contradicting `.agents/skills/rbac/SKILL.md` rule 6 ("A row the viewer may not know about returns 404, not 403"). (Separately, `.agents/skills/entitlements/SKILL.md` drifts by listing `course_certificate` under `requireFeatureForTier`, whereas `requireCertOwner` intentionally uses `requireFeature` per `D-124`.)
+  Evidence:
+  - code: src/lib/cert-config.ts#requireCertOwner
+- **OQ-035-2:** A course owner whose plan drops below Ultra gets 403 `FEATURE_LOCKED` on every certificate route — including `PUT` to disable certificates, `GET /issued`, and `POST /revoke-request` — and `CertificateSettings` shows only the locked upgrade card, contradicting the `CLAUDE.md` invariant ("the disable/clear path is always open") and deadlocking `D-263` owner transfer when `CERT_ENABLED_WITH_STUDENTS` asks the owner to disable certificates first.
   Evidence:
   - code: src/lib/cert-config.ts#requireCertOwner
   - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings
-  - decision: D-219
+  - code: src/lib/owner-transfer-core.ts#evaluateTransfer
+  - decision: D-263
+- **OQ-035-3:** `certConfigSchema` accepts any non-empty string for `logoKey`, `signatureKey`, and `uploadKey` without `.max()` bounds or a course-prefix check, and `POST /api/courses/{id}/certificate/preview` (plus `checkAndIssueCert`) fetches those keys from the shared R2 bucket without checking `certs/branding/{courseId}/` or `certs/templates/{courseId}/`, allowing cross-course R2 key references (e.g. another course's `certs/issued/{id}.pdf` or student submission via `uploadType: "pdf"`), contradicting `.agents/skills/rbac/SKILL.md` "Rules for anything a user typed" rules 3 and 4.
+  Evidence:
+  - code: src/lib/validation.ts#certConfigSchema
+  - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
+  - code: src/lib/cert-service.ts#checkAndIssueCert
+- **OQ-035-4:** `getCertAssetUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/courses/{id}/certificate/template-url` is unreachable in production and a missing R2 object returns 200 with a broken presigned URL.
+  Evidence:
+  - code: src/utils/cert-storage.ts#getCertAssetUrl
+  - code: src/app/api/courses/[id]/certificate/template-url/route.ts#GET
