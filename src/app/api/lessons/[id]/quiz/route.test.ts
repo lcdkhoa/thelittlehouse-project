@@ -1428,8 +1428,14 @@ describe("PUT — diff-update by id (#45)", () => {
 
     expect(res.status).toBe(200);
     expect(prismaMock.question.update).toHaveBeenCalledTimes(2);
-    expect(prismaMock.question.update.mock.calls[0][0].where).toEqual({ id: "que1" });
-    expect(prismaMock.question.update.mock.calls[1][0].where).toEqual({ id: "que2" });
+    expect(prismaMock.question.update.mock.calls[0][0].where).toEqual({
+      id: "que1",
+      quizId: "q1",
+    });
+    expect(prismaMock.question.update.mock.calls[1][0].where).toEqual({
+      id: "que2",
+      quizId: "q1",
+    });
     expect(prismaMock.question.create).not.toHaveBeenCalled();
     expect(prismaMock.question.deleteMany).not.toHaveBeenCalled();
   });
@@ -1683,7 +1689,8 @@ describe("PUT — diff-update by id (#45)", () => {
 
     expect(res.status).toBe(200);
     expect(prismaMock.question.update).toHaveBeenCalledWith({
-      where: { id: "que1" },
+      where: { id: "que1", quizId: "q1" },
+      select: { id: true },
       data: expect.objectContaining({
         explanation: null,
         atSeconds: null,
@@ -1693,12 +1700,49 @@ describe("PUT — diff-update by id (#45)", () => {
       }),
     });
     expect(prismaMock.questionOption.update).toHaveBeenCalledWith({
-      where: { id: "o1" },
+      where: { id: "o1", questionId: "que1" },
+      select: { id: true },
       data: expect.objectContaining({
         mediaUrl: null,
         mediaKind: null,
       }),
     });
+  });
+
+  it("(j) reordering questions and options updates sortOrder to payload position", async () => {
+    armTx([
+      { id: "qA", options: [{ id: "a1" }, { id: "a2" }] },
+      { id: "qB", options: [{ id: "b1" }, { id: "b2" }] },
+    ]);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          baseQ("qB", [
+            { id: "b2", text: "B2", isCorrect: false },
+            { id: "b1", text: "B1", isCorrect: true },
+          ]),
+          baseQ("qA", [
+            { id: "a1", text: "A1", isCorrect: true },
+            { id: "a2", text: "A2", isCorrect: false },
+          ]),
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    const qCalls = prismaMock.question.update.mock.calls.map((c) => c[0]);
+    expect(qCalls.find((c) => c.where.id === "qB")?.data.sortOrder).toBe(0);
+    expect(qCalls.find((c) => c.where.id === "qA")?.data.sortOrder).toBe(1);
+
+    const oCalls = prismaMock.questionOption.update.mock.calls.map((c) => c[0]);
+    expect(oCalls.find((c) => c.where.id === "b2")?.data.sortOrder).toBe(0);
+    expect(oCalls.find((c) => c.where.id === "b1")?.data.sortOrder).toBe(1);
+    expect(oCalls.find((c) => c.where.id === "a1")?.data.sortOrder).toBe(0);
+    expect(oCalls.find((c) => c.where.id === "a2")?.data.sortOrder).toBe(1);
   });
 });
 

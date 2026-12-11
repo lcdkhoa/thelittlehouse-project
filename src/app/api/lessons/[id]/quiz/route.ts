@@ -387,8 +387,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
         await Promise.all([
           ...plan.updates.map(async (u) => {
             await tx.question.update({
-              where: { id: u.id },
+              where: { id: u.id, quizId: quiz.id },
               data: questionFields(u.question, u.payloadIndex),
+              select: { id: true },
             });
             if (u.optionDeletes.length > 0) {
               await tx.questionOption.deleteMany({
@@ -399,7 +400,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
             await Promise.all([
               ...u.optionUpdates.map(async (ou) => {
                 await tx.questionOption.update({
-                  where: { id: ou.id },
+                  where: { id: ou.id, questionId: u.id },
                   data: {
                     text: ou.option.text,
                     isCorrect: ou.option.isCorrect,
@@ -407,6 +408,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
                     mediaUrl: ou.option.mediaUrl ?? null,
                     mediaKind: ou.option.mediaKind ?? null,
                   },
+                  select: { id: true },
                 });
                 optionIds[ou.payloadIndex] = ou.id;
               }),
