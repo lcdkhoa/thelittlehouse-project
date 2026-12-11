@@ -52,7 +52,12 @@ describe("PATCH /api/bank/questions/[id]", () => {
   it("updates a question with a valid payload", async () => {
     // The update schema applies type/options defaults, so a valid edit must carry
     // a well-formed question (a bare {prompt} fails the answer-shape refine → 400).
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
     prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "New" });
     prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 2 });
     prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
@@ -78,7 +83,12 @@ describe("PATCH /api/bank/questions/[id]", () => {
   it("đánh lại index theo `data` ĐÃ LƯU của row, không theo payload vá một phần", async () => {
     // PATCH có thể bỏ qua `data`; đánh index theo payload sẽ xoá nhầm ref của
     // phần payload không nhắc tới. Nguồn sự thật là row đọc lại từ DB.
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "CLASSIFICATION",
+      data: { classification: { cards: [{ mediaUrl: "https://cdn/card.png" }] } },
+      options: [],
+    });
     prismaMock.bankQuestion.update.mockResolvedValue({
       id: "q1",
       data: { classification: { cards: [{ mediaUrl: "https://cdn/card.png" }] } },
@@ -251,7 +261,12 @@ describe("PATCH /api/bank/questions/[id]", () => {
   });
 
   it("replaces the option set when options are provided", async () => {
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
     prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1" });
     prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 2 });
     prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
@@ -280,14 +295,24 @@ describe("PATCH /api/bank/questions/[id]", () => {
   });
 
   it("maps a 403 from requirePermission", async () => {
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u-other" });
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u-other",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
     mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
     const res = await PATCH(makeReq({ prompt: "x" }), params);
     expect(res.status).toBe(403);
   });
 
   it("gates on QUIZ_MEDIA when the edit introduces media, and spreads every scalar field", async () => {
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
     prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "P" });
     prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 1 });
     prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
@@ -327,7 +352,12 @@ describe("PATCH /api/bank/questions/[id]", () => {
   });
 
   it("gates on INTERACTIVE_CHART when the edit sets type CHART", async () => {
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
     prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", type: "CHART" });
 
     const res = await PATCH(

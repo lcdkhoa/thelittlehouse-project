@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       assertBankAnswerShape({
         type: mergedType,
         data: data.data !== undefined ? data.data : existing.data,
-        options: data.options ?? existing.options ?? [],
+        options: data.options ?? existing.options,
       });
     }
 
