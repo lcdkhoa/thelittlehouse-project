@@ -59,6 +59,7 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
               passwordHash: true,
               availableFrom: true,
               availableUntil: true,
+              discussionFields: true,
               quiz: {
                 select: {
                   id: true,

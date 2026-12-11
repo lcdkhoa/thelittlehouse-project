@@ -246,6 +246,7 @@ export async function restoreCourseBackup(
             passwordHash: lesson.passwordHash ?? null,
             availableFrom: lesson.availableFrom ?? null,
             availableUntil: lesson.availableUntil ?? null,
+            discussionFields: lesson.discussionFields ?? Prisma.JsonNull,
           };
           if (state.lessonIds.has(lesson.id)) {
             await tx.lesson.update({ where: { id: lesson.id }, data: lessonData });
