@@ -49,9 +49,9 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/bank/questions/[id]", () => {
-  it("updates a question with a valid payload", async () => {
-    // The update schema applies type/options defaults, so a valid edit must carry
-    // a well-formed question (a bare {prompt} fails the answer-shape refine → 400).
+  it("updates a question with a full payload", async () => {
+    // Full edit replacing prompt, type, and options (partial metadata-only edits
+    // are covered in tests (a)-(c) below).
     prismaMock.bankQuestion.findUnique.mockResolvedValue({
       ownerId: "u1",
       type: "SINGLE_CHOICE",
