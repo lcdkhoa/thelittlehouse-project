@@ -386,7 +386,7 @@ None.
 - `GET /api/courses/{id}` (public, scanned: `none detected`) — Course overview; 404 unless getCourseViewAccess(...).canView.
 - `POST /api/csp-report` (public, scanned: `none detected`) — Browser CSP violation report collector; rate-limited; returns 204.
 - `POST /api/device-link` (public, scanned: `none detected`) — Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.
-- `GET /api/device-link/{requestId}` (public, scanned: `none detected`) — QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.
+- `GET /api/device-link/{requestId}` (public, scanned: `none detected`) — QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).
 - `GET /api/health` (public, scanned: `none detected`) — Liveness probe for Docker and deploy; returns static status, no data.
 - `POST /api/payments/vietqr/webhook` (alternative, scanned: `none detected`) — HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited.
 - `GET /api/payments/{provider}/ipn` (alternative, scanned: `none detected`) — Payment gateway IPN; provider signature checked by verifyIpn.

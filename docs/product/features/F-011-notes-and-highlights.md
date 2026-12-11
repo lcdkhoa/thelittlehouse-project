@@ -1,11 +1,11 @@
 # F-011 Notes & Highlights
 
 Domain: Learner progress
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
-Learners (`student` and `admin`) create free-standing notes, reading/assignment text highlights (`anchor` + `color`), and video timestamped notes (`timestampSec`) on viewable, unlocked lessons via `POST /api/lessons/{id}/notes`, subject to per-user rate limits and per-lesson/per-course caps. Notes are strictly private to their author (`userId`): callers read per-lesson notes via `GET /api/lessons/{id}/notes`, per-course notes via `GET /api/courses/{id}/notes`, and edit body/color or delete via `PATCH /api/notes/{id}` and `DELETE /api/notes/{id}` (returning 404 for notes owned by anyone else). `teacher`-role accounts are blocked from creating new notes via `assertLearner`, while `PATCH`/`DELETE` remain open for cleaning up existing notes.
+Learners (`student` and `admin`) create free-standing notes, reading/assignment text highlights (`anchor` + `color`), and video or audio timestamped notes (`timestampSec`) on viewable, unlocked lessons via `POST /api/lessons/{id}/notes`, subject to per-user rate limits and per-lesson/per-course caps. Notes are strictly private to their author (`userId`): callers read per-lesson notes via `GET /api/lessons/{id}/notes`, per-course notes via `GET /api/courses/{id}/notes`, and edit body/color or delete via `PATCH /api/notes/{id}` and `DELETE /api/notes/{id}` (returning 404 for notes owned by anyone else). `teacher`-role accounts are blocked from creating new notes via `assertLearner`, while `PATCH`/`DELETE` remain open for cleaning up existing notes.
 
 ## Roles
 
@@ -26,11 +26,11 @@ Learners (`student` and `admin`) create free-standing notes, reading/assignment 
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › blocks a teacher via assertLearner (403)
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › returns 400 when the per-lesson note cap is reached
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › allows an owner/admin to create a note in a locked module
-- **BR-011-2:** Highlight `anchor` notes are allowed only on `READING` and `ASSIGNMENT` lessons (defaulting `color` to `"yellow"` when omitted), and `timestampSec` notes are allowed only on `VIDEO` lessons; mismatched lesson types return 400.
+- **BR-011-2:** Highlight `anchor` notes are allowed only on `READING` and `ASSIGNMENT` lessons (defaulting `color` to `"yellow"` when omitted), and `timestampSec` notes are allowed only on `VIDEO` and `AUDIO` lessons (`D-192`: the audio player reuses the notes engine); mismatched lesson types return 400.
   Evidence:
   - code: src/app/api/lessons/[id]/notes/route.ts#POST
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a highlight on a VIDEO lesson (400)
-  - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a timestamped note on a non-VIDEO lesson (400)
+  - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a timestamped note on a READING lesson (400)
   - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › defaults highlight color to yellow when omitted
 - **BR-011-3:** All note read/write routes scope strictly to `userId === session.user.id`: `GET /api/courses/{id}/notes` returns only the caller's own notes in the course, `GET /api/lessons/{id}/notes` returns only the caller's own notes in a viewable unlocked lesson, and `PATCH`/`DELETE /api/notes/{id}` return 404 (never 403) for notes owned by another user; `GET /api/courses/{id}/notes` and `PATCH`/`DELETE /api/notes/{id}` have no lock or enrollment gate, so notes remain readable and editable after unenrollment or when content is later locked.
   Evidence:
@@ -48,30 +48,31 @@ Learners (`student` and `admin`) create free-standing notes, reading/assignment 
 
 ## Scenarios
 
-### S-011-1 Student or admin creates a note, highlight, or video timestamp note
+### S-011-1 Student or admin creates a note, highlight, or video/audio timestamp note
 
 Role: student, admin
 Given an authenticated `student` (on an unlocked lesson) or `admin` (on any lesson, including learner-locked ones since `getLessonGate` sets `lock.locked` to `false` for staff)
-When the user posts a valid plain note, reading/assignment `anchor` highlight, or `VIDEO` `timestampSec` note to `POST /api/lessons/{id}/notes`
+When the user posts a valid plain note, reading/assignment `anchor` highlight, or `VIDEO`/`AUDIO` `timestampSec` note to `POST /api/lessons/{id}/notes`
 Then `LessonNote` is created with server-derived `courseId` and returned with 201
 Evidence:
 
 - code: src/lib/course-access.ts#getLessonGate
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › creates a highlight on a reading lesson and returns 201
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › accepts a timestamped note on a VIDEO lesson
+- test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › accepts a timestamped note on an AUDIO lesson
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › creates a plain note with no anchor: anchor/color stay undefined/null
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › allows an owner/admin to create a note in a locked module
 
 ### S-011-2 Invalid note type, empty body, or exceeded cap returns 400
 
 Role: student
-Given a `student` sending an `anchor` on a `VIDEO` lesson, `timestampSec` on a non-`VIDEO` lesson, an empty body, or exceeding 200 lesson / 500 course notes
+Given a `student` sending an `anchor` on a `VIDEO` lesson, `timestampSec` on a lesson that is neither `VIDEO` nor `AUDIO`, an empty body, or exceeding 200 lesson / 500 course notes
 When `POST /api/lessons/{id}/notes` runs
 Then the server responds with 400 without creating a row
 Evidence:
 
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a highlight on a VIDEO lesson (400)
-- test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a timestamped note on a non-VIDEO lesson (400)
+- test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › rejects a timestamped note on a READING lesson (400)
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › returns 400 on an invalid body (zod — empty note, no anchor)
 - test: src/app/api/lessons/[id]/notes/route.test.ts › POST /api/lessons/[id]/notes › returns 400 when the per-lesson note cap is reached
 
@@ -176,8 +177,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-011-1:** On `AUDIO` lessons, `LessonPane` sets `hasMedia = true` so Save note sends `timestampSec`, while `POST /api/lessons/{id}/notes` rejects `timestampSec` on non-`VIDEO` lessons with 400 `"Timestamped notes are only supported on video lessons"` and `useLessonNotes` shows a generic save error, preventing learners from saving notes on `AUDIO` lessons (contradicts `D-192`, which states the notes engine is reused unchanged for audio). Tracked in #39.
-  Evidence:
-  - decision: D-192
-  - code: src/app/api/lessons/[id]/notes/route.ts#POST
-  - code: src/app/courses/components/LessonPane.tsx#LessonPane
+None.
+

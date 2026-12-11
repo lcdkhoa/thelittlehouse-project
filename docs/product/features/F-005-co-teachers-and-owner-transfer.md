@@ -1,7 +1,7 @@
 # F-005 Co-Teachers & Owner Transfer
 
 Domain: Classes & rosters
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -24,9 +24,13 @@ Course owners (and admins) manage co-teachers (`CourseTeacher`) via `GET`/`POST 
   - decision: D-139
   - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › maps an RBAC denial to 403
   - test: src/app/api/courses/[id]/teachers/[userId]/route.test.ts › maps an RBAC denial to 403 (owner-only)
-- **BR-005-2:** Inviting a co-teacher requires an existing `teacher`-role user who is not the course owner, and checks `co_teachers_per_course` (`PENDING` + `ACCEPTED`) against the course owner's tier (403 `FEATURE_LOCKED` if exceeded), unless the requester is an `admin` (who bypasses the quota check).
+- **BR-005-2:** Inviting a co-teacher requires an existing `teacher`-role user who is not the course owner, and checks `co_teachers_per_course` (`PENDING` + `ACCEPTED`) against the course owner's tier (403 `FEATURE_LOCKED` if exceeded), unless the requester is an `admin` (who bypasses the quota check). Re-inviting a user who is already an `ACCEPTED` co-teacher returns 409 `ALREADY_CO_TEACHER` and writes nothing, for owner and admin alike; re-inviting a `PENDING` invitee skips the quota check (the row is already counted), keeps `PENDING` and sends the notification again; a `DECLINED` invitee is re-invited like a new one, quota included.
   Evidence:
   - code: src/app/api/courses/[id]/teachers/route.ts#POST
+  - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › returns 409 ALREADY_CO_TEACHER when owner re-invites an ACCEPTED co-teacher
+  - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › returns 409 ALREADY_CO_TEACHER when admin re-invites an ACCEPTED co-teacher
+  - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › skips quota gate and re-sends notification when owner re-invites a PENDING co-teacher at cap
+  - test: src/app/api/courses/[id]/teachers/route.test.ts › POST /api/courses/[id]/teachers › returns 403 FEATURE_LOCKED when owner re-invites a DECLINED co-teacher at cap
   - test: src/app/api/courses/[id]/teachers/route.test.ts › returns 400 when the invitee is not a teacher-role user
   - test: src/app/api/courses/[id]/teachers/route.test.ts › returns 400 when inviting the owner
   - test: src/app/api/courses/[id]/teachers/route.test.ts › returns 403 FEATURE_LOCKED when the co-teacher quota is exceeded
@@ -231,6 +235,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-005-1:** Re-inviting an already `ACCEPTED` co-teacher via `POST /api/courses/{id}/teachers` upserts their `CourseTeacher.status` back to `PENDING`, revoking their co-teacher access until they accept again. Tracked in #36.
-  Evidence:
-  - code: src/app/api/courses/[id]/teachers/route.ts#POST
+None.
+

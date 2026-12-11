@@ -142,7 +142,7 @@
 | PATCH | `/api/classes/{id}` | required | requirePermission(update class; courseId) | resolveClassCourse |
 | DELETE | `/api/classes/{id}` | required | requirePermission(delete class; courseId) | resolveClassCourse |
 | GET | `/api/classes/{id}/invites` | required | requirePermission(update class; courseId) | resolveClassCourse |
-| POST | `/api/classes/{id}/invites` | required | requirePermission(create class; courseId) | resolveClassCourse |
+| POST | `/api/classes/{id}/invites` | required | requirePermission(create class; courseId) | resolveClassCourse · enforceRateLimit |
 | POST | `/api/classes/{id}/members` | required | requirePermission(create class; courseId) | resolveClassCourse · enforceRateLimit |
 | DELETE | `/api/classes/{id}/members/{userId}` | required | requirePermission(delete class; courseId) | resolveClassCourse |
 | POST | `/api/classes/{id}/reset-progress` | required | requirePermission(delete class; courseId) | resolveClassCourse |
@@ -239,7 +239,7 @@
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
 | POST | `/api/device-link` | public (Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.) · scanned: none detected | — | enforceRateLimit |
-| GET | `/api/device-link/{requestId}` | public (QR sign-in status poll by unguessable requestId; returns status, user agent and IP of the requesting device.) · scanned: none detected | — | — |
+| GET | `/api/device-link/{requestId}` | public (QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).) · scanned: none detected | — | getAuthContext |
 | POST | `/api/device-link/{requestId}/approve` | required | requireAuth | — |
 
 ## /api/discussion

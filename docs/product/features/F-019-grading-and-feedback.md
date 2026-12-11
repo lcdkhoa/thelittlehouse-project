@@ -1,7 +1,7 @@
 # F-019 Grading & Feedback
 
 Domain: Assessment
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -25,7 +25,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) inspect i
   - code: src/app/api/submissions/[id]/route.ts#GET
   - code: src/lib/auth.ts#isCourseTeacher
   - test: src/app/api/submissions/[id]/route.test.ts › GET /api/submissions/[id] › resolves presigned URLs for valid attachments and null for invalid keys
-- **BR-019-2:** `PATCH /api/submissions/{id}` loads the `Submission` first (404 if missing), enforces `requirePermission(req, "update", "submission", { courseId })` (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), parses `submissionGradeSchema` (`grade >= 0` is required for both `"GRADED"` and `"RETURNED"`, optional `rubricScores`, optional `feedback <= 5000`, `status: "GRADED" | "RETURNED"` defaulting to `"GRADED"` — omitting `status` turns `"RETURNED"` into `"GRADED"`, omitting `feedback` writes `null`, and omitting `rubricScores` writes `Prisma.JsonNull`, whereas `GradingDesk` always sends `status` and `grade`), rejects `grade > assignment.maxPoints` (400), and when `(hasRubric || hasQuestions) && data.rubricScores` validates criterion uniqueness/existence/maxPoints (or `questionId` existence/maxPoints) and `sum === data.grade` (400; `rubricScores` on an assignment with neither `rubric` nor `questions` are dropped).
+- **BR-019-2:** `PATCH /api/submissions/{id}` loads the `Submission` first (404 if missing), enforces `requirePermission(req, "update", "submission", { courseId })` (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), parses `submissionGradeSchema` (`grade >= 0` is required when `status` is `"GRADED"` — 400 on path `grade` otherwise — and optional or `null` when `"RETURNED"`, optional `rubricScores`, optional `feedback <= 5000`, `status: "GRADED" | "RETURNED"` defaulting to `"GRADED"` — omitting `status` turns `"RETURNED"` into `"GRADED"`, omitting `feedback` writes `null`, and omitting `rubricScores` writes `Prisma.JsonNull`, whereas `GradingDesk` always sends `status`, and sends `grade` and `rubricScores` only when grading). On `"RETURNED"` the route ignores any `grade` and `rubricScores` sent, stores `grade = null` and `rubricScores = Prisma.JsonNull`, and skips the checks below, so a returned submission is never counted as a score (`D-440`). On `"GRADED"` it rejects `grade > assignment.maxPoints` (400), and when `(hasRubric || hasQuestions) && data.rubricScores` validates criterion uniqueness/existence/maxPoints (or `questionId` existence/maxPoints) and `sum === data.grade` (400; `rubricScores` on an assignment with neither `rubric` nor `questions` are dropped).
   Evidence:
   - decision: D-256
   - decision: D-439
@@ -35,6 +35,12 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) inspect i
   - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] › rejects a grade above maxPoints (400)
   - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] › requires rubric scores to sum to the grade (400)
   - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] — rubric criterion validation (D-439) › rejects a criterion score above that criterion's maxPoints (400)
+  - decision: D-440
+  - code: src/app/teach/components/grading/grading-logic.ts#buildPatchBody
+  - test: src/lib/validation.test.ts › submissionCreateSchema / gradebookQuerySchema / submissionGradeSchema › allows RETURNED without grade and rejects GRADED without grade on path ['grade']
+  - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] — nhân bản điểm lên bản mới nhất › RETURNED stores grade: null and rubricScores: JsonNull even when grade and rubricScores are sent
+  - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] — nhân bản điểm lên bản mới nhất › RETURNED ignores a grade above maxPoints and returns 200
+  - test: src/app/teach/components/grading/grading-logic.test.ts › grading-logic › buildPatchBody › converts empty feedback to null and omits grade/rubricScores when RETURNED
 - **BR-019-3:** `PATCH /api/submissions/{id}` updates `Submission` (`grade`, `rubricScores`, `feedback`, `gradedAt`, `gradedById`, `status`) and mirrors the grade snapshot onto the latest `SubmissionVersion` (`mirrorGradeToLatestVersion`) inside a single `prisma.$transaction`, then sends a transactional `Notification` to `sub.userId` with `ctaUrl: "/courses/<slug>/learn?lesson=<lessonId>"` and status-specific copy (`GRADED` vs `RETURNED`).
   Evidence:
   - decision: D-469
@@ -94,13 +100,13 @@ Evidence:
 - test: src/lib/auth.test.ts › allows an accepted co-teacher
 - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] › grades the submission and notifies the student
 - test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] › notifies with the 'needs revision' copy when status is RETURNED
-- test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] — nhân bản điểm lên bản mới nhất › trả lại (RETURNED) cũng ghi lên bản mới nhất
+- test: src/app/api/submissions/[id]/route.test.ts › PATCH /api/submissions/[id] — nhân bản điểm lên bản mới nhất › trả lại (RETURNED) cũng ghi lên bản mới nhất (grade: null)
 
 ### S-019-3 Invalid grade, rubric mismatch, or missing submission returns 400 or 404
 
 Role: teacher-owner, co-teacher, admin
 Given an authorized staff caller
-When they `PATCH /api/submissions/{id}` for a missing `id` (404), with `grade > maxPoints`, duplicate/unknown/excess rubric criterion scores, unknown/excess `questionId` scores, or `rubricScores` whose sum !== `grade` (400)
+When they `PATCH /api/submissions/{id}` for a missing `id` (404), with `status: "GRADED"` and no `grade` or `grade > maxPoints`, duplicate/unknown/excess rubric criterion scores, unknown/excess `questionId` scores, or `rubricScores` whose sum !== `grade` (400)
 Then the server returns 404 or 400 without updating `Submission` or sending a notification
 Evidence:
 
@@ -274,11 +280,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-019-1:** `submissionGradeSchema.grade` is required even when `status === "RETURNED"` (`src/lib/validation.ts#submissionGradeSchema`), `GradingDesk` initializes `initGrade = detail.grade ?? 0`, and `buildPatchBody` (`src/app/teach/components/grading/grading-logic.ts#buildPatchBody`) always sends `grade`. Returning a submission with no score stores `grade = 0`; `buildGradebook` (`src/lib/gradebook.ts#buildGradebook`), `GradebookView` (which shows `"Đã trả lại"` only when `cell.score == null`), `averageOnTen` (`src/utils/gradebook-score.ts#averageOnTen`), CSV/xlsx exports, and `GET /api/courses/{id}/gradebook` all treat that `0` as a scored grade while `AssignmentSubmit` hides `grade` unless `GRADED`, contradicting `D-440` (unscored returned cells show `"Đã trả lại"` and averages count only graded work). Tracked in #50.
-  Evidence:
-  - decision: D-440
-  - code: src/lib/validation.ts#submissionGradeSchema
-  - code: src/app/teach/components/grading/grading-logic.ts#buildPatchBody
-  - code: src/lib/gradebook.ts#buildGradebook
-  - code: src/app/teach/components/GradebookView.tsx#GradebookView
-  - code: src/utils/gradebook-score.ts#averageOnTen
+None.
+
