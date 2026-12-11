@@ -3528,6 +3528,8 @@ export const en: Messages = {
       importError: "Could not import the file",
       complexTypeNote:
         "Fill-blank / matching questions: author them in the quiz editor or import from Word — here you can only edit the text and tags.",
+      answerNotEditable:
+        "For this question type you can edit the prompt, points, explanation and tags; the answer stays as it is.",
     },
     submissions: {
       title: "Submissions",

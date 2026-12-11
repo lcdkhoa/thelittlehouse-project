@@ -3523,6 +3523,8 @@ export const vi = {
       importError: "Lỗi đọc file",
       complexTypeNote:
         "Câu Điền khuyết / Nối cặp: Hãy tạo trong trình soạn bài kiểm tra hoặc nhập từ Word — tại đây bạn chỉ có thể sửa văn bản và từ khoá.",
+      answerNotEditable:
+        "Dạng câu này chỉ sửa được đề, điểm, giải thích và thẻ; đáp án giữ nguyên.",
     },
     submissions: {
       title: "Quản lý bài nộp",
