@@ -9,9 +9,8 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ requestId: string }> };
 
 // ─── GET /api/device-link/[requestId] ─────────────────────────────────────────
-// Poll endpoint. Returns { status } to anyone holding the unguessable requestId,
-// and { status, userAgent, ipAddress, createdAt } only to a signed-in caller
-// (the approving device) — never returns a token or claims sessions (H1).
+// Poll endpoint (unguessable requestId; approving device reads UA/IP/createdAt).
+// Returns { status } to anyone; device info only to a signed-in caller. Never a token (H1).
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { requestId } = await params;
