@@ -288,7 +288,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // author's (D-203): requirePermission admits an ACCEPTED co-teacher, so an
     // actor gate blocked a free co-teacher from editing content the Ultra owner
     // paid for, and let an Ultra co-teacher add Ultra-only content to a Premium
-    // owner's course. Admin bypasses inside requireFeatureForTier.
+    // owner's course. No admin bypass here: these gates resolve on the owner's
+    // tier for every actor, admin included (only module_access_lock opts in, D-487).
     if (usesRandom) await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_RANDOM_POOL);
 
     // Image/video on any question/answer/pair is premium+ (quiz_media). Only gate
