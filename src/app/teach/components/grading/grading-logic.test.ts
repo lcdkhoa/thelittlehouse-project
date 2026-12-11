@@ -88,18 +88,20 @@ describe("grading-logic", () => {
       });
     });
 
-    it("converts empty feedback to null", () => {
+    it("converts empty feedback to null and omits grade/rubricScores when RETURNED", () => {
       const body = buildPatchBody({
         effectiveGrade: 90,
         feedback: "",
         status: "RETURNED",
-        scores: [],
+        rubric: { criteria: [{ title: "Clarity", maxPoints: 10 }] },
+        scores: [5],
       });
       expect(body).toEqual({
-        grade: 90,
         feedback: null,
         status: "RETURNED",
       });
+      expect(body).not.toHaveProperty("grade");
+      expect(body).not.toHaveProperty("rubricScores");
     });
 
     it("includes rubricScores when rubric criteria exist", () => {

@@ -782,6 +782,8 @@ describe("buildGradebook — missing (2c-1)", () => {
 
     const gb = await buildGradebook("c1", { classId: "k1", now });
     expect(gb.students[0].cells.l1.missing).toBeUndefined();
+    expect(gb.students[0].cells.l1.score).toBeNull();
+    expect(gb.students[0].cells.l1.status).toBe("RETURNED");
   });
 
   it("override dời hạn về sau `now` ⇒ không missing", async () => {

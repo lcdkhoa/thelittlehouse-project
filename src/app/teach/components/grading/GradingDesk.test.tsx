@@ -363,7 +363,7 @@ describe("GradingDesk Component", () => {
         "/api/submissions/sub-1-early",
         expect.objectContaining({
           method: "PATCH",
-          body: JSON.stringify({ grade: 0, feedback: null, status: "RETURNED" }),
+          body: JSON.stringify({ feedback: null, status: "RETURNED" }),
         }),
       );
     });

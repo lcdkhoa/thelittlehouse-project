@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
@@ -464,10 +465,10 @@ describe("PATCH /api/submissions/[id] — nhân bản điểm lên bản mới n
     );
   });
 
-  it("trả lại (RETURNED) cũng ghi lên bản mới nhất", async () => {
+  it("trả lại (RETURNED) cũng ghi lên bản mới nhất (grade: null)", async () => {
     prismaMock.submission.findUnique.mockResolvedValue(submission());
     mockedRequirePermission.mockResolvedValue(ctx as never);
-    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 40, status: "RETURNED" });
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: null, status: "RETURNED" });
 
     const res = await PATCH(makeReq({ grade: 40, status: "RETURNED" }), params);
 
@@ -475,7 +476,80 @@ describe("PATCH /api/submissions/[id] — nhân bản điểm lên bản mới n
     expect(mockedMirror).toHaveBeenCalledWith(
       expect.anything(),
       "sub1",
-      expect.objectContaining({ grade: 40, gradedById: "u-teacher" }),
+      expect.objectContaining({ grade: null, gradedById: "u-teacher" }),
+    );
+  });
+
+  it("RETURNED stores grade: null and rubricScores: JsonNull even when grade and rubricScores are sent", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(
+      submission({
+        assignment: {
+          ...submission().assignment,
+          maxPoints: 10,
+          rubric: { criteria: [{ title: "Ý", maxPoints: 10 }] },
+        },
+      }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: null, status: "RETURNED" });
+
+    const res = await PATCH(
+      makeReq({
+        grade: 7,
+        rubricScores: [{ title: "Ý", score: 7 }],
+        feedback: "Revise",
+        status: "RETURNED",
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          grade: null,
+          feedback: "Revise",
+          status: "RETURNED",
+        }),
+      }),
+    );
+    const updateData = prismaMock.submission.update.mock.calls[0][0].data;
+    expect(updateData.rubricScores).toBe(Prisma.JsonNull);
+    expect(mockedMirror).toHaveBeenCalledWith(
+      expect.anything(),
+      "sub1",
+      expect.objectContaining({ grade: null, feedback: "Revise" }),
+    );
+  });
+
+  it("RETURNED ignores a grade above maxPoints and returns 200", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: null, status: "RETURNED" });
+
+    const res = await PATCH(makeReq({ grade: 999, status: "RETURNED" }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ grade: null, status: "RETURNED" }),
+      }),
+    );
+  });
+
+  it.each([
+    { label: "co-teacher", user: { id: "u-co", role: "teacher" } },
+    { label: "admin", user: { id: "u-admin", role: "admin" } },
+  ])("RETURNED works the same for $label", async ({ user }) => {
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedRequirePermission.mockResolvedValue({ user } as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: null, status: "RETURNED" });
+
+    const res = await PATCH(makeReq({ status: "RETURNED", feedback: "Please fix" }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ grade: null, gradedById: user.id, status: "RETURNED" }),
+      }),
     );
   });
 });
