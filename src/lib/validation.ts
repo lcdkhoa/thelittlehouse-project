@@ -1188,15 +1188,26 @@ const bankQuestionRefine = (
   }
 };
 export const bankQuestionCreateSchema = z.object(bankQuestionShape).superRefine(bankQuestionRefine);
+// PATCH: `type`/`points`/`tags`/`options` carry create defaults — see `withoutDefaults` (D-279/D-280).
+// Answer-shape validation moved to `assertBankAnswerShape` so the route can validate the merged
+// `{ type, data, options }` against the existing DB row when only a subset is sent.
 export const bankQuestionUpdateSchema = z
-  .object(bankQuestionShape)
-  .partial()
-  .superRefine((q, ctx) => {
-    // Only re-validate the answer shape when type + the relevant field are present.
-    if (q.type && (q.options !== undefined || q.data !== undefined)) {
-      bankQuestionRefine({ type: q.type, data: q.data, options: q.options ?? [] }, ctx);
-    }
-  });
+  .object({
+    ...withoutDefaults(bankQuestionShape),
+    explanation: z.string().trim().min(1).nullable(),
+  })
+  .partial();
+
+/** Validate a merged `{ type, data, options }` bank question shape, throwing `ZodError` on failure. */
+export function assertBankAnswerShape(q: {
+  type: string;
+  data?: unknown;
+  options: unknown[];
+}): void {
+  z.custom<{ type: string; data?: unknown; options: unknown[] }>()
+    .superRefine(bankQuestionRefine)
+    .parse(q);
+}
 
 // Bank listing: search + tag/type filter + server pagination (D-120).
 export const bankListQuerySchema = z.object({

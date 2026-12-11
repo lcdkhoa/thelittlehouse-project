@@ -11,6 +11,7 @@ import {
   adminSetRoleSchema,
   adminSetTierSchema,
   adminUpdateUserSchema,
+  assertBankAnswerShape,
   assignmentSchema,
   audioPlaysQuerySchema,
   bankListQuerySchema,
@@ -578,20 +579,40 @@ describe("bankQuestion schemas", () => {
       }),
     ).toBe(false);
   });
-  it("update re-validates the answer shape (zod 4 applies defaults under partial)", () => {
-    expect(
-      ok(bankQuestionUpdateSchema, {
-        prompt: "new",
+  it("update strips defaults so partial PATCH carries only sent keys", () => {
+    expect(bankQuestionUpdateSchema.parse({ prompt: "x" })).toEqual({ prompt: "x" });
+  });
+  it("update accepts null explanation to clear, and rejects empty string", () => {
+    expect(bankQuestionUpdateSchema.parse({ explanation: null })).toEqual({ explanation: null });
+    expect(ok(bankQuestionUpdateSchema, { explanation: "" })).toBe(false);
+  });
+  it("update accepts bare type change at schema level (merged check runs in route)", () => {
+    expect(bankQuestionUpdateSchema.parse({ type: "MATCHING" })).toEqual({ type: "MATCHING" });
+  });
+  it("assertBankAnswerShape validates merged answer shapes and throws ZodError on invalid", () => {
+    expect(() =>
+      assertBankAnswerShape({
+        type: "MATCHING",
+        data: { pairs: [{ left: "a", right: "1" }] },
+        options: [],
+      }),
+    ).toThrow();
+    expect(() =>
+      assertBankAnswerShape({ type: "SINGLE_CHOICE", options: [{ text: "a" }] }),
+    ).toThrow();
+    expect(() =>
+      assertBankAnswerShape({
         type: "SINGLE_CHOICE",
         options: [{ text: "a", isCorrect: true }, { text: "b" }],
       }),
-    ).toBe(true);
-    expect(
-      ok(bankQuestionUpdateSchema, {
-        type: "MATCHING",
-        data: { pairs: [{ left: "a", right: "1" }] },
+    ).not.toThrow();
+    expect(() =>
+      assertBankAnswerShape({
+        type: "FILL_BLANK",
+        data: { blanks: [{ accept: ["ans"] }] },
+        options: [],
       }),
-    ).toBe(false);
+    ).not.toThrow();
   });
   it("create rejects each non-choice type whose type-specific data is missing", () => {
     const base = { prompt: "Q", options: [] as unknown[] };
@@ -1536,24 +1557,26 @@ describe("bankQuestion schemas — CLASSIFICATION and GROUP branches", () => {
       }),
     ).toBe(false);
   });
-  it("update re-validates CLASSIFICATION and GROUP when type + data are both present", () => {
-    expect(ok(bankQuestionUpdateSchema, { type: "CLASSIFICATION", data: {} })).toBe(false);
-    expect(ok(bankQuestionUpdateSchema, { type: "GROUP", data: { group: { children: [] } } })).toBe(
-      false,
-    );
+  it("assertBankAnswerShape rejects CLASSIFICATION and GROUP with missing/empty data", () => {
+    expect(() =>
+      assertBankAnswerShape({ type: "CLASSIFICATION", data: {}, options: [] }),
+    ).toThrow();
+    expect(() =>
+      assertBankAnswerShape({
+        type: "GROUP",
+        data: { group: { children: [] } },
+        options: [],
+      }),
+    ).toThrow();
   });
-  it("update re-validates on a bare `data` patch, because `type`+`options` both default under partial", () => {
-    // zod 4 still applies `.default("SINGLE_CHOICE")`/`.default([])` on `type`/
-    // `options` when the object is `.partial()`'d, so touching only `data` still
-    // makes both defined and the refine runs — falling through to the choice-type
-    // else-branch ("at least 2 options required") since options defaults to [].
-    expect(ok(bankQuestionUpdateSchema, { data: { classification: undefined } })).toBe(false);
-  });
-  it("update re-validates even a bare type change, because `options` defaults to [] under partial", () => {
-    expect(ok(bankQuestionUpdateSchema, { type: "CLASSIFICATION" })).toBe(false);
-  });
-  it("even a fully empty patch fails, since defaults synthesize SINGLE_CHOICE + 0 options", () => {
-    expect(ok(bankQuestionUpdateSchema, {})).toBe(false);
+  it("update allows bare data or empty patch without synthesizing choice defaults", () => {
+    expect(bankQuestionUpdateSchema.parse({ data: { classification: undefined } })).toEqual({
+      data: {},
+    });
+    expect(bankQuestionUpdateSchema.parse({ type: "CLASSIFICATION" })).toEqual({
+      type: "CLASSIFICATION",
+    });
+    expect(bankQuestionUpdateSchema.parse({})).toEqual({});
   });
 });
 
