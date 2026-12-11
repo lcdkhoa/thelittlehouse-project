@@ -694,6 +694,11 @@ describe("submissionCreateSchema / gradebookQuerySchema / submissionGradeSchema"
     if (!res.success) {
       expect(res.error.issues[0].path).toEqual(["grade"]);
     }
+    const resNull = submissionGradeSchema.safeParse({ status: "GRADED", grade: null });
+    expect(resNull.success).toBe(false);
+    if (!resNull.success) {
+      expect(resNull.error.issues[0].path).toEqual(["grade"]);
+    }
   });
 });
 
