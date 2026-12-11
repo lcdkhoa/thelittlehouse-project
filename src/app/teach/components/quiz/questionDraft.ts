@@ -459,12 +459,7 @@ export function serializeOrdering(o: OrderingData) {
  * quiz it is never sent, so it must not register as a change.
  */
 export function questionFingerprint(q: Question, videoMode: boolean): string {
-  const { serverId: _qId, ...rest } = q;
-  return JSON.stringify({
-    ...rest,
-    options: q.options.map(({ serverId: _oId, ...o }) => o),
-    atSeconds: videoMode ? q.atSeconds : "",
-  });
+  return JSON.stringify({ ...q, atSeconds: videoMode ? q.atSeconds : "" });
 }
 
 /** The `<n>` markers a fill-blank prompt carries, in the order they appear. */

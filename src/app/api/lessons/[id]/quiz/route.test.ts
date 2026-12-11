@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
@@ -1654,6 +1655,49 @@ describe("PUT — diff-update by id (#45)", () => {
     expect(prismaMock.question.update.mock.calls[0][0].data.type).toBe("FILL_BLANK");
     expect(prismaMock.questionOption.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["o1", "o2"] }, questionId: "que1" },
+    });
+  });
+
+  it("(i) cleared nullable fields on a kept question and option are written as null / JsonNull", async () => {
+    armTx([{ id: "que1", options: [{ id: "o1" }, { id: "o2" }] }]);
+
+    const res = await PUT(
+      makeReq({
+        passingScore: 70,
+        required: true,
+        questions: [
+          {
+            id: "que1",
+            prompt: "Cleared",
+            type: "SINGLE_CHOICE",
+            points: 1,
+            options: [
+              { id: "o1", text: "A", isCorrect: true },
+              { id: "o2", text: "B", isCorrect: false },
+            ],
+          },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.question.update).toHaveBeenCalledWith({
+      where: { id: "que1" },
+      data: expect.objectContaining({
+        explanation: null,
+        atSeconds: null,
+        data: Prisma.JsonNull,
+        mediaUrl: null,
+        mediaKind: null,
+      }),
+    });
+    expect(prismaMock.questionOption.update).toHaveBeenCalledWith({
+      where: { id: "o1" },
+      data: expect.objectContaining({
+        mediaUrl: null,
+        mediaKind: null,
+      }),
     });
   });
 });

@@ -3068,8 +3068,9 @@ function QuizEditor({
   };
 
   // Copy-on-use: map picked bank questions into editor drafts and append them.
-  // They become independent Question rows on save (PUT replace-all), so editing
-  // the bank later never touches this quiz.
+  // They become independent Question rows on save (PUT diff-updates by id, and
+  // bank-imported questions carry no serverId so they are created fresh), so
+  // editing the bank later never touches this quiz.
   const addFromBank = useCallback(
     (picked: BankQuestionFull[]) => {
       // Bank questions share the wire question shape (+ CLASSIFICATION/GROUP data),
