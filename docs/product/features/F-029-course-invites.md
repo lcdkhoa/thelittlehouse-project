@@ -53,6 +53,8 @@ Course owners and admins manage an email-based allowlist (`CourseInvite`) for co
   Evidence:
   - decision: D-43
   - code: src/lib/auth-server.ts#auth
+  - test: src/lib/auth-server.test.ts › databaseHooks.user.create.after — invite→notification backfill › turns pending course invites into notifications for the new user
+  - test: src/lib/auth-server.test.ts › databaseHooks.user.create.after — invite→notification backfill › never throws when the invite lookup fails (best-effort, logs instead)
 
 ## Scenarios
 
@@ -119,6 +121,8 @@ Evidence:
 
 - decision: D-43
 - code: src/lib/auth-server.ts#auth
+- test: src/lib/auth-server.test.ts › databaseHooks.user.create.after — invite→notification backfill › turns pending course invites into notifications for the new user
+- test: src/lib/auth-server.test.ts › databaseHooks.user.create.after — invite→notification backfill › never throws when the invite lookup fails (best-effort, logs instead)
 
 ## Endpoints
 
@@ -145,9 +149,10 @@ Evidence:
 
 ## Open questions
 
-- **OQ-029-1:** `POST /api/courses/{id}/invites` does not check `Course.visibility` and `ShareCourseDialog` allows adding invites on `PUBLIC` and `DRAFT` courses (while `InvitesManager` is `PRIVATE`-only); on a `DRAFT` course, an existing invitee receives a notification linking to `/courses/<slug>` that 404s, contradicting `D-41` (`"private is invite-only … CourseInvite allowlist"`).
+- **OQ-029-1:** Originating in `D-233`, `ShareCourseDialog` allows adding invites on any visibility (`PUBLIC` and `DRAFT` included) and `POST /api/courses/{id}/invites` does not check `Course.visibility` (while `InvitesManager` is `PRIVATE`-only); on a `DRAFT` course, an existing invitee receives a notification linking to `/courses/<slug>` that 404s, contradicting `D-41` (`"private is invite-only … CourseInvite allowlist"`).
   Evidence:
   - decision: D-41
+  - decision: D-233
   - code: src/app/api/courses/[id]/invites/route.ts#POST
   - code: src/app/teach/components/ShareCourseDialog.tsx#ShareCourseDialog
   - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage

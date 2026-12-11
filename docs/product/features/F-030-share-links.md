@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Course owners and admins can enable, rotate, or disable an opaque 18-character hex `Course.shareToken` via `POST` and `DELETE /api/courses/{id}/share` with no tier gate (owner-only via `requireOwner: true`, unlike `D-233` — see `OQ-030-1`). Since guest mode was removed in D-465 (reversing D-398/D-399/D-443), share links require authentication: `/courses/[slug]?share=<token>` redirects valid tokens to `/courses/[slug]/learn?share=<token>`, where unauthenticated visitors are redirected by `src/proxy.ts` (and `CoursePlayerPage`) to `/login?next=...`, signed-in `student`s without existing access see `ShareClaimGate` to self-enroll into the course's `OPEN` class (L1, via `POST /api/courses/{id}/enroll` with `?share=`, see F-007; on `PUBLIC` courses a token changes nothing for a `student` because `canViewContent` is already true), non-team `teacher`s get read-only access (L2, including on `DRAFT` — see `OQ-030-2`), `DRAFT` courses show `ShareLinkNotice` (`kind="draft"`, L3) to `student`s, and broken or rotated tokens show `ShareLinkNotice` (`kind="invalid"`).
+Course owners and admins can enable, rotate, or disable an opaque 18-character hex `Course.shareToken` via `POST` and `DELETE /api/courses/{id}/share` with no tier gate (owner-only via `requireOwner: true`, unlike `D-233` — see `OQ-030-1`). Since guest mode was removed in D-465 (reversing D-398/D-399/D-443), share links require authentication: `/courses/[slug]?share=<token>` redirects valid tokens to `/courses/[slug]/learn?share=<token>`, where unauthenticated visitors are redirected by `src/proxy.ts` (and `CoursePlayerPage`) to `/login?next=...`, signed-in `student`s without existing access see `ShareClaimGate` to self-enroll into the course's `OPEN` class (L1, via `POST /api/courses/{id}/enroll` with `?share=`, see F-007; on `PUBLIC` courses a token changes nothing for a `student` because `canViewContent` is already true), non-team `teacher`s get a read-only player shell (lesson APIs gated by `getLessonGate` ignore the token and return 404, see F-007, for `PRIVATE` and `DRAFT` alike — see `OQ-030-2`), `DRAFT` courses show `ShareLinkNotice` (`kind="draft"`, L3) to `student`s, and broken or rotated tokens show `ShareLinkNotice` (`kind="invalid"`).
 
 ## Roles
 
@@ -46,17 +46,19 @@ Course owners and admins can enable, rotate, or disable an opaque 18-character h
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › Share token redirects to player (spec §5.2.7) › không phiên, khoá PRIVATE, ?share= HỢP LỆ ⇒ redirect /courses/<slug>/learn?share=<token>
   - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › không phiên + share hợp lệ ⇒ redirect /login?next=<x-pathname>
-- **BR-030-4:** Inside `CoursePlayerPage`, when a signed-in viewer holds a valid `shareToken` and is not already staff (`isOwnerOrAdmin` — always true for `admin`) or able to view content (`canViewContent` — always true for `student` on `PUBLIC` courses), `canEnrollByRole(user)` on `shared.visibility === "DRAFT"` renders `<ShareLinkNotice kind="draft" />` (L3), `canEnrollByRole(user)` on non-`DRAFT` renders `<ShareClaimGate />` requiring enrollment into the `OPEN` class via `POST /api/courses/{id}/enroll` with `?share=` (L1, see F-007), and `!canEnrollByRole(user)` (non-team `teacher`) sets `shareGranted = true` cross-checked against `shared.courseId === data.course.id` for read-only player view (L2, which runs before the `DRAFT` check and lets `shareGranted` skip `DRAFT` in `getCoursePlayerData` — see `OQ-030-2`).
+- **BR-030-4:** Inside `CoursePlayerPage`, when a signed-in viewer holds a valid `shareToken` and is not already staff (`isOwnerOrAdmin` — always true for `admin`) or able to view content (`canViewContent` — always true for `student` on `PUBLIC` courses), `canEnrollByRole(user)` on `shared.visibility === "DRAFT"` renders `<ShareLinkNotice kind="draft" />` (L3), `canEnrollByRole(user)` on non-`DRAFT` renders `<ShareClaimGate />` requiring enrollment into the `OPEN` class via `POST /api/courses/{id}/enroll` with `?share=` (L1, see F-007), and `!canEnrollByRole(user)` (non-team `teacher`) sets `shareGranted = true` cross-checked against `shared.courseId === data.course.id` for a read-only player shell (L2, which runs before the `DRAFT` check and lets `shareGranted` skip `DRAFT` in `getCoursePlayerData` — see `OQ-030-2`; lesson APIs gated by `getLessonGate`, such as `GET /api/lessons/{id}/content`, ignore the token and return 404, see F-007, for `PRIVATE` and `DRAFT` alike).
   Evidence:
   - decision: D-391
   - decision: D-465
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/utils/get-course-player.ts#getCoursePlayerData
+  - code: src/app/api/lessons/[id]/content/route.ts#GET
   - code: src/app/courses/components/ShareClaimGate.tsx#ShareClaimGate
   - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › học sinh chưa ghi danh, khoá PRIVATE ⇒ cổng ghi danh, KHÔNG 404
   - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › khoá DRAFT ⇒ trang giải thích 'chưa xuất bản'
   - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › giáo viên KHÔNG phải nhân sự ⇒ xem được, loader nhận shareGranted
-- **BR-030-5:** If `getCoursePlayerData` returns `null` when a `shareToken` was supplied, `CoursePlayerPage` renders `<ShareLinkNotice kind="invalid" />` (without distinguishing wrong token, rotated/disabled token, or nonexistent slug); viewers who already have access (`isOwnerOrAdmin` or enrolled) are admitted by `getCoursePlayerData`'s own access check even when `resolveSharedCourse` returns `null` for a rotated or disabled token.
+  - test: src/app/api/lessons/[id]/content/route.test.ts › GET /api/lessons/[id]/content › có phiên, chưa ghi danh PRIVATE, ?share= hợp lệ ⇒ 404
+- **BR-030-5:** If `getCoursePlayerData` returns `null` when a `shareToken` was supplied, `CoursePlayerPage` renders `<ShareLinkNotice kind="invalid" />` (without distinguishing wrong token, rotated/disabled token, or nonexistent slug); viewers who already have access (`isOwnerOrAdmin` or enrolled on a non-`DRAFT` course) are admitted by `getCoursePlayerData`'s own access check even when `resolveSharedCourse` returns `null` for a rotated or disabled token.
   Evidence:
   - decision: D-391
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
@@ -120,12 +122,12 @@ Evidence:
 - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › học sinh chưa ghi danh, khoá PRIVATE ⇒ cổng ghi danh, KHÔNG 404
 - test: src/app/courses/components/ShareClaimGate.test.tsx › ShareClaimGate › gọi route ghi danh KÈM token khi bấm
 
-### S-030-5 Non-team teacher gets read-only access; student on DRAFT or anyone with invalid token sees ShareLinkNotice
+### S-030-5 Non-team teacher gets read-only player shell; student on DRAFT or anyone with invalid token sees ShareLinkNotice
 
 Role: student, teacher
 Given a signed-in user opening `/courses/[slug]/learn?share=<token>` without existing course access
 When the caller is a non-team `teacher` with a valid token (L2, including on `DRAFT` courses — `OQ-030-2`), or a `student` hitting a `DRAFT` course (L3), or anyone with a broken/rotated token
-Then a non-team `teacher` enters the player with `shareGranted = true`, `student` on `DRAFT` renders `ShareLinkNotice` (`kind="draft"`), and an invalid/rotated token renders `ShareLinkNotice` (`kind="invalid"`)
+Then a non-team `teacher` enters the read-only player shell with `shareGranted = true` (while lesson APIs gated by `getLessonGate` return 404 for `PRIVATE` and `DRAFT` alike; see F-007), `student` on `DRAFT` renders `ShareLinkNotice` (`kind="draft"`), and an invalid/rotated token renders `ShareLinkNotice` (`kind="invalid"`)
 Evidence:
 
 - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
@@ -133,11 +135,12 @@ Evidence:
 - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › giáo viên KHÔNG phải nhân sự ⇒ xem được, loader nhận shareGranted
 - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › khoá DRAFT ⇒ trang giải thích 'chưa xuất bản'
 - test: src/app/courses/[slug]/learn/page.test.tsx › learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16) › token đã xoay vòng + không còn quyền nào ⇒ trang giải thích, KHÔNG 404
+- test: src/app/api/lessons/[id]/content/route.test.ts › GET /api/lessons/[id]/content › có phiên, chưa ghi danh PRIVATE, ?share= hợp lệ ⇒ 404
 
 ### S-030-6 Existing staff and enrolled learners bypass share token validation
 
 Role: student, teacher-owner, co-teacher, admin
-Given a `teacher-owner`, `ACCEPTED` `co-teacher`, `admin`, or already-enrolled `student` opening `/courses/[slug]/learn?share=<oldToken>`
+Given a `teacher-owner`, `ACCEPTED` `co-teacher`, `admin`, or already-enrolled `student` on a non-`DRAFT` course opening `/courses/[slug]/learn?share=<oldToken>`
 When `CoursePlayerPage` evaluates access
 Then for a rotated/disabled token `resolveSharedCourse` returns `null` (so `alreadyIn` is never computed), and for a valid token `alreadyIn` is true; in both cases `getCoursePlayerData`'s own access check admits the viewer normally
 Evidence:
@@ -165,7 +168,7 @@ Evidence:
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/app/courses/components/ShareClaimGate.tsx#ShareClaimGate
   - code: src/app/courses/components/ShareLinkNotice.tsx#ShareLinkNotice
-- **teacher:** View read-only player (`shareGranted = true`) or `ShareLinkNotice` (`kind="invalid"`), mounted by `CoursePlayerPage` at `/courses/[slug]/learn`.
+- **teacher:** View read-only player shell (`shareGranted = true`; lesson APIs gated by `getLessonGate` return 404 for `PRIVATE` and `DRAFT` alike) or `ShareLinkNotice` (`kind="invalid"`), mounted by `CoursePlayerPage` at `/courses/[slug]/learn`.
   Evidence:
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/app/courses/components/ShareLinkNotice.tsx#ShareLinkNotice
@@ -185,9 +188,11 @@ Evidence:
   - decision: D-233
   - code: src/app/api/courses/[id]/share/route.ts#POST
   - code: src/lib/auth.ts#requirePermission
-- **OQ-030-2:** A non-team `teacher` with a valid `shareToken` on a `DRAFT` course is granted read-only player access (`shareGranted = true` because the `canEnrollByRole` / `DRAFT` check runs before the `else` branch, and `getCoursePlayerData` skips `canViewContent` when `shareGranted` is true), contradicting `D-41` (`DRAFT` is owner/admin only) and `D-391`'s L2 justification (which equated non-team teachers to the invited-teacher exception for `PRIVATE` courses in `course-access.ts`).
+- **OQ-030-2:** While `D-233` accepts token grants on `PRIVATE` and `DRAFT` courses (`D-465` reversed only the guest part), `D-391` L2 justifies the non-team `teacher` grant as matching the invited-teacher exception in `course-access.ts`, which is `PRIVATE`-only (`canViewContent` returns `false` for `DRAFT`). In code, `CoursePlayerPage` runs the `!canEnrollByRole` branch before the `DRAFT` check and `getCoursePlayerData` skips `canViewContent` when `shareGranted` is true, opening a read-only player shell on `DRAFT` (while lesson APIs gated by `getLessonGate` return 404).
   Evidence:
-  - decision: D-41
+  - decision: D-233
   - decision: D-391
+  - decision: D-465
+  - code: src/lib/course-access.ts#canViewContent
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/utils/get-course-player.ts#getCoursePlayerData
