@@ -1097,15 +1097,15 @@ describe("POST /api/lessons/[id]/quiz/submit — simulate (D-349)", () => {
   });
 });
 
-// ─── H5 (D-464, interim): ephemeral grading must not hand back the answer key ─
-describe("POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral path", () => {
+// ─── H5 (D-464) + #43: ephemeral preview/simulate answer-key rules ────────────
+describe("POST /api/lessons/[id]/quiz/submit — ephemeral preview/simulate answer-key rules", () => {
   beforeEach(() => {
     mockedGetProctorPolicy.mockResolvedValue(null);
     mockedRequireWithin.mockResolvedValue(undefined);
     mockedGetLimit.mockResolvedValue(5);
   });
 
-  it("owner preview=1 still returns the full answer key (D-227)", async () => {
+  it("owner preview=1 on passing quiz returns the full answer key (D-227)", async () => {
     asUser({ id: "u-teacher", role: "teacher" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
@@ -1121,7 +1121,7 @@ describe("POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral 
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
-  it("admin preview=1 still returns the full answer key (D-227)", async () => {
+  it("admin preview=1 on failed required quiz strips the answer key (#43)", async () => {
     asUser({ id: "u-admin", role: "admin" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
@@ -1408,6 +1408,24 @@ describe("POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43)", ()
     expect(passBody.data.passed).toBe(true);
     expect(passBody.data.results[0].correctOptionIds).toEqual(["o1"]);
     expect(passBody.data.results[0].explanation).toBe("math");
+  });
+
+  it("6b. owner simulate=1, required QUIZ, fail => no key", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: false },
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }, "?simulate=1"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.results[0].correctOptionIds).toEqual([]);
+    expect(body.data.results[0]).not.toHaveProperty("explanation");
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
   it("7. GROUP question on a failed required quiz => children carry no key fields", async () => {

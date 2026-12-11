@@ -24,8 +24,10 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/lessons/[id]/quiz/submit ───────────────────────────────────────
 // Server-side grading. Records LessonProgress (COMPLETED iff score ≥ passingScore)
-// and auto-enrolls. Returns the score + per-question feedback (correct answers +
-// explanations are only revealed here, after submission).
+// and auto-enrolls. Returns the score + per-question feedback: for QUIZ lessons,
+// correct answers and explanations are revealed here only when review is allowed
+// (passed, lesson already completed, or optional lesson); VIDEO/AUDIO checkpoints
+// always reveal.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;

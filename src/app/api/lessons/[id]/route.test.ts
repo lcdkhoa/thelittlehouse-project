@@ -871,6 +871,9 @@ describe("PATCH /api/lessons/[id] — assignment cap (#51)", () => {
 
     expect(res.status).toBe(403);
     expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.lesson.count).toHaveBeenCalledWith({
+      where: { module: { courseId: "c1" }, type: "ASSIGNMENT" },
+    });
     expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
       "free",
       FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
@@ -935,6 +938,9 @@ describe("PATCH /api/lessons/[id] — assignment cap (#51)", () => {
 
     expect(res.status).toBe(403);
     expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.lesson.count).toHaveBeenCalledWith({
+      where: { module: { courseId: "c1" }, type: "ASSIGNMENT" },
+    });
     expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
       "free",
       FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
