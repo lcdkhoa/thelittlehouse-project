@@ -60,6 +60,7 @@ export async function POST(req: NextRequest, { params }: Params) {
             poolSize: true,
             shuffleQuestions: true,
             shuffleOptions: true,
+            lesson: { select: { type: true } },
           },
         },
       },
@@ -96,17 +97,22 @@ export async function POST(req: NextRequest, { params }: Params) {
       windowSec: 60,
     });
 
-    if (attemptId) {
-      const attempt = await prisma.quizAttempt.findFirst({
-        where: { id: attemptId, userId: user.id, lessonId: id },
+    const perAttempt = question.quiz?.lesson?.type === "QUIZ" && isExamQuiz(question.quiz);
+    if (perAttempt) {
+      if (!attemptId) {
+        return jsonError(400, "Missing attemptId for a timed/pooled quiz");
+      }
+      const latest = await prisma.quizAttempt.findFirst({
+        where: { userId: user.id, lessonId: id },
+        orderBy: { createdAt: "desc" },
         select: { id: true },
       });
-      if (!attempt) return jsonError(404, "Attempt not found");
-    } else if (question.quiz && isExamQuiz(question.quiz)) {
-      return jsonError(400, "Missing attemptId for a timed/pooled quiz");
+      if (latest?.id !== attemptId) {
+        return jsonError(404, "Attempt not found");
+      }
     }
 
-    const attemptKey = attemptKeyOf(attemptId ?? null);
+    const attemptKey = attemptKeyOf(perAttempt ? attemptId! : null);
 
     // Increment FIRST, then check the ceiling. Reading-then-writing would let two
     // tabs both see "1 play left" and both play. The counter is deliberately NOT
