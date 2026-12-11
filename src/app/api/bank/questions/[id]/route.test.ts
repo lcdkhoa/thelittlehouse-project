@@ -28,6 +28,7 @@ vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
 import { DELETE, PATCH } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedRequireFeature = vi.mocked(requireFeature);
@@ -418,6 +419,109 @@ describe("PATCH /api/bank/questions/[id]", () => {
     expect(res.status).toBe(200);
     expect(prismaMock.bankQuestion.update.mock.calls[0][0].data).toEqual({ prompt: "renamed" });
     expect(prismaMock.bankQuestionOption.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("(1a) CHART row + { data: { chart } } with interactive_chart locked returns 403 and writes nothing", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "CHART",
+      data: {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [10] }],
+        },
+      },
+      options: [],
+    });
+    mockedRequireFeature.mockImplementation(async (_req, key) => {
+      if (key === "interactive_chart") throw new FeatureError("interactive_chart", "ultra");
+    });
+
+    const res = await PATCH(
+      makeReq({
+        data: {
+          chart: {
+            kind: "BAR",
+            tasks: { values: true, labels: false },
+            series: [{ label: "B", values: [20] }],
+          },
+        },
+      }),
+      params,
+    );
+    const body = await res.json();
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.bankQuestion.update).not.toHaveBeenCalled();
+  });
+
+  it("(1b) CHART row + { prompt: x } returns 200 and does not call interactive_chart gate", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "CHART",
+      data: {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [10] }],
+        },
+      },
+      options: [],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "x" });
+    mockedRequireFeature.mockRejectedValue(new FeatureError("interactive_chart", "ultra"));
+
+    const res = await PATCH(makeReq({ prompt: "x" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("(1c) CHART row + { type: SINGLE_CHOICE, options } returns 200 even when chart gate is locked", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "CHART",
+      data: {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [10] }],
+        },
+      },
+      options: [],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", type: "SINGLE_CHOICE" });
+    prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
+    mockedRequireFeature.mockRejectedValue(new FeatureError("interactive_chart", "ultra"));
+
+    const res = await PATCH(
+      makeReq({
+        type: "SINGLE_CHOICE",
+        options: [
+          { text: "A", isCorrect: true },
+          { text: "B", isCorrect: false },
+        ],
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("(2) SINGLE_CHOICE row + { type: CHART } (no data) with chart gate locked returns 400 (answer check before gate)", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    mockedRequireFeature.mockRejectedValue(new FeatureError("interactive_chart", "ultra"));
+
+    const res = await PATCH(makeReq({ type: "CHART" }), params);
+    expect(res.status).toBe(400);
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+    expect(prismaMock.bankQuestion.update).not.toHaveBeenCalled();
   });
 });
 

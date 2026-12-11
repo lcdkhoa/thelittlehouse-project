@@ -34,9 +34,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const data = bankQuestionUpdateSchema.parse(await req.json());
 
+    const mergedType = data.type ?? existing.type;
     if (data.type !== undefined || data.options !== undefined || data.data !== undefined) {
       assertBankAnswerShape({
-        type: data.type ?? existing.type,
+        type: mergedType,
         data: data.data !== undefined ? data.data : existing.data,
         options: data.options ?? existing.options ?? [],
       });
@@ -47,9 +48,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (questionsUseMedia([{ mediaUrl: data.mediaUrl, options: data.options, data: data.data }]))
       await requireFeature(req, FEATURES.QUIZ_MEDIA);
 
-    // Interactive chart questions are Ultra (interactive_chart, D-141). Gate
-    // when this edit sets/keeps type CHART in the payload.
-    if (data.type !== undefined && questionsUseChart([{ type: data.type }]))
+    // Interactive chart questions are Ultra (interactive_chart, D-141). Gate when
+    // this edit sets type CHART or edits `data` on a stored CHART row; disabling
+    // (CHART -> choice) and metadata-only edits (prompt, points, tags, explanation) stay free.
+    if (
+      (data.type !== undefined || data.data !== undefined) &&
+      questionsUseChart([{ type: mergedType }])
+    )
       await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
     const updated = await prisma.$transaction(async (tx) => {
