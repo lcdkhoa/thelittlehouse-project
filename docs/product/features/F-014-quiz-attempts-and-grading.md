@@ -1,7 +1,7 @@
 # F-014 Quiz Attempts & Grading
 
 Domain: Assessment
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -40,9 +40,10 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
   - code: src/lib/quiz-exam.ts#drawServed
   - test: src/app/api/lessons/[id]/quiz/start/route.test.ts › POST /api/lessons/[id]/quiz/start › consumes an attempt and returns the served questions (answer key stripped)
   - test: src/app/api/lessons/[id]/quiz/start/route.test.ts › POST /api/lessons/[id]/quiz/start › 429 when the teacher attempt cap is exhausted (D-226)
-- **BR-014-3:** `POST /api/lessons/{id}/quiz/submit` grades via `gradeQuestion` (`quiz-grade-core` + `answerMatches` for math-aware normalization, never raw `trim().toLowerCase()`), enforces server-side `timeLimitSeconds` (`isAttemptOverdue` → closes pending `QuizAttempt` with `score: 0, passed: false` and throws 409 `QUIZ_TIME_EXPIRED`), checks `maxAttempts` in-transaction for legacy non-exam `QUIZ` lessons, updates `Enrollment.lastLessonId`, upserts `LessonProgress` keeping the highest score and never un-completing a `COMPLETED` lesson (D-466), snapshots `questionResults`, saves `retakeReflection` only when `askRetakeReflection && priorGradedAttempts > 0`, and triggers `checkAndIssueCert` when `COMPLETED`.
+- **BR-014-3:** `POST /api/lessons/{id}/quiz/submit` grades via `gradeQuestion` (`quiz-grade-core` + `answerMatches` for math-aware normalization, never raw `trim().toLowerCase()`), enforces server-side `timeLimitSeconds` (`isAttemptOverdue` → closes pending `QuizAttempt` with `score: 0, passed: false` and throws 409 `QUIZ_TIME_EXPIRED`), checks `maxAttempts` in-transaction for legacy non-exam `QUIZ` lessons, updates `Enrollment.lastLessonId`, upserts `LessonProgress` keeping the highest score and never un-completing a `COMPLETED` lesson (D-466), snapshots `questionResults`, saves `retakeReflection` only when `askRetakeReflection && priorGradedAttempts > 0`, and triggers `checkAndIssueCert` when `COMPLETED`. For a `QUIZ` lesson the response carries the answer key (`correctOptionIds`, `correctBlanks`, `correctPairs`, `correctChart`, `correctClassification`, `correctOrdering`, `explanation`, `audioTranscript`, and the same fields of `GROUP` children) only when review is allowed — `passed`, or the lesson is `COMPLETED` after this submit (D-466), or `Lesson.optional`; ephemeral preview/simulate uses `passed || Lesson.optional`. Otherwise `redactAnswerKey` keeps only `questionId`, `correct`, `earned`, `points` (and the same per `GROUP` child) with `correctOptionIds: []`; the stored `questionResults` snapshot is unchanged. `VIDEO`/`AUDIO` checkpoint quizzes always carry the key (the player shows the review after the quiz is finalized).
   Evidence:
   - decision: D-183
+  - decision: D-228
   - decision: D-225
   - decision: D-226
   - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
@@ -52,7 +53,9 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit › grades a correct answer as 100 and marks the lesson complete
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit › returns 429 (no upsell) when the teacher attempt cap is reached (D-226)
   - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — keep best result (D-466) › keeps a COMPLETED score and status when a retake scores lower
-- **BR-014-4:** `POST /api/lessons/{id}/quiz/audio-play` enforces `assertLearner`, `Enrollment` (403), and a 60/60s rate limit (`enforceRateLimit`) for limited-play audio questions (`audioMaxPlays > 0`) when `!gate.isOwnerOrAdmin`, atomically increments `QuizAudioPlay.plays` and appends to `playedAt` (capped at `PLAY_TIMELINE_CAP = 12` earliest entries) keyed by `(userId, questionId, attemptKey)` (`""` for non-exam, `attemptId` for exam), and returns 403 `AUDIO_PLAYS_EXHAUSTED` without the audio URL once `plays > maxPlays` (or 400 when the question has no audio); unlimited (`0`) and `isOwnerOrAdmin` calls return the URL without writing `QuizAudioPlay`.
+  - code: src/lib/quiz-redact.ts#redactAnswerKey
+  - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43) › 1. student, required QUIZ, fail, not completed before => strips answer key, keeps correct
+- **BR-014-4:** `POST /api/lessons/{id}/quiz/audio-play` enforces `assertLearner`, `Enrollment` (403), and a 60/60s rate limit (`enforceRateLimit`) for limited-play audio questions (`audioMaxPlays > 0`) when `!gate.isOwnerOrAdmin`, atomically increments `QuizAudioPlay.plays` and appends to `playedAt` (capped at `PLAY_TIMELINE_CAP = 12` earliest entries) keyed by `(userId, questionId, attemptKey)` (`""` for non-exam, `attemptId` for exam); a supplied `attemptId` must name a `QuizAttempt` of the caller on this lesson, pending or graded (404 `"Attempt not found"` otherwise), and an exam quiz (`isExamQuiz`) without `attemptId` returns 400, both before any `QuizAudioPlay` write; and returns 403 `AUDIO_PLAYS_EXHAUSTED` without the audio URL once `plays > maxPlays` (or 400 when the question has no audio); unlimited (`0`) and `isOwnerOrAdmin` calls return the URL without writing `QuizAudioPlay`.
   Evidence:
   - decision: D-250
   - decision: D-252
@@ -61,6 +64,8 @@ Learners take quizzes and in-video/audio lesson quizzes through `GET /api/lesson
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › enrolled student, first play: returns the url and one play left, and PERSISTS the count
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › budget exhausted: 403 and NO url is handed out
   - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — play timeline (D-251) › trims the timeline back to the cap, keeping the earliest entries
+  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › random attemptId => 404 and no upsert
+  - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › exam quiz with no attemptId => 400 and no upsert
 - **BR-014-5:** For a non-`QUIZ` lesson (`VIDEO` or `AUDIO`) without exam settings (`QuizEditor` nulls exam fields in `videoMode`), `POST /api/lessons/{id}/quiz/submit` creates no `QuizAttempt` row, applies no `maxAttempts` cap, never raises `LessonProgress.status` to `COMPLETED` (D-466), and persists no proctoring `integrity`.
   Evidence:
   - decision: D-466
@@ -97,12 +102,16 @@ Evidence:
 Role: student
 Given an enrolled `student` on an unlocked quiz (with an active `attemptId` if exam)
 When the student calls `POST /api/lessons/{id}/quiz/submit` within the time limit and attempt cap
-Then the server grades all served questions, records the `QuizAttempt` (finalizes the pending exam attempt, or creates one for a `QUIZ` lesson), updates `Enrollment.lastLessonId` and `LessonProgress` (best score, `COMPLETED` if `isQuiz && passed`), runs `checkAndIssueCert` if completed, and returns `{ score, passed, passingScore, earned, totalPoints, results, durationSeconds, lessonCompleted }`
+Then the server grades all served questions, records the `QuizAttempt` (finalizes the pending exam attempt, or creates one for a `QUIZ` lesson), updates `Enrollment.lastLessonId` and `LessonProgress` (best score, `COMPLETED` if `isQuiz && passed`), runs `checkAndIssueCert` if completed, and returns `{ score, passed, passingScore, earned, totalPoints, results, durationSeconds, lessonCompleted }`, where `results` of a failed required `QUIZ` that is not yet `COMPLETED` carry no answer key (only `correct`/`earned`/`points` per question)
 Evidence:
 
 - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit › grades a correct answer as 100 and marks the lesson complete
 - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit › persists the submitted answers on the attempt for later review (D-220)
 - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — keep best result (D-466) › raises the stored score but keeps the original completedAt
+- test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43) › 1. student, required QUIZ, fail, not completed before => strips answer key, keeps correct
+- test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43) › 3. student, optional QUIZ, fail => answer key present
+- test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43) › 4. student, required QUIZ, fail, lesson already COMPLETED (D-466) => answer key present
+- test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43) › 5. student, VIDEO checkpoint, fail => answer key present
 
 ### S-014-4 Student exceeding time limit or attempt cap is rejected
 
@@ -122,11 +131,13 @@ Evidence:
 Role: student
 Given an enrolled `student` on an unlocked quiz question with `audioMaxPlays > 0`
 When the student calls `POST /api/lessons/{id}/quiz/audio-play`
-Then `QuizAudioPlay.plays` increments (scoped by `attemptKey`), `playedAt` records the timestamp up to `PLAY_TIMELINE_CAP`, and `{ url, maxPlays, playsUsed, remaining, unlimited: false }` is returned with 200 — or 403 `AUDIO_PLAYS_EXHAUSTED` without `url` once `plays > maxPlays`
+Then `QuizAudioPlay.plays` increments (scoped by `attemptKey`), `playedAt` records the timestamp up to `PLAY_TIMELINE_CAP`, and `{ url, maxPlays, playsUsed, remaining, unlimited: false }` is returned with 200 — or 403 `AUDIO_PLAYS_EXHAUSTED` without `url` once `plays > maxPlays`; an `attemptId` that is not the student's own attempt on this lesson returns 404 and spends nothing
 Evidence:
 
 - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › enrolled student, first play: returns the url and one play left, and PERSISTS the count
 - test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST /api/lessons/[id]/quiz/audio-play › budget exhausted: 403 and NO url is handed out
+- test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › another user's attempt => 404 (query scopes userId and lessonId)
+- test: src/app/api/lessons/[id]/quiz/audio-play/route.test.ts › POST audio-play — attempt ownership & exam enforcement (#44) › own pending attempt => 200 with the budget of that attempt
 
 ### S-014-6 Unenrolled student is rejected on start, submit, and limited audio-play
 
@@ -294,19 +305,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-014-1:** `POST /api/lessons/{id}/quiz/submit` returns `results[]` containing `correctOptionIds`, `correctBlanks`, `correctPairs`, `correctOrdering`, and `explanation` (`gradeQuestion`) on every graded submit, pass or fail. `D-228` hides review after a failed required quiz "so retries stay fair", but that gate is enforced only on the client (`QuizRunner` `reviewAllowed`), while `D-216` documents revealing the answer key on review. Tracked in #43.
-  Evidence:
-  - decision: D-216
-  - decision: D-228
-  - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
-  - code: src/lib/quiz-grade.ts#gradeQuestion
-  - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
-  - test: src/app/api/lessons/[id]/quiz/submit/route.test.ts › POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral path › a learner without preview=1 who has canView takes the persisted path unchanged
-- **OQ-014-2:** `POST /api/lessons/{id}/quiz/audio-play` trusts any client-supplied `attemptId` (`quizAudioPlaySchema`, `attemptKeyOf`) without checking `QuizAttempt` existence or ownership, so a client sending a fresh random `attemptId` per call receives a fresh audio play budget; contradicts `D-250`. Tracked in #44.
-  Evidence:
-  - decision: D-250
-  - code: src/app/api/lessons/[id]/quiz/audio-play/route.ts#POST
-  - code: src/lib/quiz-audio-plays.ts#attemptKeyOf
 - **OQ-014-3:** `PUT /api/lessons/{id}/quiz` replace-all save (D-23) deletes and recreates `Question` rows with new IDs (`quiz/route.ts#PUT`). Because `QuizAudioPlay.questionId` has no FK, play counts orphan and the budget resets after any teacher save; additionally, an in-flight exam attempt's `servedQuestions` no longer match the new `Question.id` values on submit, so `gradableQuestions` becomes `[]` and scores 0 (`submit/route.ts#POST`), contradicting `D-137` ("`submit` accepts `attemptId`, grades ONLY the served snapshot") and `D-250`. Tracked in #45.
   Evidence:
   - decision: D-23

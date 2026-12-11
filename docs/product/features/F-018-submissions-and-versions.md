@@ -1,7 +1,7 @@
 # F-018 Submissions & Versions
 
 Domain: Assessment
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -29,13 +29,17 @@ Learners submit assignment work through `POST /api/lessons/{id}/submissions` (wr
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › GET /api/lessons/[id]/submissions › returns every submission to the teaching team
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › GET /api/lessons/[id]/submissions › Đ9: teacher list empty when course has no MANAGED members
   - test: src/app/api/lessons/[id]/submissions/route.test.ts › GET /api/lessons/[id]/submissions › Đ9: free learner GET has selfCheckOnly: true
-- **BR-018-2:** `POST /api/lessons/{id}/submissions/upload` enforces `requireAuth` (401), `enforceRateLimit` (20 requests per 60s per `user.id`, 429), `assertLearner` (403 for `teacher`, exempting `admin`), `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), `assignment` existence (404) and `submissionTypes.includes("FILE")` (400), an existing `Enrollment` (403), `hasManagedMembership` (403 `FREE_LEARNER_NO_ATTACHMENTS`), and server-side file presence / client-declared `file.type` against `ALLOWED_MIME` (content is not sniffed) / `maxFileSizeMB` checks (400) before uploading to R2 and returning `{ key, name, size, mime }`; it does not check `dueAt`/`allowLate`, `GRADED` status, or cumulative `maxFiles` (see `OQ-018-1`).
+- **BR-018-2:** `POST /api/lessons/{id}/submissions/upload` enforces `requireAuth` (401), `enforceRateLimit` (20 requests per 60s per `user.id`, 429), `assertLearner` (403 for `teacher`, exempting `admin`), `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), `assignment` existence (404) and `submissionTypes.includes("FILE")` (400), an existing `Enrollment` (403), `hasManagedMembership` (403 `FREE_LEARNER_NO_ATTACHMENTS`), the same effective deadline as submit (`resolveDueAt(assignment.dueAt, gate.lessonOverride)`, `!allowLate && now > dueAt` → 403 `"The due date has passed"`) and a `GRADED` `Submission` (409 `"This submission has already been graded"`) — both before the request body is read — and server-side file presence / client-declared `file.type` against `ALLOWED_MIME` (content is not sniffed) / `maxFileSizeMB` checks (400) before uploading to R2 and returning `{ key, name, size, mime }`; it does not check cumulative `maxFiles` (see `OQ-018-1`).
   Evidence:
   - code: src/app/api/lessons/[id]/submissions/upload/route.ts#POST
   - code: src/lib/auth.ts#assertLearner
   - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload › enrolled MANAGED-class student uploads (200, key returned)
   - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload › enrolled student outside any MANAGED class is rejected 403 FREE_LEARNER_NO_ATTACHMENTS
   - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload › rate limit exceeded returns 429 and uploads nothing
+  - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload — deadline & graded lock (#52) › past due, allowLate=false => 403 and uploadSubmissionFile not called
+  - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload — deadline & graded lock (#52) › class override moves the due date into the future => 200
+  - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload — deadline & graded lock (#52) › existing GRADED submission => 409 and no upload
+  - test: src/app/api/lessons/[id]/submissions/upload/route.test.ts › POST /api/lessons/[id]/submissions/upload — deadline & graded lock (#52) › existing RETURNED submission => 200
 - **BR-018-3:** `POST /api/lessons/{id}/submissions` enforces `requireAuth` (401), `assertLearner` (403 for `teacher`), `getLessonGate` (`canView` 404, non-owner `lock.locked` 403), `assignment` (404), `submissionCreateSchema` (400), effective deadline (`resolvedDueAt && !allowLate && now > resolvedDueAt` → 403), `hasManagedMembership` for attachments (`403 FREE_LEARNER_NO_ATTACHMENTS`), `isSubmissionFileKey` and `maxFiles` (400), per-question `sanitizeAnswer` (`400 ASSIGNMENT_ANSWER_INVALID` with field `answers.<id>`) and non-empty check (400), and rejects resubmitting a `GRADED` submission with 409 (while `RETURNED` or `SUBMITTED` may resubmit).
   Evidence:
   - decision: D-420
@@ -280,7 +284,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-018-1:** `POST /api/lessons/{id}/submissions/upload` is not gated by `dueAt`/`allowLate`, `Submission.status === "GRADED"`, or cumulative `maxFiles` (contradicting `D-136`'s "per-assignment size/count limits" on upload), allowing managed-class learners to upload orphaned R2 objects after deadline close or grading (and MIME validation trusts client-declared `file.type` without content sniffing). Tracked in #52.
+- **OQ-018-1:** `POST /api/lessons/{id}/submissions/upload` does not count files cumulatively against `maxFiles` (contradicting `D-136`'s "per-assignment size/count limits" on upload): files stay on the client until submit, which enforces `maxFiles`, so uploads that are never submitted leave orphaned R2 objects, bounded only by the 20/60s rate limit. MIME validation trusts the client-declared `file.type` without content sniffing. The deadline and `GRADED` parts were fixed in #52; this residue stays open on #52.
   Evidence:
   - decision: D-136
   - code: src/app/api/lessons/[id]/submissions/upload/route.ts#POST

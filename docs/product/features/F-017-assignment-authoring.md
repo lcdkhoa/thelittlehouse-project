@@ -1,7 +1,7 @@
 # F-017 Assignment Authoring
 
 Domain: Assessment
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -20,11 +20,16 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
 
 ## Rules
 
-- **BR-017-1:** An `ASSIGNMENT` lesson receives a default `Assignment` row on creation (`POST /api/modules/{id}/lessons`) and on any `PATCH /api/lessons/{id}` where `updated.type === "ASSIGNMENT"` (switching away never deletes the row), while `DELETE /api/lessons/{id}/assignment` removes the row (leaving no `Assignment` until the next `PATCH` or `PUT`, cascading `Submission` and `SubmissionVersion` rows in Postgres while leaving R2 objects intact; no UI calls `DELETE`). `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier(ctx.ownerTier, …)`) is enforced only on `POST /api/modules/{id}/lessons` and is not checked when switching a lesson's type via `PATCH /api/lessons/{id}` (see `OQ-017-2`).
+- **BR-017-1:** An `ASSIGNMENT` lesson receives a default `Assignment` row on creation (`POST /api/modules/{id}/lessons`) and on any `PATCH /api/lessons/{id}` where `updated.type === "ASSIGNMENT"` (switching away never deletes the row), while `DELETE /api/lessons/{id}/assignment` removes the row (leaving no `Assignment` until the next `PATCH` or `PUT`, cascading `Submission` and `SubmissionVersion` rows in Postgres while leaving R2 objects intact; no UI calls `DELETE`). `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier(ctx.ownerTier, …)`, the owner's tier, no admin bypass) is enforced on `POST /api/modules/{id}/lessons` and on `PATCH /api/lessons/{id}` when it changes a lesson that is not yet `ASSIGNMENT` to `type: "ASSIGNMENT"` (403 `FEATURE_LOCKED` before the lesson is updated); a PATCH on a lesson that is already `ASSIGNMENT` is not counted against itself.
   Evidence:
+  - decision: D-135
+  - decision: D-203
   - decision: D-255
   - code: src/app/api/modules/[id]/lessons/route.ts#POST
   - code: src/app/api/lessons/[id]/route.ts#PATCH
+  - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › owner, READING -> ASSIGNMENT at the cap => 403 FEATURE_LOCKED, lesson not updated, no Assignment row
+  - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › ASSIGNMENT -> ASSIGNMENT at the cap => 200 (not counted against itself)
+  - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › ACCEPTED co-teacher on a course whose owner tier is at the cap => 403 (owner tier wins)
 - **BR-017-2:** `PUT /api/lessons/{id}/assignment` authorizes via `getLessonContext` (404 if missing) followed by `requirePermission(req, "update", "assignment", { courseId: ctx.courseId })` (allowing `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), parses `assignmentSchema`, replaces the entire `Assignment` config (omitted fields reset to `maxPoints: 100`, `allowLate: true`, `maxFileSizeMB: 10`, `maxFiles: 3`, `dueAt: null`, `rubric: null`, `questions: null`; only `askRevisionReason` is partial so omitting it leaves the stored flag untouched), and records a `COURSE` edit log entry (`targetType: "ASSIGNMENT"`, `action: "UPDATE"`).
   Evidence:
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
@@ -264,8 +269,6 @@ Evidence:
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
   - code: src/lib/entitlements.ts#requireFeatureForTier
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
-- **OQ-017-2:** `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier`) is enforced only on `POST /api/modules/{id}/lessons` and is not checked when `PATCH /api/lessons/{id}` switches an existing lesson's `type` to `"ASSIGNMENT"` (nor in `LessonEditor`'s type picker), allowing courses to exceed `free`/`premium` assignment caps (2/20 in `docs/learning-platform-redesign.md`, seeded as 3/40 in `prisma/seed-content/plans.ts`). Tracked in #51.
+- **OQ-017-2:** The per-course assignment cap values differ between the North Star (`free`/`premium` 2/20 in `docs/learning-platform-redesign.md`) and the seeded plan values (3/40 in `prisma/seed-content/plans.ts`). Folded into #40 (North Star lines out of date).
   Evidence:
-  - code: src/app/api/modules/[id]/lessons/route.ts#POST
-  - code: src/app/api/lessons/[id]/route.ts#PATCH
-  - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
+  - code: prisma/seed-content/plans.ts#SEED_FEATURES
