@@ -198,6 +198,29 @@ describe("GET …/export — CSV (legacy)", () => {
     expect(new TextDecoder().decode(bytes)).toContain("name,grade");
     expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", { classId: "cls1" });
   });
+
+  it("owner CSV export of a class whose student name starts with '=' carries '=' prefixed with quote (#53)", async () => {
+    asStaff(OWNER);
+    const { gradebookToCsv: realGradebookToCsv } =
+      await vi.importActual<typeof import("@/lib/gradebook")>("@/lib/gradebook");
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1", assignmentId: null, title: "Quiz 1", type: "QUIZ", max: 100 }],
+      students: [
+        {
+          user: { id: "u1", name: "=cmd()", email: "u1@x.com", image: null },
+          cells: { l1: { score: 90 } },
+        },
+      ],
+      totalStudents: 1,
+    } as never);
+    mockedToCsv.mockImplementationOnce(realGradebookToCsv);
+
+    const res = await GET(makeReq("?class=cls1"), params);
+    const text = new TextDecoder().decode(new Uint8Array(await res.arrayBuffer()));
+
+    expect(res.status).toBe(200);
+    expect(text).toContain("'=cmd(),u1@x.com,90");
+  });
 });
 
 describe("GET …/export — xlsx", () => {
