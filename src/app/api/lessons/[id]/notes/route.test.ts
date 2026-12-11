@@ -222,12 +222,29 @@ describe("POST /api/lessons/[id]/notes", () => {
     );
   });
 
-  it("rejects a timestamped note on a non-VIDEO lesson (400)", async () => {
+  it("accepts a timestamped note on an AUDIO lesson", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ type: "AUDIO" }));
+    prismaMock.lessonNote.count.mockResolvedValue(0);
+    prismaMock.lessonNote.create.mockResolvedValue({ id: "n-audio-ts", timestampSec: 42 });
+
+    const res = await POST(makeReq({ body: "at 0:42", timestampSec: 42 }), params);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body.data.timestampSec).toBe(42);
+    expect(prismaMock.lessonNote.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ timestampSec: 42 }) }),
+    );
+  });
+
+  it("rejects a timestamped note on a READING lesson (400)", async () => {
     mockedRequireAuth.mockResolvedValue(student as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ type: "READING" }));
 
     const res = await POST(makeReq({ body: "x", timestampSec: 10 }), params);
+    const body = await res.json();
     expect(res.status).toBe(400);
+    expect(body.error).toBe("Timestamped notes are only supported on video and audio lessons");
     expect(prismaMock.lessonNote.create).not.toHaveBeenCalled();
   });
 
