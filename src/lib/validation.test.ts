@@ -380,6 +380,48 @@ describe("quizSchema — question type rules", () => {
     expect(p.passingScore).toBe(70);
     expect(p.required).toBe(true);
   });
+  it("keeps optional id on question and option when valid, and omits when absent", () => {
+    const p = quizSchema.parse({
+      questions: [
+        {
+          id: "q-123",
+          prompt: "Q",
+          type: "SINGLE_CHOICE",
+          options: [
+            { id: "opt-1", text: "a", isCorrect: true },
+            { text: "b", isCorrect: false },
+          ],
+        },
+      ],
+    });
+    expect(p.questions[0].id).toBe("q-123");
+    expect(p.questions[0].options[0].id).toBe("opt-1");
+    expect(p.questions[0].options[1].id).toBeUndefined();
+  });
+  it("rejects question or option id over 64 chars or empty", () => {
+    const tooLong = "x".repeat(65);
+    expect(
+      ok(quizSchema, {
+        questions: [{ ...single, id: tooLong }],
+      }),
+    ).toBe(false);
+    expect(
+      ok(quizSchema, {
+        questions: [
+          {
+            prompt: "Q",
+            type: "SINGLE_CHOICE",
+            options: [{ id: tooLong, text: "a", isCorrect: true }, { text: "b" }],
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      ok(quizSchema, {
+        questions: [{ ...single, id: "   " }],
+      }),
+    ).toBe(false);
+  });
   it("requires at least one question", () => {
     expect(ok(quizSchema, { questions: [] })).toBe(false);
   });

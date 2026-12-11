@@ -580,6 +580,7 @@ const pairMediaSchema = z
 // Shared answer-option schema (choice + true/false), reused by quizzes + bank.
 const quizOptionSchema = z
   .object({
+    id: z.string().trim().min(1).max(64).optional(),
     text: z.string().trim().min(1),
     isCorrect: z.boolean().default(false),
     ...mediaFields,
@@ -893,6 +894,7 @@ export const questionDataSchema = z
 
 const quizQuestionSchema = z
   .object({
+    id: z.string().trim().min(1).max(64).optional(),
     prompt: z.string().trim().min(1, "prompt is required"),
     type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
     explanation: z.string().trim().min(1).optional(),
