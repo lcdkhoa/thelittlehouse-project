@@ -389,7 +389,7 @@ export async function getClassPendingGrading(
 export function gradebookToCsv(gb: Gradebook): string {
   const esc = (v: string | number) => {
     const s = String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const header = [
     "Student",

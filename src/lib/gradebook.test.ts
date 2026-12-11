@@ -705,10 +705,23 @@ describe("gradebookToCsv", () => {
 
     const [header, row1, row2] = csv.split("\n");
     expect(header).toBe(
-      "Student,Email,'+cmd (/100),'@title (/100),'-neg (/100),'\ttab (/100),'\rcr (/100)",
+      "Student,Email,'+cmd (/100),'@title (/100),'-neg (/100),'\ttab (/100),\"'\rcr (/100)\"",
     );
     expect(row1).toBe('"\'=HYPERLINK(""http://x"",""y"")",\'@evil@x.com,80,0,-5,,100');
     expect(row2).toBe("Alice,alice@x.com,50,,,,");
+  });
+
+  it("quotes a cell containing a CR in the middle", () => {
+    const csv = gradebookToCsv({
+      ...gb,
+      students: [
+        {
+          user: { id: "u3", name: "Bob\r=1+1", email: "b@x.com", image: null },
+          cells: { lq: { score: 70 }, la: { score: null } },
+        },
+      ],
+    });
+    expect(csv.split("\n")[1]).toBe('"Bob\r=1+1",b@x.com,70,');
   });
 });
 
