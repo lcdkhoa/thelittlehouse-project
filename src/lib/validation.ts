@@ -1196,7 +1196,8 @@ export const bankQuestionUpdateSchema = z
     ...withoutDefaults(bankQuestionShape),
     explanation: z.string().trim().min(1).nullable(),
   })
-  .partial();
+  .partial()
+  .refine((o) => Object.keys(o).length > 0, { message: "nothing to update" });
 
 /** Validate a merged `{ type, data, options }` bank question shape, throwing `ZodError` on failure. */
 export function assertBankAnswerShape(q: {

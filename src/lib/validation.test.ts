@@ -1569,14 +1569,14 @@ describe("bankQuestion schemas — CLASSIFICATION and GROUP branches", () => {
       }),
     ).toThrow();
   });
-  it("update allows bare data or empty patch without synthesizing choice defaults", () => {
+  it("update allows bare data or type patch without synthesizing choice defaults, and rejects empty body", () => {
     expect(bankQuestionUpdateSchema.parse({ data: { classification: undefined } })).toEqual({
       data: {},
     });
     expect(bankQuestionUpdateSchema.parse({ type: "CLASSIFICATION" })).toEqual({
       type: "CLASSIFICATION",
     });
-    expect(bankQuestionUpdateSchema.parse({})).toEqual({});
+    expect(ok(bankQuestionUpdateSchema, {})).toBe(false);
   });
 });
 

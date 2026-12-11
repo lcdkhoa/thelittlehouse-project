@@ -553,6 +553,19 @@ describe("PATCH /api/bank/questions/[id]", () => {
     expect(mockedRequireFeature).not.toHaveBeenCalled();
     expect(prismaMock.bankQuestion.update).not.toHaveBeenCalled();
   });
+
+  it("(6) empty body {} returns 400 and writes nothing", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+
+    const res = await PATCH(makeReq({}), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.bankQuestion.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("DELETE /api/bank/questions/[id]", () => {
