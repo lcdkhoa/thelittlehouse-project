@@ -1131,7 +1131,7 @@ describe("POST /api/lessons/[id]/quiz/submit — no answer key on the ephemeral 
 
     expect(res.status).toBe(200);
     expect(body.data.results[0].correct).toBe(false);
-    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(body.data.results[0].correctOptionIds).toEqual([]);
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
@@ -1282,5 +1282,211 @@ describe("POST /api/lessons/[id]/quiz/submit — questionResults & retakeReflect
     expect(typeof body.fields.retakeReflection).toBe("string");
     expect(body.fields.retakeReflection.length).toBeGreaterThan(0);
     expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+// ─── #43: Answer-key redaction when reviewAllowed is false ───────────────────
+describe("POST /api/lessons/[id]/quiz/submit — answer-key redaction (#43)", () => {
+  function setupStudent(existingStatus: "COMPLETED" | "IN_PROGRESS" | null = null) {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(
+      existingStatus ? { status: existingStatus, score: 40, completedAt: null } : null,
+    );
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+  }
+
+  it("1. student, required QUIZ, fail, not completed before => strips answer key, keeps correct", async () => {
+    setupStudent(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: false },
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.results[0]).toEqual({
+      questionId: "que1",
+      correct: false,
+      earned: 0,
+      points: 1,
+      correctOptionIds: [],
+    });
+    expect(body.data.results[0]).not.toHaveProperty("explanation");
+  });
+
+  it("2. student, required QUIZ, pass => answer key present", async () => {
+    setupStudent(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: false },
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(true);
+    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(body.data.results[0].explanation).toBe("math");
+  });
+
+  it("3. student, optional QUIZ, fail => answer key present", async () => {
+    setupStudent(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: true },
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(body.data.results[0].explanation).toBe("math");
+  });
+
+  it("4. student, required QUIZ, fail, lesson already COMPLETED (D-466) => answer key present", async () => {
+    setupStudent("COMPLETED");
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: false },
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.lessonCompleted).toBe(true);
+    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(body.data.results[0].explanation).toBe("math");
+  });
+
+  it("5. student, VIDEO checkpoint, fail => answer key present", async () => {
+    setupStudent(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "VIDEO", optional: false },
+    });
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(body.data.results[0].explanation).toBe("math");
+  });
+
+  it("6. owner preview=1, required QUIZ, fail => no key; pass => key", async () => {
+    asUser({ id: "u-teacher", role: "teacher" });
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: false },
+    });
+
+    const failRes = await POST(makeReq({ answers: { que1: ["o2"] } }, "?preview=1"), params);
+    const failBody = await failRes.json();
+    expect(failRes.status).toBe(200);
+    expect(failBody.data.passed).toBe(false);
+    expect(failBody.data.results[0].correctOptionIds).toEqual([]);
+    expect(failBody.data.results[0]).not.toHaveProperty("explanation");
+
+    const passRes = await POST(makeReq({ answers: { que1: ["o1"] } }, "?preview=1"), params);
+    const passBody = await passRes.json();
+    expect(passRes.status).toBe(200);
+    expect(passBody.data.passed).toBe(true);
+    expect(passBody.data.results[0].correctOptionIds).toEqual(["o1"]);
+    expect(passBody.data.results[0].explanation).toBe("math");
+  });
+
+  it("7. GROUP question on a failed required quiz => children carry no key fields", async () => {
+    setupStudent(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "QUIZ", optional: false },
+      questions: [
+        {
+          id: "q-grp",
+          type: "GROUP",
+          prompt: "Group",
+          explanation: "Group exp",
+          points: 2,
+          data: {
+            group: {
+              children: [
+                {
+                  id: "c1",
+                  type: "SINGLE_CHOICE",
+                  prompt: "Child 1",
+                  points: 1,
+                  explanation: "Child exp",
+                  data: {
+                    options: [
+                      { key: "k1", text: "Yes", isCorrect: true },
+                      { key: "k2", text: "No", isCorrect: false },
+                    ],
+                  },
+                },
+                {
+                  id: "c2",
+                  type: "FILL_BLANK",
+                  prompt: "Child 2",
+                  points: 1,
+                  data: { blanks: [{ accept: ["ans"] }] },
+                },
+              ],
+            },
+          },
+          options: [],
+        },
+      ],
+    });
+
+    const res = await POST(
+      makeReq({ answers: { "q-grp::c1": ["k2"], "q-grp::c2": ["wrong"] } }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(false);
+    expect(body.data.results[0]).toEqual({
+      questionId: "q-grp",
+      correct: false,
+      earned: 0,
+      points: 2,
+      correctOptionIds: [],
+      group: {
+        children: [
+          {
+            childId: "c1",
+            type: "SINGLE_CHOICE",
+            prompt: "Child 1",
+            correct: false,
+            earned: 0,
+            points: 1,
+          },
+          {
+            childId: "c2",
+            type: "FILL_BLANK",
+            prompt: "Child 2",
+            correct: false,
+            earned: 0,
+            points: 1,
+          },
+        ],
+      },
+    });
   });
 });
