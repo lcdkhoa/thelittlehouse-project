@@ -2443,13 +2443,12 @@ function QuizEditor({
   const router = useRouter();
   const { t } = useTranslation();
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
-  // These five gate on the course OWNER's tier, never the acting author's
-  // (D-203/BUG#5): the server (PUT /api/lessons/[id]/quiz) resolves them via
-  // requireFeatureForTier(ctx.ownerTier, ...) with no actor/admin bypass, so an
-  // ACCEPTED co-teacher must see padlocks that mirror the owner's plan, not
-  // their own — otherwise a free co-teacher on an Ultra owner's course sees
-  // features locked the server would accept, and an Ultra co-teacher on a
-  // lower-tier owner's course authors content that 403s on save.
+  // These five gate on the course OWNER's tier for owner and ACCEPTED co-teacher
+  // (D-203/BUG#5), while admin bypasses (D-487): the server (PUT /api/lessons/[id]/quiz)
+  // resolves them via requireFeatureForTier(ctx.ownerTier, ..., { isAdmin }), and
+  // buildOwnerSnapshot mirrors that here — otherwise a free co-teacher on an Ultra
+  // owner's course sees features locked the server would accept, and an Ultra
+  // co-teacher on a lower-tier owner's course authors content that 403s on save.
   const canRandomPool = useOwnerFeature(FEATURES.QUIZ_RANDOM_POOL);
   const canMedia = useOwnerFeature(FEATURES.QUIZ_MEDIA);
   const canChart = useOwnerFeature(FEATURES.INTERACTIVE_CHART);

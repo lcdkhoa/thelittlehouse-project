@@ -22,7 +22,9 @@ import { effectiveTier } from "@/lib/subscription-core";
  * hiện CTA nâng gói tại chỗ).
  *
  * KHÔNG dùng `requireWithinForTier` vì nó không cộng `bonusSeats`; nhưng ném CÙNG
- * `FeatureError` nên `handleApiError` không phải đổi một dòng.
+ * `FeatureError` nên `handleApiError` không phải đổi một dòng. Seats stay
+ * excluded from the D-487 admin bypass: a seat cap belongs to the owner's plan
+ * even when an admin admits.
  */
 
 type Db = Prisma.TransactionClient | typeof prisma;
