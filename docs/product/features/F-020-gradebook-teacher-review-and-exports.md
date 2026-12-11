@@ -1,7 +1,7 @@
 # F-020 Gradebook, Teacher Review & Exports
 
 Domain: Assessment
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -27,7 +27,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
   - code: src/lib/gradebook.ts#buildGradebook
   - test: src/app/api/courses/[id]/gradebook/route.test.ts › GET /api/courses/[id]/gradebook › returns the paginated teacher matrix for an owner/admin
   - test: src/app/api/courses/[id]/gradebook/route.test.ts › GET /api/courses/[id]/gradebook › không trả dữ liệu giám sát và lọc theo danh sách cho phép cho học sinh
-- **BR-020-2:** `GET /api/courses/{id}/gradebook/export` requires `requireAuth` (401) and `getCourseViewAccess` (`!access?.isOwnerOrAdmin` → 403 `"errors.forbidden"`), gates non-admin callers on `requireFeatureForTier(owner?.ownerTier, FEATURES.GRADEBOOK_EXPORT)`, requires `?class=` of a `MANAGED` class belonging to `{id}` (400 `classRequired`/`openClass`, 404 `classNotFound`), and exports either UTF-8 BOM CSV (`Student,Email,...`, API-only; `gradebookToCsv` escapes `",\n` without formula-injection sanitization — see `OQ-020-2`) or `.xlsx` (`parseSheetSelection` defaulting to 5 sheets `gradebook,progress,attempts,video,discussion`, 400 `noSheets` if none match, optional `finalModule` verified in course → 400 `finalModuleNotFound`) with `Asia/Ho_Chi_Minh` timestamps and formula-injection sanitization (`sanitizeExcelText`); there is no rate limit.
+- **BR-020-2:** `GET /api/courses/{id}/gradebook/export` requires `requireAuth` (401) and `getCourseViewAccess` (`!access?.isOwnerOrAdmin` → 403 `"errors.forbidden"`), gates non-admin callers on `requireFeatureForTier(owner?.ownerTier, FEATURES.GRADEBOOK_EXPORT)`, requires `?class=` of a `MANAGED` class belonging to `{id}` (400 `classRequired`/`openClass`, 404 `classNotFound`), and exports either UTF-8 BOM CSV (`Student,Email,...`, API-only; `gradebookToCsv` runs `sanitizeExcelText` on every text cell — item titles, student name, email — before escaping `",\n`; scores stay bare numbers) or `.xlsx` (`parseSheetSelection` defaulting to 5 sheets `gradebook,progress,attempts,video,discussion`, 400 `noSheets` if none match, optional `finalModule` verified in course → 400 `finalModuleNotFound`) with `Asia/Ho_Chi_Minh` timestamps and formula-injection sanitization (`sanitizeExcelText`); there is no rate limit.
   Evidence:
   - decision: D-406
   - decision: D-407
@@ -36,6 +36,8 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) monitor c
   - code: src/app/api/courses/[id]/gradebook/export/route.ts#GET
   - code: src/lib/export-sheets.ts#parseSheetSelection
   - code: src/lib/classroom-excel.ts#buildClassroomWorkbook
+  - code: src/lib/spreadsheet-sanitize.ts#sanitizeExcelText
+  - test: src/lib/gradebook.test.ts › gradebookToCsv › sanitizes formula-injection triggers in text cells while keeping numeric scores bare
   - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET /api/courses/[id]/gradebook/export — roles & owner-tier gate › co-teacher on Free, owner on Ultra ⇒ 200 (inherits the owner's plan)
   - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET /api/courses/[id]/gradebook/export — roles & owner-tier gate › co-teacher on Ultra, owner on Free ⇒ 403 FEATURE_LOCKED (the actor's plan does not count)
   - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET …/export — chọn trang tính bằng sheets= (spec 2026-11-24 §7) › sheets=xyz ⇒ 400 errors.gradebookExport.noSheets, không dựng workbook
@@ -95,7 +97,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given a `teacher-owner` or `ACCEPTED` `co-teacher` whose course owner has `gradebook_export` (or `admin`, who bypasses the gate) and a `MANAGED` class `?class=` in the course
 When they call `GET /api/courses/{id}/gradebook/export` (default CSV, or `format=xlsx` with optional `sheets=` and `finalModule=`)
-Then the server returns UTF-8 BOM CSV (no locale/brand/timestamp formatting) or an `.xlsx` workbook in the request locale/brand with `Asia/Ho_Chi_Minh` timestamps and `sanitizeExcelText` applied to `.xlsx` cells
+Then the server returns UTF-8 BOM CSV (no locale/brand/timestamp formatting) or an `.xlsx` workbook in the request locale/brand with `Asia/Ho_Chi_Minh` timestamps and `sanitizeExcelText` applied to text cells in both formats
 Evidence:
 
 - code: src/lib/course-access.ts#getCourseViewAccess
@@ -103,6 +105,7 @@ Evidence:
 - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET /api/courses/[id]/gradebook/export — roles & owner-tier gate › co-teacher on Free, owner on Ultra ⇒ 200 (inherits the owner's plan)
 - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET /api/courses/[id]/gradebook/export — roles & owner-tier gate › admin ⇒ 200 even when the owner is on Free
 - test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET …/export — xlsx › MANAGED class ⇒ .xlsx named so-diem-[slug]-[class]-[YYYYMMDD] (spec §2.4.6)
+- test: src/app/api/courses/[id]/gradebook/export/route.test.ts › GET …/export — CSV (legacy) › owner CSV export of a class whose student name starts with '=' carries '=' prefixed with quote (#53)
 
 ### S-020-4 Invalid export params or unentitled owner tier returns 400, 403, or 404
 
@@ -254,8 +257,3 @@ Evidence:
   Evidence:
   - code: src/app/api/courses/[id]/gradebook/route.ts#GET
   - code: src/app/teach/components/GradebookView.tsx#GradebookView
-- **OQ-020-2:** `gradebookToCsv` (`src/lib/gradebook.ts#gradebookToCsv`) escapes only `",\n` without CWE-1236 formula-injection prefixing (`=`, `+`, `-`, `@`, tab, CR), unlike `.xlsx` exports which run `sanitizeExcelText` (`D-406`), so formula-prefixed student names or item titles reach the CSV response verbatim. Tracked in #53.
-  Evidence:
-  - decision: D-406
-  - code: src/lib/gradebook.ts#gradebookToCsv
-  - code: src/lib/classroom-excel.ts#sanitizeExcelText

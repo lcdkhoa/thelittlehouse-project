@@ -13896,7 +13896,7 @@
         ]
       },
       "patch": {
-        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext.",
+        "description": "Auth: required. Gates: requirePermission. Checks: getLessonContext, requireWithinForTier.",
         "operationId": "patch-lessons-{id}",
         "parameters": [
           {
@@ -13953,6 +13953,10 @@
           {
             "name": "getLessonContext",
             "unconditional": true
+          },
+          {
+            "name": "requireWithinForTier",
+            "unconditional": false
           }
         ],
         "x-lh-gates": [

@@ -663,6 +663,66 @@ describe("gradebookToCsv", () => {
     });
     expect(csv.split("\n")[1]).toContain('"Bob ""The"" Builder"');
   });
+
+  it("sanitizes formula-injection triggers in text cells while keeping numeric scores bare", () => {
+    const csv = gradebookToCsv({
+      items: [
+        { lessonId: "l1", assignmentId: null, title: "+cmd", type: "QUIZ", max: 100 },
+        { lessonId: "l2", assignmentId: null, title: "@title", type: "QUIZ", max: 100 },
+        { lessonId: "l3", assignmentId: null, title: "-neg", type: "QUIZ", max: 100 },
+        { lessonId: "l4", assignmentId: null, title: "\ttab", type: "QUIZ", max: 100 },
+        { lessonId: "l5", assignmentId: null, title: "\rcr", type: "QUIZ", max: 100 },
+      ],
+      students: [
+        {
+          user: {
+            id: "u1",
+            name: '=HYPERLINK("http://x","y")',
+            email: "@evil@x.com",
+            image: null,
+          },
+          cells: {
+            l1: { score: 80 },
+            l2: { score: 0 },
+            l3: { score: -5 },
+            l4: { score: null },
+            l5: { score: 100 },
+          },
+        },
+        {
+          user: { id: "u2", name: "Alice", email: "alice@x.com", image: null },
+          cells: {
+            l1: { score: 50 },
+            l2: { score: null },
+            l3: { score: null },
+            l4: { score: null },
+            l5: { score: null },
+          },
+        },
+      ],
+      totalStudents: 2,
+    });
+
+    const [header, row1, row2] = csv.split("\n");
+    expect(header).toBe(
+      "Student,Email,'+cmd (/100),'@title (/100),'-neg (/100),'\ttab (/100),\"'\rcr (/100)\"",
+    );
+    expect(row1).toBe('"\'=HYPERLINK(""http://x"",""y"")",\'@evil@x.com,80,0,-5,,100');
+    expect(row2).toBe("Alice,alice@x.com,50,,,,");
+  });
+
+  it("quotes a cell containing a CR in the middle", () => {
+    const csv = gradebookToCsv({
+      ...gb,
+      students: [
+        {
+          user: { id: "u3", name: "Bob\r=1+1", email: "b@x.com", image: null },
+          cells: { lq: { score: 70 }, la: { score: null } },
+        },
+      ],
+    });
+    expect(csv.split("\n")[1]).toBe('"Bob\r=1+1",b@x.com,70,');
+  });
 });
 
 // ── Cờ `missing` (2c-1) ──

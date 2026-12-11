@@ -260,7 +260,7 @@
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
 | GET | `/api/lessons/{id}` | required | requireAuth | getLessonGate |
-| PATCH | `/api/lessons/{id}` | required | requirePermission(update lesson; courseId) | getLessonContext |
+| PATCH | `/api/lessons/{id}` | required | requirePermission(update lesson; courseId) | getLessonContext · requireWithinForTier (if) |
 | DELETE | `/api/lessons/{id}` | required | requirePermission(delete lesson; courseId) | getLessonContext |
 | POST | `/api/lessons/{id}/activity` | required | requireAuth | enforceRateLimit · enforceRateLimit · assertLearner · getLessonGate |
 | GET | `/api/lessons/{id}/assignment` | required | requireAuth | getLessonGate |

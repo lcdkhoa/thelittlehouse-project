@@ -75,10 +75,10 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-011](./features/F-011-notes-and-highlights.md)                 | Notes & Highlights                        | Learner progress  | 7         | 1              |
 | [F-012](./features/F-012-in-lesson-checkpoints.md)                | In-Lesson Checkpoints                     | Learner progress  | 7         | 0              |
 | [F-013](./features/F-013-quiz-authoring.md)                       | Quiz Authoring                            | Assessment        | 9         | 2              |
-| [F-014](./features/F-014-quiz-attempts-and-grading.md)            | Quiz Attempts & Grading                   | Assessment        | 14        | 3              |
+| [F-014](./features/F-014-quiz-attempts-and-grading.md)            | Quiz Attempts & Grading                   | Assessment        | 14        | 1              |
 | [F-015](./features/F-015-question-bank.md)                        | Question Bank                             | Assessment        | 9         | 2              |
 | [F-016](./features/F-016-quiz-proctoring.md)                      | Quiz Proctoring                           | Assessment        | 7         | 0              |
 | [F-017](./features/F-017-assignment-authoring.md)                 | Assignment Authoring                      | Assessment        | 11        | 2              |
 | [F-018](./features/F-018-submissions-and-versions.md)             | Submissions & Versions                    | Assessment        | 14        | 1              |
 | [F-019](./features/F-019-grading-and-feedback.md)                 | Grading & Feedback                        | Assessment        | 13        | 1              |
-| [F-020](./features/F-020-gradebook-teacher-review-and-exports.md) | Gradebook, Teacher Review & Exports       | Assessment        | 11        | 2              |
+| [F-020](./features/F-020-gradebook-teacher-review-and-exports.md) | Gradebook, Teacher Review & Exports       | Assessment        | 11        | 1              |

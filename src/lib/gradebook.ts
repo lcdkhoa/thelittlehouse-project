@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { getClassMemberIds } from "./class-roster";
 import { resolveDueAt, type ClassOverride } from "./class-schedule-core";
 import { prisma } from "./prisma";
+import { sanitizeExcelText } from "./spreadsheet-sanitize";
 import type { ProctorReport } from "./quiz-proctor";
 import { resolveAudioMaxPlays } from "./quiz-audio-plays";
 
@@ -388,16 +389,26 @@ export async function getClassPendingGrading(
 export function gradebookToCsv(gb: Gradebook): string {
   const esc = (v: string | number) => {
     const s = String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const header = ["Student", "Email", ...gb.items.map((i) => `${i.title} (/${i.max})`)];
+  const header = [
+    "Student",
+    "Email",
+    ...gb.items.map((i) => `${sanitizeExcelText(i.title)} (/${i.max})`),
+  ];
   const lines = [header.map(esc).join(",")];
   for (const row of gb.students) {
     const cells = gb.items.map((i) => {
       const c = row.cells[i.lessonId];
       return c?.score != null ? c.score : "";
     });
-    lines.push([esc(row.user.name), esc(row.user.email), ...cells.map(esc)].join(","));
+    lines.push(
+      [
+        esc(sanitizeExcelText(row.user.name)),
+        esc(sanitizeExcelText(row.user.email)),
+        ...cells.map(esc),
+      ].join(","),
+    );
   }
   return lines.join("\n");
 }

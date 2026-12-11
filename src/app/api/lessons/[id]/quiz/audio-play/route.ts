@@ -3,6 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { isExamQuiz } from "@/lib/quiz-exam";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   attemptKeyOf,
@@ -48,7 +49,21 @@ export async function POST(req: NextRequest, { params }: Params) {
     // would double as a way to fish media urls out of other courses.
     const question = await prisma.question.findFirst({
       where: { id: questionId, quiz: { lessonId: id } },
-      select: { id: true, data: true, mediaUrl: true, mediaKind: true },
+      select: {
+        id: true,
+        data: true,
+        mediaUrl: true,
+        mediaKind: true,
+        quiz: {
+          select: {
+            timeLimitSeconds: true,
+            poolSize: true,
+            shuffleQuestions: true,
+            shuffleOptions: true,
+            lesson: { select: { type: true } },
+          },
+        },
+      },
     });
     if (!question) return jsonError(404, "Question not found");
     if (!question.mediaUrl || question.mediaKind !== "AUDIO")
@@ -82,7 +97,22 @@ export async function POST(req: NextRequest, { params }: Params) {
       windowSec: 60,
     });
 
-    const attemptKey = attemptKeyOf(attemptId ?? null);
+    const perAttempt = question.quiz?.lesson?.type === "QUIZ" && isExamQuiz(question.quiz);
+    if (perAttempt) {
+      if (!attemptId) {
+        return jsonError(400, "Missing attemptId for a timed/pooled quiz");
+      }
+      const latest = await prisma.quizAttempt.findFirst({
+        where: { userId: user.id, lessonId: id },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      if (latest?.id !== attemptId) {
+        return jsonError(404, "Attempt not found");
+      }
+    }
+
+    const attemptKey = attemptKeyOf(perAttempt ? attemptId! : null);
 
     // Increment FIRST, then check the ceiling. Reading-then-writing would let two
     // tabs both see "1 play left" and both play. The counter is deliberately NOT
