@@ -115,8 +115,8 @@ Evidence:
 
 Role: teacher-owner, co-teacher, admin
 Given an authorized staff caller
-When they send `PUT /api/lessons/{id}/assignment` with empty `submissionTypes`, both `questions` and `rubric` (on an entitled owner; on a `free` owner `requireFeatureForTier` runs first and returns 403 `FEATURE_LOCKED`), `rubric` or `questions` whose `maxPoints` do not sum to `data.maxPoints`, duplicate `question.id`s, or a `CHOICE` question missing `choice`
-Then the route returns 400 (or 403 `FEATURE_LOCKED` on a `free` owner with `rubric`) without writing to `Assignment`
+When they send `PUT /api/lessons/{id}/assignment` with empty `submissionTypes`, both `questions` and `rubric` (on an entitled owner, or for `admin` on any owner; on a `free` owner the owner and a co-teacher hit `requireFeatureForTier` first and get 403 `FEATURE_LOCKED`), `rubric` or `questions` whose `maxPoints` do not sum to `data.maxPoints`, duplicate `question.id`s, or a `CHOICE` question missing `choice`
+Then the route returns 400 (or 403 `FEATURE_LOCKED` for the owner or a co-teacher on a `free` owner with `rubric`) without writing to `Assignment`
 Evidence:
 
 - code: src/app/api/lessons/[id]/assignment/route.ts#PUT

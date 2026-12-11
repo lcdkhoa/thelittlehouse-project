@@ -202,7 +202,7 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, gated by `user.role === "admin" || isCourseTeacher`), `LessonEditor` mounts `QuizEditor` for `type === "QUIZ"` (full quiz mode) and `type === "VIDEO"` / `type === "AUDIO"` (`videoMode` checkpoints). `QuizEditor` loads and saves via `GET`/`PUT`/`DELETE /api/lessons/{id}/quiz`, shows the import toolbar (`.docx`, `.json`, bank picker) only when `enabled` is true (`!videoMode`, or in `videoMode` after toggling checkpoints on), gates advanced question types and random pool controls on `useOwnerFeature` (seeded from `OwnerEntitlementProvider` with `isAdmin: false`), and gates the `.docx`/`.json` import buttons on actor-scoped `useFeature(FEATURES.QUIZ_IMPORT_DOCX)`.
+- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, gated by `user.role === "admin" || isCourseTeacher`), `LessonEditor` mounts `QuizEditor` for `type === "QUIZ"` (full quiz mode) and `type === "VIDEO"` / `type === "AUDIO"` (`videoMode` checkpoints). `QuizEditor` loads and saves via `GET`/`PUT`/`DELETE /api/lessons/{id}/quiz`, shows the import toolbar (`.docx`, `.json`, bank picker) only when `enabled` is true (`!videoMode`, or in `videoMode` after toggling checkpoints on), gates advanced question types and random pool controls on `useOwnerFeature` (seeded from `OwnerEntitlementProvider` with `buildOwnerSnapshot(catalog, ownerTier, viewerRole)`, so an admin viewer sees them unlocked, D-487), and gates the `.docx`/`.json` import buttons on actor-scoped `useFeature(FEATURES.QUIZ_IMPORT_DOCX)`.
   Evidence:
   - decision: D-261
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
