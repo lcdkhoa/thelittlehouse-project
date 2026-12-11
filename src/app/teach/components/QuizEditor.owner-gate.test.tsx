@@ -118,4 +118,35 @@ describe("QuizEditor — owner-tier gating (D-203/BUG#5 co-teacher mismatch)", (
     // upgrade prompt should appear (the mocked ImagePickerDialog opens instead).
     expect(screen.queryByText("Upgrade to unlock")).not.toBeInTheDocument();
   });
+
+  it("QUIZ_IMPORT_DOCX: unlocks both .docx and JSON import when the owner snapshot has it, even though the actor lacks it", async () => {
+    renderQuiz({ quiz_import_docx: false }, { quiz_import_docx: true });
+    await ensureStarterQuestion();
+
+    fireEvent.click(screen.getByRole("button", { name: /^import$/i }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /import from \.docx/i }));
+    expect(screen.queryByText("Upgrade to unlock")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^import$/i }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /import json/i }));
+    expect(screen.queryByText("Upgrade to unlock")).not.toBeInTheDocument();
+  });
+
+  it("QUIZ_IMPORT_DOCX: locks .docx import when the owner snapshot lacks it, even though the actor has it", async () => {
+    renderQuiz({ quiz_import_docx: true }, { quiz_import_docx: false });
+    await ensureStarterQuestion();
+
+    fireEvent.click(screen.getByRole("button", { name: /^import$/i }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /import from \.docx/i }));
+    expect(await screen.findByText("Upgrade to unlock")).toBeInTheDocument();
+  });
+
+  it("QUIZ_IMPORT_DOCX: locks JSON import when the owner snapshot lacks it, even though the actor has it", async () => {
+    renderQuiz({ quiz_import_docx: true }, { quiz_import_docx: false });
+    await ensureStarterQuestion();
+
+    fireEvent.click(screen.getByRole("button", { name: /^import$/i }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /import json/i }));
+    expect(await screen.findByText("Upgrade to unlock")).toBeInTheDocument();
+  });
 });

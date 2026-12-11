@@ -35,7 +35,8 @@ vi.mock("@/contexts/EntitlementContext", () => ({
 // The owner-tier context is deliberately independent of the actor's: that split
 // IS the D-219 behaviour under test.
 vi.mock("@/contexts/OwnerEntitlementContext", () => ({
-  useOwnerFeature: (key: string) => (key === "quiz_media" ? flags.ownerMedia : true),
+  useOwnerFeature: (key: string) =>
+    key === "quiz_import_docx" ? flags.importDocx : key === "quiz_media" ? flags.ownerMedia : true,
 }));
 
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, version: "test" }));

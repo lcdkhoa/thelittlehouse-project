@@ -61,7 +61,7 @@ import JsonImportPreviewDialog, {
 import { useRouter } from "nextjs-toploader/app";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
@@ -2445,13 +2445,13 @@ function QuizEditor({
   const snackbar = useSnackbar();
   const router = useRouter();
   const { t } = useTranslation();
-  const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
-  // These five gate on the course OWNER's tier for owner and ACCEPTED co-teacher
-  // (D-203/BUG#5), while admin bypasses (D-487): the server (PUT /api/lessons/[id]/quiz)
-  // resolves them via requireFeatureForTier(ctx.ownerTier, ..., { isAdmin }), and
+  // These six gate on the course OWNER's tier for owner and ACCEPTED co-teacher
+  // (D-203/BUG#5, D-489), while admin bypasses (D-487): the server resolves
+  // them via requireFeatureForTier(ctx.ownerTier, ..., { isAdmin }), and
   // buildOwnerSnapshot mirrors that here — otherwise a free co-teacher on an Ultra
   // owner's course sees features locked the server would accept, and an Ultra
   // co-teacher on a lower-tier owner's course authors content that 403s on save.
+  const canImportDocx = useOwnerFeature(FEATURES.QUIZ_IMPORT_DOCX);
   const canRandomPool = useOwnerFeature(FEATURES.QUIZ_RANDOM_POOL);
   const canMedia = useOwnerFeature(FEATURES.QUIZ_MEDIA);
   const canChart = useOwnerFeature(FEATURES.INTERACTIVE_CHART);
