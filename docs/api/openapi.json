@@ -13574,7 +13574,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "(the approving device) — never returns a token or claims sessions (H1).",
+        "summary": "Returns { status } to anyone; device info only to a signed-in caller. Never a token (H1).",
         "tags": [
           "Device-link"
         ],
