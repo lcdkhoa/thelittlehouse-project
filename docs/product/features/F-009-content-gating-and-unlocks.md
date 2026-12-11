@@ -221,7 +221,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-009-2:** `docs/learning-platform-redesign.md` §5 ("Password gate") describes showing locked module content blurred behind an unlock prompt, whereas the code replaces `LessonBody` with `LockedView` and skips the R2 body fetch when locked (presentation-only difference). Tracked in #40.
-  Evidence:
-  - code: src/app/courses/components/LessonPane.tsx#LessonPane
-  - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
+None.

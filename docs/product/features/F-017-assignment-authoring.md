@@ -269,6 +269,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-017-2:** The per-course assignment cap values differ between the North Star (`free`/`premium` 2/20 in `docs/learning-platform-redesign.md`) and the seeded plan values (3/40 in `prisma/seed-content/plans.ts`). Folded into #40 (North Star lines out of date).
-  Evidence:
-  - code: prisma/seed-content/plans.ts#SEED_FEATURES
+None.
