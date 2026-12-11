@@ -196,3 +196,83 @@ describe("POST /api/lessons/[id]/submissions/upload", () => {
     expect(mockedUpload).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/lessons/[id]/submissions/upload — deadline & graded lock (#52)", () => {
+  const past = new Date(Date.now() - 60_000);
+  const future = new Date(Date.now() + 60_000);
+
+  it("past due, allowLate=false => 403 and uploadSubmissionFile not called", async () => {
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: past, allowLate: false }),
+    );
+    const res = await POST(makeReq(pdf()), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("The due date has passed");
+    expect(mockedUpload).not.toHaveBeenCalled();
+  });
+
+  it("past due, allowLate=true => 200", async () => {
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: past, allowLate: true }),
+    );
+    const res = await POST(makeReq(pdf()), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedUpload).toHaveBeenCalledOnce();
+  });
+
+  it("class override moves the due date into the future => 200", async () => {
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: past, allowLate: false }),
+    );
+    mockedGate.mockResolvedValue(
+      gate({ lessonOverride: { dueSet: true, dueAt: future } }) as never,
+    );
+
+    const res = await POST(makeReq(pdf()), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedUpload).toHaveBeenCalledOnce();
+  });
+
+  it("existing GRADED submission => 409 and no upload", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue({ id: "s1", status: "GRADED" } as never);
+
+    const res = await POST(makeReq(pdf()), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("This submission has already been graded");
+    expect(mockedUpload).not.toHaveBeenCalled();
+  });
+
+  it("existing RETURNED submission => 200", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue({ id: "s1", status: "RETURNED" } as never);
+
+    const res = await POST(makeReq(pdf()), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedUpload).toHaveBeenCalledOnce();
+  });
+
+  it("existing SUBMITTED submission => 200", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue({ id: "s1", status: "SUBMITTED" } as never);
+
+    const res = await POST(makeReq(pdf()), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedUpload).toHaveBeenCalledOnce();
+  });
+
+  it("teacher => 403 (unchanged)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "t1", role: "teacher" } as never);
+    mockedGate.mockResolvedValue(gate({ isOwnerOrAdmin: true }) as never);
+
+    const res = await POST(makeReq(pdf()), params);
+
+    expect(res.status).toBe(403);
+    expect(mockedUpload).not.toHaveBeenCalled();
+  });
+});
