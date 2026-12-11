@@ -168,3 +168,19 @@ export function buildSnapshot(catalog: Catalog, user: User): EntitlementSnapshot
     }),
   };
 }
+
+/**
+ * Snapshot for an owner-scoped authoring surface: resolves on the course
+ * owner's tier for owner and co-teacher (D-219), and grants the admin bypass
+ * when the signed-in viewer is an admin (D-487).
+ */
+export function buildOwnerSnapshot(
+  catalog: Catalog,
+  ownerTier: string | null | undefined,
+  viewerRole: string | null | undefined,
+): EntitlementSnapshot {
+  return buildSnapshot(catalog, {
+    planKey: ownerTier ?? FREE,
+    isAdmin: viewerRole === "admin",
+  });
+}

@@ -10,7 +10,6 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernField from "@/components/ModernField";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
-import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -45,8 +44,7 @@ export default function ClassOverrideDialog({
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
-  const { user } = useAuth();
-  const canLock = useOwnerFeature(FEATURES.MODULE_ACCESS_LOCK) || user?.role === "admin";
+  const canLock = useOwnerFeature(FEATURES.MODULE_ACCESS_LOCK);
   const o = row.override;
 
   const initialWindow = initialMode(!!o?.windowSet, !!(o?.availableFrom || o?.availableUntil));

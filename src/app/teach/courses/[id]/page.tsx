@@ -5,7 +5,7 @@ import { listClasses } from "@/lib/class-roster";
 import { getCourseOwner } from "@/lib/course-access";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { getCourseDetailById } from "@/utils/get-course";
@@ -84,10 +84,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   // requireFeatureForTier(ownerTier, ...) in the module create/update routes.
   const owner = await getCourseOwner(course.id);
   const { catalog } = await getCatalog();
-  const ownerSnapshot = buildSnapshot(catalog, {
-    planKey: owner?.ownerTier ?? "free",
-    isAdmin: false,
-  });
+  const ownerSnapshot = buildOwnerSnapshot(catalog, owner?.ownerTier, user?.role);
 
   // Self-enrollment share token (D-233) is fetched here (owner/co-teacher-gated page)
   // rather than in the broad course-detail payload, so it never leaks to learners.

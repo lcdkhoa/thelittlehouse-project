@@ -5,7 +5,7 @@ import { listClasses } from "@/lib/class-roster";
 import { getLessonContext } from "@/lib/course-access";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
@@ -85,10 +85,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   if (!courseData) notFound();
   const { course, readiness } = courseData;
 
-  const ownerSnapshot = buildSnapshot(catalog, {
-    planKey: lessonCtx?.ownerTier ?? "free",
-    isAdmin: false,
-  });
+  const ownerSnapshot = buildOwnerSnapshot(catalog, lessonCtx?.ownerTier, user?.role);
 
   const activeClassCount = classes.filter(
     (c) => c.kind === "MANAGED" && c.status === "ACTIVE",

@@ -143,6 +143,13 @@ describe("ClassroomGradebookPage — owner-tier snapshot (D-219/D-406)", () => {
     expect(screen.getByText("owner-export:false")).toBeInTheDocument();
   });
 
+  it("owner on Free + admin viewer ⇒ allowed (D-487)", async () => {
+    access("MANAGED", { role: "admin" });
+    owner("free");
+    await renderPage();
+    expect(screen.getByText("owner-export:true")).toBeInTheDocument();
+  });
+
   it("owner row missing ⇒ fail-closed (free)", async () => {
     access("MANAGED");
     owner(null);

@@ -15,19 +15,14 @@ import AccessLockFields, {
 // để test chứng minh component KHÔNG đọc nó: co-teacher free của owner premium (và
 // ngược lại) phải thấy padlock theo owner.
 const owner = vi.hoisted(() => ({ allowed: true }));
-const authUser = vi.hoisted(() => ({ role: "teacher" }));
 const openUpgrade = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/OwnerEntitlementContext", () => ({ useOwnerFeature: () => owner.allowed }));
-vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1", role: authUser.role } }),
-}));
 vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ has: () => true, openUpgrade }),
 }));
 
 beforeEach(() => {
   owner.allowed = true;
-  authUser.role = "teacher";
   openUpgrade.mockClear();
 });
 
@@ -117,14 +112,6 @@ describe("AccessLockFields — cổng theo tier CHỦ KHOÁ (D-219)", () => {
     expect(screen.getByTestId("lock-icon")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("lock-icon"));
     expect(openUpgrade).toHaveBeenCalledWith("module_access_lock");
-  });
-
-  it("chủ khoá KHÔNG có gói + actor là admin ⇒ ô mật khẩu bật, không có padlock", () => {
-    owner.allowed = false;
-    authUser.role = "admin";
-    render();
-    expect(document.querySelector('input[type="password"]')).not.toBeDisabled();
-    expect(screen.queryByTestId("lock-icon")).not.toBeInTheDocument();
   });
 });
 

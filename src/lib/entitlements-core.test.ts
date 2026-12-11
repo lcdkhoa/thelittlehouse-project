@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildOwnerSnapshot,
   buildSnapshot,
   type Catalog,
   FeatureError,
@@ -144,6 +145,14 @@ describe("buildSnapshot", () => {
     // quality is enabled on the free plan, so its cheapest required plan is free.
     const qualityEntry = snap.catalog.find((e) => e.key === "quality");
     expect(qualityEntry?.requiredPlanKey).toBe("free");
+  });
+});
+
+describe("buildOwnerSnapshot", () => {
+  it("admin viewer on a free owner gets true for premium features; teacher and null get false", () => {
+    expect(buildOwnerSnapshot(catalog, "free", "admin").values.math).toBe(true);
+    expect(buildOwnerSnapshot(catalog, "free", "teacher").values.math).toBe(false);
+    expect(buildOwnerSnapshot(catalog, "free", null).values.math).toBe(false);
   });
 });
 

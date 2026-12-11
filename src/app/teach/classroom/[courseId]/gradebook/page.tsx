@@ -5,7 +5,7 @@ import { getClassMemberIds } from "@/lib/class-roster";
 import { getCodeMap } from "@/lib/student-code-service";
 import { getCourseOwner } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import GradebookView from "@/app/teach/components/GradebookView";
 import ModernEmptyState from "@/components/ModernEmptyState";
@@ -95,10 +95,7 @@ export default async function ClassroomGradebookPage({
       ? `/teach/classroom/${courseId}/students?class=${activeClass.id}&codes=auto`
       : null;
 
-  const ownerSnapshot = buildSnapshot(catalog, {
-    planKey: owner?.ownerTier ?? "free",
-    isAdmin: false,
-  });
+  const ownerSnapshot = buildOwnerSnapshot(catalog, owner?.ownerTier, user.role);
 
   const basePath = `/teach/classroom/${courseId}/gradebook`;
 

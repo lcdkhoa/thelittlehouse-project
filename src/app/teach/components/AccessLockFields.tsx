@@ -8,7 +8,6 @@ import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { FEATURES } from "@/configs/features";
-import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
@@ -109,8 +108,7 @@ export default function AccessLockFields({
   idPrefix: string;
 }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const canLock = useOwnerFeature(FEATURES.MODULE_ACCESS_LOCK) || user?.role === "admin";
+  const canLock = useOwnerFeature(FEATURES.MODULE_ACCESS_LOCK);
   const { openUpgrade } = useEntitlements();
   const windowError = showWindowError && accessLockWindowInvalid(value);
   const set = (patch: Partial<AccessLockValue>) => onChange({ ...value, ...patch });
