@@ -422,6 +422,44 @@ describe("quizSchema — question type rules", () => {
       }),
     ).toBe(false);
   });
+  it("strips id on GROUP child options and bank question options", () => {
+    const groupParsed = quizSchema.parse({
+      questions: [
+        {
+          prompt: "Group",
+          type: "GROUP",
+          data: {
+            group: {
+              children: [
+                {
+                  id: "ch1",
+                  type: "SINGLE_CHOICE",
+                  prompt: "Child Q",
+                  options: [
+                    { id: "opt-should-strip", text: "A", isCorrect: true },
+                    { id: "opt-should-strip-2", text: "B", isCorrect: false },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const childOpts = groupParsed.questions[0].data!.group!.children[0].options;
+    expect(childOpts[0]).not.toHaveProperty("id");
+    expect(childOpts[1]).not.toHaveProperty("id");
+
+    const bankParsed = bankQuestionCreateSchema.parse({
+      prompt: "Bank Q",
+      type: "SINGLE_CHOICE",
+      options: [
+        { id: "bank-opt-strip", text: "A", isCorrect: true },
+        { text: "B", isCorrect: false },
+      ],
+    });
+    expect(bankParsed.options[0]).not.toHaveProperty("id");
+  });
   it("requires at least one question", () => {
     expect(ok(quizSchema, { questions: [] })).toBe(false);
   });
