@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gradeQuestion, type GradableQuestion } from "./quiz-grade";
 import { planQuizSave } from "./quiz-save-plan";
 
 describe("planQuizSave", () => {
@@ -53,5 +54,62 @@ describe("planQuizSave", () => {
     expect(plan.updates[0].optionDeletes).toEqual(["o1"]);
     expect(plan.creates.map((c) => c.payloadIndex)).toEqual([1, 2]);
     expect(plan.deletes).toEqual(["q2"]);
+  });
+
+  it("pending attempt survives a teacher save when question and option ids are kept", () => {
+    // 1. Initial quiz rows in DB when learner starts an attempt.
+    const existingRows = [
+      {
+        id: "q-1",
+        type: "SINGLE_CHOICE",
+        points: 5,
+        options: [
+          { id: "opt-1", text: "Four", isCorrect: true },
+          { id: "opt-2", text: "Five", isCorrect: false },
+        ],
+      },
+    ];
+    // Pending attempt snapshot + learner's chosen option id.
+    const servedQuestions = [{ questionId: "q-1", optionIds: ["opt-1", "opt-2"] }];
+    const learnerAnswers: Record<string, string[]> = { "q-1": ["opt-1"] };
+
+    // 2. Teacher edits the prompt and option text, keeping the loaded ids.
+    const savePayload = [
+      {
+        id: "q-1",
+        prompt: "2 + 2 equals?",
+        type: "SINGLE_CHOICE",
+        points: 5,
+        options: [
+          { id: "opt-1", text: "4", isCorrect: true },
+          { id: "opt-2", text: "5", isCorrect: false },
+        ],
+      },
+    ];
+    const plan = planQuizSave(existingRows, savePayload);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.creates).toHaveLength(0);
+    expect(plan.deletes).toHaveLength(0);
+
+    // 3. Apply the plan to produce the saved DB rows.
+    const savedRows: GradableQuestion[] = plan.updates.map((u) => ({
+      id: u.id,
+      type: u.question.type,
+      points: u.question.points,
+      options: u.optionUpdates.map((ou) => ({
+        id: ou.id,
+        isCorrect: ou.option.isCorrect,
+      })),
+    }));
+
+    // 4. Grade the pending attempt against the saved rows -> score is NOT 0.
+    const servedSet = new Set(servedQuestions.map((s) => s.questionId));
+    const grades = savedRows
+      .filter((q) => servedSet.has(q.id))
+      .map((q) => gradeQuestion(q, learnerAnswers));
+
+    expect(grades).toHaveLength(1);
+    expect(grades[0].correct).toBe(true);
+    expect(grades[0].earned).toBe(5);
   });
 });
