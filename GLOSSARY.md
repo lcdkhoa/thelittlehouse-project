@@ -629,3 +629,76 @@ Source:
 - code: src/lib/course-backup-access.ts#requireCourseBackupAccess
 - code: src/lib/course-backup-export.ts#buildCourseBackup
 - code: src/lib/course-backup-restore.ts#restoreCourseBackup
+
+### Category
+
+A grouped subject taxonomy row (`Category`: `slug`, bilingual `name`/`groupName`, `group`, optional `icon`) used to classify courses and power `/courses/category/[slug]` browse pages.
+
+Code: `Category`, `categoryBrowseHref`
+
+Source:
+
+- code: src/lib/browse-routes.ts#categoryBrowseHref
+- code: src/app/courses/category/[slug]/page.tsx#CategoryBrowsePage
+
+### Course overview
+
+The public Coursera-style landing page (`/courses/[slug]`, `getCourseOverviewData`) displaying course metadata, syllabus titles/durations, instructor profile summary, series siblings, and enrollment CTA without exposing lesson bodies, media URLs, or `passwordHash`.
+
+Code: `getCourseOverviewData`, `canViewOverview`, `CourseOverview`
+
+Source:
+
+- decision: D-147
+- code: src/utils/get-course-overview.ts#getCourseOverviewData
+- code: src/lib/course-access.ts#canViewOverview
+- code: src/app/courses/components/overview/CourseOverview.tsx#CourseOverview
+
+### Course series
+
+A teacher-owned ordered shelf of related courses (`CourseSeries`) with a Vietnamese-safe `slug`, rendered as `SeriesCoursesTab` on `/courses/[slug]` when more than one course in the series is visible to the viewer.
+
+Code: `CourseSeries`, `SeriesCoursesTab`
+
+Source:
+
+- decision: D-147
+- code: src/app/api/series/route.ts#POST
+- code: src/app/courses/components/overview/SeriesCoursesTab.tsx#SeriesCoursesTab
+
+### Course favorite
+
+A per-user bookmark (`CourseFavorite`, keyed by `(userId, courseId)`) toggled via `POST`/`DELETE /api/courses/{id}/favorite` and `ModernFavoriteButton`, guarded by `getCourseViewAccess` on create so hidden courses cannot be probed.
+
+Code: `CourseFavorite`, `ModernFavoriteButton`
+
+Source:
+
+- decision: D-133
+- code: src/app/api/courses/[id]/favorite/route.ts#POST
+- code: src/components/ModernFavoriteButton/index.tsx#ModernFavoriteButton
+
+### Course invite
+
+An email-based allowlist entry (`CourseInvite`, keyed by `(courseId, email)`) managed by the course owner or admin for `PRIVATE` courses; grants `canViewOverview` (and `canViewContent` directly for non-team `teacher`s who cannot enroll).
+
+Code: `CourseInvite`, `courseInviteSchema`
+
+Source:
+
+- decision: D-41
+- code: src/app/api/courses/[id]/invites/route.ts#POST
+- code: src/lib/course-access.ts#canViewContent
+
+### Share link
+
+An opaque 18-character hex `Course.shareToken` managed by the course owner or admin (`POST`/`DELETE /api/courses/{id}/share`). Since guest mode removal (D-465), `?share=` requires sign-in and routes enrollable learners through `ShareClaimGate` into the `OPEN` class while granting non-team `teacher`s read-only player access.
+
+Code: `generateShareToken`, `resolveSharedCourse`, `verifyShareToken`, `ShareClaimGate`, `ShareLinkNotice`
+
+Source:
+
+- decision: D-391
+- decision: D-465
+- code: src/lib/share-access.ts#resolveSharedCourse
+- code: src/app/courses/components/ShareClaimGate.tsx#ShareClaimGate
