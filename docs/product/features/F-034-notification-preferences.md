@@ -126,15 +126,16 @@ Evidence:
 - test: src/components/Auth/NotificationPreferencesSection.test.tsx › NotificationPreferencesSection › states WHY the toggle failed, not just revert it
 - test: src/components/Auth/NotificationPreferencesSection.test.tsx › NotificationPreferencesSection › sends a 500 to the system toast, not the panel banner
 
-### S-034-7 Exceeding 120 preference updates per minute returns 429
+### S-034-7 Exceeding the shared notif-write limit returns 429
 
 Role: student, teacher-owner, co-teacher, admin, teacher
-Given an authenticated caller exceeding `notif-write` (120/60s)
+Given an authenticated caller exceeding the shared per-user `notif-write` bucket (`rl:notif-write`, 120/60s shared across `PATCH /api/notifications/preferences`, `PATCH /api/notifications/{id}`, and `POST /api/notifications/read-all`)
 When they call `PATCH /api/notifications/preferences`
 Then `enforceRateLimit` throws `RateLimitError` and `handleApiError` returns 429
 Evidence:
 
 - code: src/app/api/notifications/preferences/route.ts#PATCH
+- code: src/lib/rate-limit.ts#enforceRateLimit
 - code: src/lib/api-helpers.ts#handleApiError
 
 ## Endpoints

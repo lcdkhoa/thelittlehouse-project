@@ -234,15 +234,15 @@ Evidence:
   - code: src/app/teach/components/classroom/AnnouncementsManager.tsx#AnnouncementsManager
   - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
-- **OQ-032-2:** `POST /api/courses/{id}/announcements` sends `sendEmail` immediately even when `publishAt` is in the future (and `AnnouncementsManager` allows setting both `publishAt` and `sendEmail: true`), so students receive the email before the in-app announcement appears, contradicting `D-139` and `createCourseAnnouncement`'s `publishAt` scheduling design in `src/lib/notifications.ts`.
+- **OQ-032-2:** `POST /api/courses/{id}/announcements` sends `sendEmail` immediately even when `publishAt` is in the future (and `AnnouncementsManager` allows setting both `publishAt` and `sendEmail: true`), so students receive the email before the in-app announcement appears, contradicting the scheduling contract documented on `createCourseAnnouncement` in `src/lib/notifications.ts` (`"publishAt lets a teacher schedule it"`; `D-139` introduced the feature without deciding email timing).
   Evidence:
   - decision: D-139
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
   - code: src/lib/notifications.ts#createCourseAnnouncement
   - code: src/app/teach/components/classroom/AnnouncementsManager.tsx#AnnouncementsManager
-- **OQ-032-3:** `POST /api/courses/{id}/announcements` accepts `Course.openClassId` via `resolveClassForCourse(classId, id)` without rejecting `ClassKind.OPEN`, whereas `GET /api/courses/{id}/announcements` (`canAnnounce`) and `AnnouncementsManager` restrict announcements to `MANAGED` classes (contradicting `D-288` and the route's own `S6a` comment `"free learners never get class announcements"`).
+- **OQ-032-3:** `POST /api/courses/{id}/announcements` accepts `Course.openClassId` via `resolveClassForCourse(classId, id)` without rejecting `ClassKind.OPEN`, unlike `GET /api/courses/{id}/announcements` (`canAnnounce` counts only `MANAGED`, route comment `"UI must lock Send"`, `S6a`), `AnnouncementsManager`, and `courseAnnouncementSchema`'s comment (`"announcements target a class, not free learners"`). The resulting row reaches teaching staff only; no learner or email is affected.
   Evidence:
-  - decision: D-288
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
   - code: src/app/api/courses/[id]/announcements/route.ts#GET
+  - code: src/lib/validation.ts#courseAnnouncementSchema
   - code: src/app/teach/components/classroom/AnnouncementsManager.tsx#AnnouncementsManager

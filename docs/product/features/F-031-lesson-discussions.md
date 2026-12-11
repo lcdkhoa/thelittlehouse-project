@@ -37,7 +37,7 @@ Every lesson supports a course-wide, one-level threaded discussion (`DiscussionM
   - code: src/lib/validation.ts#discussionMessageSchema
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › POST /api/lessons/[id]/discussion › rejects a reply whose parent is in another lesson (400)
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › POST /api/lessons/[id]/discussion › rejects a reply-to-a-reply (nested thread stays one level deep, 400)
-- **BR-031-3:** When `Lesson.discussionFields` has declared fields, top-level posts by non-staff callers (`student` and non-team `teacher` on `PUBLIC` courses — `!parentId && !gate.isOwnerOrAdmin && user.role !== "admin"`) are validated against `validateFieldValues` (throwing `DomainError` 400 with `field = fieldId` on missing/invalid `TEXT` or `NUMBER` values), storing `fields` JSON and `body = buildBodyFromFields(declared, values)`; replies, free-text lessons, and top-level posts by `isOwnerOrAdmin` or `admin` ignore `fields` and require non-empty `body` or `imageUrl` (400 otherwise).
+- **BR-031-3:** When `Lesson.discussionFields` has declared fields, top-level posts by non-staff callers (`student` and non-team `teacher` on `PUBLIC` courses, or invited on `PRIVATE` courses via `invited && !canEnrollByRole` in `canViewContent` — `!parentId && !gate.isOwnerOrAdmin && user.role !== "admin"`) are validated against `validateFieldValues` (throwing `DomainError` 400 with `field = fieldId` on missing/invalid `TEXT` or `NUMBER` values), storing `fields` JSON and `body = buildBodyFromFields(declared, values)`; replies, free-text lessons, and top-level posts by `isOwnerOrAdmin` or `admin` ignore `fields` and require non-empty `body` or `imageUrl` (400 otherwise).
   Evidence:
   - decision: D-467
   - code: src/app/api/lessons/[id]/discussion/route.ts#POST
@@ -62,7 +62,7 @@ Every lesson supports a course-wide, one-level threaded discussion (`DiscussionM
   Evidence:
   - code: src/app/courses/components/DiscussionThread.tsx#DiscussionThread
   - code: src/lib/validation.ts#discussionMessageSchema
-- **BR-031-7:** Threads are course-wide (`lessonId`-scoped), not class-scoped; on a `PUBLIC` course any authenticated user (enrolled or not) passes `getLessonGate` (`canView = true`), can read and post, and receives `author: { name, image, role }` and raw `userId` for every message (`shape` in `route.ts`).
+- **BR-031-7:** Threads are course-wide (`lessonId`-scoped), not class-scoped; `student` and non-team `teacher` (on `PUBLIC` courses, or invited on `PRIVATE` courses — `invited && !canEnrollByRole` in `canViewContent`) pass `getLessonGate` (`canView = true`), can read and post, and receive `author: { name, image, role }` and raw `userId` for every message (`shape` in `route.ts`).
   Evidence:
   - code: src/app/api/lessons/[id]/discussion/route.ts#GET
   - code: src/app/api/lessons/[id]/discussion/route.ts#POST
@@ -263,10 +263,10 @@ Evidence:
 
 ## Open questions
 
-- **OQ-031-1:** `POST /api/discussion/upload-image` has no rate limit (`enforceRateLimit`), no course or lesson access check (any authenticated user may upload), and derives `public_id` from the client-supplied `file.name`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 (rate limit on abusable endpoints) and the uploads rule ("stored under a key the server builds"; `D-89` only decides one chat-light image per message).
+- **OQ-031-1:** `POST /api/discussion/upload-image` has no rate limit (`enforceRateLimit`), no course or lesson access check (any authenticated user may upload), and sets `public_id` to `${Date.now()}-${file.name...}` where `file.name` is sanitized only for whitespace so `/` passes into `public_id`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 (rate limit on abusable endpoints; `D-89` only decides one chat-light image per message).
   Evidence:
   - decision: D-89
   - code: src/app/api/discussion/upload-image/route.ts#POST
-- **OQ-031-2:** `DELETE /api/discussion/{id}` deletes only the `DiscussionMessage` row and leaves the uploaded image public in Cloudinary (`folder: "discussion"`), whereas `docs/legal-compliance.md` lists Cloudinary only for editor images and avatars and tracks missing file clean-up under `R-07`.
+- **OQ-031-2:** `DELETE /api/discussion/{id}` deletes only the `DiscussionMessage` row and leaves the uploaded image public in Cloudinary (`folder: "discussion"`), whereas `docs/legal-compliance.md` lists Cloudinary only for editor images and avatars and tracks missing Cloudinary/R2/Bunny clean-up on account deletion (not message deletion) under `R-07`.
   Evidence:
   - code: src/app/api/discussion/[id]/route.ts#DELETE

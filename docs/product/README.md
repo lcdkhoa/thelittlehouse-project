@@ -94,5 +94,5 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-030](./features/F-030-share-links.md)                          | Share Links                                   | Catalog & content | 6         | 2              |
 | [F-031](./features/F-031-lesson-discussions.md)                   | Lesson Discussions                            | Communication     | 12        | 2              |
 | [F-032](./features/F-032-course-announcements.md)                 | Course Announcements                          | Communication     | 11        | 3              |
-| [F-033](./features/F-033-notification-inbox-and-realtime.md)      | Notification Inbox & Realtime                 | Communication     | 15        | 4              |
+| [F-033](./features/F-033-notification-inbox-and-realtime.md)      | Notification Inbox & Realtime                 | Communication     | 16        | 4              |
 | [F-034](./features/F-034-notification-preferences.md)             | Notification Preferences                      | Communication     | 7         | 0              |

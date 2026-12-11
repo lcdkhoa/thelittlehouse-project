@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-The in-app notification system uses a fan-out-on-read architecture (`Notification` + per-user `NotificationReceipt`) across three `NotificationType` values (`TRANSACTIONAL`, `MARKETING`, `SYSTEM`) and three `NotificationAudience` values (`USER`, `ALL`, `COURSE`). Signed-in users read their cursor-paginated inbox (`GET /api/notifications`), mark individual items read or dismissed (`PATCH /api/notifications/{id}`), mark all visible items read (`POST /api/notifications/read-all`), and mint a 1-hour Supabase Realtime JWT (`GET /api/notifications/realtime-token`) while `HeaderNotificationBell` always runs a 90-second tab-visible poll and `visibilitychange` reload and adds Supabase Realtime `postgres_changes` pushes when configured (`USER` and `ALL` rows only; `COURSE` rows arrive only via polling). Admins broadcast `ALL`-audience `MARKETING` or `SYSTEM` campaigns via `POST /api/notifications` (with optional `idempotencyKey`, without `AdminAuditLog`); `GET /api/cron/notifications-cleanup` (authenticated via `CRON_SECRET`, scheduled daily at 03:00 UTC) deletes expired notifications (`expiresAt < now`, cascading receipts) — which purges only admin broadcasts with `expiresAt`, while `USER` and `COURSE` rows (which never set `expiresAt`) and dismissed receipts remain until account deletion. Server-side features produce `USER`/`COURSE` notifications via `createTransactionalNotification` (owned by F-002, F-005, F-007, F-010, F-016, F-018, F-019, F-029, and future Certificates/Identity/Media specs), `createCourseAnnouncement` (F-005, F-032), and `upsertLiveSessionReminder` / `deleteLiveSessionReminder` (F-006).
+The in-app notification system uses a fan-out-on-read architecture (`Notification` + per-user `NotificationReceipt`) across three `NotificationType` values (`TRANSACTIONAL`, `MARKETING`, `SYSTEM`) and three `NotificationAudience` values (`USER`, `ALL`, `COURSE`). Signed-in users read their cursor-paginated inbox (`GET /api/notifications`), mark individual items read or dismissed (`PATCH /api/notifications/{id}`), mark all visible items read (`POST /api/notifications/read-all`), and mint a 1-hour Supabase Realtime JWT (`GET /api/notifications/realtime-token`) while `HeaderNotificationBell` always runs a 90-second tab-visible poll and `visibilitychange` reload and adds Supabase Realtime `postgres_changes` pushes when configured (`USER` and `ALL` rows only; `COURSE` rows arrive on bell open, 90-second poll, `visibilitychange`, or reloads triggered by other Realtime events). Admins broadcast `ALL`-audience `MARKETING` or `SYSTEM` campaigns via `POST /api/notifications` (with optional `idempotencyKey`, without `AdminAuditLog`); `GET /api/cron/notifications-cleanup` (authenticated via `CRON_SECRET`, scheduled daily at 03:00 UTC) deletes expired notifications (`expiresAt < now`, cascading receipts) — purging only admin broadcasts with `expiresAt`. `USER` rows and the caller's receipts stay until the recipient's account is deleted (cascade); `COURSE` rows stay until their course, class, or live session is deleted (cascade) or `deleteLiveSessionReminder` runs; `ALL` broadcasts without `expiresAt` are never purged. Server-side features produce `USER`/`COURSE` notifications via `createTransactionalNotification` (owned by F-002, F-005, F-007, F-010, F-016, F-018, F-019, F-029, and future Certificates/Identity/Media specs), direct `tx.notification.create` in `src/lib/subscription.ts` and `src/lib/subscription-reminders.ts` (future Commercial spec), `createCourseAnnouncement` (F-005, F-032), and `upsertLiveSessionReminder` / `deleteLiveSessionReminder` (F-006).
 
 ## Roles
 
-| Role          | Access                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)    |
-| teacher-owner | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)    |
-| co-teacher    | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)    |
-| admin         | see S-033-1, S-033-3, S-033-4, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-13, S-033-14, S-033-15 |
-| teacher       | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)    |
-| anonymous     | see S-033-9, S-033-10 (401 on all notification APIs and unauthorized cron calls; bell hidden in UI)                 |
+| Role          | Access                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)              |
+| teacher-owner | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)              |
+| co-teacher    | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)              |
+| admin         | see S-033-1, S-033-3, S-033-4, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-13, S-033-14, S-033-15, S-033-16 |
+| teacher       | see S-033-1, S-033-2, S-033-5, S-033-6, S-033-7, S-033-8, S-033-11, S-033-12, S-033-14, S-033-15 (403 broadcast)              |
+| anonymous     | see S-033-9, S-033-10 (401 on all notification APIs and unauthorized cron calls; bell hidden in UI)                           |
 
 ## Rules
 
@@ -67,7 +67,7 @@ The in-app notification system uses a fan-out-on-read architecture (`Notificatio
   - test: src/app/api/notifications/realtime-token/route.test.ts › GET /api/notifications/realtime-token › returns a minted token
   - test: src/app/api/notifications/realtime-token/route.test.ts › GET /api/notifications/realtime-token › returns 503 when Realtime is not configured
   - test: src/lib/supabase-token.test.ts › mintSupabaseToken › encodes sub, role=authenticated, iat, and exp in the payload
-- **BR-033-7:** `GET /api/cron/notifications-cleanup` authorizes strictly via `isCronAuthorized(req)` (`Authorization: Bearer ${CRON_SECRET}` with timing-safe SHA-256 comparison, returning 401 when `CRON_SECRET` is unset or mismatched — not an admin user route), runs daily at 03:00 UTC (`deploy/crontab.oracle`) inside `withCronRun("notifications-cleanup", ...)`, and deletes only `Notification` rows where `expiresAt` is non-null and `< now` (cascading `NotificationReceipt` rows via FK). Because `createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, and `courseAnnouncementSchema` never set `expiresAt`, the cron purges admin broadcasts only; `USER` rows (whose bodies may include user emails or names, e.g. `quiz/submit` and `enroll`), `COURSE` rows, and dismissed receipts stay until account deletion (`OQ-033-4`).
+- **BR-033-7:** `GET /api/cron/notifications-cleanup` authorizes strictly via `isCronAuthorized(req)` (`Authorization: Bearer ${CRON_SECRET}` with timing-safe SHA-256 comparison, returning 401 when `CRON_SECRET` is unset or mismatched — not an admin user route), runs daily at 03:00 UTC (`deploy/crontab.oracle`) inside `withCronRun("notifications-cleanup", ...)`, and deletes only `Notification` rows where `expiresAt` is non-null and `< now` (cascading `NotificationReceipt` rows via FK). Because `createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, `courseAnnouncementSchema`, and direct `tx.notification.create` writes in `src/lib/subscription.ts` and `src/lib/subscription-reminders.ts` never set `expiresAt`, the cron purges admin broadcasts with `expiresAt` only: `USER` rows (whose bodies may include user emails or names, e.g. `quiz/submit` and `enroll`) and the caller's receipts stay until the recipient's account is deleted (cascade); `COURSE` rows (`userId` is `null`) stay until their course, class, or live session is deleted (cascade on `courseId`/`classId`/`liveSessionId` in `prisma/schema.prisma`) or `deleteLiveSessionReminder` runs; and `ALL` broadcasts without `expiresAt` are never purged (`OQ-033-4`).
   Evidence:
   - decision: D-455
   - code: src/app/api/cron/notifications-cleanup/route.ts#GET
@@ -83,7 +83,7 @@ The in-app notification system uses a fan-out-on-read architecture (`Notificatio
   - code: src/components/Notifications/NotificationInbox.tsx#NotificationInbox
   - test: src/components/Notifications/NotificationInbox.test.tsx › NotificationInbox › does not navigate when the item's ctaUrl is protocol-relative
   - test: src/components/Notifications/NotificationInbox.test.tsx › NotificationInbox › does not navigate when the item's ctaUrl starts with a backslash
-- **BR-033-9:** Realtime `postgres_changes` events are authorized only by the RLS `SELECT` policies in `prisma/migrations/20260623140000_notifications_rls/migration.sql` (`"userId" = (auth.jwt() ->> 'sub') OR "audience" = 'ALL'` on `littlehouse.notifications`, and `"userId" = (auth.jwt() ->> 'sub')` on `littlehouse.notification_receipts`; no later migration alters them). Therefore: `USER` rows for the caller and every `ALL` broadcast (including `MARKETING` even without `marketingOptIn`) trigger a reload (where `GET /api/notifications` filters out unconsented `MARKETING` rows); `COURSE` rows (`userId = null`) are never pushed by Realtime and arrive only via the 90-second poll or `visibilitychange` reload; and a future-`publishAt` `USER`/`ALL` row triggers a reload at `INSERT` time but appears in the inbox only on a later poll after `publishAt`.
+- **BR-033-9:** Realtime `postgres_changes` events are authorized only by the RLS `SELECT` policies in `prisma/migrations/20260623140000_notifications_rls/migration.sql` (`"userId" = (auth.jwt() ->> 'sub') OR "audience" = 'ALL'` on `littlehouse.notifications`, and `"userId" = (auth.jwt() ->> 'sub')` on `littlehouse.notification_receipts`; no later migration alters them). Therefore: `USER` rows for the caller and every `ALL` broadcast (including `MARKETING` even without `marketingOptIn`) trigger a reload (where `GET /api/notifications` filters out unconsented `MARKETING` rows); `COURSE` rows (`userId = null`) are never pushed by Realtime and arrive when the bell is opened (`HeaderNotificationBell.tsx` calls `load()`), via the 90-second poll or `visibilitychange` reload, or when another Realtime event triggers a reload; and a future-`publishAt` `USER`/`ALL` row triggers a reload at `INSERT` time but appears in the inbox only on a later reload after `publishAt`.
   Evidence:
   - decision: D-44
   - code: src/components/Header/components/HeaderNotificationBell.tsx#HeaderNotificationBell
@@ -181,7 +181,7 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given a signed-in user in `Header`, `ShellTopbar`, or `Landing` (where `UtilityControls` mounts `HeaderNotificationBell`)
 When the bell mounts and opens
-Then it fetches `/api/notifications?limit=20`, always runs a 90s visibility-driven poll + `visibilitychange` reload (`COURSE` rows arrive only this way), additionally subscribes to `littlehouse.notifications` and `littlehouse.notification_receipts` via `getSupabaseBrowser` + `/api/notifications/realtime-token` when configured (refreshing every 50 minutes; RLS pushes `USER` and `ALL` rows only), displays the unread badge, and lets the user mark items read or click `markAllRead` / `viewAll` (`/notification`)
+Then it fetches `/api/notifications?limit=20`, always runs a 90s visibility-driven poll + `visibilitychange` reload (`COURSE` rows arrive on bell open, poll, `visibilitychange`, or a reload triggered by another Realtime event), additionally subscribes to `littlehouse.notifications` and `littlehouse.notification_receipts` via `getSupabaseBrowser` + `/api/notifications/realtime-token` when configured (refreshing every 50 minutes; RLS pushes `USER` and `ALL` rows only), displays the unread badge, and lets the user mark items read or click `markAllRead` / `viewAll` (`/notification`)
 Evidence:
 
 - code: src/components/Header/components/HeaderNotificationBell.tsx#HeaderNotificationBell
@@ -238,7 +238,7 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given domain events across the platform
 When those events execute server-side
-Then they emit `Notification` rows via `createTransactionalNotification` (F-002 class invites, F-005 co-teacher invites & owner transfers, F-007 enrollment, F-010 video play, F-016 high-risk proctored quiz alerts, F-018 submissions, F-019 grading & reminders, F-029 course invites & signup backfill, plus future Certificates/Identity/Media specs), `createCourseAnnouncement` (F-005 owner transfer notice, F-032 announcements), and `upsertLiveSessionReminder` / `deleteLiveSessionReminder` (F-006 live sessions)
+Then they emit `Notification` rows via `createTransactionalNotification` (F-002 class invites, F-005 co-teacher invites & owner transfers, F-007 enrollment, F-010 video play, F-016 high-risk proctored quiz alerts, F-018 submissions, F-019 grading & reminders, F-029 course invites & signup backfill, plus future Certificates/Identity/Media specs), direct `tx.notification.create` (subscription expiry in `src/lib/subscription.ts` and expiry reminders in `src/lib/subscription-reminders.ts`; future Commercial spec), `createCourseAnnouncement` (F-005 owner transfer notice, F-032 announcements), and `upsertLiveSessionReminder` / `deleteLiveSessionReminder` (F-006 live sessions)
 Evidence:
 
 - code: src/lib/notifications.ts#createTransactionalNotification
@@ -274,19 +274,30 @@ Evidence:
 - code: src/lib/notifications.ts#markRead
 - code: src/lib/api-helpers.ts#handleApiError
 
-### S-033-15 Exceeding notification endpoint rate limits returns 429
+### S-033-15 Exceeding notification read, token, or shared write rate limits returns 429
 
 Role: student, teacher-owner, co-teacher, admin, teacher
-Given an authenticated caller exceeding `notif-read` (120/60s on `GET /api/notifications`), `notif-broadcast` (10/60s on `POST /api/notifications`), `notif-write` (120/60s on `PATCH /api/notifications/{id}` and `POST /api/notifications/read-all`), or `notif-rt-token` (30/60s on `GET /api/notifications/realtime-token`)
+Given an authenticated caller exceeding `notif-read` (120/60s on `GET /api/notifications`), `notif-rt-token` (30/60s on `GET /api/notifications/realtime-token`), or the shared per-user `notif-write` bucket (`rl:notif-write`, 120/60s shared across `PATCH /api/notifications/{id}`, `POST /api/notifications/read-all`, and `PATCH /api/notifications/preferences`)
 When `enforceRateLimit` rejects the request
 Then `handleApiError` returns 429
 Evidence:
 
 - code: src/app/api/notifications/route.ts#GET
-- code: src/app/api/notifications/route.ts#POST
 - code: src/app/api/notifications/[id]/route.ts#PATCH
 - code: src/app/api/notifications/read-all/route.ts#POST
 - code: src/app/api/notifications/realtime-token/route.ts#GET
+- code: src/lib/rate-limit.ts#enforceRateLimit
+- code: src/lib/api-helpers.ts#handleApiError
+
+### S-033-16 Admin exceeding broadcast rate limit returns 429
+
+Role: admin
+Given an authenticated `admin` exceeding `notif-broadcast` (10/60s on `POST /api/notifications`; non-admins receive 403 from `requireAdmin` first)
+When `enforceRateLimit` rejects the request
+Then `handleApiError` returns 429
+Evidence:
+
+- code: src/app/api/notifications/route.ts#POST
 - code: src/lib/api-helpers.ts#handleApiError
 
 ## Endpoints
@@ -327,7 +338,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-033-1:** `mintSupabaseToken` signs an HS256 JWT with `role = "authenticated"` and no `aud` claim (`src/lib/supabase-token.ts#mintSupabaseToken`) against a Supabase database shared with another app (`AGENTS.md`: `"the database is shared with another app"`); whether the other app's schemas grant access to `authenticated` is unverified, so the minted token's reach outside `littlehouse` is unknown.
+- **OQ-033-1:** `mintSupabaseToken` signs an HS256 JWT with `role = "authenticated"` and no `aud` claim (`src/lib/supabase-token.ts#mintSupabaseToken`) against a Supabase database shared with another app (`AGENTS.md`: `"the database is shared with another app"`), while `prisma/migrations/20260623140000_notifications_rls/migration.sql` assumes only that the `littlehouse` schema is not exposed via PostgREST; whether the other app's schemas grant access to `authenticated` is unverified, so the minted token's reach outside `littlehouse` is unknown.
   Evidence:
   - code: src/lib/supabase-token.ts#mintSupabaseToken
 - **OQ-033-2:** `POST /api/notifications` uses `requireAdmin` without calling `logAdminAction` (`AdminAuditLog` is not written), whereas `.agents/skills/rbac/SKILL.md` specifies `requireAdmin(req) + logAdminAction` for `/api/admin/*` (`POST /api/notifications` sits outside `/api/admin/*` with no decision either way).
@@ -337,9 +348,11 @@ Evidence:
   Evidence:
   - code: src/app/api/notifications/[id]/route.ts#PATCH
   - code: src/lib/api-helpers.ts#handleApiError
-- **OQ-033-4:** Only admin broadcasts can set `expiresAt` (`createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, and `courseAnnouncementSchema` never set it), so `GET /api/cron/notifications-cleanup` never purges `USER` rows (whose bodies may contain user emails or names, e.g. `quiz/submit` and `enroll`), `COURSE` rows, or dismissed receipts; `docs/legal-compliance.md` has no retention entry for `Notification` / `NotificationReceipt` (Luật 91/2025 minimisation).
+- **OQ-033-4:** Only admin broadcasts can set `expiresAt` (`createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, `courseAnnouncementSchema`, and direct `tx.notification.create` writes in `src/lib/subscription.ts` and `src/lib/subscription-reminders.ts` never set it), so `GET /api/cron/notifications-cleanup` never purges `USER` rows (whose bodies may contain user emails or names, e.g. `quiz/submit` and `enroll`), `COURSE` rows, `ALL` broadcasts without `expiresAt`, or receipts; `docs/legal-compliance.md` has no retention entry for `Notification` / `NotificationReceipt` (Luật 91/2025 minimisation).
   Evidence:
   - code: src/app/api/cron/notifications-cleanup/route.ts#GET
   - code: src/lib/notifications.ts#cleanupExpiredNotifications
   - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
   - code: src/app/api/courses/[id]/enroll/route.ts#DELETE
+  - code: src/lib/subscription.ts#expireDueSubscriptions
+  - code: src/lib/subscription-reminders.ts#sendExpiryReminders
