@@ -210,8 +210,10 @@ Evidence:
 - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
 - code: src/app/api/lessons/[id]/quiz/route.ts#DELETE
 - code: src/lib/auth.ts#requirePermission
-- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 401 when signed out
-- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 401 when signed out
+- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 401 when signed out on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 403 when teacher is not on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 401 when signed out on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 403 when teacher is not on a free-owner course (not FEATURE_LOCKED)
 - test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 404 when the lesson does not exist (even for free caller)
 
 ## Endpoints
