@@ -714,7 +714,6 @@ function QuestionDialog({
               labelPlacement="above"
               select
               disabled={nonAuthorableEdit}
-              helperText={nonAuthorableEdit ? t("teach.bank.answerNotEditable") : undefined}
               value={type}
               onChange={(e) => {
                 // CHART is Ultra-only (interactive_chart): open the upgrade

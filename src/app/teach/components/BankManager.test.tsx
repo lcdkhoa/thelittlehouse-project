@@ -664,7 +664,7 @@ describe("BankManager editor partial PATCH + authorable types (#42)", () => {
     expect(typeCombo).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByText(
-        "For this question type you can edit the prompt, points, explanation and tags; the answer stays as it is.",
+        "Fill-blank / matching questions: author them in the quiz editor or import from Word — here you can only edit the text and tags.",
       ),
     ).toBeInTheDocument();
 
