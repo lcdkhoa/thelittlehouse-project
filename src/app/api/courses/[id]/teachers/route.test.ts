@@ -223,6 +223,10 @@ describe("POST /api/courses/[id]/teachers", () => {
     expect(body).toEqual({ success: true, data: { invited: true } });
     expect(mockedRequireWithinForTier).not.toHaveBeenCalled();
     expect(prismaMock.courseTeacher.updateMany).toHaveBeenCalledOnce();
+    expect(prismaMock.courseTeacher.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "t2", status: { not: "ACCEPTED" } },
+      data: expect.objectContaining({ status: "PENDING" }),
+    });
     expect(mockedNotify).toHaveBeenCalledOnce();
   });
 
@@ -270,5 +274,31 @@ describe("POST /api/courses/[id]/teachers", () => {
     expect(res.status).toBe(409);
     expect(body.error).toBe("ALREADY_CO_TEACHER");
     expect(mockedNotify).not.toHaveBeenCalled();
+  });
+
+  it("re-invites a DECLINED co-teacher under the cap via updateMany and notifies", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ courseId: "c1", ownerId: "u-owner" });
+    mockedRequirePermission.mockResolvedValue(ownerCtx as never);
+    prismaMock.user.findUnique.mockResolvedValue({ id: "t2", role: "teacher", name: "Tara" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "DECLINED" });
+    prismaMock.course.findUnique.mockResolvedValue({
+      title: "T",
+      owner: { tier: "premium", tierExpiresAt: null },
+    });
+    prismaMock.courseTeacher.count.mockResolvedValue(0);
+    mockedRequireWithinForTier.mockResolvedValue(undefined as never);
+    prismaMock.courseTeacher.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(makeReq({ email: "t2@x.com" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body).toEqual({ success: true, data: { invited: true } });
+    expect(prismaMock.courseTeacher.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "t2", status: { not: "ACCEPTED" } },
+      data: expect.objectContaining({ status: "PENDING" }),
+    });
+    expect(prismaMock.courseTeacher.create).not.toHaveBeenCalled();
+    expect(mockedNotify).toHaveBeenCalledOnce();
   });
 });
