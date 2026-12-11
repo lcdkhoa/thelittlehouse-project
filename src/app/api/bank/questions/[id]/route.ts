@@ -7,7 +7,12 @@ import { FEATURES } from "@/configs/features";
 import { syncBodyMediaRefs } from "@/lib/media-body-refs";
 import { collectQuestionMediaUrls } from "@/lib/media-ref-keys";
 import { prisma } from "@/lib/prisma";
-import { bankQuestionUpdateSchema, questionsUseChart, questionsUseMedia } from "@/lib/validation";
+import {
+  assertBankAnswerShape,
+  bankQuestionUpdateSchema,
+  questionsUseChart,
+  questionsUseMedia,
+} from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,21 +27,34 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const existing = await prisma.bankQuestion.findUnique({
       where: { id },
-      select: { ownerId: true },
+      select: { ownerId: true, type: true, data: true, options: { select: { id: true } } },
     });
     if (!existing) return jsonError(404, "Question not found");
     await requirePermission(req, "update", "bank_question", { ownerId: existing.ownerId });
 
     const data = bankQuestionUpdateSchema.parse(await req.json());
 
+    const mergedType = data.type ?? existing.type;
+    if (data.type !== undefined || data.options !== undefined || data.data !== undefined) {
+      assertBankAnswerShape({
+        type: mergedType,
+        data: data.data !== undefined ? data.data : existing.data,
+        options: data.options ?? existing.options,
+      });
+    }
+
     // Gate only when this edit introduces media (question/answers/pairs). Clearing
     // media (payload carries none) stays free — the module_access_lock pattern.
     if (questionsUseMedia([{ mediaUrl: data.mediaUrl, options: data.options, data: data.data }]))
       await requireFeature(req, FEATURES.QUIZ_MEDIA);
 
-    // Interactive chart questions are Ultra (interactive_chart, D-141). Gate
-    // when this edit sets/keeps type CHART in the payload.
-    if (data.type !== undefined && questionsUseChart([{ type: data.type }]))
+    // Interactive chart questions are Ultra (interactive_chart, D-141). Gate when
+    // this edit sets type CHART or edits `data` on a stored CHART row; disabling
+    // (CHART -> choice) and metadata-only edits (prompt, points, tags, explanation) stay free.
+    if (
+      (data.type !== undefined || data.data !== undefined) &&
+      questionsUseChart([{ type: mergedType }])
+    )
       await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -44,18 +62,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         where: { id },
         data: {
           ...(data.prompt !== undefined ? { prompt: data.prompt } : {}),
-          /* v8 ignore next -- defensive: bankQuestionUpdateSchema's `type` field
-             carries a zod `.default("SINGLE_CHOICE")`, and `.partial()` does not
-             suppress inner defaults, so `data.type` is always defined after a
-             successful parse (verified empirically) — the omitted-key branch
-             can't occur on a real request. */
           ...(data.type !== undefined ? { type: data.type } : {}),
           ...(data.explanation !== undefined ? { explanation: data.explanation } : {}),
-          /* v8 ignore next -- defensive: same zod-default reasoning as `type`
-             above (`points` carries `.default(1)`), always defined post-parse. */
           ...(data.points !== undefined ? { points: data.points } : {}),
-          /* v8 ignore next -- defensive: same zod-default reasoning as `type`
-             above (`tags` carries `.default([])`), always defined post-parse. */
           ...(data.tags !== undefined ? { tags: data.tags } : {}),
           ...(data.data !== undefined
             ? {
@@ -70,9 +79,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           ...(data.mediaKind !== undefined ? { mediaKind: data.mediaKind } : {}),
         },
       });
-      /* v8 ignore next -- defensive: same zod-default reasoning as `type`
-         above (`options` carries `.default([])`), always defined post-parse,
-         so the skip-replacement branch can't occur on a real request. */
       if (data.options !== undefined) {
         await tx.bankQuestionOption.deleteMany({ where: { bankQuestionId: id } });
         await tx.bankQuestionOption.createMany({

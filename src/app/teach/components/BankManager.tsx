@@ -55,7 +55,7 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
-import { BANK_TYPES } from "./bank-types";
+import { BANK_AUTHORABLE_TYPES, BANK_TYPES } from "./bank-types";
 
 interface Option {
   text: string;
@@ -613,6 +613,8 @@ function QuestionDialog({
   const isChoice = CHOICE_TYPES.includes(type);
   const isChart = type === "CHART";
   const isEdit = !!question.id;
+  const isTypeAuthorable = (BANK_AUTHORABLE_TYPES as readonly string[]).includes(type);
+  const nonAuthorableEdit = isEdit && !isTypeAuthorable;
 
   const addTag = () => {
     const v = tagInput.trim();
@@ -633,15 +635,17 @@ function QuestionDialog({
     try {
       const body: Record<string, unknown> = {
         prompt,
-        type,
         points,
-        explanation: explanation.trim() || undefined,
+        explanation: explanation.trim() || (isEdit ? null : undefined),
         tags,
       };
-      if (isChoice) body.options = options.filter((o) => o.text.trim());
-      if (isChart) {
-        body.options = [];
-        body.data = { chart: toWireChart(chart) };
+      if (!nonAuthorableEdit) {
+        body.type = type;
+        if (isChoice) body.options = options.filter((o) => o.text.trim());
+        if (isChart) {
+          body.options = [];
+          body.data = { chart: toWireChart(chart) };
+        }
       }
       const res = await fetch(
         isEdit ? `/api/bank/questions/${question.id}` : "/api/bank/questions",
@@ -709,6 +713,7 @@ function QuestionDialog({
               label={t("teach.bank.type")}
               labelPlacement="above"
               select
+              disabled={nonAuthorableEdit}
               value={type}
               onChange={(e) => {
                 // CHART is Ultra-only (interactive_chart): open the upgrade
@@ -721,7 +726,7 @@ function QuestionDialog({
               }}
               fullWidth
             >
-              {BANK_TYPES.map((qt) => (
+              {(nonAuthorableEdit ? [type] : BANK_AUTHORABLE_TYPES).map((qt) => (
                 <MenuItem key={qt} value={qt}>
                   {qt === "CHART" && !canChart ? (
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>

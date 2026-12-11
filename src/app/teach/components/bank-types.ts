@@ -8,3 +8,12 @@ import { QUESTION_TYPES } from "@/lib/validation";
 export const BANK_TYPES = QUESTION_TYPES.filter(
   (t) => t !== "CLASSIFICATION" && t !== "GROUP" && t !== "ORDERING",
 );
+
+/**
+ * Types that can be authored/edited in QuestionDialog (no blanks/pairs editor yet, #42 / D-490).
+ * List filter and BankPickerDialog keep `BANK_TYPES` so imported FILL_BLANK/MATCHING rows stay
+ * filterable and insertable.
+ */
+export const BANK_AUTHORABLE_TYPES = BANK_TYPES.filter(
+  (t) => t !== "FILL_BLANK" && t !== "MATCHING",
+);

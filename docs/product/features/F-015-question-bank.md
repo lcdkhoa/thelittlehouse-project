@@ -34,11 +34,21 @@ Each teacher owns a personal, cross-course question bank (`BankQuestion` and `Ba
   - code: src/lib/entitlements.ts#requireWithin
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › creates a question within the bank-size cap
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › ghi ref BANK cho media JSONB rồi mới đóng dấu indexedAt
-- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is built with `.partial()` over `bankQuestionShape` without `withoutDefaults`, so `type`, `points`, `tags`, and `options` are always present after parse and the answer-shape refine always runs: a body omitting `options` (for choice types) or `data` (for every non-choice type) is rejected with 400; omitting `type` makes the body validate and save as `"SINGLE_CHOICE"` (so it must carry ≥2 options); omitted `points`/`tags` overwrite with `1`/`[]`; and `options` always replaces the full option set (see `OQ-015-1`). `PATCH` also gates `QUIZ_MEDIA` and `INTERACTIVE_CHART` on the actor when present (clearing is free) and re-indexes JSONB media refs from the saved row (`updated`).
+- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is `withoutDefaults(bankQuestionShape)` + `.partial()` (D-279/D-280, D-490), so only the keys the body carries are written: an omitted `type`/`points`/`tags` keeps the stored value, and the option set is replaced only when `options` is sent. `explanation: null` clears the explanation (an empty string is rejected). When the body carries `type`, `options` or `data`, the route validates the MERGED answer shape (`assertBankAnswerShape` over body ⊕ stored `type`/`data`/options) before any gate or write, so a type change without its answer payload returns 400 and nothing is written; a metadata-only body (prompt/points/tags/explanation/media) skips that check, so a legacy row with an incomplete stored answer can still be edited. An empty body returns 400. `PATCH` also gates on the actor: `QUIZ_MEDIA` when the body introduces media, `INTERACTIVE_CHART` when the body carries `type` or `data` and the merged type is `CHART` (clearing media, CHART → choice and metadata-only edits are free) and re-indexes JSONB media refs from the saved row (`updated`).
   Evidence:
   - code: src/app/api/bank/questions/[id]/route.ts#PATCH
   - code: src/app/api/bank/questions/[id]/route.ts#DELETE
   - code: src/lib/validation.ts#bankQuestionUpdateSchema
+  - code: src/lib/validation.ts#assertBankAnswerShape
+  - decision: D-490
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (a) prompt-only PATCH writes only prompt and does not delete/recreate options
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (c) explanation: null writes null to clear explanation
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (d) changing type to FILL_BLANK on a SINGLE_CHOICE row with no data returns 400 and writes nothing
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (iv) { prompt: renamed } on a legacy MATCHING row whose stored data is null returns 200 (skips answer check)
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (1a) CHART row + { data: { chart } } with interactive_chart locked returns 403 and writes nothing
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (2) SINGLE_CHOICE row + { type: CHART } (no data) with chart gate locked returns 400 (answer check before gate)
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (6) empty body {} returns 400 and writes nothing
+  - test: src/lib/validation.test.ts › bankQuestion schemas › update strips defaults so partial PATCH carries only sent keys
   - code: src/lib/auth.ts#requirePermission
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › replaces the option set when options are provided
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › gates on QUIZ_MEDIA when the edit introduces media, and spreads every scalar field
@@ -85,7 +95,7 @@ When the user calls `PATCH /api/bank/questions/{id}` or `DELETE /api/bank/questi
 Then `PATCH` updates the question (replacing the option set, re-indexing JSONB media refs, and stamping `indexedAt`) and `DELETE` removes the row, returning 200 without affecting quizzes that previously copied it
 Evidence:
 
-- test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › updates a question with a valid payload
+- test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › updates a question with a full payload
 - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › gates on INTERACTIVE_CHART when the edit sets type CHART
 - test: src/app/api/bank/questions/[id]/route.test.ts › DELETE /api/bank/questions/[id] › deletes an owned question
 
@@ -177,12 +187,16 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin, teacher:** `/teach/questions` (`QuestionBankPage`, restricted to `user.role === "teacher" || user.role === "admin"`, otherwise redirects) renders `BankManager` for listing, tag/type/search filtering, `.docx` import, two-phase `.json` import, and `QuestionDialog` create/edit, plus a row delete with a confirm dialog (`deleteId`). `QuestionDialog` supports choice and `CHART` editing (`explanation` is sent as `trim() || undefined`, so clearing it leaves the existing explanation intact), whereas `FILL_BLANK` and `MATCHING` appear in the `BANK_TYPES` picker without an editor or `data` payload and fail with 400 on save (imported `FILL_BLANK`/`MATCHING` questions can still be listed and copied into quizzes via `BankPickerDialog`; see `OQ-015-2`). Inside `QuizEditor` on `/teach/lessons/[id]` (for `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), `BankPickerDialog` queries `GET /api/bank/questions` and copies selected bank questions into the unsaved quiz draft.
+- **teacher-owner, co-teacher, admin, teacher:** `/teach/questions` (`QuestionBankPage`, restricted to `user.role === "teacher" || user.role === "admin"`, otherwise redirects) renders `BankManager` for listing, tag/type/search filtering, `.docx` import, two-phase `.json` import, and `QuestionDialog` create/edit, plus a row delete with a confirm dialog (`deleteId`). `QuestionDialog`'s type picker offers only `BANK_AUTHORABLE_TYPES` (choice types and `CHART`; `FILL_BLANK`/`MATCHING` have no blanks/pairs editor yet — D-490); the list filter and `BankPickerDialog` keep every `BANK_TYPES` value, so imported `FILL_BLANK`/`MATCHING` questions stay filterable and insertable. Editing an imported `FILL_BLANK`/`MATCHING` question disables the type field, shows the `complexTypeNote` alert, and saves without `type`/`options`/`data` (prompt, points, explanation and tags only). On edit, a cleared explanation is sent as `null`. Inside `QuizEditor` on `/teach/lessons/[id]` (for `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), `BankPickerDialog` queries `GET /api/bank/questions` and copies selected bank questions into the unsaved quiz draft.
   Evidence:
   - code: src/app/teach/questions/page.tsx#QuestionBankPage
   - code: src/app/teach/components/BankManager.tsx#BankManager
   - code: src/app/teach/components/BankManager.tsx#QuestionDialog
   - code: src/app/teach/components/bank-types.ts#BANK_TYPES
+  - code: src/app/teach/components/bank-types.ts#BANK_AUTHORABLE_TYPES
+  - test: src/app/teach/components/BankManager.test.tsx › BankManager editor partial PATCH + authorable types (#42) › (a) create dialog type picker excludes FILL_BLANK and MATCHING, includes SINGLE_CHOICE and CHART
+  - test: src/app/teach/components/BankManager.test.tsx › BankManager editor partial PATCH + authorable types (#42) › (c) edit imported MATCHING row: type disabled, helper text shown, PATCH omits type/options/data
+  - test: src/app/teach/components/BankManager.test.tsx › BankManager editor partial PATCH + authorable types (#42) › (d) edit a choice row and clear explanation sends explanation: null
   - code: src/app/teach/components/BankPickerDialog.tsx#BankPickerDialog
   - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
 - **student, anonymous:** None — `src/proxy.ts` guards `/teach/*`, `QuestionBankPage` redirects unauthenticated or non-teacher/non-admin users to `HOME` or `homeFor(user.role)`, and `/teach/lessons/[id]` returns `notFound()`.
@@ -200,16 +214,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-015-1:** `bankQuestionUpdateSchema` calls `.partial()` on `bankQuestionShape` without `withoutDefaults`, so `type`, `points`, `tags`, and `options` are always present after parse and the answer-shape refine always runs: omitting `options` (choice types) or `data` (for every non-choice type) returns 400; omitting `type` makes the body validate and save as `"SINGLE_CHOICE"` (so it must carry ≥2 options); omitted `points`/`tags` overwrite with `1`/`[]`; and `options` always replaces the full option set — contradicting `D-279` and `D-280` (`withoutDefaults` rule for update schemas). In `BankManager` (`QuestionDialog`), save always sends `prompt`, `type`, `points`, `tags`, sends `explanation` as `trim() || undefined` (so a cleared explanation is never cleared), sends `options` only for choice types, and sends `options: []` + `data` only for `CHART`. Tracked in #42.
-  Evidence:
-  - decision: D-279
-  - decision: D-280
-  - code: src/lib/validation.ts#bankQuestionUpdateSchema
-  - code: src/app/api/bank/questions/[id]/route.ts#PATCH
-  - code: src/app/teach/components/BankManager.tsx#QuestionDialog
-- **OQ-015-2:** `BankManager` (`QuestionDialog`) offers every `BANK_TYPES` value in its type picker (`src/app/teach/components/bank-types.ts#BANK_TYPES` includes `FILL_BLANK` and `MATCHING`) but provides no editor for blanks or pairs and sends no `data` for them, so creating or editing a `FILL_BLANK` or `MATCHING` bank question in the UI always returns 400 (imported ones can still be listed in `BankManager` and copied via `BankPickerDialog`). Tracked in #42.
-  Evidence:
-  - code: src/app/teach/components/BankManager.tsx#QuestionDialog
-  - code: src/app/teach/components/bank-types.ts#BANK_TYPES
-  - code: src/lib/validation.ts#bankQuestionCreateSchema
-  - code: src/lib/validation.ts#bankQuestionUpdateSchema
+None.

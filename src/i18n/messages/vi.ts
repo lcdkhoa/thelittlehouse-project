@@ -3522,7 +3522,7 @@ export const vi = {
       imported: "Đã nhập thành công {count} câu hỏi vào ngân hàng",
       importError: "Lỗi đọc file",
       complexTypeNote:
-        "Câu Điền khuyết / Nối cặp: Hãy tạo trong trình soạn bài kiểm tra hoặc nhập từ Word — tại đây bạn chỉ có thể sửa văn bản và từ khoá.",
+        "Dạng câu này chưa sửa được đáp án tại đây — hãy soạn trong trình soạn bài kiểm tra hoặc nhập từ Word. Bạn vẫn sửa được đề, điểm, giải thích và thẻ.",
     },
     submissions: {
       title: "Quản lý bài nộp",
