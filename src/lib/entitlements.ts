@@ -148,9 +148,12 @@ export async function hasFeatureForTier(
 export async function requireFeatureForTier(
   tier: string | null | undefined,
   featureKey: string,
+  opts?: { isAdmin?: boolean },
 ): Promise<void> {
   const { catalog } = await getCatalog();
-  if (!hasFeature(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false })) {
+  if (
+    !hasFeature(catalog, featureKey, { planKey: tier ?? "free", isAdmin: opts?.isAdmin === true })
+  ) {
     throw new FeatureError(featureKey, resolveRequiredPlan(catalog, featureKey));
   }
 }

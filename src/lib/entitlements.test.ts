@@ -251,6 +251,16 @@ describe("tier-string variants (auth hooks, no request)", () => {
     await expect(requireFeatureForTier(null, "autosave")).rejects.toBeInstanceOf(FeatureError);
   });
 
+  it("requireFeatureForTier opts into admin bypass only when { isAdmin: true }", async () => {
+    await expect(
+      requireFeatureForTier("free", "autosave", { isAdmin: true }),
+    ).resolves.toBeUndefined();
+    await expect(requireFeatureForTier("free", "autosave")).rejects.toBeInstanceOf(FeatureError);
+    await expect(
+      requireFeatureForTier("free", "autosave", { isAdmin: false }),
+    ).rejects.toBeInstanceOf(FeatureError);
+  });
+
   it("requireWithinForTier gates on the given tier", async () => {
     await expect(requireWithinForTier("ultra", "device_limit", 9)).resolves.toBeUndefined();
     await expect(requireWithinForTier("free", "device_limit", 2)).rejects.toBeInstanceOf(
