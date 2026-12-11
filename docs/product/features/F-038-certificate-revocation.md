@@ -237,15 +237,15 @@ Evidence:
 
 ## Open questions
 
-- **OQ-038-1:** `POST /api/courses/{id}/certificate/revoke-request` interpolates `cert.code`, user-editable `cert.studentName`, and user-typed `reason` directly into the admin email `html` string without HTML escaping (unlike the in-repo `escapeHtml` precedent in `src/lib/email/templates.ts` and `src/app/api/courses/[id]/announcements/route.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("Rules for anything a user typed").
+- **OQ-038-1:** `POST /api/courses/{id}/certificate/revoke-request` interpolates `cert.code`, user-editable `cert.studentName`, and user-typed `reason` directly into the admin email `html` string without HTML escaping (unlike the in-repo `escapeHtml` precedent in `src/lib/email/templates.ts` and `src/app/api/courses/[id]/announcements/route.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("Rules for anything a user typed"). Tracked in #93.
   Evidence:
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
   - code: src/lib/email/templates.ts#escapeHtml
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
-- **OQ-038-2:** `POST /api/courses/{id}/certificate/revoke-request` has no check for an existing `"pending"` `CertRevocationRequest` (no `withAdvisoryLock` or DB `@@unique` + `P2002` per `.agents/skills/database/SKILL.md` write rule 2), and `sendEmail` runs after `certRevocationRequest.create` and rethrows on failure — so parallel calls or retries after a 500 email failure create duplicate `"pending"` requests in `AdminCertificatesPage`.
+- **OQ-038-2:** `POST /api/courses/{id}/certificate/revoke-request` has no check for an existing `"pending"` `CertRevocationRequest` (no `withAdvisoryLock` or DB `@@unique` + `P2002` per `.agents/skills/database/SKILL.md` write rule 2), and `sendEmail` runs after `certRevocationRequest.create` and rethrows on failure — so parallel calls or retries after a 500 email failure create duplicate `"pending"` requests in `AdminCertificatesPage`. Tracked in #94.
   Evidence:
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
   - code: src/lib/email/index.ts#sendEmail
-- **OQ-038-3:** `POST /api/courses/{id}/certificate/revoke-request` (which fans out emails and notifications to every `admin`) has no rate limit (`enforceRateLimit`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 for abusable endpoints.
+- **OQ-038-3:** `POST /api/courses/{id}/certificate/revoke-request` (which fans out emails and notifications to every `admin`) has no rate limit (`enforceRateLimit`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 for abusable endpoints. Tracked in #95.
   Evidence:
   - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST

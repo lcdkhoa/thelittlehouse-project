@@ -117,13 +117,13 @@ None — server-rendered pages (`/verify`, `/verify/[code]`) query Prisma direct
 
 ## Open questions
 
-- **OQ-037-1:** Low-priority UX gap: `D-388` scoped `normalizeCertCode` to `/verify` (`CertificateLookup`), and QR codes embed the canonical `LH-XXXX-XXXX` code, so `VerifyPage` (`/verify/[code]`) queries `prisma.certificate.findUnique({ where: { code } })` with the raw URL parameter; direct URL visits with lowercase or unhyphenated codes (e.g. `/verify/lh7k3d9qx2`) therefore show `verify.notFound`.
+- **OQ-037-1:** Low-priority UX gap: `D-388` scoped `normalizeCertCode` to `/verify` (`CertificateLookup`), and QR codes embed the canonical `LH-XXXX-XXXX` code, so `VerifyPage` (`/verify/[code]`) queries `prisma.certificate.findUnique({ where: { code } })` with the raw URL parameter; direct URL visits with lowercase or unhyphenated codes (e.g. `/verify/lh7k3d9qx2`) therefore show `verify.notFound`. Tracked in #90.
   Evidence:
   - decision: D-388
   - code: src/app/verify/[code]/page.tsx#VerifyPage
-- **OQ-037-2:** Low-priority: `/verify/[code]` (`VerifyPage`) queries the database on every request without a rate limit (`enforceRateLimit` with `clientIp(req)`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (though the `32^8` code space limits enumeration; `/verify` itself does not touch the DB).
+- **OQ-037-2:** Low-priority: `/verify/[code]` (`VerifyPage`) queries the database on every request without a rate limit (`enforceRateLimit` with `clientIp(req)`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (though the `32^8` code space limits enumeration; `/verify` itself does not touch the DB). Tracked in #91.
   Evidence:
   - code: src/app/verify/[code]/page.tsx#VerifyPage
-- **OQ-037-3:** `/verify/[code]` publicly displays `Certificate.studentName` (on both valid and revoked states) to any anonymous visitor without a per-learner or parental publication consent toggle, falling under open risk `docs/legal-compliance.md` `R-05` (Luật 91 Đ.24, Luật Trẻ em Đ.33), and `docs/legal-compliance.md` §2.2 data inventory has no entry for public certificate verification.
+- **OQ-037-3:** `/verify/[code]` publicly displays `Certificate.studentName` (on both valid and revoked states) to any anonymous visitor without a per-learner or parental publication consent toggle, falling under open risk `docs/legal-compliance.md` `R-05` (Luật 91 Đ.24, Luật Trẻ em Đ.33), and `docs/legal-compliance.md` §2.2 data inventory has no entry for public certificate verification. Tracked in #92.
   Evidence:
   - code: src/app/verify/[code]/page.tsx#VerifyPage

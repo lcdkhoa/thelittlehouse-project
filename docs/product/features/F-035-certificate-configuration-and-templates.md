@@ -259,21 +259,21 @@ Evidence:
 
 ## Open questions
 
-- **OQ-035-1:** `requireCertOwner` throws `AuthError(403, "Course not found")` when `course` does not exist instead of 404, contradicting `.agents/skills/rbac/SKILL.md` rule 6 ("A row the viewer may not know about returns 404, not 403"). (Separately, `.agents/skills/entitlements/SKILL.md` drifts by listing `course_certificate` under `requireFeatureForTier`, whereas `requireCertOwner` intentionally uses `requireFeature` per `D-124`.)
+- **OQ-035-1:** `requireCertOwner` throws `AuthError(403, "Course not found")` when `course` does not exist instead of 404, contradicting `.agents/skills/rbac/SKILL.md` rule 6 ("A row the viewer may not know about returns 404, not 403"). (Separately, `.agents/skills/entitlements/SKILL.md` drifts by listing `course_certificate` under `requireFeatureForTier`, whereas `requireCertOwner` intentionally uses `requireFeature` per `D-124`.) Tracked in #82.
   Evidence:
   - code: src/lib/cert-config.ts#requireCertOwner
-- **OQ-035-2:** A course owner whose plan drops below Ultra gets 403 `FEATURE_LOCKED` on every certificate route — including `PUT` to disable certificates, `GET /issued`, and `POST /revoke-request` — and `CertificateSettings` shows only the locked upgrade card, contradicting the `CLAUDE.md` invariant ("the disable/clear path is always open") and blocking `D-263` owner transfer to a non-Ultra recipient (`CERT_ENABLED_WITH_STUDENTS`) unless an `admin` (who bypasses `requireCertOwner` and `requireFeature`) disables certificates first.
+- **OQ-035-2:** A course owner whose plan drops below Ultra gets 403 `FEATURE_LOCKED` on every certificate route — including `PUT` to disable certificates, `GET /issued`, and `POST /revoke-request` — and `CertificateSettings` shows only the locked upgrade card, contradicting the `CLAUDE.md` invariant ("the disable/clear path is always open") and blocking `D-263` owner transfer to a non-Ultra recipient (`CERT_ENABLED_WITH_STUDENTS`) unless an `admin` (who bypasses `requireCertOwner` and `requireFeature`) disables certificates first. Tracked in #83.
   Evidence:
   - code: src/lib/cert-config.ts#requireCertOwner
   - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings
   - code: src/lib/owner-transfer-core.ts#evaluateTransfer
   - decision: D-263
-- **OQ-035-3:** `certConfigSchema` accepts any non-empty string for `logoKey`, `signatureKey`, and `uploadKey` without `.max()` bounds or a course-prefix check, and `POST /api/courses/{id}/certificate/preview` (plus `checkAndIssueCert`) fetches those keys from the shared R2 bucket without checking `certs/branding/{courseId}/` or `certs/templates/{courseId}/`, allowing cross-course R2 key references (e.g. another course's `certs/issued/{id}.pdf` or student submission via `uploadType: "pdf"`), contradicting `.agents/skills/rbac/SKILL.md` "Rules for anything a user typed" rules 3 and 4.
+- **OQ-035-3:** `certConfigSchema` accepts any non-empty string for `logoKey`, `signatureKey`, and `uploadKey` without `.max()` bounds or a course-prefix check, and `POST /api/courses/{id}/certificate/preview` (plus `checkAndIssueCert`) fetches those keys from the shared R2 bucket without checking `certs/branding/{courseId}/` or `certs/templates/{courseId}/`, allowing cross-course R2 key references (e.g. another course's `certs/issued/{id}.pdf` or student submission via `uploadType: "pdf"`), contradicting `.agents/skills/rbac/SKILL.md` "Rules for anything a user typed" rules 3 and 4. Tracked in #84.
   Evidence:
   - code: src/lib/validation.ts#certConfigSchema
   - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
   - code: src/lib/cert-service.ts#checkAndIssueCert
-- **OQ-035-4:** `getCertAssetUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/courses/{id}/certificate/template-url` is unreachable in production and a missing R2 object returns 200 with a broken presigned URL.
+- **OQ-035-4:** `getCertAssetUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/courses/{id}/certificate/template-url` is unreachable in production and a missing R2 object returns 200 with a broken presigned URL. Tracked in #85.
   Evidence:
   - code: src/utils/cert-storage.ts#getCertAssetUrl
   - code: src/app/api/courses/[id]/certificate/template-url/route.ts#GET

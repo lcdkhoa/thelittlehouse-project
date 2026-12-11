@@ -257,20 +257,20 @@ Evidence:
 
 ## Open questions
 
-- **OQ-036-1:** `getCertDownloadUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/account/certs/{courseId}` is unreachable in production and a missing R2 object (or `fileKey: ""`) presigns `fileKey: ""` (unverified whether the SDK returns a URL to no object or throws ⇒ 500; either way the learner gets no PDF).
+- **OQ-036-1:** `getCertDownloadUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/account/certs/{courseId}` is unreachable in production and a missing R2 object (or `fileKey: ""`) presigns `fileKey: ""` (unverified whether the SDK returns a URL to no object or throws ⇒ 500; either way the learner gets no PDF). Tracked in #86.
   Evidence:
   - code: src/utils/cert-storage.ts#getCertDownloadUrl
   - code: src/app/api/account/certs/[courseId]/route.ts#GET
-- **OQ-036-2:** While `D-124` accepts hook-only issuance ("Auto-issue stays on the lesson/quiz completion hook"), `getCoursePlayerData` sets `hasCertificate: true` whenever `CourseCertConfig.enabled`, `hasFeatureForTier(ownerTier, COURSE_CERTIFICATE)`, and `isEligibleForCertificate` are `true` — so enabling certificates, upgrading to Ultra, or admitting a learner to a `MANAGED` class after 100% completion causes the player to show a Download button for a certificate that was never issued (clicking Download receives 404 and silently does nothing).
+- **OQ-036-2:** While `D-124` accepts hook-only issuance ("Auto-issue stays on the lesson/quiz completion hook"), `getCoursePlayerData` sets `hasCertificate: true` whenever `CourseCertConfig.enabled`, `hasFeatureForTier(ownerTier, COURSE_CERTIFICATE)`, and `isEligibleForCertificate` are `true` — so enabling certificates, upgrading to Ultra, or admitting a learner to a `MANAGED` class after 100% completion causes the player to show a Download button for a certificate that was never issued (clicking Download receives 404 and silently does nothing). Tracked in #87.
   Evidence:
   - decision: D-124
   - code: src/lib/cert-service.ts#checkAndIssueCert
   - code: src/utils/get-course-player.ts#getCoursePlayerData
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
-- **OQ-036-3:** `.agents/skills/database/SKILL.md` write rule 1 requires `prisma.$transaction` for two or more writes that must agree and forbids network calls inside the transaction ("do it after commit"); `checkAndIssueCert` creates the `Certificate` row with `fileKey: ""` and updates `fileKey` after `uploadCertPdf` outside a transaction, so the `create` and `update` are not atomic and an R2 upload failure leaves a permanent broken row blocking gate 1 re-issuance (fix: upload first, then a single `create` with `fileKey`).
+- **OQ-036-3:** `.agents/skills/database/SKILL.md` write rule 1 requires `prisma.$transaction` for two or more writes that must agree and forbids network calls inside the transaction ("do it after commit"); `checkAndIssueCert` creates the `Certificate` row with `fileKey: ""` and updates `fileKey` after `uploadCertPdf` outside a transaction, so the `create` and `update` are not atomic and an R2 upload failure leaves a permanent broken row blocking gate 1 re-issuance (fix: upload first, then a single `create` with `fileKey`). Tracked in #88.
   Evidence:
   - code: src/lib/cert-service.ts#checkAndIssueCert
-- **OQ-036-4:** `GET /api/account/courses` joins certificates only onto existing `Enrollment` rows (hiding `DRAFT` courses for non-admin non-owners is intended), and staff removal (`DELETE /api/courses/{id}/enroll` with `?userId=`, F-007) deliberately skips the completion guard; no decision (`D-150` guards only self-unenroll) covers how a valid, verifiable certificate is listed on `/my-learning/certificates` after staff removal.
+- **OQ-036-4:** `GET /api/account/courses` joins certificates only onto existing `Enrollment` rows (hiding `DRAFT` courses for non-admin non-owners is intended), and staff removal (`DELETE /api/courses/{id}/enroll` with `?userId=`, F-007) deliberately skips the completion guard; no decision (`D-150` guards only self-unenroll) covers how a valid, verifiable certificate is listed on `/my-learning/certificates` after staff removal. Tracked in #89.
   Evidence:
   - code: src/app/api/account/courses/route.ts#GET
   - code: src/app/api/courses/[id]/enroll/route.ts#DELETE
