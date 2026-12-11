@@ -346,6 +346,79 @@ describe("PATCH /api/bank/questions/[id]", () => {
     expect(res.status).toBe(200);
     expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "interactive_chart");
   });
+
+  it("(i) { type: MATCHING } with no data on a MATCHING row with 2 stored pairs returns 200", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "MATCHING",
+      data: {
+        pairs: [
+          { left: "a", right: "1" },
+          { left: "b", right: "2" },
+        ],
+      },
+      options: [],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", type: "MATCHING" });
+
+    const res = await PATCH(makeReq({ type: "MATCHING" }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestion.update.mock.calls[0][0].data).toEqual({ type: "MATCHING" });
+    expect(prismaMock.bankQuestionOption.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("(ii) { type: SINGLE_CHOICE } with no options on a SINGLE_CHOICE row with 2 stored options returns 200 without replacing options", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", type: "SINGLE_CHOICE" });
+
+    const res = await PATCH(makeReq({ type: "SINGLE_CHOICE" }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestion.update.mock.calls[0][0].data).toEqual({ type: "SINGLE_CHOICE" });
+    expect(prismaMock.bankQuestionOption.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.bankQuestionOption.createMany).not.toHaveBeenCalled();
+  });
+
+  it("(iii) { options: [] } with no type on a MATCHING row with stored pairs returns 200", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "MATCHING",
+      data: {
+        pairs: [
+          { left: "a", right: "1" },
+          { left: "b", right: "2" },
+        ],
+      },
+      options: [],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", type: "MATCHING" });
+    prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 0 });
+
+    const res = await PATCH(makeReq({ options: [] }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestionOption.deleteMany).toHaveBeenCalledOnce();
+    expect(prismaMock.bankQuestionOption.createMany).toHaveBeenCalledOnce();
+  });
+
+  it("(iv) { prompt: renamed } on a legacy MATCHING row whose stored data is null returns 200 (skips answer check)", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "MATCHING",
+      data: null,
+      options: [],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "renamed" });
+
+    const res = await PATCH(makeReq({ prompt: "renamed" }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestion.update.mock.calls[0][0].data).toEqual({ prompt: "renamed" });
+    expect(prismaMock.bankQuestionOption.deleteMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("DELETE /api/bank/questions/[id]", () => {
