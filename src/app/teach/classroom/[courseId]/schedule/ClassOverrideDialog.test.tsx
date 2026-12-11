@@ -8,7 +8,11 @@ import type { ScheduleRowDto } from "./schedule-types";
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 const flags = vi.hoisted(() => ({ canLock: true }));
+const authUser = vi.hoisted(() => ({ role: "teacher" }));
 vi.mock("@/contexts/OwnerEntitlementContext", () => ({ useOwnerFeature: () => flags.canLock }));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "u1", role: authUser.role } }),
+}));
 vi.mock("@/components/ModernDateTimePicker", () => ({
   default: ({
     label,
@@ -73,6 +77,7 @@ const sentBody = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   flags.canLock = true;
+  authUser.role = "teacher";
   vi.stubGlobal("fetch", fetchOk());
 });
 
@@ -172,6 +177,22 @@ describe("ClassOverrideDialog", () => {
     ).toBeDisabled();
     expect(
       within(screen.getByRole("group", { name: "Due date" })).getByRole("radio", {
+        name: "Set for this class",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("owner without module locking + admin actor: Set is enabled for window and password", () => {
+    flags.canLock = false;
+    authUser.role = "admin";
+    renderDialog(row({ scope: "lesson", id: "l1", isAssignment: true }));
+    expect(
+      within(screen.getByRole("group", { name: "Open / close" })).getByRole("radio", {
+        name: "Set for this class",
+      }),
+    ).toBeEnabled();
+    expect(
+      within(screen.getByRole("group", { name: "Password" })).getByRole("radio", {
         name: "Set for this class",
       }),
     ).toBeEnabled();
