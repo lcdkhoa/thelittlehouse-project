@@ -109,13 +109,14 @@ vi.mock("./BankPickerDialog", () => ({
           onClick={() =>
             onAdd([
               {
+                id: "bank-q1",
                 prompt: "Bank Q1",
                 type: "SINGLE_CHOICE",
                 points: 2,
                 explanation: null,
                 options: [
-                  { text: "BankA", isCorrect: true },
-                  { text: "BankB", isCorrect: false },
+                  { id: "bank-o1", text: "BankA", isCorrect: true },
+                  { id: "bank-o2", text: "BankB", isCorrect: false },
                 ],
               },
             ])
@@ -585,5 +586,216 @@ describe("QuizEditor — tên khả truy cập của các ô (Đ-7)", () => {
   it("đúng MỘT element trả lời tên 'Option 1' — nhãn không nhân đôi", async () => {
     await addQuestion();
     expect(screen.getAllByLabelText("Option 1")).toHaveLength(1);
+  });
+});
+
+describe("QuizEditor — question & option ids (#45)", () => {
+  const loadedQuizPayload = {
+    passingScore: 70,
+    required: true,
+    questions: [
+      {
+        id: "q-loaded-1",
+        prompt: "Loaded Q1",
+        type: "SINGLE_CHOICE",
+        points: 1,
+        explanation: null,
+        atSeconds: null,
+        mediaUrl: null,
+        mediaKind: null,
+        options: [
+          { id: "o-loaded-1", text: "Opt A", isCorrect: true, mediaUrl: null, mediaKind: null },
+          { id: "o-loaded-2", text: "Opt B", isCorrect: false, mediaUrl: null, mediaKind: null },
+        ],
+        data: null,
+      },
+    ],
+  };
+
+  it("load => save sends the loaded question and option ids", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              ok: true,
+              questions: [{ id: "q-loaded-1", optionIds: ["o-loaded-1", "o-loaded-2"] }],
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: loadedQuizPayload }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderQuiz();
+    await screen.findByText("Loaded Q1");
+    await expandAllQuestions(user);
+
+    const promptInput = screen.getByDisplayValue("Loaded Q1");
+    await user.clear(promptInput);
+    await user.type(promptInput, "Edited Q1");
+
+    await user.click(screen.getByRole("button", { name: /save quiz/i }));
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true);
+    });
+
+    const [, putInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const body = JSON.parse((putInit as RequestInit).body as string);
+    expect(body.questions[0].id).toBe("q-loaded-1");
+    expect(body.questions[0].options[0].id).toBe("o-loaded-1");
+    expect(body.questions[0].options[1].id).toBe("o-loaded-2");
+  });
+
+  it("add a question => sent with no id; after response next save sends returned ids and stays clean", async () => {
+    const user = userEvent.setup();
+    let putCount = 0;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        putCount += 1;
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              ok: true,
+              questions: [{ id: "q-created-1", optionIds: ["o-created-1", "o-created-2"] }],
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: null }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderQuiz();
+    await ensureStarterQuestion(user);
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "New Q");
+    const optionInputs = screen.getAllByPlaceholderText(/option \d/i);
+    await user.type(optionInputs[0], "A");
+    await user.type(optionInputs[1], "B");
+
+    const saveBtn = screen.getByRole("button", { name: /save quiz/i });
+    await user.click(saveBtn);
+    await waitFor(() => expect(putCount).toBe(1));
+
+    const firstPut = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const firstBody = JSON.parse((firstPut[1] as RequestInit).body as string);
+    expect(firstBody.questions[0].id).toBeUndefined();
+    expect(firstBody.questions[0].options[0].id).toBeUndefined();
+
+    // Adopting ids must not mark the editor dirty or disable-fail; save button is disabled when clean.
+    await waitFor(() => expect(saveBtn).toBeDisabled());
+    expect(putCount).toBe(1);
+
+    // Edit again and save -> next PUT sends the adopted ids.
+    const promptInput = screen.getByDisplayValue("New Q");
+    await user.type(promptInput, " v2");
+    await user.click(saveBtn);
+    await waitFor(() => expect(putCount).toBe(2));
+
+    const putCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+    const secondBody = JSON.parse((putCalls[1][1] as RequestInit).body as string);
+    expect(secondBody.questions[0].id).toBe("q-created-1");
+    expect(secondBody.questions[0].options[0].id).toBe("o-created-1");
+    expect(secondBody.questions[0].options[1].id).toBe("o-created-2");
+  });
+
+  it("edit during save request => returned ids are NOT adopted", async () => {
+    const user = userEvent.setup();
+    let resolvePut!: (v: unknown) => void;
+    const putPromise = new Promise((r) => {
+      resolvePut = r;
+    });
+    let putCount = 0;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        putCount += 1;
+        if (putCount === 1) return putPromise;
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              ok: true,
+              questions: [{ id: "q-second", optionIds: ["o-s1", "o-s2"] }],
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: null }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderQuiz();
+    await ensureStarterQuestion(user);
+    const promptInput = screen.getByRole("textbox", { name: "Question" });
+    await user.type(promptInput, "First");
+    const optionInputs = screen.getAllByPlaceholderText(/option \d/i);
+    await user.type(optionInputs[0], "A");
+    await user.type(optionInputs[1], "B");
+
+    const saveBtn = screen.getByRole("button", { name: /save quiz/i });
+    await user.click(saveBtn);
+    await waitFor(() => expect(putCount).toBe(1));
+
+    // Edit while the first PUT is still in flight.
+    await user.type(promptInput, " edited-in-flight");
+
+    resolvePut({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          ok: true,
+          questions: [{ id: "q-stale", optionIds: ["o-stale-1", "o-stale-2"] }],
+        },
+      }),
+    });
+
+    await waitFor(() => expect(saveBtn).not.toBeDisabled());
+    await user.click(saveBtn);
+    await waitFor(() => expect(putCount).toBe(2));
+
+    const putCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+    const secondBody = JSON.parse((putCalls[1][1] as RequestInit).body as string);
+    expect(secondBody.questions[0].id).toBeUndefined();
+    expect(secondBody.questions[0].options[0].id).toBeUndefined();
+  });
+
+  it("bank-imported questions are sent without ids even if bank payload has id", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { ok: true, questions: [{ id: "q-new", optionIds: ["o1", "o2"] }] },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: null }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderQuiz();
+    await user.click(await screen.findByRole("button", { name: /^import$/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /bank/i }));
+    await user.click(await screen.findByRole("button", { name: "MOCK_ADD_FROM_BANK" }));
+
+    await user.click(screen.getByRole("button", { name: /save quiz/i }));
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true);
+    });
+
+    const [, putInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const body = JSON.parse((putInit as RequestInit).body as string);
+    expect(body.questions[0].id).toBeUndefined();
+    expect(body.questions[0].options[0].id).toBeUndefined();
   });
 });

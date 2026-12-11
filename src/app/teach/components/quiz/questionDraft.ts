@@ -24,7 +24,7 @@ import { emptyChartData, normalizeChartData } from "../ChartQuestionFields";
 // Cloudinary image, YouTube/Vimeo/direct video URL, or R2/direct audio URL; kind
 // drives how the player renders it.
 export type Media = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" };
-export type Option = { text: string; isCorrect: boolean; media: Media | null };
+export type Option = { serverId?: string; text: string; isCorrect: boolean; media: Media | null };
 // FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
 // Dictation (D-192) is just a FILL_BLANK whose prompt carries an AUDIO attachment —
 // no separate question type; the shared QuizQuestionItem renders the prompt audio.
@@ -55,6 +55,7 @@ export type ClassificationDraft = {
 export type GroupDraft = { stimulus: string; children: Question[] };
 
 export type Question = {
+  serverId?: string;
   prompt: string;
   type: QuestionType;
   points: number;
@@ -215,6 +216,7 @@ export type WireQuestion = {
   mediaUrl?: string | null;
   mediaKind?: string | null;
   options?: {
+    id?: string;
     text: string;
     isCorrect: boolean;
     mediaUrl?: string | null;
@@ -240,6 +242,40 @@ export type WireQuestion = {
     group?: { stimulus?: string; children: WireQuestion[] };
   } | null;
 };
+
+export type SavedQuestionIds = { id: string; optionIds: string[] };
+
+/**
+ * Map a wire question from GET /quiz into an editor draft, preserving server ids
+ * on the question and its options. Imports (.docx/JSON/bank) must use `mapWireQuestion`
+ * directly so they never inherit another question's database id.
+ */
+export function mapLoadedWireQuestion(q: WireQuestion): Question {
+  const draft = mapWireQuestion(q);
+  return {
+    ...draft,
+    ...(q.id ? { serverId: q.id } : {}),
+    options: draft.options.map((o, oi) => {
+      const oid = q.options?.[oi]?.id;
+      return oid ? { ...o, serverId: oid } : o;
+    }),
+  };
+}
+
+/** Attach server-assigned question and option ids after a successful PUT save. */
+export function adoptSavedIds(questions: Question[], saved: SavedQuestionIds[]): Question[] {
+  return questions.map((q, qi) => {
+    const row = saved[qi];
+    if (!row) return q;
+    return {
+      ...q,
+      serverId: row.id,
+      options: q.options.map((o, oi) =>
+        row.optionIds?.[oi] ? { ...o, serverId: row.optionIds[oi] } : o,
+      ),
+    };
+  });
+}
 
 /** Map a wire question (or GROUP child) into an editor draft. */
 export function mapWireQuestion(q: WireQuestion): Question {

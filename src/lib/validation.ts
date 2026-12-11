@@ -578,12 +578,16 @@ const pairMediaSchema = z
   .optional();
 
 // Shared answer-option schema (choice + true/false), reused by quizzes + bank.
-const quizOptionSchema = z
-  .object({
-    text: z.string().trim().min(1),
-    isCorrect: z.boolean().default(false),
-    ...mediaFields,
-  })
+// Only top-level quiz options carry an optional `id` for PUT diff-update (D-488);
+// GROUP children (inline JSON) and bank questions strip `id`.
+const quizOptionBaseSchema = z.object({
+  text: z.string().trim().min(1),
+  isCorrect: z.boolean().default(false),
+  ...mediaFields,
+});
+const bankOrChildOptionSchema = quizOptionBaseSchema.superRefine(mediaRefine);
+const quizOptionSchema = quizOptionBaseSchema
+  .extend({ id: z.string().trim().min(1).max(64).optional() })
   .superRefine(mediaRefine);
 
 // ── CHART (interactive chart question, D-141) ──
@@ -806,7 +810,7 @@ const leafChildSchema = z
     prompt: z.string().trim().min(1, "prompt is required"),
     points: z.number().int().positive().default(1),
     explanation: z.string().trim().min(1).optional(),
-    options: z.array(quizOptionSchema).default([]),
+    options: z.array(bankOrChildOptionSchema).default([]),
     data: z
       .object({
         blanks: blanksField.optional(),
@@ -893,6 +897,7 @@ export const questionDataSchema = z
 
 const quizQuestionSchema = z
   .object({
+    id: z.string().trim().min(1).max(64).optional(),
     prompt: z.string().trim().min(1, "prompt is required"),
     type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
     explanation: z.string().trim().min(1).optional(),
@@ -1116,7 +1121,7 @@ const bankQuestionShape = {
   explanation: z.string().trim().min(1).optional(),
   points: z.number().int().positive().default(1),
   tags: z.array(z.string().trim().min(1)).max(20).default([]),
-  options: z.array(quizOptionSchema).default([]),
+  options: z.array(bankOrChildOptionSchema).default([]),
   data: questionDataSchema,
   ...mediaFields,
 };

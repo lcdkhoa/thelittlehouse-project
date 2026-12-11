@@ -21,6 +21,7 @@ import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { planQuizSave } from "@/lib/quiz-save-plan";
 import {
   canSeeTranscript,
   readQuestionTranscript,
@@ -333,7 +334,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       ...reflectionField,
     };
 
-    await prisma.$transaction(
+    const savedQuestions = await prisma.$transaction(
       async (tx) => {
         const quiz = await tx.quiz.upsert({
           where: { lessonId: id },
@@ -351,31 +352,90 @@ export async function PUT(req: NextRequest, { params }: Params) {
         if (data.required) {
           await tx.lesson.update({ where: { id }, data: { completionEnforced: true } });
         }
-        await tx.question.deleteMany({ where: { quizId: quiz.id } });
-        // Create all questions concurrently (vs. sequential for-loop) to avoid
-        // exceeding the interactive transaction timeout on high-latency envs (Vercel → DB).
-        await Promise.all(
-          data.questions.map((q, qi) =>
-            tx.question.create({
+
+        const existing = await tx.question.findMany({
+          where: { quizId: quiz.id },
+          select: { id: true, options: { select: { id: true } } },
+        });
+        const plan = planQuizSave(existing, data.questions);
+
+        if (plan.deletes.length > 0) {
+          await tx.question.deleteMany({
+            where: { id: { in: plan.deletes }, quizId: quiz.id },
+          });
+        }
+
+        const questionFields = (q: (typeof data.questions)[number], sortOrder: number) => ({
+          prompt: q.prompt,
+          type: q.type,
+          explanation: q.explanation ?? null,
+          // A GROUP's points are the sum of its children's (its own `points`
+          // field is meaningless) — store the computed total so stats/gradebook
+          // that read Question.points stay correct.
+          points:
+            q.type === "GROUP" && q.data?.group ? groupPoints(q.data.group as GroupData) : q.points,
+          sortOrder,
+          atSeconds: q.atSeconds ?? null,
+          data: q.data ? (q.data as Prisma.InputJsonValue) : Prisma.JsonNull,
+          mediaUrl: q.mediaUrl ?? null,
+          mediaKind: q.mediaKind ?? null,
+        });
+
+        const result: Array<{ id: string; optionIds: string[] }> = new Array(data.questions.length);
+
+        // Run updates and creates concurrently to stay within the transaction timeout.
+        await Promise.all([
+          ...plan.updates.map(async (u) => {
+            await tx.question.update({
+              where: { id: u.id, quizId: quiz.id },
+              data: questionFields(u.question, u.payloadIndex),
+              select: { id: true },
+            });
+            if (u.optionDeletes.length > 0) {
+              await tx.questionOption.deleteMany({
+                where: { id: { in: u.optionDeletes }, questionId: u.id },
+              });
+            }
+            const optionIds = new Array<string>(u.question.options.length);
+            await Promise.all([
+              ...u.optionUpdates.map(async (ou) => {
+                await tx.questionOption.update({
+                  where: { id: ou.id, questionId: u.id },
+                  data: {
+                    text: ou.option.text,
+                    isCorrect: ou.option.isCorrect,
+                    sortOrder: ou.payloadIndex,
+                    mediaUrl: ou.option.mediaUrl ?? null,
+                    mediaKind: ou.option.mediaKind ?? null,
+                  },
+                  select: { id: true },
+                });
+                optionIds[ou.payloadIndex] = ou.id;
+              }),
+              ...u.optionCreates.map(async (oc) => {
+                const createdOpt = await tx.questionOption.create({
+                  data: {
+                    questionId: u.id,
+                    text: oc.option.text,
+                    isCorrect: oc.option.isCorrect,
+                    sortOrder: oc.payloadIndex,
+                    mediaUrl: oc.option.mediaUrl ?? null,
+                    mediaKind: oc.option.mediaKind ?? null,
+                  },
+                  select: { id: true },
+                });
+                optionIds[oc.payloadIndex] = createdOpt.id;
+              }),
+            ]);
+            result[u.payloadIndex] = { id: u.id, optionIds };
+          }),
+          ...plan.creates.map(async (c) => {
+            const created = await tx.question.create({
               data: {
                 quizId: quiz.id,
-                prompt: q.prompt,
-                type: q.type,
-                explanation: q.explanation,
-                // A GROUP's points are the sum of its children's (its own `points`
-                // field is meaningless) — store the computed total so stats/gradebook
-                // that read Question.points stay correct.
-                points:
-                  q.type === "GROUP" && q.data?.group
-                    ? groupPoints(q.data.group as GroupData)
-                    : q.points,
-                sortOrder: qi,
-                atSeconds: q.atSeconds ?? null,
-                data: q.data ? (q.data as Prisma.InputJsonValue) : Prisma.JsonNull,
-                mediaUrl: q.mediaUrl ?? null,
-                mediaKind: q.mediaKind ?? null,
+                ...questionFields(c.question, c.payloadIndex),
                 options: {
-                  create: q.options.map((o, oi) => ({
+                  create: c.question.options.map((o, oi) => ({
                     text: o.text,
                     isCorrect: o.isCorrect,
                     sortOrder: oi,
@@ -384,9 +444,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
                   })),
                 },
               },
-            }),
-          ),
-        );
+              select: {
+                id: true,
+                options: { orderBy: { sortOrder: "asc" }, select: { id: true } },
+              },
+            });
+            result[c.payloadIndex] = {
+              id: created.id,
+              optionIds: (created.options ?? []).map((o) => o.id),
+            };
+          }),
+        ]);
+
+        return result;
       },
       { timeout: 15000 }, // raise from default 5 s → 15 s for large quizzes
     );
@@ -417,7 +487,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       });
     }
 
-    return jsonOk({ ok: true });
+    return jsonOk({ ok: true, questions: savedQuestions });
   } catch (error) {
     return handleApiError(error, "PUT /api/lessons/[id]/quiz", req);
   }

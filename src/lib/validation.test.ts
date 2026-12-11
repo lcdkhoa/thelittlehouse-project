@@ -380,6 +380,86 @@ describe("quizSchema — question type rules", () => {
     expect(p.passingScore).toBe(70);
     expect(p.required).toBe(true);
   });
+  it("keeps optional id on question and option when valid, and omits when absent", () => {
+    const p = quizSchema.parse({
+      questions: [
+        {
+          id: "q-123",
+          prompt: "Q",
+          type: "SINGLE_CHOICE",
+          options: [
+            { id: "opt-1", text: "a", isCorrect: true },
+            { text: "b", isCorrect: false },
+          ],
+        },
+      ],
+    });
+    expect(p.questions[0].id).toBe("q-123");
+    expect(p.questions[0].options[0].id).toBe("opt-1");
+    expect(p.questions[0].options[1].id).toBeUndefined();
+  });
+  it("rejects question or option id over 64 chars or empty", () => {
+    const tooLong = "x".repeat(65);
+    expect(
+      ok(quizSchema, {
+        questions: [{ ...single, id: tooLong }],
+      }),
+    ).toBe(false);
+    expect(
+      ok(quizSchema, {
+        questions: [
+          {
+            prompt: "Q",
+            type: "SINGLE_CHOICE",
+            options: [{ id: tooLong, text: "a", isCorrect: true }, { text: "b" }],
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      ok(quizSchema, {
+        questions: [{ ...single, id: "   " }],
+      }),
+    ).toBe(false);
+  });
+  it("strips id on GROUP child options and bank question options", () => {
+    const groupParsed = quizSchema.parse({
+      questions: [
+        {
+          prompt: "Group",
+          type: "GROUP",
+          data: {
+            group: {
+              children: [
+                {
+                  id: "ch1",
+                  type: "SINGLE_CHOICE",
+                  prompt: "Child Q",
+                  options: [
+                    { id: "opt-should-strip", text: "A", isCorrect: true },
+                    { id: "opt-should-strip-2", text: "B", isCorrect: false },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const childOpts = groupParsed.questions[0].data!.group!.children[0].options;
+    expect(childOpts[0]).not.toHaveProperty("id");
+    expect(childOpts[1]).not.toHaveProperty("id");
+
+    const bankParsed = bankQuestionCreateSchema.parse({
+      prompt: "Bank Q",
+      type: "SINGLE_CHOICE",
+      options: [
+        { id: "bank-opt-strip", text: "A", isCorrect: true },
+        { text: "B", isCorrect: false },
+      ],
+    });
+    expect(bankParsed.options[0]).not.toHaveProperty("id");
+  });
   it("requires at least one question", () => {
     expect(ok(quizSchema, { questions: [] })).toBe(false);
   });
