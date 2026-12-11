@@ -4904,6 +4904,16 @@
     tags: ["Quiz", "Database"],
     reverses: true,
   },
+  {
+    id: "D-489",
+    date: "2026-12-11",
+    decision:
+      "**The lesson quiz import gate resolves on the course OWNER's tier — reverses the “`quiz_import_docx` stays actor-scoped” clause of D-219 (#46).** `POST /api/lessons/[id]/quiz/import-docx` and `…/import-json` dropped `withFeature` (actor tier). Order now: `getLessonContext` (404) → `requirePermission(…, { courseId })` (401/403; owner, ACCEPTED co-teacher, admin) → `requireFeatureForTier(ctx.ownerTier, QUIZ_IMPORT_DOCX, { isAdmin })` (D-487). `QuizEditor` reads the padlock from `useOwnerFeature`. A free co-teacher on a premium owner's course can now import; a premium co-teacher on a free owner's course cannot. The question-bank import (`/api/bank/questions/import-*`, `BankManager`) stays ACTOR-scoped: the bank belongs to the actor, not to a course.",
+    notes:
+      "Why D-219's reason was wrong: the skill said “both edits are owner-only server-side, so the actor is the owner”, but the import routes never passed `requireOwner`, so a co-teacher always got in. The same sentence stays true for `customize_appearance` (the `courses/[id]` PATCH restricts those fields to the owner), so that gate stays actor-scoped. Side effect of the new order: a signed-out caller gets 401 (was 403 `FEATURE_LOCKED`, because `withFeature` ran before auth), and an unknown lesson gets 404 for any caller. Evidence: 10/10 controller mutations RED (per route: no admin bypass, gate on a fixed tier, gate removed, feature gate moved before the permission check — review round 1 added the free-owner signed-out / non-team tests that pin that order, because the order hides the owner's plan from outsiders; editor padlock forced locked / unlocked); per-role tests on both routes (free/premium owner, co-teacher both ways, admin, signed out, non-team teacher, unknown lesson). Docs: F-013 BR-013-3, S-013-5/6/9, overview + UI line (the overview also lost the stale “replace-all” wording missed in D-488); OQ-013-2 removed; both entitlements skill copies.",
+    tags: ["Entitlements", "Quiz", "RBAC"],
+    reverses: true,
+  },
   ];
 
   // <</DECISIONS>>
