@@ -3035,6 +3035,7 @@ export const en: Messages = {
         removeConfirm: "Remove {email} as a co-teacher?",
         notTeacher: "That email doesn't belong to a teacher account.",
         alreadyOwner: "That user already owns this course.",
+        alreadyCoTeacher: "This person is already a co-teacher of the course.",
         inviteNotifTitle: "Co-teaching invitation",
         inviteNotifBody: 'You\'ve been invited to co-teach "{course}".',
         badge: "Co-teacher",

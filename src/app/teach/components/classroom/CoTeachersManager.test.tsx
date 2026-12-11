@@ -121,6 +121,19 @@ describe("CoTeachersManager owner view", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an already-co-teacher error when server returns ALREADY_CO_TEACHER", async () => {
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // initial load
+    apiClientMock.mockRejectedValueOnce(new Error("ALREADY_CO_TEACHER"));
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    await user.type(screen.getByLabelText("Teacher's email"), "co@example.com");
+    await user.click(screen.getByRole("button", { name: "Invite" }));
+    expect(
+      await screen.findByText("This person is already a co-teacher of the course."),
+    ).toBeInTheDocument();
+  });
+
   it("removes a co-teacher through the confirm dialog", async () => {
     const user = userEvent.setup();
     renderPanel();

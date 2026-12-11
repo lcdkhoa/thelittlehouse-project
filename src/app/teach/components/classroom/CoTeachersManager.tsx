@@ -89,6 +89,8 @@ export default function CoTeachersManager({
         setErr(t("teach.classroom.coTeachers.notTeacher"));
       } else if (msg.includes("ALREADY_OWNER")) {
         setErr(t("teach.classroom.coTeachers.alreadyOwner"));
+      } else if (msg.includes("ALREADY_CO_TEACHER")) {
+        setErr(t("teach.classroom.coTeachers.alreadyCoTeacher"));
       } else if (msg.includes("FEATURE_LOCKED")) {
         setErr(msg);
       } else {
