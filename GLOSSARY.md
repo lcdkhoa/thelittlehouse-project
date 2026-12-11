@@ -702,3 +702,81 @@ Source:
 - decision: D-465
 - code: src/lib/share-access.ts#resolveSharedCourse
 - code: src/app/courses/components/ShareClaimGate.tsx#ShareClaimGate
+
+### Discussion message
+
+A one-level threaded comment or reply (`DiscussionMessage`, optional `parentId`) on a lesson, supporting free-text (`body`), an optional single Cloudinary image attachment (`imageUrl`, ≤2 MB), or required structured field values (`fields` JSON validated against `Lesson.discussionFields` for non-staff top-level posts); authored without an edit window and moderatable by `admin` or `isCourseTeacher`.
+
+Code: `DiscussionMessage`, `discussionMessageSchema`, `validateFieldValues`, `DiscussionThread`
+
+Source:
+
+- decision: D-89
+- code: src/app/api/lessons/[id]/discussion/route.ts#POST
+- code: src/app/api/discussion/[id]/route.ts#DELETE
+- code: src/app/courses/components/DiscussionThread.tsx#DiscussionThread
+
+### Course announcement
+
+A class-scoped `Notification` (`type = "TRANSACTIONAL"`, `audience = "COURSE"`, `classId` required on new posts) created by teaching staff via `POST /api/courses/{id}/announcements`, fanned out on read to active and former `ClassMembership` holders of that class (with optional owner-tier-gated email delivery via `FEATURES.ANNOUNCEMENT_EMAIL`).
+
+Code: `createCourseAnnouncement`, `listCourseAnnouncements`, `courseAnnouncementSchema`, `AnnouncementsManager`
+
+Source:
+
+- decision: D-139
+- code: src/app/api/courses/[id]/announcements/route.ts#POST
+- code: src/lib/notifications.ts#createCourseAnnouncement
+- code: src/app/teach/components/classroom/AnnouncementsManager.tsx#AnnouncementsManager
+
+### Notification
+
+An in-app inbox item (`Notification`) typed by `NotificationType` (`TRANSACTIONAL`, `MARKETING`, `SYSTEM`) and targeted by `NotificationAudience` (`USER`, `ALL`, `COURSE`), fanned out on read via `getInbox` and purged only when `expiresAt` has passed (`cleanupExpiredNotifications`).
+
+Code: `Notification`, `NotificationType`, `NotificationAudience`, `getInbox`, `createTransactionalNotification`
+
+Source:
+
+- decision: D-43
+- code: src/lib/notifications.ts#getInbox
+- code: src/lib/notifications.ts#createTransactionalNotification
+- code: src/app/api/cron/notifications-cleanup/route.ts#GET
+
+### Notification receipt
+
+A per-user interaction record (`NotificationReceipt`, uniquely keyed by `(notificationId, userId)`) storing `readAt` and `dismissedAt` for fan-out-on-read notifications; absence of a receipt means unread and not dismissed.
+
+Code: `NotificationReceipt`, `markRead`, `dismiss`, `markAllRead`
+
+Source:
+
+- decision: D-43
+- code: src/lib/notifications.ts#markRead
+- code: src/lib/notifications.ts#dismiss
+- code: src/lib/notifications.ts#markAllRead
+
+### Notification preference
+
+Per-user marketing consent (`NotificationPreference.marketingOptIn`, boolean, defaulting to `false` when no row exists), enforced at read time in `getInbox` to hide `ALL`-audience `MARKETING` broadcasts unless opted in while leaving `SYSTEM` and `TRANSACTIONAL` items unaffected.
+
+Code: `NotificationPreference`, `getPreference`, `setPreference`, `NotificationPreferencesSection`
+
+Source:
+
+- decision: D-43
+- code: src/lib/notifications.ts#getPreference
+- code: src/lib/notifications.ts#setPreference
+- code: src/components/Auth/NotificationPreferencesSection.tsx#NotificationPreferencesSection
+
+### Realtime token
+
+A short-lived (1-hour TTL) HS256 JWT minted by `mintSupabaseToken` (`sub = userId`, `role = "authenticated"`, signed with `SUPABASE_JWT_SECRET`) via `GET /api/notifications/realtime-token` so `getSupabaseBrowser` can authenticate Supabase Realtime `postgres_changes` subscriptions in `HeaderNotificationBell`.
+
+Code: `mintSupabaseToken`, `getSupabaseBrowser`
+
+Source:
+
+- decision: D-44
+- code: src/lib/supabase-token.ts#mintSupabaseToken
+- code: src/lib/supabase-browser.ts#getSupabaseBrowser
+- code: src/app/api/notifications/realtime-token/route.ts#GET
