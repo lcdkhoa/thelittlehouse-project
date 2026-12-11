@@ -4,7 +4,6 @@ import { requirePermission } from "@/lib/auth";
 import { notifyClassInvitees } from "@/lib/class-invite-notify";
 import { admitToClass } from "@/lib/class-lifecycle";
 import { resolveClassCourse } from "@/lib/class-route-guard";
-import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { classMembersSchema } from "@/lib/validation";
