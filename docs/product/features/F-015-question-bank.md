@@ -34,7 +34,7 @@ Each teacher owns a personal, cross-course question bank (`BankQuestion` and `Ba
   - code: src/lib/entitlements.ts#requireWithin
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › creates a question within the bank-size cap
   - test: src/app/api/bank/questions/route.test.ts › POST /api/bank/questions › ghi ref BANK cho media JSONB rồi mới đóng dấu indexedAt
-- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is `withoutDefaults(bankQuestionShape)` + `.partial()` (D-279/D-280, D-490), so only the keys the body carries are written: an omitted `type`/`points`/`tags` keeps the stored value, and the option set is replaced only when `options` is sent. `explanation: null` clears the explanation (an empty string is rejected). When the body carries `type`, `options` or `data`, the route validates the MERGED answer shape (`assertBankAnswerShape` over body ⊕ stored `type`/`data`/options) before any gate or write, so a type change without its answer payload returns 400 and nothing is written; a metadata-only body (prompt/points/tags/explanation/media) skips that check, so a legacy row with an incomplete stored answer can still be edited. `PATCH` also gates `QUIZ_MEDIA` and `INTERACTIVE_CHART` on the actor when present (clearing is free) and re-indexes JSONB media refs from the saved row (`updated`).
+- **BR-015-3:** `PATCH /api/bank/questions/{id}` and `DELETE /api/bank/questions/{id}` check `existing.ownerId` (404 if missing) and `requirePermission` with `{ ownerId: existing.ownerId }` (allowing only the bank owner or `admin`). On `PATCH`, `bankQuestionUpdateSchema` is `withoutDefaults(bankQuestionShape)` + `.partial()` (D-279/D-280, D-490), so only the keys the body carries are written: an omitted `type`/`points`/`tags` keeps the stored value, and the option set is replaced only when `options` is sent. `explanation: null` clears the explanation (an empty string is rejected). When the body carries `type`, `options` or `data`, the route validates the MERGED answer shape (`assertBankAnswerShape` over body ⊕ stored `type`/`data`/options) before any gate or write, so a type change without its answer payload returns 400 and nothing is written; a metadata-only body (prompt/points/tags/explanation/media) skips that check, so a legacy row with an incomplete stored answer can still be edited. An empty body returns 400. `PATCH` also gates on the actor: `QUIZ_MEDIA` when the body introduces media, `INTERACTIVE_CHART` when the body carries `type` or `data` and the merged type is `CHART` (clearing media, CHART → choice and metadata-only edits are free) and re-indexes JSONB media refs from the saved row (`updated`).
   Evidence:
   - code: src/app/api/bank/questions/[id]/route.ts#PATCH
   - code: src/app/api/bank/questions/[id]/route.ts#DELETE
@@ -45,6 +45,9 @@ Each teacher owns a personal, cross-course question bank (`BankQuestion` and `Ba
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (c) explanation: null writes null to clear explanation
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (d) changing type to FILL_BLANK on a SINGLE_CHOICE row with no data returns 400 and writes nothing
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (iv) { prompt: renamed } on a legacy MATCHING row whose stored data is null returns 200 (skips answer check)
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (1a) CHART row + { data: { chart } } with interactive_chart locked returns 403 and writes nothing
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (2) SINGLE_CHOICE row + { type: CHART } (no data) with chart gate locked returns 400 (answer check before gate)
+  - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › (6) empty body {} returns 400 and writes nothing
   - test: src/lib/validation.test.ts › bankQuestion schemas › update strips defaults so partial PATCH carries only sent keys
   - code: src/lib/auth.ts#requirePermission
   - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › replaces the option set when options are provided
@@ -92,7 +95,7 @@ When the user calls `PATCH /api/bank/questions/{id}` or `DELETE /api/bank/questi
 Then `PATCH` updates the question (replacing the option set, re-indexing JSONB media refs, and stamping `indexedAt`) and `DELETE` removes the row, returning 200 without affecting quizzes that previously copied it
 Evidence:
 
-- test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › updates a question with a valid payload
+- test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › updates a question with a full payload
 - test: src/app/api/bank/questions/[id]/route.test.ts › PATCH /api/bank/questions/[id] › gates on INTERACTIVE_CHART when the edit sets type CHART
 - test: src/app/api/bank/questions/[id]/route.test.ts › DELETE /api/bank/questions/[id] › deletes an owned question
 
