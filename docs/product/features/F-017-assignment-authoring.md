@@ -14,13 +14,13 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
 | student       | see S-017-5, S-017-6, S-017-7, S-017-9, S-017-10 (read config with stripped keys; unlock hints only after submit or permanent close; denied writes) |
 | teacher-owner | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8 (read/write/delete assignment config and read hints)                                                |
 | co-teacher    | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8, S-017-9 (via `requirePermission` / `getLessonGate`; rubric gated on owner tier)                    |
-| admin         | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8 (bypasses `requirePermission`; hits `requireFeatureForTier` bug, OQ-017-1)                          |
+| admin         | see S-017-1, S-017-2, S-017-3, S-017-4, S-017-8 (bypasses `requirePermission` and the owner-tier gates, D-487)                          |
 | teacher       | see S-017-6, S-017-9, S-017-10 (non-team `teacher` denied `PUT`/`DELETE`; `GET` follows `canView` and strips keys)                                  |
 | anonymous     | see S-017-11 (401 via `requireAuth` on `GET`, or 401 via `requirePermission` on `PUT`/`DELETE` after lesson lookup)                                 |
 
 ## Rules
 
-- **BR-017-1:** An `ASSIGNMENT` lesson receives a default `Assignment` row on creation (`POST /api/modules/{id}/lessons`) and on any `PATCH /api/lessons/{id}` where `updated.type === "ASSIGNMENT"` (switching away never deletes the row), while `DELETE /api/lessons/{id}/assignment` removes the row (leaving no `Assignment` until the next `PATCH` or `PUT`, cascading `Submission` and `SubmissionVersion` rows in Postgres while leaving R2 objects intact; no UI calls `DELETE`). `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier(ctx.ownerTier, …)`, the owner's tier, no admin bypass) is enforced on `POST /api/modules/{id}/lessons` and on `PATCH /api/lessons/{id}` when it changes a lesson that is not yet `ASSIGNMENT` to `type: "ASSIGNMENT"` (403 `FEATURE_LOCKED` before the lesson is updated); a PATCH on a lesson that is already `ASSIGNMENT` is not counted against itself.
+- **BR-017-1:** An `ASSIGNMENT` lesson receives a default `Assignment` row on creation (`POST /api/modules/{id}/lessons`) and on any `PATCH /api/lessons/{id}` where `updated.type === "ASSIGNMENT"` (switching away never deletes the row), while `DELETE /api/lessons/{id}/assignment` removes the row (leaving no `Assignment` until the next `PATCH` or `PUT`, cascading `Submission` and `SubmissionVersion` rows in Postgres while leaving R2 objects intact; no UI calls `DELETE`). `MAX_ASSIGNMENTS_PER_COURSE` (`requireWithinForTier(ctx.ownerTier, …, { isAdmin })`: the owner's tier for owner and co-teacher, while an `admin` is never capped, D-487) is enforced on `POST /api/modules/{id}/lessons` and on `PATCH /api/lessons/{id}` when it changes a lesson that is not yet `ASSIGNMENT` to `type: "ASSIGNMENT"` (403 `FEATURE_LOCKED` before the lesson is updated); a PATCH on a lesson that is already `ASSIGNMENT` is not counted against itself.
   Evidence:
   - decision: D-135
   - decision: D-203
@@ -30,6 +30,10 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
   - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › owner, READING -> ASSIGNMENT at the cap => 403 FEATURE_LOCKED, lesson not updated, no Assignment row
   - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › ASSIGNMENT -> ASSIGNMENT at the cap => 200 (not counted against itself)
   - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › ACCEPTED co-teacher on a course whose owner tier is at the cap => 403 (owner tier wins)
+  - decision: D-487
+  - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › admin on a free-tier owner at the cap => 200 and Assignment upserted
+  - test: src/app/api/modules/[id]/lessons/route.test.ts › POST /api/modules/[id]/lessons › on a free-tier owner at the cap: admin bypasses max_assignments_per_course (201 + write); owner and co-teacher get 403 FEATURE_LOCKED
+  - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }
 - **BR-017-2:** `PUT /api/lessons/{id}/assignment` authorizes via `getLessonContext` (404 if missing) followed by `requirePermission(req, "update", "assignment", { courseId: ctx.courseId })` (allowing `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`), parses `assignmentSchema`, replaces the entire `Assignment` config (omitted fields reset to `maxPoints: 100`, `allowLate: true`, `maxFileSizeMB: 10`, `maxFiles: 3`, `dueAt: null`, `rubric: null`, `questions: null`; only `askRevisionReason` is partial so omitting it leaves the stored flag untouched), and records a `COURSE` edit log entry (`targetType: "ASSIGNMENT"`, `action: "UPDATE"`).
   Evidence:
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
@@ -37,7 +41,7 @@ Every `ASSIGNMENT` lesson receives a 1:1 `Assignment` configuration row (auto-up
   - code: src/lib/validation.ts#assignmentSchema
   - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › upserts a config without a rubric (no feature gate)
   - test: src/app/api/lessons/[id]/assignment/route.test.ts › course edit log on /api/lessons/[id]/assignment › PUT records UPDATE ASSIGNMENT with lessonId
-- **BR-017-3:** On `PUT /api/lessons/{id}/assignment`, a non-null `rubric` gates on `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` (clearing `rubric` to `null` is never gated), requires unique trimmed criterion titles whose `maxPoints` sum to `data.maxPoints`, and is mutually exclusive with non-empty `questions` (400 if both are sent); `questions` (up to `MAX_ASSIGNMENT_QUESTIONS = 20`) require unique `id` values and `questionPointsSum(questions) === data.maxPoints`.
+- **BR-017-3:** On `PUT /api/lessons/{id}/assignment`, a non-null `rubric` gates on `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC, { isAdmin })` (owner and co-teacher resolve on the owner's tier; `admin` bypasses, D-487; clearing `rubric` to `null` is never gated), requires unique trimmed criterion titles whose `maxPoints` sum to `data.maxPoints`, and is mutually exclusive with non-empty `questions` (400 if both are sent); `questions` (up to `MAX_ASSIGNMENT_QUESTIONS = 20`) require unique `id` values and `questionPointsSum(questions) === data.maxPoints`.
   Evidence:
   - decision: D-256
   - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
@@ -97,14 +101,15 @@ Evidence:
 ### S-017-2 Staff saves a rubric gated on the course owner's plan
 
 Role: teacher-owner, co-teacher, admin
-Given a lesson whose course owner has `grading_rubric` enabled (or `free` owner, which blocks even `admin` due to `OQ-017-1`)
+Given a lesson whose course owner has `grading_rubric` enabled, or a `free` owner
 When `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PUT /api/lessons/{id}/assignment` with a non-null `rubric` whose criterion `maxPoints` sum to `maxPoints` and no `questions`
-Then `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` passes on `premium`/`ultra` owners (saving the rubric and returning 200) and throws 403 `FEATURE_LOCKED` on `free` owners
+Then `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` passes on `premium`/`ultra` owners (saving the rubric and returning 200) and throws 403 `FEATURE_LOCKED` on `free` owners for the owner and a co-teacher, while `admin` saves on any owner tier (D-487)
 Evidence:
 
 - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
 - code: src/lib/entitlements.ts#requireFeatureForTier
 - test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › gates a rubric behind grading_rubric and validates the points sum
+- test: src/app/api/lessons/[id]/assignment/route.test.ts › PUT /api/lessons/[id]/assignment › on a free-tier owner: admin bypasses grading_rubric (200 + write); owner and co-teacher get 403 FEATURE_LOCKED
 
 ### S-017-3 Invalid assignment configuration is rejected with 400
 
@@ -264,11 +269,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-017-1:** `PUT /api/lessons/{id}/assignment` calls `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` without bypassing `admin`, and `requireFeatureForTier` hardcodes `isAdmin: false` (`src/lib/entitlements.ts#requireFeatureForTier`). Likewise `LessonEditorPage` builds `ownerSnapshot` with `isAdmin: false`. An `admin` saving a rubric on a `free`-tier owner's course receives `403 FEATURE_LOCKED`, contradicting `AGENTS.md` ("admin role bypasses tier checks") and matching `OQ-004-1`. Tracked in #35.
-  Evidence:
-  - code: src/app/api/lessons/[id]/assignment/route.ts#PUT
-  - code: src/lib/entitlements.ts#requireFeatureForTier
-  - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
 - **OQ-017-2:** The per-course assignment cap values differ between the North Star (`free`/`premium` 2/20 in `docs/learning-platform-redesign.md`) and the seeded plan values (3/40 in `prisma/seed-content/plans.ts`). Folded into #40 (North Star lines out of date).
   Evidence:
   - code: prisma/seed-content/plans.ts#SEED_FEATURES

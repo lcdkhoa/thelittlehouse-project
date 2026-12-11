@@ -1,7 +1,7 @@
 # F-013 Quiz Authoring
 
 Domain: Assessment
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -14,7 +14,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author qu
 | student       | see S-013-5 (denied `PUT`/`DELETE`/import with 403; learner `GET` is covered in F-014)             |
 | teacher-owner | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7, S-013-8                                  |
 | co-teacher    | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7 (authoring gates follow owner tier)       |
-| admin         | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7 (see OQ-013-1 on `requireFeatureForTier`) |
+| admin         | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7 (bypasses the owner-tier gates, D-487) |
 | teacher       | see S-013-5 (non-team teacher is denied `PUT`/`DELETE`/import with 403)                            |
 | anonymous     | see S-013-9                                                                                        |
 
@@ -28,7 +28,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author qu
   - code: src/lib/validation.ts#quizSchema
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › upserts the quiz and returns ok
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates GROUP questions on the course OWNER's tier (question_groups) and stores the computed points total
-- **BR-013-2:** `PUT /api/lessons/{id}/quiz` gates advanced features on the **course owner's** effective tier via `requireFeatureForTier(ctx.ownerTier, ...)` only when present in the payload (clearing or omitting them is always free): `QUIZ_RANDOM_POOL` (`poolSize > 0`, `shuffleQuestions`, or `shuffleOptions`), `QUIZ_MEDIA` (`questionsUseMedia`), `INTERACTIVE_CHART` (`questionsUseChart`), `INTERACTIVE_CLASSIFICATION` (`questionsUseClassification` or `questionsUseOrdering` — `ORDERING` shares this key per D-254), and `QUESTION_GROUPS` (`questionsUseGroup`); `timeLimitSeconds` and `maxAttempts` are ungated. Because the check inspects the full saved payload, a downgraded owner (and any `co-teacher`, since the gate reads the owner's tier; `admin` too, per `OQ-013-1`) cannot save any edit to a quiz that still holds gated content until that gated content is removed (`PUT` returns 403 `FEATURE_LOCKED`; this is the state `BR-013-5`'s `QUIZ_ADVANCED_READONLY` transfer warning predicts).
+- **BR-013-2:** `PUT /api/lessons/{id}/quiz` gates advanced features on the **course owner's** effective tier via `requireFeatureForTier(ctx.ownerTier, ...)` only when present in the payload (clearing or omitting them is always free): `QUIZ_RANDOM_POOL` (`poolSize > 0`, `shuffleQuestions`, or `shuffleOptions`), `QUIZ_MEDIA` (`questionsUseMedia`), `INTERACTIVE_CHART` (`questionsUseChart`), `INTERACTIVE_CLASSIFICATION` (`questionsUseClassification` or `questionsUseOrdering` — `ORDERING` shares this key per D-254), and `QUESTION_GROUPS` (`questionsUseGroup`); `timeLimitSeconds` and `maxAttempts` are ungated. An `admin` bypasses all five gates (`{ isAdmin }` from the route's `requirePermission` user, D-487), and `LessonEditorPage` builds the owner snapshot with `buildOwnerSnapshot`, so the `QuizEditor` padlocks open for an admin too. Because the check inspects the full saved payload, a downgraded owner (and any `co-teacher`, since the gate reads the owner's tier) cannot save any edit to a quiz that still holds gated content until that gated content is removed (`PUT` returns 403 `FEATURE_LOCKED`; this is the state `BR-013-5`'s `QUIZ_ADVANCED_READONLY` transfer warning predicts).
   Evidence:
   - decision: D-140
   - decision: D-203
@@ -38,6 +38,10 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author qu
   - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
   - code: src/lib/entitlements.ts#requireFeatureForTier
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates quiz media on the course OWNER's tier, not the editing co-teacher's
+  - decision: D-487
+  - code: src/lib/entitlements-core.ts#buildOwnerSnapshot
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › on a free-tier owner: admin bypasses all 5 quiz gates (200 + write); owner and co-teacher get 403 FEATURE_LOCKED
+  - test: src/app/teach/lessons/[id]/page.test.tsx › LessonEditorPage (/teach/lessons/[id]) › passes admin viewer role to buildOwnerSnapshot on a free-tier owner (D-487)
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates CHART questions on the course OWNER's tier (interactive_chart)
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates CLASSIFICATION questions on the course OWNER's tier (interactive_classification)
 - **BR-013-3:** `POST /api/lessons/{id}/quiz/import-docx` and `POST /api/lessons/{id}/quiz/import-json` are wrapped in `withFeature(FEATURES.QUIZ_IMPORT_DOCX, ...)` (checking the **actor's** tier) and `requirePermission(req, "update", "quiz", { courseId })`, parse uploaded `.docx` (max 5 MB, `PK` zip magic bytes) or `.json` files into draft questions without writing to the database or recording `CourseEditLog`.
@@ -92,16 +96,17 @@ Evidence:
 
 ### S-013-3 Staff is blocked with 403 FEATURE_LOCKED when owner tier lacks an advanced quiz feature
 
-Role: teacher-owner, co-teacher, admin
+Role: teacher-owner, co-teacher
 Given a course whose owner's tier lacks `quiz_random_pool`, `quiz_media`, `interactive_chart`, `interactive_classification`, or `question_groups`
-When a `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` saves a quiz using that feature via `PUT /api/lessons/{id}/quiz`
-Then `requireFeatureForTier(ctx.ownerTier, ...)` rejects with 403 `FEATURE_LOCKED` (including for `admin`, see OQ-013-1) without modifying the database
+When a `teacher-owner` or `ACCEPTED` `co-teacher` saves a quiz using that feature via `PUT /api/lessons/{id}/quiz`
+Then `requireFeatureForTier(ctx.ownerTier, ...)` rejects with 403 `FEATURE_LOCKED` without modifying the database; an `admin` saving the same quiz gets 200 (D-487)
 Evidence:
 
 - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
 - code: src/lib/entitlements.ts#requireFeatureForTier
 - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates quiz media on the course OWNER's tier, not the editing co-teacher's
 - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates GROUP questions on the course OWNER's tier (question_groups) and stores the computed points total
+- test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › on a free-tier owner: admin bypasses all 5 quiz gates (200 + write); owner and co-teacher get 403 FEATURE_LOCKED
 
 ### S-013-4 Staff deletes a quiz idempotently
 
@@ -221,10 +226,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-013-1:** `PUT /api/lessons/{id}/quiz` calls `requireFeatureForTier(ctx.ownerTier, ...)` which hardcodes `isAdmin: false`, so an `admin` editing a free-tier owner's quiz with advanced types/random pool receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md` "admin role bypasses tier checks" and the route's own comment `Admin bypasses inside requireFeatureForTier`; same root cause as `OQ-004-1` and `OQ-009-1`). Tracked in #35.
-  Evidence:
-  - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
-  - code: src/lib/entitlements.ts#requireFeatureForTier
 - **OQ-013-2:** `D-219` explicitly keeps `quiz_import_docx` **actor-scoped**, and `.agents/skills/entitlements/SKILL.md` states `"both edits are owner-only server-side, so the actor is the owner"` — yet `POST /api/lessons/{id}/quiz/import-docx` and `POST /api/lessons/{id}/quiz/import-json` call `requirePermission(req, "update", "quiz", { courseId })` without `requireOwner: true`, admitting `ACCEPTED` `co-teacher` callers. Consequently, a free `co-teacher` on an Ultra owner's course sees the padlock and gets 403 on import, while a premium `co-teacher` on a free owner's course can import into a draft (owner-tier gates then apply at `PUT /api/lessons/{id}/quiz`). Tracked in #46.
   Evidence:
   - decision: D-219

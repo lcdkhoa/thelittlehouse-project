@@ -1,7 +1,7 @@
 # F-004 Class Schedule & Overrides
 
 Domain: Classes & rosters
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -25,7 +25,7 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view 
   Evidence:
   - test: src/lib/class-schedule-write.test.ts › lớp OPEN ⇒ 403; lớp ENDED ⇒ 409; không ghi gì
   - test: src/lib/class-schedule-write.test.ts › shiftClassSchedule › lớp ENDED ⇒ 409
-- **BR-004-3:** Setting a new date window or password via `setClassOverride` or `shiftClassSchedule` checks `module_access_lock` on the **course owner's** tier by calling `requireFeatureForTier` (which hardcodes `isAdmin: false`), so an `admin` enabling a window/lock on a free-tier owner's class also receives 403 `FEATURE_LOCKED`; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
+- **BR-004-3:** Setting a new date window or password via `setClassOverride` or `shiftClassSchedule` checks `module_access_lock` on the **course owner's** tier by calling `requireFeatureForTier`, so the owner and an `ACCEPTED` co-teacher of a free-tier owner's class receive 403 `FEATURE_LOCKED`; an `admin` bypasses this gate (`isAdmin` from the route's `ctx.user.role`, D-487), and the schedule page builds its owner snapshot with `buildOwnerSnapshot`, so `ClassOverrideDialog` shows the controls unlocked to an admin; clearing (`none`) or reverting to course (`inherit`) is never tier-gated.
   Evidence:
   - decision: D-410
   - code: src/lib/access-lock-write.ts#resolveLockWrite
@@ -34,6 +34,12 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can view 
   - code: src/lib/entitlements.ts#requireFeatureForTier
   - test: src/lib/class-schedule-write.test.ts › đặt ngày mới (lớp đang không có ngày) ⇒ gác module_access_lock trên tier CHỦ KHOÁ rồi tạo hàng
   - test: src/lib/class-schedule-write.test.ts › chủ khoá hết gói ⇒ đặt ngày mới bị chặn, KHÔNG ghi
+  - decision: D-487
+  - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
+  - test: src/lib/class-schedule-write.test.ts › setClassOverride › chuyển tiếp isAdmin: true tới requireFeatureForTier khi đặt khoá
+  - test: src/lib/class-schedule-write.test.ts › shiftClassSchedule › shiftClassSchedule chuyển tiếp isAdmin tới requireFeatureForTier khi bật khoá
+  - code: src/lib/entitlements-core.ts#buildOwnerSnapshot
+  - test: src/lib/entitlements-core.test.ts › buildOwnerSnapshot › admin viewer on a free owner gets true for premium features; teacher and null get false
   - test: src/lib/class-schedule-write.test.ts › 'Bỏ' và 'Theo khoá' KHÔNG bao giờ bị gác gói
 - **BR-004-4:** Due-date overrides (`dueSet`) are valid only on lessons that have an `Assignment`; setting a due date on a non-assignment item returns 400.
   Evidence:
@@ -69,7 +75,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given an `ACTIVE` `MANAGED` class and a valid `scope` (`module`, `section`, or `lesson`) belonging to the same course
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PUT /api/classes/{id}/schedule/{scope}/{targetId}`
-Then `setClassOverride` updates or removes the `ClassScheduleOverride` row and returns 200 (or 403 `FEATURE_LOCKED` for any caller, including `admin`, if enabling a lock on a free-tier owner's class)
+Then `setClassOverride` updates or removes the `ClassScheduleOverride` row and returns 200 (or 403 `FEATURE_LOCKED` for the owner or a co-teacher, not for `admin`, if enabling a lock on a free-tier owner's class)
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
@@ -82,7 +88,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given an `ACTIVE` `MANAGED` class
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `POST /api/classes/{id}/schedule/shift` with `{ days: 30 }`
-Then dated items are shifted by 30 days and `{ updated }` is returned with 200 (or 403 `FEATURE_LOCKED` for any caller, including `admin`, if shifting enables a lock on a free-tier owner's class)
+Then dated items are shifted by 30 days and `{ updated }` is returned with 200 (or 403 `FEATURE_LOCKED` for the owner or a co-teacher, not for `admin`, if shifting enables a lock on a free-tier owner's class)
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
@@ -164,9 +170,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-004-1:** `setClassOverride` (via `resolveLockWrite`) and `shiftClassSchedule` call `requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a window or lock on a free-tier owner's class receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md`/`CLAUDE.md` "admin role bypasses tier checks", and contrasts with F-005 co-teacher quota and F-006 `live_sessions` which check `role !== "admin"`). Tracked in #35.
-  Evidence:
-  - code: src/lib/access-lock-write.ts#resolveLockWrite
-  - code: src/lib/class-schedule-write.ts#setClassOverride
-  - code: src/lib/class-schedule-write.ts#shiftClassSchedule
-  - code: src/lib/entitlements.ts#requireFeatureForTier
+None.
+
