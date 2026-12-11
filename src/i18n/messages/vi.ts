@@ -3160,6 +3160,8 @@ export const vi = {
         reminderTitle: "Buổi học sắp bắt đầu",
         reminderBody: 'Buổi học "{title}" của khoá {course} sắp diễn ra.',
         futureError: "Thời gian bắt đầu phải ở trong tương lai.",
+        lockedError:
+          "Gói của chủ khoá học không còn tính năng lớp học trực tuyến. Bạn vẫn có thể xoá buổi học.",
       },
     },
     backup: {

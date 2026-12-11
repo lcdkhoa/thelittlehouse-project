@@ -35,7 +35,12 @@ vi.mock("@/lib/entitlements", async () => {
   return {
     requireFeatureForTier: vi.fn(
       async (tier: string | null | undefined, key: string, opts?: { isAdmin?: boolean }) => {
-        if (opts?.isAdmin === true || tier === "premium" || tier === "ultra") return;
+        if (
+          key === "live_sessions" &&
+          (opts?.isAdmin === true || tier === "premium" || tier === "ultra")
+        ) {
+          return;
+        }
         throw new FeatureError(key, { key: "premium", name: "Premium" });
       },
     ),

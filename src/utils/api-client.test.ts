@@ -60,4 +60,32 @@ describe("apiClient", () => {
     fetchMock.mockResolvedValue(res);
     await expect(apiClient("/api/x")).rejects.toThrow("");
   });
+
+  it("attaches json.code onto the thrown Error when present, and leaves it undefined otherwise", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(false, {
+        success: false,
+        error: "This feature requires a higher plan",
+        code: "FEATURE_LOCKED",
+      }),
+    );
+    await expect(apiClient("/api/x")).rejects.toMatchObject({
+      message: "This feature requires a higher plan",
+      code: "FEATURE_LOCKED",
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(false, {
+        success: false,
+        error: "Not found",
+      }),
+    );
+    try {
+      await apiClient("/api/x");
+      expect.unreachable("should have thrown");
+    } catch (e) {
+      expect((e as Error).message).toBe("Not found");
+      expect((e as { code?: unknown }).code).toBeUndefined();
+    }
+  });
 });

@@ -140,8 +140,14 @@ export default function LiveSessionsPanel({
       );
       await load();
     } catch (e) {
+      const code =
+        typeof (e as { code?: unknown })?.code === "string"
+          ? (e as { code: string }).code
+          : undefined;
       const msg = e instanceof Error ? e.message : "";
-      if (msg.includes("STARTS_AT_FUTURE")) {
+      if (code === "FEATURE_LOCKED") {
+        setErr(t("teach.classroom.liveSessions.lockedError"));
+      } else if (msg.includes("STARTS_AT_FUTURE")) {
         setErr(t("teach.classroom.liveSessions.futureError"));
       } else {
         setErr(msg || t("teach.common.requestFailed"));
