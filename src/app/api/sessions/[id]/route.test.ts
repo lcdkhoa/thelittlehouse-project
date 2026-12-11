@@ -30,6 +30,18 @@ vi.mock("@/lib/live-session-class", () => ({
   resolveSessionClassId: vi.fn(async (_courseId: string, id: string | null) => id ?? null),
 }));
 
+vi.mock("@/lib/entitlements", async () => {
+  const { FeatureError } = await import("@/lib/entitlements-core");
+  return {
+    requireFeatureForTier: vi.fn(
+      async (tier: string | null | undefined, key: string, opts?: { isAdmin?: boolean }) => {
+        if (opts?.isAdmin === true || tier === "premium" || tier === "ultra") return;
+        throw new FeatureError(key, { key: "premium", name: "Premium" });
+      },
+    ),
+  };
+});
+
 import { DELETE, PATCH } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { deleteLiveSessionReminder, upsertLiveSessionReminder } from "@/lib/notifications";
@@ -58,7 +70,7 @@ function sessionRow(courseOverrides: Record<string, unknown> = {}) {
       title: "Khóa A",
       slug: "khoa-a",
       ownerId: "u-teacher",
-      owner: { tier: "free" },
+      owner: { tier: "premium", tierExpiresAt: null },
       ...courseOverrides,
     },
   };
@@ -182,6 +194,148 @@ describe("PATCH /api/sessions/[id]", () => {
     const res = await PATCH(makeReq({ title: "x" }), params);
     expect(res.status).toBe(403);
     expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/sessions/[id] owner-tier live_sessions gate (D-491)", () => {
+  it("(a) allows owner on premium tier (200)", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "premium", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "sess1" } });
+  });
+
+  it("(b) blocks owner on free tier with 403 FEATURE_LOCKED and does not write", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "free", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
+    expect(mockedUpsertReminder).not.toHaveBeenCalled();
+  });
+
+  it("(c) allows ACCEPTED co-teacher on free tier when course owner is on premium (200)", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "premium", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-coteacher", role: "teacher", tier: "free" },
+    } as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "sess1" } });
+  });
+
+  it("(d) blocks ACCEPTED co-teacher on premium when course owner is on free tier", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "free", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-coteacher", role: "teacher", tier: "premium" },
+    } as never);
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
+    expect(mockedUpsertReminder).not.toHaveBeenCalled();
+  });
+
+  it("(e) allows admin to bypass the gate even when course owner is on free tier (200)", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "free", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-admin", role: "admin" },
+    } as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "sess1" } });
+  });
+
+  it("(f-expired) blocks owner whose premium tier expired 8 days ago (past 7-day grace)", async () => {
+    const expired8d = new Date(Date.now() - 8 * 86_400_000);
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "premium", tierExpiresAt: expired8d } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
+    expect(mockedUpsertReminder).not.toHaveBeenCalled();
+  });
+
+  it("(f-grace) allows owner whose premium tier expired 2 days ago (within 7-day grace)", async () => {
+    const expired2d = new Date(Date.now() - 2 * 86_400_000);
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "premium", tierExpiresAt: expired2d } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    const res = await PATCH(makeReq({ title: "Đổi tên" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "sess1" } });
+  });
+
+  it("(g) DELETE stays open when course owner is on free tier (200)", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "free", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.delete.mockResolvedValue({ id: "sess1" });
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { deleted: true } });
+    expect(mockedDeleteReminder).toHaveBeenCalledWith("sess1");
+    expect(prismaMock.liveSession.delete).toHaveBeenCalledWith({ where: { id: "sess1" } });
+  });
+
+  it("(h) runs the tier gate before body validation so free owner with invalid body gets 403", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(
+      sessionRow({ owner: { tier: "free", tierExpiresAt: null } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+
+    const res = await PATCH(makeReq({ url: "not-a-valid-url", title: "" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
+    expect(mockedUpsertReminder).not.toHaveBeenCalled();
   });
 });
 
