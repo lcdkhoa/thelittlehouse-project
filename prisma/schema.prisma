@@ -1601,7 +1601,7 @@ model SubmissionVersion {
 }
 
 /// Lần trả lời ĐẦU TIÊN của một học sinh với câu chèn THỨ n của một bài video. Ghi một lần, không ghi đè.
-/// KHÔNG có FK tới Question: PUT quiz xoá-tạo lại mọi câu mỗi lần lưu (spec §5).
+/// KHÔNG có FK tới Question (spec §5). Từ D-488 PUT quiz giữ id câu khi sửa; câu bị xoá khỏi quiz thì hàng này mồ côi.
 model CheckpointFirstAnswer {
   id         String   @id @default(cuid())
   userId     String

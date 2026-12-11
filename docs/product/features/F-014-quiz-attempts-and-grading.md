@@ -307,10 +307,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-014-3:** `PUT /api/lessons/{id}/quiz` replace-all save (D-23) deletes and recreates `Question` rows with new IDs (`quiz/route.ts#PUT`). Because `QuizAudioPlay.questionId` has no FK, play counts orphan and the budget resets after any teacher save; additionally, an in-flight exam attempt's `servedQuestions` no longer match the new `Question.id` values on submit, so `gradableQuestions` becomes `[]` and scores 0 (`submit/route.ts#POST`), contradicting `D-137` ("`submit` accepts `attemptId`, grades ONLY the served snapshot") and `D-250`. Tracked in #45.
-  Evidence:
-  - decision: D-23
-  - decision: D-137
-  - decision: D-250
-  - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
-  - code: src/app/api/lessons/[id]/quiz/submit/route.ts#POST
+None.

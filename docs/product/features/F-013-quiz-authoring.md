@@ -9,22 +9,34 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author qu
 
 ## Roles
 
-| Role          | Access                                                                                             |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| student       | see S-013-5 (denied `PUT`/`DELETE`/import with 403; learner `GET` is covered in F-014)             |
-| teacher-owner | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7, S-013-8                                  |
-| co-teacher    | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7 (authoring gates follow owner tier)       |
+| Role          | Access                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| student       | see S-013-5 (denied `PUT`/`DELETE`/import with 403; learner `GET` is covered in F-014)          |
+| teacher-owner | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7, S-013-8                               |
+| co-teacher    | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7 (authoring gates follow owner tier)    |
 | admin         | see S-013-1, S-013-2, S-013-3, S-013-4, S-013-6, S-013-7 (bypasses the owner-tier gates, D-487) |
-| teacher       | see S-013-5 (non-team teacher is denied `PUT`/`DELETE`/import with 403)                            |
-| anonymous     | see S-013-9                                                                                        |
+| teacher       | see S-013-5 (non-team teacher is denied `PUT`/`DELETE`/import with 403)                         |
+| anonymous     | see S-013-9                                                                                     |
 
 ## Rules
 
-- **BR-013-1:** `PUT /api/lessons/{id}/quiz` performs a replace-all save inside a 15-second `prisma.$transaction`: it upserts `Quiz` (`passingScore`, `required`, `timeLimitSeconds`, `shuffleQuestions`, `shuffleOptions`, `poolSize`, `maxAttempts`, optional `askRetakeReflection`), sets `Lesson.completionEnforced = true` when `required` is true, deletes all existing `Question` rows for the quiz, recreates all `Question` and `QuestionOption` rows with fresh IDs (computing `GROUP` `points` via `groupPoints`), and then runs `syncBodyMediaRefs` (`source: "QUIZ"`) and `recordCourseEdit` outside the transaction; recreating IDs orphans any in-flight `QuizAttempt.servedQuestions` and `QuizAudioPlay.questionId` rows (see F-014 `OQ-014-3`).
+- **BR-013-1:** `PUT /api/lessons/{id}/quiz` saves by id inside a 15-second `prisma.$transaction`: it upserts `Quiz` (`passingScore`, `required`, `timeLimitSeconds`, `shuffleQuestions`, `shuffleOptions`, `poolSize`, `maxAttempts`, optional `askRetakeReflection`), sets `Lesson.completionEnforced = true` when `required` is true, then diffs the payload against the quiz's current rows with `planQuizSave`: a payload question whose `id` belongs to THIS quiz (first claim wins) is updated in place, every column rewritten including `type` and cleared nullable fields (`null` / `JsonNull`); its options are diffed the same way within that question (kept id ⇒ update, otherwise create, leftovers deleted); a question with no id, a foreign id or a duplicate id is created; existing questions the payload does not claim are deleted (scoped to the quiz). `GROUP` `points` are computed via `groupPoints`. The response carries `questions: [{ id, optionIds }]` in payload order, which `QuizEditor` adopts only when its question list is unchanged since the request was sent. It then runs `syncBodyMediaRefs` (`source: "QUIZ"`) and `recordCourseEdit` outside the transaction. Stable ids keep an in-flight `QuizAttempt.servedQuestions`, choice answers (graded by option id) and `QuizAudioPlay` budgets valid across a teacher save (D-488). An in-flight attempt is graded against the answer key as it is at submit time (a kept question the teacher edited mid-attempt grades on its new key; a deleted option the learner picked grades wrong); submitted attempts are not regraded. Ids sent by the client are trusted only through that membership check, and both updates are additionally scoped (`quizId` / `questionId`); only top-level quiz questions and options accept `id` — the GROUP-child and bank option schemas drop it; `.docx`, JSON and bank imports reach the editor without ids.
   Evidence:
   - decision: D-23
   - decision: D-226
+  - decision: D-488
   - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
+  - code: src/lib/quiz-save-plan.ts#planQuizSave
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (a) payload with existing ids updates each question in place, no deleteMany, no create
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (c) question missing from payload is deleted, and only it
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (d) foreign id not in this quiz is created, never updated
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (e) same id twice: first updates, second is created
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (f) options: kept id updated, new created, removed deleted, foreign option id created
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (g) response lists { id, optionIds } in payload order
+  - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT — diff-update by id (#45) › (i) cleared nullable fields on a kept question and option are written as null / JsonNull
+  - test: src/app/teach/components/QuizEditor.test.tsx › QuizEditor — question & option ids (#45) › load => save sends the loaded question and option ids
+  - test: src/app/teach/components/QuizEditor.test.tsx › QuizEditor — question & option ids (#45) › edit during save request => returned ids are NOT adopted
+  - test: src/app/teach/components/QuizEditor.test.tsx › QuizEditor — question & option ids (#45) › bank-imported questions are sent without ids even if bank payload has id
   - code: src/lib/validation.ts#quizSchema
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › upserts the quiz and returns ok
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates GROUP questions on the course OWNER's tier (question_groups) and stores the computed points total
