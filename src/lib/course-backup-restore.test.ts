@@ -983,6 +983,38 @@ describe("restoreCourseBackup — khoá nhóm / bài (D-410)", () => {
     expect(oldCreate?.[0].data.discussionFields).toBe(Prisma.JsonNull);
   });
 
+  it("leaves discussionFields untouched when updating from an old backup, and writes JsonNull when explicitly null", async () => {
+    mockCurrentState([
+      { id: "m1", sections: [], lessons: [{ id: "l-old-upd" }, { id: "l-null-upd" }] },
+    ]);
+
+    await restoreCourseBackup(
+      "c1",
+      backup([
+        mod({
+          lessons: [
+            lesson({ id: "l-old-upd", type: "DISCUSSION" }),
+            lesson({ id: "l-null-upd", type: "DISCUSSION", discussionFields: null }),
+          ],
+        }),
+      ]),
+    );
+
+    const oldUpdate = prismaMock.lesson.update.mock.calls.find(
+      (c: [{ where: { id: string }; data: Record<string, unknown> }]) =>
+        c[0].where.id === "l-old-upd" && "title" in c[0].data,
+    );
+    expect(oldUpdate).toBeDefined();
+    expect("discussionFields" in oldUpdate![0].data).toBe(false);
+
+    const nullUpdate = prismaMock.lesson.update.mock.calls.find(
+      (c: [{ where: { id: string }; data: Record<string, unknown> }]) =>
+        c[0].where.id === "l-null-upd" && "title" in c[0].data,
+    );
+    expect(nullUpdate).toBeDefined();
+    expect(nullUpdate![0].data.discussionFields).toBe(Prisma.JsonNull);
+  });
+
   it("round-trips discussionFields through export -> schema parse -> restore", async () => {
     const fields = [{ id: "topic", label: "Topic", kind: "TEXT" as const }];
     prismaMock.course.findUniqueOrThrow.mockResolvedValue({
