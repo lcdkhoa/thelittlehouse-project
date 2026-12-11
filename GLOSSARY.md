@@ -531,3 +531,100 @@ Source:
 
 - code: src/app/api/lessons/[id]/integrity-review/route.ts#POST
 - code: src/lib/validation.ts#integrityReviewSchema
+
+### Course
+
+The top-level authored syllabus container (`Course`), owned by a teacher (`ownerId`), automatically paired with one `OPEN` self-study class (`openClassId`) at creation, and structured into `Module`s, optional `Section`s, and `Lesson`s.
+
+Code: `Course`, `courseCreateSchema`, `courseUpdateSchema`
+
+Source:
+
+- decision: D-287
+- code: src/app/api/courses/route.ts#POST
+- code: src/app/api/courses/[id]/route.ts#PATCH
+
+### Course setting
+
+A signed-in user's personal player reading preferences (`CourseSetting`: `fontScale`, `contentWidth`, `focusMode`, `hideWidgets`) scoped to `(userId, courseId)`, seeded for new learners from the course owner's reading defaults (`courseDefaultsFromOwner`) without plan gates.
+
+Code: `CourseSetting`, `courseSettingSchema`, `courseDefaultsFromOwner`
+
+Source:
+
+- code: src/app/api/courses/[id]/settings/route.ts#PUT
+- code: src/lib/course-settings.ts#courseDefaultsFromOwner
+
+### Module
+
+An ordered top-level section of a `Course` (`Module`) that holds `Lesson`s and optional `Section` sub-modules, and supports password or schedule-window access locks (`module_access_lock`).
+
+Code: `Module`, `moduleCreateSchema`, `moduleUpdateSchema`
+
+Source:
+
+- decision: D-410
+- code: src/app/api/courses/[id]/modules/route.ts#POST
+- code: src/app/api/modules/[id]/route.ts#PATCH
+
+### Section
+
+An optional titled sub-module (`Section`) inside a `Module` used to group lessons and optionally apply a middle-tier access lock; deleting a `Section` ungroups its lessons (`sectionId: null`) rather than deleting them.
+
+Code: `Section`, `sectionCreateSchema`, `sectionUpdateSchema`
+
+Source:
+
+- decision: D-410
+- code: src/app/api/modules/[id]/sections/route.ts#POST
+- code: src/app/api/sections/[id]/route.ts#DELETE
+
+### Lesson
+
+A single typed learning unit (`Lesson`: `READING`, `VIDEO`, `AUDIO`, `QUIZ`, `DISCUSSION`, `ASSIGNMENT`) inside a `Module` (and optionally a `Section`), whose reading body lives as ProseMirror `doc` JSON in Cloudflare R2 (`courses/<courseId>/lessons/<lessonId>.json`).
+
+Code: `Lesson`, `lessonCreateSchema`, `lessonUpdateSchema`, `lessonContentSchema`
+
+Source:
+
+- decision: D-455
+- code: src/app/api/modules/[id]/lessons/route.ts#POST
+- code: src/app/api/lessons/[id]/content/route.ts#PUT
+
+### Lesson attachment
+
+A downloadable file (`LessonAttachment`) attached to a course (`lessonId: null`) or a specific lesson, uploaded directly to R2 via presigned PUT within the course owner's `lesson_attachment_max_mb` and `storage_max_mb` limits and served through 302 presigned redirects (`GET /api/attachments/{id}/download`).
+
+Code: `LessonAttachment`, `canDownloadAttachment`
+
+Source:
+
+- decision: D-329
+- decision: D-331
+- code: src/app/api/courses/[id]/attachments/route.ts#POST
+- code: src/app/api/attachments/[id]/download/route.ts#GET
+
+### Course edit log
+
+An append-and-coalesce audit record (`CourseEditLog`, 10-minute coalesce window via `recordCourseEdit`, 365-day retention purged by cron) visible only to the `teacher-owner` and `admin` (`GET /api/courses/{id}/edit-log`).
+
+Code: `CourseEditLog`, `recordCourseEdit`, `listCourseEditLog`, `purgeCourseEditLog`
+
+Source:
+
+- decision: D-476
+- code: src/lib/course-edit-log.ts#recordCourseEdit
+- code: src/app/api/courses/[id]/edit-log/route.ts#GET
+
+### Course backup
+
+An owner-or-admin-only JSON snapshot (`buildCourseBackup`) of a course's authored structure, R2 lesson bodies, quizzes, assignments, and attachment metadata (no learner data), gated on `COURSE_BACKUP_RESTORE` (Ultra, admin bypass) and restorable via ID-preserving diff-sync (`restoreCourseBackup`).
+
+Code: `buildCourseBackup`, `restoreCourseBackup`, `requireCourseBackupAccess`
+
+Source:
+
+- decision: D-487
+- code: src/lib/course-backup-access.ts#requireCourseBackupAccess
+- code: src/lib/course-backup-export.ts#buildCourseBackup
+- code: src/lib/course-backup-restore.ts#restoreCourseBackup
