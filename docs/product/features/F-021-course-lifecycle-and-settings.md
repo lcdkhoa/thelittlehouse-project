@@ -12,10 +12,10 @@ Teaching staff (`teacher` and `admin`) create courses via `POST /api/courses`, w
 | Role          | Access                                                                                                  |
 | ------------- | ------------------------------------------------------------------------------------------------------- |
 | student       | see S-021-2, S-021-6, S-021-7 (reads viewable courses; manages own `CourseSetting`; denied CRUD/ops)    |
-| teacher-owner | see S-021-1, S-021-2, S-021-3, S-021-4, S-021-5, S-021-7, S-021-8                                       |
+| teacher-owner | see S-021-1, S-021-2, S-021-3, S-021-4, S-021-5, S-021-7, S-021-8, S-021-9                              |
 | co-teacher    | see S-021-2, S-021-3, S-021-4, S-021-7, S-021-8 (edits general metadata & reads ops-summary; no delete) |
-| admin         | see S-021-1, S-021-2, S-021-3, S-021-4, S-021-5, S-021-7, S-021-8 (bypasses all gates & sets sortOrder) |
-| teacher       | see S-021-1, S-021-6, S-021-7 (can create new courses; denied editing/deleting/ops on others' courses)  |
+| admin         | see S-021-1, S-021-2, S-021-3, S-021-4, S-021-5, S-021-7, S-021-8, S-021-9 (bypasses all gates)         |
+| teacher       | see S-021-1, S-021-6, S-021-7, S-021-9 (can create new courses; denied editing/deleting/ops)            |
 | anonymous     | see S-021-2, S-021-6 (reads PUBLIC metadata with media stripped; 401 on writes and personal settings)   |
 
 ## Rules
@@ -48,21 +48,23 @@ Teaching staff (`teacher` and `admin`) create courses via `POST /api/courses`, w
 - **BR-021-4:** On `PATCH /api/courses/{id}`, transitioning `visibility` into `"PRIVATE"` gates `MAX_PRIVATE_COURSES` on the course owner's effective tier via `requireWithinForTier` (skipped for `admin`), while setting a non-null `accentKey` or changing `bgType`/`bgColor`/`bgImage` with effective `bgType !== "none"` gates `CUSTOMIZE_APPEARANCE` via `requireFeature` (which bypasses `admin`); clearing `accentKey` to `null` or `bgType` to `"none"` is never gated, and `recordCourseEdit` logs only changed fields best-effort.
   Evidence:
   - decision: D-121
-  - decision: D-152
   - decision: D-203
+  - decision: D-278
   - code: src/app/api/courses/[id]/route.ts#PATCH
   - code: src/lib/entitlements.ts#requireFeature
   - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › gates the flip into PRIVATE on the OWNER's tier, not the requester's
   - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › skips the private-course gate entirely for an admin requester
   - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › content background › never gates clearing it, so a lapsed plan can still switch it off
   - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › logs only the fields that changed
-- **BR-021-5:** `DELETE /api/courses/{id}` authorizes via `requirePermission(req, "delete", "course", { ownerId: existing.ownerId })` (owner or admin only, never co-teacher), deletes the `Course` row (cascading modules, lessons, classes, etc. in Postgres), and best-effort deletes each lesson's R2 content via `deleteLessonContent`, returning `{ id, filesDeleted }`.
+- **BR-021-5:** `DELETE /api/courses/{id}` authorizes via `requirePermission(req, "delete", "course", { ownerId: existing.ownerId })` (owner or admin only, never co-teacher) after looking up the course (404 if missing), deletes the `Course` row — every `Course` relation in `prisma/schema.prisma` is `onDelete: Cascade` except `MediaAsset` (`onDelete: SetNull`), so deleting a course destroys enrollments, progress, submissions, grades, issued certificates, and `LessonAttachment` rows while leaving R2 attachment objects intact (accepted by D-329) — and best-effort deletes each lesson's R2 body via `deleteLessonContent`, returning `{ id, filesDeleted }`.
   Evidence:
+  - decision: D-329
   - code: src/app/api/courses/[id]/route.ts#DELETE
   - test: src/app/api/courses/[id]/route.test.ts › DELETE /api/courses/[id] › deletes the course and its R2 lesson bodies
   - test: src/app/api/courses/[id]/route.test.ts › DELETE /api/courses/[id] › reports filesDeleted:false when an R2 delete throws
-- **BR-021-6:** `GET` and `PUT /api/courses/{id}/settings` require `requireAuth(req)` and store per-user reading preferences (`fontScale` 80–160, `contentWidth`, `focusMode`, `hideWidgets`) in `CourseSetting` with no plan gates (`courseSettingSchema` strips course background fields); on `PUT`, if the caller is not the course owner, a newly created `CourseSetting` row seeds `fontScale` and `contentWidth` from the owner's `CourseSetting` via `courseDefaultsFromOwner` while keeping `focusMode` and `hideWidgets` at system defaults.
+- **BR-021-6:** `GET` and `PUT /api/courses/{id}/settings` require `requireAuth(req)` and store per-user reading preferences (`fontScale` 80–160, `contentWidth`, `focusMode`, `hideWidgets`) in `CourseSetting` with no plan gates (`courseSettingSchema` strips course background fields). `GET` does not verify course existence or view access (returning defaults for an unknown `courseId`), and `PUT` checks only that the `Course` row exists (404 if missing) with no view-access check so any signed-in user can create their own `CourseSetting` row on any existing `courseId`; if the caller is not the course owner, a newly created row seeds `fontScale` and `contentWidth` from the owner's `CourseSetting` via `courseDefaultsFromOwner` while keeping `focusMode` and `hideWidgets` at system defaults.
   Evidence:
+  - decision: D-278
   - code: src/app/api/courses/[id]/settings/route.ts#GET
   - code: src/app/api/courses/[id]/settings/route.ts#PUT
   - code: src/lib/course-settings.ts#courseDefaultsFromOwner
@@ -124,6 +126,7 @@ When a `teacher-owner`, `admin`, or `ACCEPTED` `co-teacher` submits it
 Then `teacher-owner` and `admin` are subject to plan gates (`MAX_PRIVATE_COURSES` on owner tier with admin bypass, `CUSTOMIZE_APPEARANCE` on enabling accent/background with admin bypass) and series ownership before saving, whereas `ACCEPTED` `co-teacher` is rejected with 403 by `requireOwner: true`
 Evidence:
 
+- code: src/lib/auth.ts#requirePermission
 - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › content background › 403s a co-teacher who tries to repaint the course
 - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › gates the flip into PRIVATE on the OWNER's tier, not the requester's
 - test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › skips the private-course gate entirely for an admin requester
@@ -134,7 +137,7 @@ Evidence:
 Role: teacher-owner, admin
 Given a `teacher-owner` or `admin`
 When they call `DELETE /api/courses/{id}`
-Then the course and its DB children are deleted and R2 lesson bodies are removed best-effort, returning `{ id, filesDeleted }` with 200
+Then the `Course` row is deleted (cascading enrollments, progress, submissions, grades, issued certificates, and `LessonAttachment` rows while setting `MediaAsset.courseId` to `null` and leaving R2 attachment objects intact per D-329) and R2 lesson bodies are removed best-effort, returning `{ id, filesDeleted }` with 200
 Evidence:
 
 - code: src/app/api/courses/[id]/route.ts#DELETE
@@ -146,7 +149,7 @@ Evidence:
 Role: student, teacher, anonymous
 Given an unauthenticated caller, a `student`, or a non-team `teacher`
 When they call `POST /api/courses` (student/anonymous), `PATCH` or `DELETE /api/courses/{id}`, `GET /api/courses/{id}/ops-summary`, or `GET`/`PUT /api/courses/{id}/settings` (anonymous)
-Then `requirePermission` or `requireAuth` rejects with 401 (unauthenticated) or 403 (forbidden)
+Then `requirePermission` or `requireAuth` rejects with 401 (unauthenticated) or 403 (forbidden), except `PATCH` and `DELETE /api/courses/{id}` look up the course before `requirePermission` and therefore return 404 to an anonymous caller when the course id does not exist
 Evidence:
 
 - test: src/app/api/courses/route.test.ts › POST /api/courses › maps an AuthError from requirePermission to its HTTP status
@@ -158,9 +161,9 @@ Evidence:
 ### S-021-7 Signed-in user reads and updates personal course reading settings
 
 Role: student, teacher-owner, co-teacher, admin, teacher
-Given any authenticated user
+Given any authenticated user (no course view-access check)
 When they call `GET` or `PUT /api/courses/{id}/settings` with valid `courseSettingSchema` fields
-Then `GET` returns normalized settings (defaults if unsaved) and `PUT` upserts their `CourseSetting` row (404 if course missing, 400 on invalid values, stripping any background fields)
+Then `GET` returns normalized settings (defaults if unsaved, without 404ing on an unknown `courseId`) and `PUT` upserts their `CourseSetting` row on any existing `courseId` (404 if course missing, 400 on invalid values, stripping any background fields)
 Evidence:
 
 - test: src/app/api/courses/[id]/settings/route.test.ts › GET /api/courses/[id]/settings › returns normalized defaults when no row is saved
@@ -178,6 +181,19 @@ Evidence:
 - test: src/app/api/courses/[id]/ops-summary/route.test.ts › GET /api/courses/[id]/ops-summary › chủ khoá nhận đủ các con số trạng thái
 - test: src/app/api/courses/[id]/ops-summary/route.test.ts › GET /api/courses/[id]/ops-summary › co-teacher ACCEPTED cũng đọc được (cùng mức quyền với panel Thông báo)
 - test: src/app/api/courses/[id]/ops-summary/route.test.ts › GET /api/courses/[id]/ops-summary › admin đọc được
+
+### S-021-9 Series assignment rejects missing series (404) and another teacher's series (403)
+
+Role: teacher-owner, teacher, admin
+Given a `teacher-owner`, `teacher`, or `admin` sending `seriesId` on `POST /api/courses` or `PATCH /api/courses/{id}`
+When the target `CourseSeries` does not exist, or belongs to a different owner and the caller is not `admin`
+Then the route returns 404 (`Series not found`) or 403 (`You can only assign your own series`) without creating or updating the course
+Evidence:
+
+- test: src/app/api/courses/route.test.ts › POST /api/courses › returns 404 when the target series does not exist
+- test: src/app/api/courses/route.test.ts › POST /api/courses › refuses to attach a course to another teacher's series (403)
+- test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › 404 when assigning a series that does not exist
+- test: src/app/api/courses/[id]/route.test.ts › PATCH /api/courses/[id] › 403 when assigning a series owned by someone else
 
 ## Endpoints
 
@@ -198,7 +214,7 @@ Evidence:
   - code: src/app/teach/components/CreateCourseButton.tsx#CreateCourseButton
   - code: src/app/teach/courses/page.tsx#TeachCoursesPage
   - code: src/app/teach/components/today/StarterChecklist.tsx#StarterChecklist
-- **teacher-owner, co-teacher, admin:** Edit course metadata, category, appearance, visibility (owner/admin only), and view `ops-summary` in `CourseActionMenu` inside `CourseEditor`, mounted by `CourseEditorPage` (`/teach/courses/[id]`); `TeachCourseCard` on `/teach/courses` shows the delete button when `isOwner` is true (`admin` or `course.ownerId === user.id`).
+- **teacher-owner, co-teacher, admin:** Edit course metadata, category, appearance, visibility (owner/admin only), and view `ops-summary` in `CourseActionMenu` inside `CourseEditor`, mounted by `CourseEditorPage` (`/teach/courses/[id]`); `TeachCourseCard` on `/teach/courses` shows the delete button when client `isOwner` is true (`admin`, `!course.ownerId`, or `course.ownerId === user.id`, matching `CourseEditor`'s `isOwner` check).
   Evidence:
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
   - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
@@ -217,4 +233,7 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-021-1:** `GET` and `PUT /api/courses/{id}/settings` have no course view-access check: `GET` returns defaults even for an unknown `courseId`, and `PUT` lets any signed-in user create a `CourseSetting` row on any existing `courseId` (including `DRAFT` or `PRIVATE` courses, seeded from the owner's row), contradicting `.agents/skills/rbac/SKILL.md` ("a route/loader returns only what the role should see"). Tracked in #64.
+  Evidence:
+  - code: src/app/api/courses/[id]/settings/route.ts#GET
+  - code: src/app/api/courses/[id]/settings/route.ts#PUT

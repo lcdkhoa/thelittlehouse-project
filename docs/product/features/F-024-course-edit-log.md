@@ -9,14 +9,14 @@ Course authoring mutations (courses, modules, sections, lessons, lesson bodies, 
 
 ## Roles
 
-| Role          | Access                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| student       | see S-024-3 (denied `GET /edit-log` with 404 to avoid leaking course existence)                      |
-| teacher-owner | see S-024-1 (reads paginated edit log; `impersonator` identity hidden, only `impersonated: true`)    |
-| co-teacher    | see S-024-3 (denied `GET /edit-log` with 403)                                                        |
-| admin         | see S-024-1, S-024-2 (reads paginated edit log with `impersonator` details; cron uses `CRON_SECRET`) |
-| teacher       | see S-024-3 (non-team `teacher` denied `GET /edit-log` with 404)                                     |
-| anonymous     | see S-024-3, S-024-4 (401 on `GET /edit-log` and unauthenticated cron calls)                         |
+| Role          | Access                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| student       | see S-024-3 (denied `GET /edit-log` with 404 to avoid leaking course existence)                   |
+| teacher-owner | see S-024-1 (reads paginated edit log; `impersonator` identity hidden, only `impersonated: true`) |
+| co-teacher    | see S-024-3 (denied `GET /edit-log` with 403)                                                     |
+| admin         | see S-024-1 (reads paginated edit log with `impersonator` details; cron requires `CRON_SECRET`)   |
+| teacher       | see S-024-3 (non-team `teacher` denied `GET /edit-log` with 404)                                  |
+| anonymous     | see S-024-2, S-024-3, S-024-4 (401 on `GET /edit-log`; cron uses `CRON_SECRET` only, no session)  |
 
 ## Rules
 
@@ -25,6 +25,9 @@ Course authoring mutations (courses, modules, sections, lessons, lesson bodies, 
   - decision: D-476
   - code: src/lib/course-edit-log.ts#recordCourseEdit
   - code: src/lib/course-edit-log.ts#EDIT_LOG_COALESCE_MS
+  - test: src/lib/course-edit-log.test.ts › recordCourseEdit › creates a row and bumps course content timestamp
+  - test: src/lib/course-edit-log.test.ts › recordCourseEdit › coalesces into a row whose lastAt is within 10 minutes
+  - test: src/lib/course-edit-log.test.ts › recordCourseEdit › caps fields at 30 names of <=64 chars and label at 200
 - **BR-024-2:** `GET /api/courses/{id}/edit-log` requires `requireAuth(req)`, returns 404 if the course is missing, allows `user.role === "admin"` or `course.ownerId === user.id`, returns 403 for an `ACCEPTED` `co-teacher` (`isCourseTeacher`), and returns 404 for all other authenticated callers (`student` or non-team `teacher`) so course existence is not leaked.
   Evidence:
   - decision: D-476
@@ -62,8 +65,8 @@ Evidence:
 
 ### S-024-2 Cron job purges edit logs older than 365 days
 
-Role: admin
-Given a cron request bearing a valid `CRON_SECRET`
+Role: anonymous
+Given a system cron caller (no user session; an admin session without `CRON_SECRET` gets 401) bearing a valid `CRON_SECRET`
 When `GET /api/cron/course-edit-log-purge` runs
 Then `withCronRun` executes `purgeCourseEditLog(new Date())` in 5000-row batches and returns `{ deleted }` with 200
 Evidence:
@@ -102,7 +105,7 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, admin:** View paginated course edit history in `CourseEditLogDrawer`, mounted in `CourseEditor` (`CourseEditorPage`, `/teach/courses/[id]`) only when `isOwner` is true (`CourseActionMenu` also hides the Edit Log tile for co-teachers).
+- **teacher-owner, admin:** View paginated course edit history in `CourseEditLogDrawer`, mounted in `CourseEditor` (`CourseEditorPage`, `/teach/courses/[id]`) only when client `isOwner` is true (`admin`, `!course.ownerId`, or `course.ownerId === user.id`; `CourseActionMenu` also hides the Edit Log tile for co-teachers).
   Evidence:
   - code: src/app/teach/components/CourseEditLogDrawer.tsx#CourseEditLogDrawer
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor

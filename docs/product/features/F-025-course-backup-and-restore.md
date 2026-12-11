@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-11)
 
 ## Summary
 
-Course owners on an entitled plan (`COURSE_BACKUP_RESTORE`, Ultra) and `admin`s can export a full JSON snapshot of a course's authored structure and content (excluding all learner data) via `GET /api/courses/{id}/backup`, preview the diff of a backup file via `POST /api/courses/{id}/backup/restore/preview`, and execute an ID-preserving diff-sync restore via `POST /api/courses/{id}/backup/restore`. All three routes share `requireCourseBackupAccess`, which strictly requires `user.role === "admin"` or `user.id === course.ownerId` (`ACCEPTED` co-teachers are denied with 403) and bypasses the `COURSE_BACKUP_RESTORE` tier gate for `admin` via `{ isAdmin: true }` (D-487). Each endpoint is rate-limited per course (`5/day` download, `20/day` preview, `3/day` restore), and downloads and restores write `AdminAuditLog` entries (plus `CourseEditLog` `RESTORE` on restore).
+Course owners on an entitled plan (`COURSE_BACKUP_RESTORE`, Ultra) and `admin`s can export a JSON snapshot of a course's module/section/lesson tree and content (excluding learner data, `bunnyVideoId`, `audioTranscript`, and course-level metadata other than `id` and `title`) via `GET /api/courses/{id}/backup`, preview the diff of a backup file via `POST /api/courses/{id}/backup/restore/preview`, and execute a restore via `POST /api/courses/{id}/backup/restore` (preserving `Module`/`Section`/`Lesson`/`Assignment` IDs while deleting and recreating `Quiz` questions/options and `LessonAttachment` rows). All three routes share `requireCourseBackupAccess`, which strictly requires `user.role === "admin"` or `user.id === course.ownerId` (`ACCEPTED` co-teachers are denied with 403) and bypasses the `COURSE_BACKUP_RESTORE` tier gate for `admin` via `{ isAdmin: true }` (D-487). Each endpoint is rate-limited per course (`5/day` download, `20/day` preview, `3/day` restore), and downloads and restores write `AdminAuditLog` entries (plus `CourseEditLog` `RESTORE` on restore).
 
 ## Roles
 
@@ -27,7 +27,7 @@ Course owners on an entitled plan (`COURSE_BACKUP_RESTORE`, Ultra) and `admin`s 
   - test: src/lib/course-backup-access.test.ts › requireCourseBackupAccess › allows an admin even when not the owner
   - test: src/lib/course-backup-access.test.ts › requireCourseBackupAccess › throws 403 when the requester is a non-owner, non-admin (a co-teacher is not enough)
   - test: src/lib/course-backup-access.test.ts › requireCourseBackupAccess › propagates a feature-gate rejection (e.g. non-Ultra owner)
-- **BR-025-2:** `GET /api/courses/{id}/backup` enforces `enforceRateLimit(courseId, { name: "course-backup-download", limit: 5, windowSec: 86_400 })`, builds the snapshot via `buildCourseBackup(courseId)` (modules, sections, lessons, R2 lesson bodies, quizzes/questions/options, assignments, and course/lesson attachments — no learner data), records `AdminAuditLog` (`action: "DOWNLOAD"`, `resource: "course_backup"`), and returns a downloadable JSON attachment (`Content-Disposition: attachment`).
+- **BR-025-2:** `GET /api/courses/{id}/backup` enforces `enforceRateLimit(courseId, { name: "course-backup-download", limit: 5, windowSec: 86_400 })`, builds the snapshot via `buildCourseBackup(courseId)` (course `id` and `title`, modules, sections, lessons without `bunnyVideoId` or `audioTranscript`, R2 lesson bodies, quizzes/questions/options, assignments, and course/lesson attachment metadata — no learner data and no other course-level metadata), records `AdminAuditLog` (`action: "DOWNLOAD"`, `resource: "course_backup"`), and returns a downloadable JSON attachment (`Content-Disposition: attachment`).
   Evidence:
   - code: src/app/api/courses/[id]/backup/route.ts#GET
   - code: src/lib/course-backup-export.ts#buildCourseBackup
@@ -37,7 +37,7 @@ Course owners on an entitled plan (`COURSE_BACKUP_RESTORE`, Ultra) and `admin`s 
   - code: src/lib/course-backup-upload.ts#parseCourseBackupUpload
   - code: src/lib/course-backup-upload.ts#isOwnAttachmentKey
   - test: src/app/api/courses/[id]/backup/restore/route.test.ts › POST /api/courses/[id]/backup/restore › maps a parse failure (bad upload) through handleApiError
-- **BR-025-4:** `POST /api/courses/{id}/backup/restore/preview` rate-limits at `20/day` per course and returns `{ diff, summary }` via `previewCourseBackupRestore` without mutating Postgres or R2; `POST /api/courses/{id}/backup/restore` rate-limits at `3/day` per course, re-validates the upload via `parseCourseBackupUpload`, writes R2 lesson bodies first (fail-fast), then runs `restoreCourseBackup` in one DB transaction (ID-preserving diff-sync of modules, sections, lessons, quizzes, assignments, and attachment rows without deleting R2 attachment objects), logs `AdminAuditLog` (`RESTORE`, `course_backup`), and records `CourseEditLog` (`RESTORE`) best-effort.
+- **BR-025-4:** `POST /api/courses/{id}/backup/restore/preview` rate-limits at `20/day` per course and returns `{ diff, summary }` via `previewCourseBackupRestore` without mutating Postgres or R2; `POST /api/courses/{id}/backup/restore` spends its `3/day` per-course rate-limit slot before calling `parseCourseBackupUpload`, writes R2 lesson bodies before opening the DB transaction (so an R2 write error aborts before touching Postgres, whereas a later DB transaction failure leaves the written R2 bodies changed), and runs `restoreCourseBackup` in one DB transaction: `Module`/`Section`/`Lesson`/`Assignment` IDs are preserved (re-created lessons lack `bunnyVideoId`, so uploaded-video lessons do not come back), `Quiz` `Question` and `QuestionOption` rows are deleted and recreated (kept on purpose vs D-488), and `LessonAttachment` rows are deleted and recreated without deleting R2 attachment objects (using the R2 object's size if present, or falling back to the backup file's `sizeBytes` when R2 returns 404/error); finally it logs `AdminAuditLog` (`RESTORE`, `course_backup`) and `CourseEditLog` (`RESTORE`) best-effort.
   Evidence:
   - code: src/app/api/courses/[id]/backup/restore/preview/route.ts#POST
   - code: src/app/api/courses/[id]/backup/restore/route.ts#POST
@@ -63,7 +63,7 @@ Evidence:
 Role: teacher-owner, admin
 Given a `teacher-owner` with `COURSE_BACKUP_RESTORE` (or an `admin`) uploading a valid backup file belonging to `courseId` within the `20/day` preview and `3/day` restore limits
 When they call `POST /api/courses/{id}/backup/restore/preview` or `POST /api/courses/{id}/backup/restore`
-Then preview returns `{ diff, summary }` without mutating state, and restore writes R2 bodies + executes ID-preserving DB diff-sync + logs `AdminAuditLog` (`RESTORE`) and `CourseEditLog` (`RESTORE`), returning `{ diff, summary }` with 200
+Then preview returns `{ diff, summary }` without mutating state, and restore writes R2 bodies + executes the DB diff-sync (preserving `Module`/`Section`/`Lesson`/`Assignment` IDs, deleting and recreating `Quiz` questions/options and `LessonAttachment` rows) + logs `AdminAuditLog` (`RESTORE`) and `CourseEditLog` (`RESTORE`), returning `{ diff, summary }` with 200
 Evidence:
 
 - test: src/app/api/courses/[id]/backup/restore/preview/route.test.ts › POST /api/courses/[id]/backup/restore/preview › returns a diff + summary without mutating
@@ -98,11 +98,11 @@ Evidence:
 | --------------------------------------------- | ------------------------------------------------------------- |
 | GET /api/courses/{id}/backup                  | Download course backup JSON attachment (5/day rate limit)     |
 | POST /api/courses/{id}/backup/restore/preview | Validate backup upload and return diff preview (20/day limit) |
-| POST /api/courses/{id}/backup/restore         | Validate upload and execute ID-preserving restore (3/day)     |
+| POST /api/courses/{id}/backup/restore         | Validate upload and execute course restore (3/day limit)      |
 
 ## UI surfaces
 
-- **teacher-owner, admin:** Download backups and upload/preview/restore backup files in `CourseBackupSettings`, mounted in a `ModernFormDrawer` inside `CourseEditor` (`CourseEditorPage`, `/teach/courses/[id]`), with the menu entry shown in `CourseActionMenu` only when `isOwner` is true.
+- **teacher-owner, admin:** Download backups and upload/preview/restore backup files in `CourseBackupSettings`, mounted in a `ModernFormDrawer` inside `CourseEditor` (`CourseEditorPage`, `/teach/courses/[id]`), with the menu entry shown in `CourseActionMenu` only when client `isOwner` is true (`admin`, `!course.ownerId`, or `course.ownerId === user.id`).
   Evidence:
   - code: src/app/teach/components/CourseBackupSettings.tsx#CourseBackupSettings
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor

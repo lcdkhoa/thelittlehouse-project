@@ -618,7 +618,7 @@ Source:
 
 ### Course backup
 
-An owner-or-admin-only JSON snapshot (`buildCourseBackup`) of a course's authored structure, R2 lesson bodies, quizzes, assignments, and attachment metadata (no learner data), gated on `COURSE_BACKUP_RESTORE` (Ultra, admin bypass) and restorable via ID-preserving diff-sync (`restoreCourseBackup`).
+An owner-or-admin-only JSON snapshot (`buildCourseBackup`) of a course's module/section/lesson tree, R2 lesson bodies, quizzes, assignments, and attachment metadata (no learner data, no `bunnyVideoId`/`audioTranscript`, and no course-level metadata beyond `id` and `title`), gated on `COURSE_BACKUP_RESTORE` (Ultra, admin bypass) and restorable via `restoreCourseBackup` (preserving `Module`/`Section`/`Lesson`/`Assignment` IDs while deleting and recreating `Quiz` questions/options and `LessonAttachment` rows).
 
 Code: `buildCourseBackup`, `restoreCourseBackup`, `requireCourseBackupAccess`
 

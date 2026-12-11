@@ -9,14 +9,14 @@ Reading-lesson bodies are stored as ProseMirror/Tiptap `doc` JSON in Cloudflare 
 
 ## Roles
 
-| Role          | Access                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| student       | see S-023-1, S-023-2, S-023-6, S-023-7 (reads unlocked bodies & attachments; denied writes)       |
-| teacher-owner | see S-023-1, S-023-3, S-023-4, S-023-5, S-023-6, S-023-7                                          |
-| co-teacher    | see S-023-1, S-023-3, S-023-4, S-023-5, S-023-6, S-023-7 (uploads count against owner quota)      |
-| admin         | see S-023-1, S-023-3, S-023-4, S-023-5, S-023-6, S-023-7 (bypasses attachment size/storage caps)  |
-| teacher       | see S-023-1, S-023-2, S-023-6, S-023-7 (non-team `teacher` denied writes; reads follow course)    |
-| anonymous     | see S-023-2, S-023-7 (401 via `requireAuth` on reads/downloads and `requirePermission` on writes) |
+| Role          | Access                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| student       | see S-023-1, S-023-2, S-023-6, S-023-7 (reads unlocked bodies & attachments; denied writes)        |
+| teacher-owner | see S-023-1, S-023-3, S-023-4, S-023-5, S-023-6, S-023-7, S-023-8, S-023-9, S-023-10               |
+| co-teacher    | see S-023-1, S-023-3, S-023-4, S-023-5, S-023-6, S-023-7, S-023-8, S-023-9, S-023-10 (owner quota) |
+| admin         | see S-023-1, S-023-3, S-023-4, S-023-5, S-023-6, S-023-7, S-023-8, S-023-9, S-023-10 (no caps)     |
+| teacher       | see S-023-1, S-023-2, S-023-6, S-023-7 (non-team `teacher` denied writes; reads follow course)     |
+| anonymous     | see S-023-2, S-023-7 (401 via `requireAuth` on reads/downloads and `requirePermission` on writes)  |
 
 ## Rules
 
@@ -33,16 +33,17 @@ Reading-lesson bodies are stored as ProseMirror/Tiptap `doc` JSON in Cloudflare 
   - test: src/app/api/lessons/[id]/content/route.test.ts › PUT /api/lessons/[id]/content › external embed › URL ngoài allowlist ⇒ 400 và KHÔNG ghi vào R2
   - test: src/app/api/lessons/[id]/content/route.test.ts › PUT /api/lessons/[id]/content › external embed › chủ khoá FREE vẫn lưu được node embed hợp lệ (server không gate tier)
   - test: src/app/api/lessons/[id]/content/route.test.ts › PUT /api/lessons/[id]/content › index tham chiếu media › đóng dấu cầu chì KỂ CẢ khi tập khoá không đổi (no-op guard không được nuốt mất dấu)
-- **BR-023-3:** `POST /api/courses/{id}/attachments/upload-url` and `POST /api/courses/{id}/attachments` require `requirePermission(req, "create", "lesson", { courseId })`, validate MIME/extension via `isAllowedAttachment`, verify any `lessonId` belongs to `courseId`, and enforce `lesson_attachment_max_mb` (413) and `storage_max_mb` (`assertStorageWithin`) on the course **owner's** effective tier (D-219, D-329; skipped for `admin`). `POST /api/courses/{id}/attachments` additionally verifies `key` starts with `courses/<courseId>/attachments/` (no `..`), reads the actual object size from R2 via `attachmentObjectSize` (400 if absent; discarding the orphan R2 object on quota/size rejection), stamps `ownerId: course.ownerId` and `uploadedById: user.id`, and omits `r2Key` from all DTOs.
+- **BR-023-3:** `POST /api/courses/{id}/attachments/upload-url` and `POST /api/courses/{id}/attachments` require `requirePermission(req, "create", "lesson", { courseId })`, validate MIME/extension via `isAllowedAttachment` (`pdf`, `doc`/`docx`, `xls`/`xlsx`, `ppt`/`pptx`, `txt`, `csv`, `zip`, `jpg`/`jpeg`, `png`, `webp`; `text/html` and `image/svg+xml` are excluded), verify any `lessonId` belongs to `courseId`, and enforce `lesson_attachment_max_mb` (default `10` MB, 413) and `storage_max_mb` (default `500` MB, `assertStorageWithin`) on the course **owner's** effective tier (D-219, D-329; skipped for `admin`). `POST /api/courses/{id}/attachments` additionally verifies `key` starts with `courses/<courseId>/attachments/` (no `..`), reads the actual object size from R2 via `attachmentObjectSize` (400 if absent; discarding the orphan R2 object on quota/size rejection), stamps `ownerId: course.ownerId` and `uploadedById: user.id`, and omits `r2Key` from all DTOs.
   Evidence:
   - decision: D-219
   - decision: D-329
   - code: src/app/api/courses/[id]/attachments/upload-url/route.ts#POST
   - code: src/app/api/courses/[id]/attachments/route.ts#POST
+  - code: src/lib/attachment-mime.ts#ATTACHMENT_MIME
   - test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › co-teacher ACCEPTED presign được, và dùng hạn mức của OWNER chứ không của mình
   - test: src/app/api/courses/[id]/attachments/route.test.ts › POST — kích cỡ lấy từ R2, không tin client (H3) › 413 khi tệp THẬT vượt hạn mức mỗi tệp dù client khai nhỏ — và xoá object mồ côi
   - test: src/app/api/courses/[id]/attachments/route.test.ts › POST /api/courses/[id]/attachments › ownerId luôn là chủ khoá, không phải co-teacher đang upload
-- **BR-023-4:** `GET /api/courses/{id}/attachments` requires `requireAuth(req)`, checks `getCourseViewAccess` (404 if missing, 403 if `!access.canViewContent`), filters by `?lessonId=` (`"course"` → `lessonId: null`), hides attachments belonging to locked lessons for non-staff viewers (`!access.isOwnerOrAdmin`) across the 3-tier lock (D-410), never returns `r2Key`, and when `?withStorage=1` includes `storage: { usedMb, limitMb }` computed on the course owner's tier (or `null` when `ownerId` is null).
+- **BR-023-4:** `GET /api/courses/{id}/attachments` requires `requireAuth(req)`, checks `getCourseViewAccess` (404 if missing, 403 if `!access.canViewContent`), filters by `?lessonId=` (`"course"` → `lessonId: null`), hides attachments belonging to locked lessons for non-staff viewers (`!access.isOwnerOrAdmin`) across the 3-tier lock (D-410), never returns `r2Key`, and when `?withStorage=1` includes `storage: { usedMb, limitMb }` computed on the course owner's tier (or `null` when `ownerId` is null) for any caller with `canViewContent`, including students.
   Evidence:
   - decision: D-331
   - decision: D-410
@@ -50,7 +51,7 @@ Reading-lesson bodies are stored as ProseMirror/Tiptap `doc` JSON in Cloudflare 
   - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › KHÔNG bao giờ trả r2Key ra client
   - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › học sinh KHÔNG thấy tệp của bài trong module đang KHOÁ (M4)
   - test: src/app/api/courses/[id]/attachments/route.test.ts › GET ?withStorage=1 (D-331) › có cờ thì trả dung lượng tính trên CHỦ KHOÁ, không phải người gọi
-- **BR-023-5:** `PATCH /api/attachments/{id}` and `DELETE /api/attachments/{id}` look up `courseId` first, then call `requirePermission(req, ..., "lesson", { courseId })`. `PATCH` requires at least one of `name`, `sortOrder`, or `lessonId` (rejecting empty bodies with 400), verifies any string `lessonId` belongs to the same course, and logs `REORDER` on `COURSE` when `sortOrder`-only or `UPDATE` on `ATTACHMENT` otherwise. `DELETE` removes the R2 object best-effort before deleting the DB row so R2 failures never leave un-deletable quota-consuming rows.
+- **BR-023-5:** `PATCH /api/attachments/{id}` and `DELETE /api/attachments/{id}` look up `courseId` first, then call `requirePermission(req, ..., "lesson", { courseId })`. `PATCH` requires at least one of `name`, `sortOrder`, or `lessonId` (rejecting empty bodies with 400), verifies any string `lessonId` belongs to the same course, and logs `REORDER` on `COURSE` when `sortOrder`-only or `UPDATE` on `ATTACHMENT` otherwise. `DELETE` removes the R2 object best-effort before deleting the DB row so R2 failures never leave un-deletable quota-consuming rows (whereas cascading deletes from deleting a course, module, or lesson drop `LessonAttachment` rows in Postgres without calling `deleteAttachmentObject`, leaving R2 objects intact per D-329).
   Evidence:
   - decision: D-331
   - code: src/app/api/attachments/[id]/route.ts#PATCH
@@ -75,11 +76,12 @@ Reading-lesson bodies are stored as ProseMirror/Tiptap `doc` JSON in Cloudflare 
 ### S-023-1 Viewers read unlocked lesson body and attachment list
 
 Role: student, teacher-owner, co-teacher, admin, teacher
-Given an authenticated user with `canView` / `canViewContent` access and an unlocked lesson (or `isOwnerOrAdmin` without `?simulate=1`)
+Given an authenticated user with `canView` / `canViewContent` access and an unlocked lesson (or `isOwnerOrAdmin` — `admin`, `teacher-owner`, or `ACCEPTED` `co-teacher` when active `viewer.role === "teacher"` — without `?simulate=1`)
 When they call `GET /api/lessons/{id}/content` or `GET /api/courses/{id}/attachments`
 Then `GET /content` returns `{ content, trashedMedia }` from R2 without mutating the doc, and `GET /attachments` returns DTOs without `r2Key` (filtering out locked-lesson attachments for non-staff)
 Evidence:
 
+- code: src/lib/course-access.ts#getCourseViewAccess
 - test: src/app/api/lessons/[id]/content/route.test.ts › GET /api/lessons/[id]/content › returns the R2 block JSON when viewable + unlocked
 - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › học sinh có quyền xem nội dung thì lấy được danh sách
 - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › chủ khoá/admin/co-teacher (isOwnerOrAdmin) thấy MỌI tệp, không lọc theo khoá — và không truy vấn lock
@@ -141,11 +143,12 @@ Evidence:
 ### S-023-6 Permitted callers download attachments via 302 presigned redirect
 
 Role: student, teacher-owner, co-teacher, admin, teacher
-Given an authenticated user for whom `canDownloadAttachment` returns true
+Given an authenticated user for whom `canDownloadAttachment` returns true (`isOwnerOrAdmin` admits `ACCEPTED` `co-teacher` only when active `viewer.role === "teacher"`)
 When they call `GET /api/attachments/{id}/download`
 Then the server responds with `302` to the presigned R2 URL (`Cache-Control: no-store, must-revalidate`), or 403 without presigning when denied
 Evidence:
 
+- code: src/lib/course-access.ts#getCourseViewAccess
 - test: src/app/api/attachments/[id]/download/route.test.ts › GET /api/attachments/[id]/download › 302 sang presigned URL khi được phép
 - test: src/app/api/attachments/[id]/download/route.test.ts › GET /api/attachments/[id]/download › 403 khi không được phép, và KHÔNG presign gì cả
 
@@ -154,11 +157,45 @@ Evidence:
 Role: student, teacher, anonymous
 Given an unauthenticated caller, a `student`, or a non-team `teacher`
 When they call any `PUT`/`POST`/`PATCH`/`DELETE` content or attachment endpoint, or call `GET /api/attachments/{id}/download` while unauthenticated
-Then `requirePermission` or `requireAuth` rejects with 401 or 403
+Then `requirePermission` or `requireAuth` rejects with 401 or 403, except `PATCH`/`DELETE /api/attachments/{id}` and `GET /api/attachments/{id}/download` look up the attachment before auth and therefore return 404 to an anonymous caller when the attachment id does not exist
 Evidence:
 
 - test: src/app/api/lessons/[id]/content/route.test.ts › PUT /api/lessons/[id]/content › maps an AuthError from requirePermission to 403
 - test: src/app/api/attachments/[id]/download/route.test.ts › GET /api/attachments/[id]/download › không phiên ⇒ 401
+
+### S-023-8 Attachment upload rejects disallowed MIME/extension (400) and size/quota overages (413/403)
+
+Role: teacher-owner, co-teacher, admin
+Given an authorized staff caller calling `POST /api/courses/{id}/attachments/upload-url` or `POST /api/courses/{id}/attachments`
+When the file's MIME or extension is outside the allowlist (`pdf`, `doc`/`docx`, `xls`/`xlsx`, `ppt`/`pptx`, `txt`, `csv`, `zip`, `jpg`/`jpeg`, `png`, `webp`; `text/html` and `image/svg+xml` excluded) or (for non-`admin`) exceeds `lesson_attachment_max_mb` (default `10` MB) or `storage_max_mb` (default `500` MB)
+Then disallowed MIME/extension returns 400 (`errors.field.attachmentTypeNotAllowed`), over-size returns 413 (`errors.field.attachmentTooLarge`), and over-storage returns 403 `FEATURE_LOCKED` (discarding any uploaded R2 object on `POST /attachments`)
+Evidence:
+
+- test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › từ chối 400 khi MIME không được phép
+- test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › từ chối 400 khi đuôi file không khớp MIME
+- test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › từ chối 413 khi vượt hạn mức mỗi tệp
+- test: src/app/api/courses/[id]/attachments/route.test.ts › POST — kích cỡ lấy từ R2, không tin client (H3) › hạn mức mỗi tệp OK nhưng vượt QUOTA TỔNG ⇒ 4xx và xoá object mồ côi
+
+### S-023-9 Bulk attachment operations reject missing ids (404) and mixed courses (400)
+
+Role: teacher-owner, co-teacher, admin
+Given an authorized staff caller calling `POST /api/attachments/bulk`
+When any requested attachment `id` does not exist, or the `ids` span multiple courses
+Then the route returns 404 (`Attachment not found`) or 400 (`errors.validation`) before modifying any row or R2 object
+Evidence:
+
+- test: src/app/api/attachments/bulk/route.test.ts › POST /api/attachments/bulk › id không tồn tại thì 404, không âm thầm xoá phần còn lại
+- test: src/app/api/attachments/bulk/route.test.ts › POST /api/attachments/bulk › TỪ CHỐI khi các tệp không thuộc cùng một khoá
+
+### S-023-10 Attachment PATCH rejects an empty body with 400
+
+Role: teacher-owner, co-teacher, admin
+Given an authorized staff caller on an existing attachment
+When they call `PATCH /api/attachments/{id}` with `{}` (none of `name`, `sortOrder`, `lessonId`)
+Then the route returns 400 (`errors.validation`, `field: "name"`) without updating the row
+Evidence:
+
+- test: src/app/api/attachments/[id]/route.test.ts › PATCH đổi phạm vi (D-331) › body rỗng không ghi gì và báo 400 — tránh update rỗng vô nghĩa
 
 ## Endpoints
 
@@ -196,4 +233,6 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-023-1:** `GET /api/courses/{id}/attachments` (with `withStorage=1`) returns the course owner's `storage: { usedMb, limitMb }` quota summary to any viewer with `canViewContent`, including students, contradicting `.agents/skills/rbac/SKILL.md` ("a route/loader returns only what the role should see"). Tracked in #64.
+  Evidence:
+  - code: src/app/api/courses/[id]/attachments/route.ts#GET

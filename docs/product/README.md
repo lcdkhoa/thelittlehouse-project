@@ -67,23 +67,23 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-003](./features/F-003-class-student-codes.md)                  | Class Student Codes                           | Classes & rosters | 6         | 0              |
 | [F-004](./features/F-004-class-schedule.md)                       | Class Schedule & Overrides                    | Classes & rosters | 7         | 0              |
 | [F-005](./features/F-005-co-teachers-and-owner-transfer.md)       | Co-Teachers & Owner Transfer                  | Classes & rosters | 12        | 0              |
-| [F-006](./features/F-006-live-sessions.md)                        | Live Sessions                                 | Classes & rosters | 9         | 2              |
-| [F-007](./features/F-007-enrollment-and-my-learning.md)           | Enrollment & My Learning                      | Learner progress  | 11        | 1              |
+| [F-006](./features/F-006-live-sessions.md)                        | Live Sessions                                 | Classes & rosters | 9         | 1              |
+| [F-007](./features/F-007-enrollment-and-my-learning.md)           | Enrollment & My Learning                      | Learner progress  | 11        | 0              |
 | [F-008](./features/F-008-lesson-progress-and-completion.md)       | Lesson Progress & Completion                  | Learner progress  | 10        | 0              |
-| [F-009](./features/F-009-content-gating-and-unlocks.md)           | Content Gating & Unlocks                      | Learner progress  | 9         | 1              |
+| [F-009](./features/F-009-content-gating-and-unlocks.md)           | Content Gating & Unlocks                      | Learner progress  | 9         | 0              |
 | [F-010](./features/F-010-video-watch-tracking.md)                 | Video Watch Tracking                          | Learner progress  | 7         | 0              |
 | [F-011](./features/F-011-notes-and-highlights.md)                 | Notes & Highlights                            | Learner progress  | 7         | 0              |
 | [F-012](./features/F-012-in-lesson-checkpoints.md)                | In-Lesson Checkpoints                         | Learner progress  | 7         | 0              |
 | [F-013](./features/F-013-quiz-authoring.md)                       | Quiz Authoring                                | Assessment        | 9         | 0              |
 | [F-014](./features/F-014-quiz-attempts-and-grading.md)            | Quiz Attempts & Grading                       | Assessment        | 14        | 0              |
-| [F-015](./features/F-015-question-bank.md)                        | Question Bank                                 | Assessment        | 9         | 2              |
+| [F-015](./features/F-015-question-bank.md)                        | Question Bank                                 | Assessment        | 9         | 0              |
 | [F-016](./features/F-016-quiz-proctoring.md)                      | Quiz Proctoring                               | Assessment        | 7         | 0              |
-| [F-017](./features/F-017-assignment-authoring.md)                 | Assignment Authoring                          | Assessment        | 11        | 1              |
+| [F-017](./features/F-017-assignment-authoring.md)                 | Assignment Authoring                          | Assessment        | 11        | 0              |
 | [F-018](./features/F-018-submissions-and-versions.md)             | Submissions & Versions                        | Assessment        | 14        | 1              |
 | [F-019](./features/F-019-grading-and-feedback.md)                 | Grading & Feedback                            | Assessment        | 13        | 0              |
-| [F-020](./features/F-020-gradebook-teacher-review-and-exports.md) | Gradebook, Teacher Review & Exports           | Assessment        | 11        | 1              |
-| [F-021](./features/F-021-course-lifecycle-and-settings.md)        | Course Lifecycle & Settings                   | Catalog & content | 8         | 0              |
-| [F-022](./features/F-022-course-structure.md)                     | Course Structure (Modules, Sections, Lessons) | Catalog & content | 8         | 0              |
-| [F-023](./features/F-023-lesson-content-and-attachments.md)       | Lesson Content & Attachments                  | Catalog & content | 7         | 0              |
+| [F-020](./features/F-020-gradebook-teacher-review-and-exports.md) | Gradebook, Teacher Review & Exports           | Assessment        | 11        | 0              |
+| [F-021](./features/F-021-course-lifecycle-and-settings.md)        | Course Lifecycle & Settings                   | Catalog & content | 9         | 1              |
+| [F-022](./features/F-022-course-structure.md)                     | Course Structure (Modules, Sections, Lessons) | Catalog & content | 11        | 0              |
+| [F-023](./features/F-023-lesson-content-and-attachments.md)       | Lesson Content & Attachments                  | Catalog & content | 10        | 1              |
 | [F-024](./features/F-024-course-edit-log.md)                      | Course Edit Log & Purge                       | Catalog & content | 4         | 0              |
 | [F-025](./features/F-025-course-backup-and-restore.md)            | Course Backup & Restore                       | Catalog & content | 4         | 0              |

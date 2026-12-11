@@ -5,22 +5,22 @@ Status: as-is (verified 2026-12-11)
 
 ## Summary
 
-Courses organize content into ordered `Module`s, optional `Section` sub-modules, and typed `Lesson`s (`READING`, `VIDEO`, `AUDIO`, `QUIZ`, `DISCUSSION`, `ASSIGNMENT`). Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) create, update, reorder (`sortOrder`), and delete modules, sections, and lessons via `POST /api/courses/{id}/modules`, `/api/modules/{id}`, `/api/modules/{id}/sections`, `/api/sections/{id}`, `/api/modules/{id}/lessons`, and `/api/lessons/{id}`. Access locks (password or `availableFrom`/`availableUntil` window) can be set on all three levels via `resolveLockWrite` (gated on `module_access_lock` against the course owner's tier, with admin bypass, D-410, D-487); clearing locks is always ungated. Deleting a `Section` ungroups its lessons (`sectionId: null`), whereas deleting a `Module` or `Lesson` cascades in Postgres and cleans up R2 lesson bodies (and unused Bunny videos) best-effort. Signed-in learners read module/lesson trees via `GET /api/modules/{id}` and `GET /api/lessons/{id}`, which withhold media (`videoUrl`, `bunnyVideoId`, `audioUrl`, `audioTranscript`) when locked.
+Courses organize content into ordered `Module`s, optional `Section` sub-modules, and typed `Lesson`s (`READING`, `VIDEO`, `AUDIO`, `QUIZ`, `DISCUSSION`, `ASSIGNMENT`). Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) create, update, reorder (`sortOrder`), and delete modules, sections, and lessons via `POST /api/courses/{id}/modules`, `/api/modules/{id}`, `/api/modules/{id}/sections`, `/api/sections/{id}`, `/api/modules/{id}/lessons`, and `/api/lessons/{id}`. Access locks (password or `availableFrom`/`availableUntil` window) can be set on all three levels via `resolveLockWrite` (gated on `module_access_lock` against the course owner's tier, with admin bypass, D-410, D-487); clearing locks is always ungated. Deleting a `Section` ungroups its lessons (`sectionId: null`), deleting a `Module` cascades in Postgres and cleans up R2 lesson bodies best-effort (without cleaning Bunny videos), and deleting a `Lesson` cascades in Postgres and cleans up its R2 body and any unreferenced Bunny video best-effort. Signed-in learners read module/lesson trees via `GET /api/modules/{id}` and `GET /api/lessons/{id}`, which withhold media (`videoUrl`, `bunnyVideoId`, `audioUrl`, `audioTranscript`) when locked.
 
 ## Roles
 
-| Role          | Access                                                                                            |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| student       | see S-022-1, S-022-2, S-022-7 (reads viewable unlocked modules/lessons; denied structure writes)  |
-| teacher-owner | see S-022-1, S-022-3, S-022-4, S-022-5, S-022-6, S-022-8 (full authoring within owner-tier gates) |
-| co-teacher    | see S-022-1, S-022-3, S-022-4, S-022-5, S-022-6, S-022-8 (via `requirePermission`; owner gates)   |
-| admin         | see S-022-1, S-022-3, S-022-4, S-022-5, S-022-6, S-022-8 (bypasses `module_access_lock` & caps)   |
-| teacher       | see S-022-1, S-022-2, S-022-7 (non-team `teacher` denied writes with 403)                         |
-| anonymous     | see S-022-7 (401 via `requireAuth` on `GET`, or 401 via `requirePermission` on writes)            |
+| Role          | Access                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| student       | see S-022-1, S-022-2, S-022-7 (reads viewable unlocked modules/lessons; denied structure writes)            |
+| teacher-owner | see S-022-1, S-022-3, S-022-4, S-022-5, S-022-6, S-022-8, S-022-9, S-022-10, S-022-11 (owner-tier gates)    |
+| co-teacher    | see S-022-1, S-022-3, S-022-4, S-022-5, S-022-6, S-022-8, S-022-9, S-022-10, S-022-11 (`requirePermission`) |
+| admin         | see S-022-1, S-022-3, S-022-4, S-022-5, S-022-6, S-022-8, S-022-9, S-022-10, S-022-11 (bypasses gates)      |
+| teacher       | see S-022-1, S-022-2, S-022-7 (non-team `teacher` denied writes with 403)                                   |
+| anonymous     | see S-022-7 (401 via `requireAuth` on `GET`, or 401 via `requirePermission` on writes)                      |
 
 ## Rules
 
-- **BR-022-1:** `POST /api/courses/{id}/modules`, `PATCH /api/modules/{id}`, `POST /api/modules/{id}/sections`, `PATCH /api/sections/{id}`, and `PATCH /api/lessons/{id}` authorize via `requirePermission(..., { courseId })` (admitting `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) and gate enabling a password or schedule window (`availableFrom`/`availableUntil`) on the course owner's effective tier (`FEATURES.MODULE_ACCESS_LOCK`) via `requireFeatureForTier` / `resolveLockWrite`, with `{ isAdmin }` opt-in bypass for `admin` (D-487); clearing a password (`null`) or schedule bound (`null`) and edits that do not newly set a lock are never gated. Inverted windows (`availableFrom > availableUntil`, including against a stored bound) are rejected with 400.
+- **BR-022-1:** `POST /api/courses/{id}/modules`, `PATCH /api/modules/{id}`, `POST /api/modules/{id}/sections`, `PATCH /api/sections/{id}`, and `PATCH /api/lessons/{id}` authorize via `requirePermission(..., { courseId })` (admitting `teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) and gate any non-empty `password` (including re-sending or changing a password) or a schedule bound (`availableFrom`/`availableUntil`) transitioning from `null` to non-null on the course owner's effective tier (`FEATURES.MODULE_ACCESS_LOCK`) via `requireFeatureForTier` / `resolveLockWrite`, with `{ isAdmin }` opt-in bypass for `admin` (D-487); moving an already-set schedule bound, clearing a password or date bound (`null`), and edits omitting lock fields are never gated. Inverted windows (`availableFrom > availableUntil`, including against a stored bound) are rejected with 400.
   Evidence:
   - decision: D-203
   - decision: D-410
@@ -57,8 +57,10 @@ Courses organize content into ordered `Module`s, optional `Section` sub-modules,
   - test: src/app/api/modules/[id]/route.test.ts › course edit log on /api/modules/[id] › PATCH { sortOrder } records REORDER on the course
   - test: src/app/api/sections/[id]/route.test.ts › PATCH /api/sections/[id] — khoá truy cập (D-410) › PATCH { sortOrder } records REORDER on the course
   - test: src/app/api/lessons/[id]/route.test.ts › course edit log on /api/lessons/[id] › lessons/[id] PATCH { sortOrder: 3 } logs REORDER on the course, not the lesson
-- **BR-022-5:** `DELETE /api/sections/{id}` deletes only the `Section` row (lessons stay in the module with `sectionId: null` via `SetNull`); `DELETE /api/modules/{id}` cascades lessons and sections in Postgres and best-effort deletes R2 bodies for all deleted lessons (`{ id, filesDeleted }`); `DELETE /api/lessons/{id}` deletes the lesson, best-effort deletes its R2 body (`{ id, fileDeleted }`), and best-effort deletes its `bunnyVideoId` if no other lesson references it.
+- **BR-022-5:** `DELETE /api/sections/{id}` deletes only the `Section` row (lessons stay in the module with `sectionId: null` via `SetNull`); `DELETE /api/modules/{id}` cascades lessons and sections in Postgres and best-effort deletes R2 bodies for all deleted lessons (`{ id, filesDeleted }`) without cleaning Bunny videos; `DELETE /api/lessons/{id}` deletes the lesson, best-effort deletes its R2 body (`{ id, fileDeleted }`), and best-effort deletes its `bunnyVideoId` if no other lesson references it. Neither module nor lesson delete calls `deleteAttachmentObject`: `LessonAttachment` rows cascade in Postgres while their R2 objects remain (accepted on purpose by D-329).
   Evidence:
+  - decision: D-193
+  - decision: D-329
   - code: src/app/api/sections/[id]/route.ts#DELETE
   - code: src/app/api/modules/[id]/route.ts#DELETE
   - code: src/app/api/lessons/[id]/route.ts#DELETE
@@ -79,9 +81,10 @@ Courses organize content into ordered `Module`s, optional `Section` sub-modules,
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given an authenticated user who passes `canViewContent` / `getLessonGate`
 When they call `GET /api/modules/{id}` or `GET /api/lessons/{id}`
-Then `passwordHash` and `unlocks` are never returned, staff (`isOwnerOrAdmin`) receive all media fields, and learners receive media fields only for unlocked lessons (with `videoUrl`, `bunnyVideoId`, `audioUrl`, and `audioTranscript` nulled when locked)
+Then `passwordHash` and `unlocks` are never returned, staff (`isOwnerOrAdmin` — `admin`, `teacher-owner`, or `ACCEPTED` `co-teacher` when active `viewer.role === "teacher"`) receive all media fields, and learners receive media fields only for unlocked lessons (with `videoUrl`, `bunnyVideoId`, `audioUrl`, and `audioTranscript` nulled when locked)
 Evidence:
 
+- code: src/lib/course-access.ts#getCourseViewAccess
 - test: src/app/api/modules/[id]/route.test.ts › GET /api/modules/[id] — khoá nhóm/bài (D-410) › nhân sự (owner / co-teacher / admin — isOwnerOrAdmin) thấy đủ nội dung
 - test: src/app/api/modules/[id]/route.test.ts › GET /api/modules/[id] — khoá nhóm/bài (D-410) › học sinh: bài trong nhóm khoá và bài có lịch riêng bị giữ lại đủ 4 trường; bài đã mở thì không
 - test: src/app/api/lessons/[id]/route.test.ts › GET /api/lessons/[id] › returns lesson metadata with videoUrl when the module is unlocked
@@ -145,7 +148,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given a `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin`
 When they call `DELETE /api/sections/{id}`, `DELETE /api/modules/{id}`, or `DELETE /api/lessons/{id}`
-Then the row is deleted (sections ungroup lessons; modules/lessons cascade and clean up R2 bodies and unused Bunny videos best-effort), `CourseEditLog` records `DELETE`, and 200 is returned
+Then the row is deleted (sections ungroup lessons; modules cascade and clean up R2 bodies without touching Bunny videos; lessons cascade and clean up R2 bodies and unreferenced Bunny videos best-effort; `LessonAttachment` rows cascade while R2 attachment objects remain per D-329), `CourseEditLog` records `DELETE`, and 200 is returned
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
@@ -177,6 +180,41 @@ Evidence:
 
 - test: src/app/api/modules/[id]/lessons/route.test.ts › POST /api/modules/[id]/lessons — section phải thuộc chính module đó (H6.1) › rejects a sectionId from another module with 400 field sectionId and creates nothing
 - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — section phải thuộc chính module đó (H6.1) › PATCH rejects a sectionId of a foreign course with 400 and does not update
+
+### S-022-9 Lesson PATCH refuses to un-enforce completion while quiz is required
+
+Role: teacher-owner, co-teacher, admin
+Given an authorized staff caller on a lesson whose `Quiz` has `required: true`
+When they call `PATCH /api/lessons/{id}` with `completionEnforced: false`
+Then the route returns 400 without updating the lesson (D-143)
+Evidence:
+
+- decision: D-143
+- test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] › refuses to un-enforce completion while the quiz is required (400)
+
+### S-022-10 Lesson PATCH validates discussionFields by lesson type and existing answers
+
+Role: teacher-owner, co-teacher, admin
+Given an authorized staff caller sending `discussionFields` on `PATCH /api/lessons/{id}`
+When the effective lesson type is not `DISCUSSION`, or when removing a field id that already has student answers in `DiscussionMessage`
+Then the route rejects with 400 (`errors.discussionFields.wrongType`) or 409 (`errors.discussionFields.answered`) without updating the lesson
+Evidence:
+
+- test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — trường tuỳ biến bài thảo luận (§7) › bài VIDEO ⇒ 400 field discussionFields
+- test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — trường tuỳ biến bài thảo luận (§7) › xoá ô đã có câu trả lời ⇒ 409, không gọi update
+
+### S-022-11 Lesson type switch preserves Bunny video on leaving VIDEO and caps entering ASSIGNMENT
+
+Role: teacher-owner, co-teacher, admin
+Given an authorized staff caller calling `PATCH /api/lessons/{id}` to change `type`
+When switching away from `VIDEO` or switching a non-`ASSIGNMENT` lesson to `ASSIGNMENT`
+Then leaving `VIDEO` keeps the existing `bunnyVideoId` on Bunny (D-199), while entering `ASSIGNMENT` at `MAX_ASSIGNMENTS_PER_COURSE` returns 403 `FEATURE_LOCKED` for owner and `co-teacher` and 200 with `Assignment` upserted for `admin`
+Evidence:
+
+- decision: D-199
+- test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] › does not delete the Bunny video when the lesson type switches away from VIDEO
+- test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › owner, READING -> ASSIGNMENT at the cap => 403 FEATURE_LOCKED, lesson not updated, no Assignment row
+- test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › admin on a free-tier owner at the cap => 200 and Assignment upserted
 
 ## Endpoints
 
