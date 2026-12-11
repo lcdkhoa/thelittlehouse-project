@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Summary
 
-Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can schedule, update, and delete external live sessions (`LiveSession`) for a course (`classId = null`) or a specific `ACTIVE` `MANAGED` class via `/api/courses/{id}/sessions` and `/api/sessions/{id}`. Creating a session requires the `live_sessions` feature on the **course owner's** effective tier (with admin bypass), an `https` join URL, and a future `startsAt`, and upserts a reminder `Notification` 30 minutes before start. On `GET /api/courses/{id}/sessions`, teaching staff see all sessions and always receive the join URL, whereas learners see only whole-course sessions plus their enrolled class's sessions and receive the join URL only within the join window (`[startsAt - duration, startsAt + duration]`).
+Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can schedule, update, and delete external live sessions (`LiveSession`) for a course (`classId = null`) or a specific `ACTIVE` `MANAGED` class via `/api/courses/{id}/sessions` and `/api/sessions/{id}`. Creating or editing a session requires the `live_sessions` feature on the **course owner's** effective tier (with admin bypass; deleting is never gated), an `https` join URL, and a future `startsAt`, and upserts a reminder `Notification` 30 minutes before start. On `GET /api/courses/{id}/sessions`, teaching staff see all sessions and always receive the join URL, whereas learners see only whole-course sessions plus their enrolled class's sessions and receive the join URL only within the join window (`[startsAt - duration, startsAt + duration]`).
 
 ## Roles
 
