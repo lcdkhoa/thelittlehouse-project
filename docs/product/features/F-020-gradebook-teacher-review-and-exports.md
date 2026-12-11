@@ -253,7 +253,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-020-1:** `docs/learning-platform-redesign.md` (Phase 11 row) describes the gradebook as "teacher matrix + student view, CSV export", but no UI calls `GET /api/courses/{id}/gradebook` (teacher pages call `buildGradebook` server-side), there is no student gradebook UI in `src/app/courses/`, and CSV export is API-only (`GradebookView` always requests `format=xlsx`). Tracked in #54.
-  Evidence:
-  - code: src/app/api/courses/[id]/gradebook/route.ts#GET
-  - code: src/app/teach/components/GradebookView.tsx#GradebookView
+None.

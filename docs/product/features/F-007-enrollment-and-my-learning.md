@@ -248,7 +248,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-007-1:** `docs/learning-platform-redesign.md` §7 Phase 9 row is stale vs §7.1 ("Classes & cohorts", which states seats replaced the time-windowed enrolment cap) and still lists an "enrollment cap" tier gate, whereas `POST /api/courses/{id}/enroll` has no cap (`D-288`). Tracked in #40.
-  Evidence:
-  - decision: D-288
-  - code: src/app/api/courses/[id]/enroll/route.ts#POST
+None.

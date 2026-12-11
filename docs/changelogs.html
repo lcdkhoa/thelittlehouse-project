@@ -4928,6 +4928,13 @@
     notes: "Plan `docs/superpowers/plans/2026-12-11-live-sessions-patch-gate.md`. Implementer agy (`Gemini 4 Hydrogen (Medium)`, conversation `b9862c20-3cb1-489e-b59f-a227edeae85d`). Evidence: route tests 23/23, related suites 83/83 green; `tsc`, lint clean; **5/5 controller mutations RED** (isAdmin forced false, actor tier instead of owner tier, raw tier without grace, gate after body parse, DELETE gated). Effect: after a downgrade or the 7-day grace, the team can no longer move a session, change its link or retarget its class (each edit also re-upserted the reminder). Review r1 SHIP-WITH-NITS, fixed: the test fake now checks the feature key (mutation to `ANNOUNCEMENT_EMAIL` ⇒ 13 RED); `apiClient` attaches the envelope `code` to the thrown Error (message unchanged), so `LiveSessionsPanel` maps `FEATURE_LOCKED` to the translated `teach.classroom.liveSessions.lockedError` banner instead of the raw English server text (stale page after a downgrade). Follow-ups left: POST still wraps the gate in `role !== admin` instead of `{ isAdmin }` (same behaviour); the pencil stays enabled when locked (opens a disabled form). NOT done: OQ-006-2 — students still have no in-app UI for live sessions (only the reminder notification); it goes to the backlog and issue #37 stays open for it. No migration.",
     tags: ["Billing","Testing"],
   },
+  {
+    id: "D-492",
+    date: "2026-12-11",
+    decision: "**The North Star follows the code on four stale lines (#40, #54).** Owner triage 2026-12-11: the text wins, no code change. `docs/learning-platform-redesign.md`: (1) Phase 9 row keeps the historical “enrollment cap” gate but notes it was removed — capacity = class seats (D-288, §7.1); (2) §5 Password gate: a locked module shows a locked view + unlock prompt and the body is never sent (`LockedView`, no R2 fetch), not blurred content; (3) Phase 11 row: `max_assignments_per_course` 3/40/∞ (seed), not 2/20/∞; (4) Phase 11 row: gradebook = teacher matrix, `.xlsx` export in the UI, CSV via the API only, **no student gradebook view**. The entitlements skill (both copies) carried the same student-view/CSV claim and was corrected.",
+    notes: "Spec OQs closed: OQ-007-1, OQ-009-2 (#40), OQ-017-2 (folded into #40), OQ-020-1 (#54); `docs:specs:check` green. Docs-only, no code, no migration. Left as is: the seeded `gradebook_export` feature name still reads “Xuất sổ điểm ra CSV” although the UI exports `.xlsx` — user-visible text in the DB, change it with a seed/plan edit if the owner wants. A student gradebook view stays unbuilt; reopen as a feature request if wanted.",
+    tags: ["Docs"],
+  },
   ];
 
   // <</DECISIONS>>
