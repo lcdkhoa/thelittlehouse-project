@@ -67,7 +67,7 @@ describe("POST /api/classes/[id]/schedule/shift — 4 vai (D-213)", () => {
     expect(shiftClassSchedule).not.toHaveBeenCalled();
   });
 
-  it("{ days: 30 } ⇒ 200 data.updated", async () => {
+  it("{ days: 30 } ⇒ 200 data.updated (kèm isAdmin)", async () => {
     const res = await POST(req({ days: 30 }), params);
     const body = await res.json();
     expect(res.status).toBe(200);
@@ -76,6 +76,13 @@ describe("POST /api/classes/[id]/schedule/shift — 4 vai (D-213)", () => {
       classId: "clsA",
       days: 30,
       actorId: "t1",
+      isAdmin: false,
     });
+
+    vi.mocked(requirePermission).mockResolvedValue({
+      user: { id: "a1", role: "admin", email: "a@x.com" },
+    } as never);
+    await POST(req({ days: 30 }), params);
+    expect(shiftClassSchedule).toHaveBeenLastCalledWith(expect.objectContaining({ isAdmin: true }));
   });
 });

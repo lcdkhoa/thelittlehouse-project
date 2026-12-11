@@ -151,11 +151,42 @@ describe("PATCH /api/sections/[id] — khoá truy cập (D-410)", () => {
     const res = await PATCH(makeReq({ password: "pw" }), params);
     const json = await res.json();
     expect(res.status).toBe(200);
-    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock", {
+      isAdmin: false,
+    });
     const written = prismaMock.section.update.mock.calls[0][0].data;
     expect(typeof written.passwordHash).toBe("string");
     expect(json.data).not.toHaveProperty("passwordHash");
     expect(json.data.hasPassword).toBe(true);
+  });
+
+  it("chủ khoá free: admin đặt khoá ⇒ 200 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED", async () => {
+    mockedGetSectionContext.mockResolvedValue({ ...sectionCtx, ownerTier: "free" } as never);
+    vi.mocked(requireFeatureForTier).mockImplementation(async (tier, _key, opts) => {
+      if (tier === "free" && !opts?.isAdmin) {
+        throw new FeatureError("module_access_lock", "premium");
+      }
+    });
+    prismaMock.section.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({ id: "s1", title: "A", ...data }),
+    );
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PATCH(makeReq({ password: "pw" }), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.section.update).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PATCH(makeReq({ password: "pw" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.section.update).toHaveBeenCalledTimes(1);
   });
 
   it("chủ khoá không đủ gói ⇒ 403 FEATURE_LOCKED, không ghi", async () => {

@@ -5,7 +5,7 @@ import { listClasses } from "@/lib/class-roster";
 import { getLessonContext } from "@/lib/course-access";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
@@ -63,9 +63,9 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   if (!allowed) notFound();
 
   // Quiz authoring gates (media/chart/classification/groups/random-pool) resolve
-  // on the course OWNER's tier, never the acting author's (D-203/BUG#5): an
-  // ACCEPTED co-teacher authors under the owner's plan, so the client padlocks
-  // must mirror the server's requireFeatureForTier(ownerTier, ...) exactly.
+  // on the course OWNER's tier for owner and ACCEPTED co-teacher (D-203/BUG#5),
+  // while admin bypasses via `buildOwnerSnapshot` (D-487) so client padlocks
+  // mirror the server's `requireFeatureForTier(ownerTier, ..., { isAdmin })`.
   const courseId = lesson.module.course.id;
 
   async function loadCourseWithReadiness() {
@@ -85,10 +85,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   if (!courseData) notFound();
   const { course, readiness } = courseData;
 
-  const ownerSnapshot = buildSnapshot(catalog, {
-    planKey: lessonCtx?.ownerTier ?? "free",
-    isAdmin: false,
-  });
+  const ownerSnapshot = buildOwnerSnapshot(catalog, lessonCtx?.ownerTier, user?.role);
 
   const activeClassCount = classes.filter(
     (c) => c.kind === "MANAGED" && c.status === "ACTIVE",

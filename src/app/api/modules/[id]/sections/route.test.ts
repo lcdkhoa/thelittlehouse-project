@@ -34,6 +34,7 @@ import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { getModuleContext } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
 import { recordCourseEdit } from "@/lib/course-edit-log";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -110,10 +111,41 @@ describe("POST /api/modules/[id]/sections — khoá truy cập (D-410)", () => {
     const res = await POST(makeReq({ title: "Week 1", password: "pw" }), params);
     const body = await res.json();
     expect(res.status).toBe(201);
-    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock", {
+      isAdmin: false,
+    });
     expect(typeof prismaMock.section.create.mock.calls[0][0].data.passwordHash).toBe("string");
     expect(body.data).not.toHaveProperty("passwordHash");
     expect(body.data.hasPassword).toBe(true);
+  });
+
+  it("chủ khoá free: admin tạo nhóm có khoá ⇒ 201 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED", async () => {
+    mockedGetModuleContext.mockResolvedValue({ ...moduleCtx, ownerTier: "free" } as never);
+    vi.mocked(requireFeatureForTier).mockImplementation(async (tier, _key, opts) => {
+      if (tier === "free" && !opts?.isAdmin) {
+        throw new FeatureError("module_access_lock", "premium");
+      }
+    });
+    prismaMock.section.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({ id: "s1", ...data }),
+    );
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await POST(makeReq({ title: "Week 1", password: "pw" }), params);
+    expect(adminRes.status).toBe(201);
+    expect(prismaMock.section.create).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await POST(makeReq({ title: "Week 1", password: "pw" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.section.create).toHaveBeenCalledTimes(1);
   });
 
   it("tạo nhóm không có trường khoá ⇒ không gác", async () => {

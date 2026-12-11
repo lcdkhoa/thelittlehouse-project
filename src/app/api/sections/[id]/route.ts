@@ -42,6 +42,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       { password, availableFrom, availableUntil },
       {
         ownerTier: ctx.ownerTier,
+        isAdmin: perm.user?.role === "admin",
         loadCurrent: () =>
           prisma.section.findUnique({
             where: { id },

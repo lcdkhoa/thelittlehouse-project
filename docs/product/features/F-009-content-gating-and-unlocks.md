@@ -1,7 +1,7 @@
 # F-009 Content Gating & Unlocks
 
 Domain: Learner progress
-Status: as-is (verified 2026-12-10)
+Status: as-is (verified 2026-12-11)
 
 ## Summary
 
@@ -54,13 +54,21 @@ Content gating is server-enforced across three independent tiers — `Module`, `
   - test: src/lib/access-unlock.test.ts › handleUnlock — mật khẩu của lớp (P3-5) › lớp đặt mật khẩu riêng ⇒ mật khẩu LỚP mở được
   - test: src/lib/access-unlock.test.ts › handleUnlock — mật khẩu của lớp (P3-5) › lớp đặt mật khẩu riêng ⇒ mật khẩu KHOÁ không còn mở được
   - test: src/lib/access-unlock.test.ts › handleUnlock — mật khẩu của lớp (P3-5) › CHỦ KHOÁ mô phỏng ⇒ dùng mật khẩu KHOÁ, không đọc ghi đè
-- **BR-009-6:** `resolveLockWrite` gates setting a new password or transitioning a schedule date from `null` to non-null on `FEATURES.MODULE_ACCESS_LOCK` via `requireFeatureForTier(ownerTier, ...)` (which hardcodes `isAdmin: false`), rejects inverted single-bound schedule edits with 400 `teach.module.scheduleWindowInvalid` (`field: "availableUntil"`), and never gates clearing locks or modifying existing non-null dates.
+- **BR-009-6:** `resolveLockWrite` gates setting a new password or transitioning a schedule date from `null` to non-null on `FEATURES.MODULE_ACCESS_LOCK` via `requireFeatureForTier(ownerTier, ..., { isAdmin })`: the owner and an `ACCEPTED` co-teacher resolve on the owner's tier, while an `admin` bypasses the gate (D-487; every caller passes `isAdmin` from the route's `requirePermission` user, and the `/teach` pages build the owner snapshot with `buildOwnerSnapshot`, so `AccessLockFields` shows the inputs unlocked to an admin). It rejects inverted single-bound schedule edits with 400 `teach.module.scheduleWindowInvalid` (`field: "availableUntil"`), and never gates clearing locks or modifying existing non-null dates.
   Evidence:
   - decision: D-410
   - decision: D-414
   - code: src/lib/access-lock-write.ts#resolveLockWrite
   - code: src/lib/entitlements.ts#requireFeatureForTier
-  - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › đặt mật khẩu ⇒ gác trên tier CHỦ KHOÁ và băm mật khẩu
+  - decision: D-487
+  - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › đặt mật khẩu ⇒ gác trên tier CHỦ KHOÁ với isAdmin và băm mật khẩu
+  - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › chuyển tiếp isAdmin: true tới requireFeatureForTier
+  - test: src/app/api/lessons/[id]/route.test.ts › khoá truy cập của bài (D-410) › PATCH đặt khoá trên khoá chủ free: admin ⇒ 200 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED
+  - test: src/app/api/sections/[id]/route.test.ts › PATCH /api/sections/[id] — khoá truy cập (D-410) › chủ khoá free: admin đặt khoá ⇒ 200 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED
+  - test: src/app/api/modules/[id]/sections/route.test.ts › POST /api/modules/[id]/sections — khoá truy cập (D-410) › chủ khoá free: admin tạo nhóm có khoá ⇒ 201 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED
+  - test: src/app/api/courses/[id]/modules/route.test.ts › POST /api/courses/[id]/modules › on a free-tier owner: admin bypasses module_access_lock (201 + write); owner/co-teacher get 403 FEATURE_LOCKED
+  - code: src/lib/entitlements-core.ts#buildOwnerSnapshot
+  - test: src/lib/entitlements-core.test.ts › buildOwnerSnapshot › admin viewer on a free owner gets true for premium features; teacher and null get false
   - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › form gửi lại mốc đã có + gỡ mốc kia ⇒ KHÔNG gác (chủ đã hạ gói vẫn gỡ được)
   - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › cửa sổ hiệu lực khi chỉ gửi MỘT mốc (zod chỉ thấy body) › until mới < from đã lưu ⇒ 400 gắn field availableUntil
 
@@ -213,10 +221,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-009-1:** `resolveLockWrite` calls `requireFeatureForTier(opts.ownerTier, FEATURES.MODULE_ACCESS_LOCK)` which hardcodes `isAdmin: false`, so an `admin` setting a password or schedule lock on a free-tier owner's module, section, or lesson receives 403 `FEATURE_LOCKED` (contradicts `AGENTS.md` "admin role bypasses tier checks"; same root cause as `OQ-004-1`). Tracked in #35.
-  Evidence:
-  - code: src/lib/access-lock-write.ts#resolveLockWrite
-  - code: src/lib/entitlements.ts#requireFeatureForTier
 - **OQ-009-2:** `docs/learning-platform-redesign.md` §5 ("Password gate") describes showing locked module content blurred behind an unlock prompt, whereas the code replaces `LessonBody` with `LockedView` and skips the R2 body fetch when locked (presentation-only difference). Tracked in #40.
   Evidence:
   - code: src/app/courses/components/LessonPane.tsx#LessonPane

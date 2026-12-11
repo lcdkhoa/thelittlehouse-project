@@ -13,6 +13,7 @@ import { AuthError, requirePermission } from "@/lib/auth";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { setClassOverride } from "@/lib/class-schedule-write";
 import { DomainError } from "@/lib/domain-error";
+import { classOverrideSchema } from "@/lib/validation";
 import { PUT } from "./route";
 
 const paramsOf = (scope: string, targetId = "m1") => ({
@@ -75,7 +76,7 @@ describe("PUT /api/classes/[id]/schedule/[scope]/[targetId] — 4 vai (D-213)", 
     expect(setClassOverride).not.toHaveBeenCalled();
   });
 
-  it("body hợp lệ ⇒ setClassOverride nhận đúng tham số", async () => {
+  it("body hợp lệ ⇒ setClassOverride nhận đúng tham số (kèm isAdmin)", async () => {
     const res = await PUT(req({ window: { mode: "none" } }), paramsOf("module"));
     expect(res.status).toBe(200);
     expect(setClassOverride).toHaveBeenCalledWith({
@@ -83,7 +84,27 @@ describe("PUT /api/classes/[id]/schedule/[scope]/[targetId] — 4 vai (D-213)", 
       scope: "module",
       targetId: "m1",
       actorId: "t1",
+      isAdmin: false,
       window: { mode: "none" },
     });
+
+    vi.mocked(requirePermission).mockResolvedValue({
+      user: { id: "a1", role: "admin", email: "a@x.com" },
+    } as never);
+    await PUT(req({ window: { mode: "none" } }), paramsOf("module"));
+    expect(setClassOverride).toHaveBeenLastCalledWith(expect.objectContaining({ isAdmin: true }));
+  });
+
+  it("body mang isAdmin: true và actorId giả từ non-admin không ghi đè được trường server", async () => {
+    vi.spyOn(classOverrideSchema, "parse").mockReturnValueOnce({
+      window: { mode: "none" },
+      isAdmin: true,
+      actorId: "x",
+    } as never);
+    const res = await PUT(req({ window: { mode: "none" } }), paramsOf("module"));
+    expect(res.status).toBe(200);
+    expect(setClassOverride).toHaveBeenCalledWith(
+      expect.objectContaining({ isAdmin: false, actorId: "t1" }),
+    );
   });
 });

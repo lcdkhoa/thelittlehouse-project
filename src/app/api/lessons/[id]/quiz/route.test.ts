@@ -1055,7 +1055,9 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     const res = await PUT(makeReq(mediaBody), params);
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "quiz_media");
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "quiz_media", {
+      isAdmin: false,
+    });
     // The actor's own tier must never decide a course-scoped capability.
     expect(mockedRequireFeature).not.toHaveBeenCalled();
   });
@@ -1098,7 +1100,9 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "quiz_random_pool");
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "quiz_random_pool", {
+      isAdmin: false,
+    });
     // Positive exam fields flow into the upsert (the ">0" true branches).
     const upsert = prismaMock.quiz.upsert.mock.calls[0][0];
     expect(upsert.create.poolSize).toBe(5);
@@ -1166,7 +1170,9 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     const res = await PUT(makeReq(chartBody), params);
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "interactive_chart");
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "interactive_chart", {
+      isAdmin: false,
+    });
   });
 
   it("gates CLASSIFICATION questions on the course OWNER's tier (interactive_classification)", async () => {
@@ -1204,6 +1210,7 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     expect(mockedRequireFeatureForTier).toHaveBeenCalledWith(
       "premium",
       "interactive_classification",
+      { isAdmin: false },
     );
   });
 
@@ -1246,11 +1253,111 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     const res = await PUT(makeReq(groupBody), params);
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "question_groups");
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "question_groups", {
+      isAdmin: false,
+    });
     const created = prismaMock.question.create.mock.calls[0][0];
     // groupPoints() sum of children (3), not the meaningless top-level `points: 999`.
     expect(created.data.points).toBe(3);
     expect(created.data.data).not.toBe(null);
+  });
+
+  it("on a free-tier owner: admin bypasses all 5 quiz gates (200 + write); owner and co-teacher get 403 FEATURE_LOCKED", async () => {
+    const { FeatureError } = await import("@/lib/entitlements-core");
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "free" } as never);
+    mockedRequireFeatureForTier.mockImplementation(async (tier, feature, opts) => {
+      if (tier === "free" && !opts?.isAdmin) throw new FeatureError(feature, "premium");
+    });
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const allGatedBody = {
+      ...validBody,
+      poolSize: 2,
+      questions: [
+        {
+          ...validBody.questions[0],
+          mediaUrl: "https://cdn.example.com/q.png",
+          mediaKind: "IMAGE",
+        },
+        {
+          prompt: "chart q",
+          type: "CHART",
+          points: 1,
+          options: [],
+          data: {
+            chart: {
+              kind: "PIE",
+              tasks: { values: true, labels: true },
+              series: [
+                { label: "A", values: [50] },
+                { label: "B", values: [50] },
+              ],
+            },
+          },
+        },
+        {
+          prompt: "classify q",
+          type: "CLASSIFICATION",
+          points: 1,
+          options: [],
+          data: {
+            classification: {
+              categories: [
+                { id: "c1", label: "Cat 1" },
+                { id: "c2", label: "Cat 2" },
+              ],
+              cards: [{ id: "k1", text: "card", categoryId: "c1" }],
+            },
+          },
+        },
+        {
+          prompt: "group q",
+          type: "GROUP",
+          points: 1,
+          options: [],
+          data: {
+            group: {
+              children: [
+                {
+                  id: "child1",
+                  type: "SINGLE_CHOICE",
+                  prompt: "pick one",
+                  points: 1,
+                  options: [
+                    { text: "A", isCorrect: true },
+                    { text: "B", isCorrect: false },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    };
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PUT(makeReq(allGatedBody), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.quiz.upsert).toHaveBeenCalledTimes(1);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledTimes(5);
+    for (const call of mockedRequireFeatureForTier.mock.calls) {
+      expect(call[2]).toEqual({ isAdmin: true });
+    }
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PUT(makeReq(allGatedBody), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.quiz.upsert).toHaveBeenCalledTimes(1);
   });
 
   it("400 when the questions array is empty (zod)", async () => {

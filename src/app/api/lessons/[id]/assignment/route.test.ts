@@ -273,7 +273,41 @@ describe("PUT /api/lessons/[id]/assignment", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "grading_rubric");
+    expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "grading_rubric", {
+      isAdmin: false,
+    });
+  });
+
+  it("on a free-tier owner: admin bypasses grading_rubric (200 + write); owner and co-teacher get 403 FEATURE_LOCKED", async () => {
+    const { FeatureError } = await import("@/lib/entitlements-core");
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    mockedRequireFeature.mockImplementation(async (tier, feature, opts) => {
+      if (tier === "free" && !opts?.isAdmin) throw new FeatureError(feature, "premium");
+    });
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const payload = {
+      maxPoints: 10,
+      submissionTypes: ["TEXT"],
+      rubric: { criteria: [{ title: "Clarity", maxPoints: 10 }] },
+    };
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PUT(makeReq(payload), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.assignment.upsert).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PUT(makeReq(payload), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.assignment.upsert).toHaveBeenCalledTimes(1);
   });
 
   it("returns 400 when rubric criteria do not sum to maxPoints", async () => {

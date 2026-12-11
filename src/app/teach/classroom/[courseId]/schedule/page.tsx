@@ -6,7 +6,7 @@ import { getT } from "@/i18n/server";
 import { getClassScheduleTree } from "@/lib/class-schedule-write";
 import { getCourseOwner } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { requireClassroomAccess } from "../access";
 import ClassScheduleView from "./ClassScheduleView";
 import type { ScheduleRowDto } from "./schedule-types";
@@ -24,7 +24,7 @@ export default async function ClassroomSchedulePage({
 }) {
   const { courseId } = await params;
   const { class: classId } = await searchParams;
-  const { activeClass } = await requireClassroomAccess(courseId, classId);
+  const { user, activeClass } = await requireClassroomAccess(courseId, classId);
   const t = await getT();
 
   if (!activeClass || activeClass.kind === "OPEN") {
@@ -43,11 +43,8 @@ export default async function ClassroomSchedulePage({
     getCourseOwner(courseId),
     getCatalog(),
   ]);
-  // Lock gates resolve on the course OWNER's tier (D-219).
-  const ownerSnapshot = buildSnapshot(catalog, {
-    planKey: owner?.ownerTier ?? "free",
-    isAdmin: false,
-  });
+  // Lock gates resolve on the course OWNER's tier, with admin bypass (D-219, D-487).
+  const ownerSnapshot = buildOwnerSnapshot(catalog, owner?.ownerTier, user.role);
   const rows = JSON.parse(JSON.stringify(tree.rows)) as ScheduleRowDto[];
 
   return (

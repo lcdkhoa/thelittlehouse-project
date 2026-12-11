@@ -81,6 +81,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       { password, availableFrom, availableUntil },
       {
         ownerTier: ctx.ownerTier,
+        isAdmin: perm.user?.role === "admin",
         loadCurrent: () =>
           prisma.lesson.findUnique({
             where: { id },
@@ -158,7 +159,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         const used = await prisma.lesson.count({
           where: { module: { courseId: ctx.courseId }, type: "ASSIGNMENT" },
         });
-        await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used);
+        await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used, {
+          isAdmin: perm.user?.role === "admin",
+        });
       }
     }
 

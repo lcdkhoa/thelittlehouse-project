@@ -477,10 +477,45 @@ describe("khoá truy cập của bài (D-410)", () => {
     const res = await PATCH(makeReq({ password: "pw" }), params);
     const body = await res.json();
     expect(res.status).toBe(200);
-    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock", {
+      isAdmin: false,
+    });
     expect(typeof prismaMock.lesson.update.mock.calls[0][0].data.passwordHash).toBe("string");
     expect(body.data).not.toHaveProperty("passwordHash");
     expect(body.data.hasPassword).toBe(true);
+  });
+
+  it("PATCH đặt khoá trên khoá chủ free: admin ⇒ 200 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    vi.mocked(requireFeatureForTier).mockImplementation(async (tier, _key, opts) => {
+      if (tier === "free" && !opts?.isAdmin) {
+        throw new FeatureError(FEATURES.MODULE_ACCESS_LOCK, "premium");
+      }
+    });
+    prismaMock.lesson.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        id: "l1",
+        type: "READING",
+        ...data,
+      }),
+    );
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PATCH(makeReq({ password: "pw" }), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.lesson.update).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PATCH(makeReq({ password: "pw" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.lesson.update).toHaveBeenCalledTimes(1);
   });
 
   it("PATCH chỉ đổi tiêu đề: không gác, data không chứa trường khoá", async () => {
@@ -878,6 +913,7 @@ describe("PATCH /api/lessons/[id] — assignment cap (#51)", () => {
       "free",
       FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
       2,
+      { isAdmin: false },
     );
     expect(prismaMock.lesson.update).not.toHaveBeenCalled();
     expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
@@ -897,6 +933,7 @@ describe("PATCH /api/lessons/[id] — assignment cap (#51)", () => {
       "free",
       FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
       1,
+      { isAdmin: false },
     );
     expect(prismaMock.lesson.update).toHaveBeenCalled();
     expect(prismaMock.assignment.upsert).toHaveBeenCalledWith({
@@ -945,8 +982,35 @@ describe("PATCH /api/lessons/[id] — assignment cap (#51)", () => {
       "free",
       FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
       2,
+      { isAdmin: false },
     );
     expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("admin on a free-tier owner at the cap => 200 and Assignment upserted", async () => {
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-admin", role: "admin", tier: "free", impersonatedBy: null },
+    } as never);
+    mockedRequireWithinForTier.mockImplementation(async (tier, feature, current, opts) => {
+      if (tier === "free" && current >= 2 && !opts?.isAdmin) {
+        throw new FeatureError(feature, "premium", { limit: 2, current });
+      }
+    });
+    prismaMock.lesson.findUnique.mockResolvedValue({ type: "READING" } as never);
+    prismaMock.lesson.count.mockResolvedValue(2);
+    prismaMock.lesson.update.mockResolvedValue(baseUpdated as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1", lessonId: "l1" } as never);
+
+    const res = await PATCH(makeReq({ type: "ASSIGNMENT" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
+      "free",
+      FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
+      2,
+      { isAdmin: true },
+    );
+    expect(prismaMock.lesson.update).toHaveBeenCalled();
   });
 
   it("PATCH with no type at the cap => 200 (not counted)", async () => {

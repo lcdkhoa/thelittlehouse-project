@@ -45,6 +45,7 @@ describe("setClassOverride", () => {
           scope: "module",
           targetId: "m1",
           actorId: "t1",
+          isAdmin: false,
           window: { mode: "none" },
         }).catch((e) => e)
       ).status,
@@ -57,6 +58,7 @@ describe("setClassOverride", () => {
           scope: "module",
           targetId: "m1",
           actorId: "t1",
+          isAdmin: false,
           window: { mode: "none" },
         }).catch((e) => e)
       ).status,
@@ -75,6 +77,7 @@ describe("setClassOverride", () => {
       scope: "module",
       targetId: "m9",
       actorId: "t1",
+      isAdmin: false,
       window: { mode: "none" },
     }).catch((e) => e);
     expect(err).toMatchObject({ status: 404, message: "SCHEDULE_TARGET_NOT_FOUND" });
@@ -92,6 +95,7 @@ describe("setClassOverride", () => {
       scope: "lesson",
       targetId: "l1",
       actorId: "t1",
+      isAdmin: false,
       due: { mode: "set", dueAt: F },
     }).catch((e) => e);
     expect(err).toMatchObject({ status: 400, message: "DUE_REQUIRES_ASSIGNMENT" });
@@ -103,9 +107,12 @@ describe("setClassOverride", () => {
       scope: "module",
       targetId: "m1",
       actorId: "t1",
+      isAdmin: false,
       window: { mode: "set", availableFrom: F, availableUntil: null },
     });
-    expect(requireFeatureForTier).toHaveBeenCalledWith("premium", FEATURES.MODULE_ACCESS_LOCK);
+    expect(requireFeatureForTier).toHaveBeenCalledWith("premium", FEATURES.MODULE_ACCESS_LOCK, {
+      isAdmin: false,
+    });
     expect(prismaMock.classScheduleOverride.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         classId: "clsA",
@@ -114,6 +121,23 @@ describe("setClassOverride", () => {
         availableFrom: F,
         availableUntil: null,
       }),
+    });
+  });
+
+  it("chuyển tiếp isAdmin: true tới requireFeatureForTier khi đặt khoá", async () => {
+    prismaMock.class.findUnique.mockResolvedValue(
+      klass({ course: { owner: { tier: "free", tierExpiresAt: null } } }),
+    );
+    await setClassOverride({
+      classId: "clsA",
+      scope: "module",
+      targetId: "m1",
+      actorId: "admin1",
+      isAdmin: true,
+      window: { mode: "set", availableFrom: F, availableUntil: null },
+    });
+    expect(requireFeatureForTier).toHaveBeenCalledWith("free", FEATURES.MODULE_ACCESS_LOCK, {
+      isAdmin: true,
     });
   });
 
@@ -126,6 +150,7 @@ describe("setClassOverride", () => {
       scope: "module",
       targetId: "m1",
       actorId: "t1",
+      isAdmin: false,
       window: { mode: "set", availableFrom: F },
     }).catch((e) => e);
     expect(err).toBeInstanceOf(FeatureError);
@@ -141,6 +166,7 @@ describe("setClassOverride", () => {
       scope: "module",
       targetId: "m1",
       actorId: "t1",
+      isAdmin: false,
       window: { mode: "none" },
       password: { mode: "none" },
     });
@@ -160,6 +186,7 @@ describe("setClassOverride", () => {
       scope: "module",
       targetId: "m1",
       actorId: "t1",
+      isAdmin: false,
       password: { mode: "set", password: "lop-sang" },
     });
     const data = prismaMock.classScheduleOverride.create.mock.calls[0][0].data;
@@ -187,6 +214,7 @@ describe("setClassOverride", () => {
         scope: "module",
         targetId: "m1",
         actorId: "t1",
+        isAdmin: false,
         window: { mode: "inherit" },
       }),
     ).toEqual({ removed: true });
@@ -212,7 +240,9 @@ describe("shiftClassSchedule", () => {
   });
 
   it("ghi ngày khoá + N cho mọi mục có ngày; bỏ qua mục không ngày", async () => {
-    expect(await shiftClassSchedule({ classId: "clsA", days: 30, actorId: "t1" })).toEqual({
+    expect(
+      await shiftClassSchedule({ classId: "clsA", days: 30, actorId: "t1", isAdmin: false }),
+    ).toEqual({
       updated: 2,
     });
     const datas = prismaMock.classScheduleOverride.create.mock.calls.map(
@@ -235,11 +265,46 @@ describe("shiftClassSchedule", () => {
     expect(datas.some((d) => "passwordSet" in d)).toBe(false);
   });
 
+  it("shiftClassSchedule chuyển tiếp isAdmin tới requireFeatureForTier khi bật khoá", async () => {
+    prismaMock.class.findUnique.mockResolvedValue(
+      klass({ course: { owner: { tier: "free", tierExpiresAt: null } } }),
+    );
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([
+      {
+        moduleId: "m1",
+        sectionId: null,
+        lessonId: null,
+        windowSet: true,
+        availableFrom: null,
+        availableUntil: null,
+        dueSet: false,
+        dueAt: null,
+        passwordSet: false,
+        passwordHash: null,
+      },
+    ]);
+    await shiftClassSchedule({ classId: "clsA", days: 30, actorId: "admin1", isAdmin: true });
+    expect(requireFeatureForTier).toHaveBeenCalledWith("free", FEATURES.MODULE_ACCESS_LOCK, {
+      isAdmin: true,
+    });
+    vi.mocked(requireFeatureForTier).mockClear();
+    await shiftClassSchedule({ classId: "clsA", days: 30, actorId: "t1", isAdmin: false });
+    expect(requireFeatureForTier).toHaveBeenCalledWith("free", FEATURES.MODULE_ACCESS_LOCK, {
+      isAdmin: false,
+    });
+  });
+
   it("lớp ENDED ⇒ 409", async () => {
     prismaMock.class.findUnique.mockResolvedValue(klass({ status: "ENDED" }));
     expect(
-      (await shiftClassSchedule({ classId: "clsA", days: 30, actorId: "t1" }).catch((e) => e))
-        .status,
+      (
+        await shiftClassSchedule({
+          classId: "clsA",
+          days: 30,
+          actorId: "t1",
+          isAdmin: false,
+        }).catch((e) => e)
+      ).status,
     ).toBe(409);
   });
 });
