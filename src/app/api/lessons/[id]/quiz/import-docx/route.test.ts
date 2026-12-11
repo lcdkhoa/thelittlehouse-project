@@ -36,6 +36,8 @@ import { prisma } from "@/lib/prisma";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
 import { recordCourseEdit } from "@/lib/course-edit-log";
 
+// Only used to prove the old actor-tier `withFeature` behaviour would fail;
+// the owner-tier route itself reads the caller via `requirePermission`.
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
@@ -214,6 +216,34 @@ describe("POST /api/lessons/[id]/quiz/import-docx", () => {
     const file = new File([docxBytes()], "test.docx", { type: DOCX_MIME });
     const res = await POST(makeReq(file), params);
     expect(res.status).toBe(403);
+    expect(mockedParseDocxQuiz).not.toHaveBeenCalled();
+  });
+
+  it("401 when signed out on a free-owner course (not FEATURE_LOCKED)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "free" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+    const file = new File([docxBytes()], "test.docx", { type: DOCX_MIME });
+    const res = await POST(makeReq(file), params);
+    const body = await res.json();
+    expect(res.status).toBe(401);
+    expect(body.code).not.toBe("FEATURE_LOCKED");
+    expect(mockedParseDocxQuiz).not.toHaveBeenCalled();
+  });
+
+  it("403 when teacher is not on a free-owner course (not FEATURE_LOCKED)", async () => {
+    mockedGetAuthContext.mockResolvedValue({
+      user: { id: "u-stranger", role: "teacher", tier: "premium" },
+    } as never);
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "free" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const file = new File([docxBytes()], "test.docx", { type: DOCX_MIME });
+    const res = await POST(makeReq(file), params);
+    const body = await res.json();
+    expect(res.status).toBe(403);
+    expect(body.code).not.toBe("FEATURE_LOCKED");
     expect(mockedParseDocxQuiz).not.toHaveBeenCalled();
   });
 

@@ -62,7 +62,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
     user && (user.role === "admin" || (await isCourseTeacher(user.id, lesson.module.course.id)));
   if (!allowed) notFound();
 
-  // Quiz authoring gates (media/chart/classification/groups/random-pool) resolve
+  // Quiz authoring gates (import/media/chart/classification/groups/random-pool) resolve
   // on the course OWNER's tier for owner and ACCEPTED co-teacher (D-203/BUG#5),
   // while admin bypasses via `buildOwnerSnapshot` (D-487) so client padlocks
   // mirror the server's `requireFeatureForTier(ownerTier, ..., { isAdmin })`.
