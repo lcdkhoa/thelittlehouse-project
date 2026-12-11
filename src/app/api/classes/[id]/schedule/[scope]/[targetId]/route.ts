@@ -27,6 +27,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       scope: scope as LockScope,
       targetId,
       actorId: ctx.user?.id ?? null,
+      isAdmin: ctx.user?.role === "admin",
       ...body,
     });
     return jsonOk(result);

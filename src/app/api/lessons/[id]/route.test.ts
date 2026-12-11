@@ -477,10 +477,45 @@ describe("khoá truy cập của bài (D-410)", () => {
     const res = await PATCH(makeReq({ password: "pw" }), params);
     const body = await res.json();
     expect(res.status).toBe(200);
-    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock");
+    expect(vi.mocked(requireFeatureForTier)).toHaveBeenCalledWith("premium", "module_access_lock", {
+      isAdmin: false,
+    });
     expect(typeof prismaMock.lesson.update.mock.calls[0][0].data.passwordHash).toBe("string");
     expect(body.data).not.toHaveProperty("passwordHash");
     expect(body.data.hasPassword).toBe(true);
+  });
+
+  it("PATCH đặt khoá trên khoá chủ free: admin ⇒ 200 + ghi; owner / co-teacher ⇒ 403 FEATURE_LOCKED", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "free" } as never);
+    vi.mocked(requireFeatureForTier).mockImplementation(async (tier, _key, opts) => {
+      if (tier === "free" && !opts?.isAdmin) {
+        throw new FeatureError(FEATURES.MODULE_ACCESS_LOCK, "premium");
+      }
+    });
+    prismaMock.lesson.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        id: "l1",
+        type: "READING",
+        ...data,
+      }),
+    );
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PATCH(makeReq({ password: "pw" }), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.lesson.update).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PATCH(makeReq({ password: "pw" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.lesson.update).toHaveBeenCalledTimes(1);
   });
 
   it("PATCH chỉ đổi tiêu đề: không gác, data không chứa trường khoá", async () => {

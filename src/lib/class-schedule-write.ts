@@ -136,6 +136,7 @@ export async function setClassOverride(
     scope: LockScope;
     targetId: string;
     actorId: string | null;
+    isAdmin: boolean;
   } & OverrideInput,
 ): Promise<{ removed: boolean }> {
   const { courseId, ownerTier } = await loadWritableClass(input.classId);
@@ -164,6 +165,7 @@ export async function setClassOverride(
     },
     {
       ownerTier,
+      isAdmin: input.isAdmin,
       loadCurrent: async () =>
         existing?.windowSet
           ? { availableFrom: existing.availableFrom, availableUntil: existing.availableUntil }
@@ -216,6 +218,7 @@ export async function shiftClassSchedule(input: {
   classId: string;
   days: number;
   actorId: string | null;
+  isAdmin: boolean;
 }): Promise<{ updated: number }> {
   const { courseId, ownerTier } = await loadWritableClass(input.classId);
   const [modules, overrideRows] = await Promise.all([
@@ -265,7 +268,11 @@ export async function shiftClassSchedule(input: {
   ]);
 
   const { writes, enablesLock } = planShift(targets, input.days);
-  if (enablesLock) await requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK);
+  if (enablesLock) {
+    await requireFeatureForTier(ownerTier, FEATURES.MODULE_ACCESS_LOCK, {
+      isAdmin: input.isAdmin,
+    });
+  }
 
   await prisma.$transaction(
     async (tx) => {

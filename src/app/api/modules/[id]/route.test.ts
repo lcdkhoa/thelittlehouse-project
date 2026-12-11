@@ -58,6 +58,7 @@ vi.mock("@/lib/course-edit-log", async (orig) => ({
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { hashModulePassword } from "@/lib/module-password";
@@ -435,6 +436,33 @@ describe("PATCH /api/modules/[id]", () => {
     expect(mockedRequireFeature).toHaveBeenCalledOnce();
   });
 
+  it("on a free-tier owner: admin bypasses module_access_lock (200 + write); owner/co-teacher get 403 FEATURE_LOCKED", async () => {
+    mockedGetModuleContext.mockResolvedValue({ ...moduleCtx, ownerTier: "free" } as never);
+    mockedRequireFeature.mockImplementation(async (tier, _key, opts) => {
+      if (tier === "free" && !opts?.isAdmin) {
+        throw new FeatureError("module_access_lock", "premium");
+      }
+    });
+    prismaMock.module.update.mockResolvedValue({ id: "m1", passwordHash: "salt:hash" });
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PATCH(makeReq({ password: "secret" }), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.module.update).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PATCH(makeReq({ password: "secret" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.module.update).toHaveBeenCalledTimes(1);
+  });
+
   it("clearing the password (null) is never gated", async () => {
     mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
     mockedRequirePermission.mockResolvedValue({} as never);
@@ -481,6 +509,33 @@ describe("PATCH /api/modules/[id]", () => {
     await PATCH(makeReq({ availableFrom: "2026-01-01T00:00:00.000Z" }), params);
 
     expect(mockedRequireFeature).toHaveBeenCalledOnce();
+  });
+
+  it("on a free-tier owner: admin bypasses module_access_lock (200 + write); owner/co-teacher get 403 FEATURE_LOCKED", async () => {
+    mockedGetModuleContext.mockResolvedValue({ ...moduleCtx, ownerTier: "free" } as never);
+    mockedRequireFeature.mockImplementation(async (tier, _key, opts) => {
+      if (tier === "free" && !opts?.isAdmin) {
+        throw new FeatureError("module_access_lock", "premium");
+      }
+    });
+    prismaMock.module.update.mockResolvedValue({ id: "m1", passwordHash: "salt:hash" });
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await PATCH(makeReq({ password: "secret" }), params);
+    expect(adminRes.status).toBe(200);
+    expect(prismaMock.module.update).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await PATCH(makeReq({ password: "secret" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.module.update).toHaveBeenCalledTimes(1);
   });
 
   it("returns 404 when the module context is missing", async () => {
