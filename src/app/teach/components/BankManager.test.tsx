@@ -511,7 +511,7 @@ describe("BankManager import + editing (extra)", () => {
     // choice option editor is gone; the info note is shown instead
     expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0);
     expect(
-      screen.getByText(/Fill-blank \/ matching questions: author them in the quiz editor/i),
+      screen.getByText(/The answer for this question type can't be edited here/i),
     ).toBeInTheDocument();
   });
 });
@@ -664,7 +664,7 @@ describe("BankManager editor partial PATCH + authorable types (#42)", () => {
     expect(typeCombo).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByText(
-        "Fill-blank / matching questions: author them in the quiz editor or import from Word — here you can only edit the text and tags.",
+        "The answer for this question type can't be edited here — author it in the quiz editor or import from Word. You can still edit the prompt, points, explanation and tags.",
       ),
     ).toBeInTheDocument();
 
