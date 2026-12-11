@@ -1,10 +1,11 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { notifyClassInvitees } from "@/lib/class-invite-notify";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { DomainError } from "@/lib/domain-error";
-import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { classInviteCreateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id: classId } = await params;
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "create", "class", { courseId });
+    await enforceRateLimit(ctx.user!.id, { name: "class-invites", limit: 30, windowSec: 60 });
     const { emails } = classInviteCreateSchema.parse(await req.json().catch(() => ({})));
 
     // Refuse invites on OPEN / ENDED — accept would 409 anyway, but leaving
@@ -77,29 +79,18 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Người được mời phải BIẾT là mình được mời. Khóa PRIVATE không cho họ mở trang
     // giới thiệu, nên CTA trỏ về /my-learning — nơi luôn mở với tài khoản đã đăng nhập.
-    const invitees = await prisma.user.findMany({
-      where: { email: { in: emails } },
-      select: { id: true },
-    });
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { title: true },
-    });
-    for (const u of invitees) {
-      try {
-        await createTransactionalNotification({
-          userId: u.id,
-          title: "Bạn được mời vào một lớp",
-          body: `Bạn được mời vào một lớp của khoá "${course?.title ?? ""}".`,
-          ctaUrl: "/my-learning",
-          icon: "GroupsOutlined",
-          data: { courseId, classId },
-          createdBy: ctx.user?.id ?? null,
-        });
-      } catch (err) {
-        console.error("[class:invites] invite notification failed:", err);
-      }
-    }
+    // H3: chuyển loop gửi thông báo ra khỏi response path dùng after() từ next/server
+    // để response không phải chờ thông báo và tránh rò rỉ timing.
+    const inviteEmailsForNotify = [...emails];
+    const inviterId = ctx.user?.id ?? null;
+    after(() =>
+      notifyClassInvitees({
+        emails: inviteEmailsForNotify,
+        courseId,
+        classId,
+        createdBy: inviterId,
+      }),
+    );
 
     return jsonOk({ invited: emails }, 201);
   } catch (error) {

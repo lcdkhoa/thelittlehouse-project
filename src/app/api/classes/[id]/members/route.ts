@@ -1,6 +1,7 @@
 import { after, type NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { notifyClassInvitees } from "@/lib/class-invite-notify";
 import { admitToClass } from "@/lib/class-lifecycle";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { createTransactionalNotification } from "@/lib/notifications";
@@ -187,35 +188,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       // để response không phải chờ thông báo và tránh rò rỉ timing.
       const inviteEmailsForNotify = [...inviteEmails];
       const inviterId = ctx.user?.id ?? null;
-      after(async () => {
-        try {
-          const invitees = await prisma.user.findMany({
-            where: { email: { in: inviteEmailsForNotify } },
-            select: { id: true, role: true },
-          });
-          const courseForInvite = await prisma.course.findUnique({
-            where: { id: courseId },
-            select: { title: true },
-          });
-          for (const u of invitees.filter((i) => i.role !== "teacher")) {
-            try {
-              await createTransactionalNotification({
-                userId: u.id,
-                title: "Bạn được mời vào một lớp",
-                body: `Bạn được mời vào một lớp của khoá "${courseForInvite?.title ?? ""}".`,
-                ctaUrl: "/my-learning",
-                icon: "GroupsOutlined",
-                data: { courseId, classId },
-                createdBy: inviterId,
-              });
-            } catch (err) {
-              console.error("[class:invites] invite notification failed:", err);
-            }
-          }
-        } catch (err) {
-          console.error("[class:invites] invite notification task failed:", err);
-        }
-      });
+      after(() =>
+        notifyClassInvitees({
+          emails: inviteEmailsForNotify,
+          courseId,
+          classId,
+          createdBy: inviterId,
+        }),
+      );
     }
 
     // One createMany for all admits. Best-effort: notification failure must not
