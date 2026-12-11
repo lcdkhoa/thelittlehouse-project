@@ -5,32 +5,33 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`) while scoping signed-in listings via `courseListWhere` (`GET /api/courses`, `/courses`, `/courses/category/[slug]`, and `/courses/level/[level]`). `admin` sees all courses regardless of visibility (including private layout-test courses such as `qa-layout`), `teacher-owner` sees their own `PUBLIC`/`PRIVATE`/`DRAFT` courses, and enrolled or invited learners see their `PRIVATE` courses, whereas `ACCEPTED` `co-teacher`s are not included in `courseListWhere` for `PRIVATE` or `DRAFT` listings. Each course has a public overview landing page at `/courses/[slug]` (`getCourseOverviewData`) that renders metadata, syllabus titles/durations, outcomes, instructor card, and an enrollment/resume CTA (enrollment itself is covered in F-007) without leaking lesson bodies, media URLs, or `passwordHash`; `/instructor/[id]` renders a public teacher profile without `email`, and `/sitemap.xml` indexes `/courses`, `/teaching`, `/learning`, and all `PUBLIC` course overview URLs.
+The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`) while scoping signed-in listings via `courseListWhere` (`GET /api/courses`, `/courses`, `/courses/category/[slug]`, and `/courses/level/[level]`). `admin` sees all courses regardless of visibility (including private layout-test courses such as `qa-layout`), `teacher-owner` sees their own `PUBLIC`/`PRIVATE`/`DRAFT` courses, and enrolled or invited learners see their `PRIVATE` courses, whereas `ACCEPTED` `co-teacher`s are omitted from `courseListWhere` (`OQ-026-1`). Each course has a public overview landing page at `/courses/[slug]` (`getCourseOverviewData`) that renders metadata, syllabus titles/durations, outcomes, instructor card, and an enrollment/resume CTA (enrollment itself is covered in F-007) without leaking lesson bodies, media URLs, or `passwordHash`; `/instructor/[id]` renders a public teacher profile without `email`, and `/sitemap.xml` indexes `/courses`, `/teaching`, `/learning`, and all `PUBLIC` course overview URLs.
 
 ## Roles
 
-| Role          | Access                                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-026-1, S-026-2, S-026-3, S-026-4, S-026-5 (sees `PUBLIC`, enrolled non-`DRAFT`, and invited `PRIVATE` courses)       |
-| teacher-owner | see S-026-1, S-026-2, S-026-3, S-026-4, S-026-5 (sees own courses of any visibility + `PUBLIC` courses)                    |
-| co-teacher    | see S-026-1, S-026-2, S-026-3, S-026-4, S-026-5 (`getCourseOverviewData` grants access; `courseListWhere` omits non-owner) |
-| admin         | see S-026-1, S-026-2, S-026-3, S-026-4, S-026-5 (sees all courses across all visibilities)                                 |
-| teacher       | see S-026-1, S-026-2, S-026-3, S-026-4, S-026-5 (sees `PUBLIC`, own, and invited `PRIVATE` courses)                        |
-| anonymous     | see S-026-1, S-026-2, S-026-3, S-026-4, S-026-5 (sees `PUBLIC` only; `PRIVATE`/`DRAFT` overview redirects to `/login`)     |
+| Role          | Access                                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC`, enrolled non-`DRAFT`, and invited `PRIVATE` courses)       |
+| teacher-owner | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees own courses of any visibility + `PUBLIC` courses)                    |
+| co-teacher    | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (`getCourseOverviewData` grants access; `courseListWhere` omits non-owner) |
+| admin         | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees all courses across all visibilities)                                 |
+| teacher       | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC`, own, and invited `PRIVATE` courses)                        |
+| anonymous     | see S-026-1, S-026-3, S-026-4, S-026-5, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC` only; `PRIVATE`/`DRAFT` overview redirects)        |
 
 ## Rules
 
-- **BR-026-1:** `courseListWhere` returns `{}` for `admin` (including private `qa-layout`), `{ visibility: "PUBLIC" }` for `anonymous`, and an `OR` filter for signed-in non-admin users covering `PUBLIC`, `ownerId === user.id`, non-`DRAFT` courses where the user is enrolled, and `PRIVATE` courses where `user.email` has a `CourseInvite` (`ACCEPTED` `co-teacher` membership is not in `courseListWhere`).
+- **BR-026-1:** `courseListWhere` returns `{}` for `admin` (including private `qa-layout`), `{ visibility: "PUBLIC" }` for `anonymous`, and an `OR` filter for signed-in non-admin users covering `PUBLIC`, `ownerId === user.id`, non-`DRAFT` courses where the user is enrolled, and `PRIVATE` courses where `user.email` has a `CourseInvite` (`ACCEPTED` `co-teacher` membership is omitted — see `OQ-026-1`).
   Evidence:
-  - decision: D-393
   - decision: D-443
+  - decision: D-465
   - code: src/utils/get-course.ts#courseListWhere
   - test: src/utils/get-course.test.ts › courseListWhere › returns {} for admin
   - test: src/utils/get-course.test.ts › courseListWhere › returns PUBLIC-only for anonymous
   - test: src/utils/get-course.test.ts › courseListWhere › returns OR clause for a regular user
-- **BR-026-2:** `GET /api/courses` reads `getAuthContext(req)` (never throwing on `null` user) and returns `COURSE_CARD_SELECT` rows filtered by `courseListWhere(ctx.user)` and ordered by `sortOrder` asc, `createdAt` asc; category (`/courses/category/[slug]`) and level (`/courses/level/[level]`) browse pages enforce `AND: [courseListWhere(user), extraWhere]` via `getBrowseCollection`.
+- **BR-026-2:** `GET /api/courses` reads `getAuthContext(req)` (never throwing on `null` user) and returns `COURSE_CARD_SELECT` rows filtered by `courseListWhere(ctx.user)` and ordered by `sortOrder` asc, `createdAt` asc; `/courses` supports case-insensitive `?q=` search across `title`, `excerpt`, and `description` plus signed-in-only `?fav=1`, while `/courses/category/[slug]` and `/courses/level/[level]` enforce `AND: [courseListWhere(user), extraWhere]` via `getBrowseCollection`.
   Evidence:
   - code: src/app/api/courses/route.ts#GET
+  - code: src/app/courses/page.tsx#CoursesIndexPage
   - code: src/lib/browse-collection.ts#getBrowseCollection
   - test: src/app/api/courses/route.test.ts › GET /api/courses › returns the visible course list for an anonymous viewer
   - test: src/lib/browse-collection.test.ts › getBrowseCollection — tầm nhìn theo vai › vị từ của trang nằm CẠNH vị từ tầm nhìn, không thay thế nó
@@ -43,12 +44,13 @@ The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`)
   - test: src/lib/browse-routes.test.ts › chuyển hướng liên kết cũ › ?category= đi tới trang môn
   - test: src/lib/browse-routes.test.ts › slug cấp học › KHÔNG nhận dạng enum thô ở vị trí slug — URL chỉ có một hình dạng hợp lệ
   - test: src/lib/browse-collection.test.ts › getBrowseCollection — tầm nhìn theo vai › bộ sưu tập rỗng vẫn trả mảng rỗng, KHÔNG ném — môn rỗng phải dựng được trang
-- **BR-026-4:** `getCourseOverviewData` returns metadata-only course data (no lesson bodies, `videoUrl`, or `passwordHash`, and omitting `owner.tier`/`owner.themePreset` from the client-facing `instructor` object) when `isOwnerOrAdmin` (owner, `ACCEPTED` `co-teacher`, or `admin`) or `canViewOverview` permits access; `CourseOverviewPage` forwards legacy `?lesson=`/`?view=`/`?preview=` parameters to `/courses/[slug]/learn`, redirects `anonymous` visitors hitting an existing non-viewable slug to `/login?next=/courses/<slug>`, and calls `notFound()` for nonexistent slugs or unauthorized signed-in users.
+- **BR-026-4:** `getCourseOverviewData` returns metadata-only course data (no lesson bodies, `videoUrl`, or `passwordHash`, and omitting `owner.tier`/`owner.themePreset` from `instructor`) when `isOwnerOrAdmin` (owner, `ACCEPTED` `co-teacher`, or `admin`) or `canViewOverview` permits access; `generateMetadata` reuses `getCourseOverviewData` so hidden courses leak no title or `og:image`, and `CourseOverviewPage` forwards legacy `?lesson=`/`?view=`/`?preview=` parameters to `/courses/[slug]/learn`, redirects `anonymous` visitors hitting an existing non-viewable slug to `/login?next=/courses/<slug>` (accepted by D-147 — see `OQ-026-2`), and calls `notFound()` for nonexistent slugs or unauthorized signed-in users.
   Evidence:
   - decision: D-147
   - decision: D-465
   - code: src/utils/get-course-overview.ts#getCourseOverviewData
   - code: src/lib/course-access.ts#canViewOverview
+  - code: src/app/courses/[slug]/page.tsx#generateMetadata
   - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage
   - test: src/utils/get-course-overview.test.ts › getCourseOverviewData › allows PUBLIC course for anonymous viewer and returns sanitized data
   - test: src/utils/get-course-overview.test.ts › getCourseOverviewData › grants access to an accepted co-teacher regardless of visibility
@@ -82,7 +84,7 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given an authenticated user querying `GET /api/courses` or `/courses`
 When `courseListWhere(user)` evaluates visibility
-Then `admin` receives all courses (`{}`), `teacher-owner` receives `PUBLIC` plus their own `PRIVATE`/`DRAFT` courses, `student` and `teacher` receive `PUBLIC` plus enrolled non-`DRAFT` and invited `PRIVATE` courses (with `?fav=1` restricting `/courses` to favorited courses), while an `ACCEPTED` `co-teacher` does not see non-owned `PRIVATE`/`DRAFT` courses in catalog listings
+Then `admin` receives all courses (`{}`), `teacher-owner` receives `PUBLIC` plus their own `PRIVATE`/`DRAFT` courses, `student` and `teacher` receive `PUBLIC` plus enrolled non-`DRAFT` and invited `PRIVATE` courses, while an `ACCEPTED` `co-teacher` does not see non-owned `PRIVATE`/`DRAFT` courses in catalog listings (`OQ-026-1`)
 Evidence:
 
 - code: src/utils/get-course.ts#courseListWhere
@@ -109,7 +111,7 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher, anonymous
 Given a request to `/instructor/[id]` (allowlisted in `src/proxy.ts`)
 When `InstructorPage` calls `getInstructorProfile(id, viewer)`
-Then the page displays `name`, `avatar`, `bio`, and the instructor's courses filtered by `courseListWhere(viewer)` without selecting `email`, returning 404 if the user does not exist or is a `student` with zero visible courses
+Then the page displays `name`, `avatar`, `bio`, and the instructor's courses filtered by `courseListWhere(viewer)` without selecting `email`
 Evidence:
 
 - code: src/app/instructor/[id]/page.tsx#InstructorPage
@@ -127,6 +129,56 @@ Evidence:
 
 - code: src/app/sitemap.ts#sitemap
 - code: src/proxy.ts#PUBLIC_PATHS
+- test: src/app/sitemap.test.tsx › sitemap › appends one weekly entry per PUBLIC course, filtered at the query level
+
+### S-026-6 Catalog search (`?q=`) and favorites filter (`?fav=1`)
+
+Role: student, teacher-owner, co-teacher, admin, teacher, anonymous
+Given a visitor opening `/courses` with `?q=<term>` or `?fav=1`
+When `CoursesIndexPage` builds `whereClause`
+Then `?q=` matches case-insensitively across `title`, `excerpt`, and `description` (`AND` with `courseListWhere(user)`), while `?fav=1` filters to `favorites: { some: { userId: user.id } }` for signed-in users only and is ignored for `anonymous`
+Evidence:
+
+- code: src/app/courses/page.tsx#CoursesIndexPage
+
+### S-026-7 Category and level browse routes handle empty collections and unknown slugs
+
+Role: student, teacher-owner, co-teacher, admin, teacher, anonymous
+Given a request to `/courses/category/[slug]` or `/courses/level/[level]`
+When `CategoryBrowsePage` or `LevelBrowsePage` resolves the target facet
+Then a missing `Category` row, an unknown level slug, or a raw enum string (`THPT`) triggers `notFound()`, whereas an existing `Category` or valid level slug with zero visible courses renders the page with an empty state
+Evidence:
+
+- code: src/app/courses/category/[slug]/page.tsx#CategoryBrowsePage
+- code: src/app/courses/level/[level]/page.tsx#LevelBrowsePage
+- test: src/lib/browse-routes.test.ts › slug cấp học › slug lạ ⇒ null, KHÔNG ném và KHÔNG đoán bừa
+- test: src/lib/browse-routes.test.ts › slug cấp học › KHÔNG nhận dạng enum thô ở vị trí slug — URL chỉ có một hình dạng hợp lệ
+- test: src/lib/browse-collection.test.ts › getBrowseCollection — tầm nhìn theo vai › bộ sưu tập rỗng vẫn trả mảng rỗng, KHÔNG ném — môn rỗng phải dựng được trang
+
+### S-026-8 Overview metadata leaks nothing for hidden courses
+
+Role: student, teacher-owner, co-teacher, admin, teacher, anonymous
+Given a request for metadata on `/courses/[slug]`
+When `generateMetadata` calls `getCourseOverviewData(slug, user)`
+Then it returns `{}` (no title, description, or `og:image`) whenever `getCourseOverviewData` returns `null` for an unauthorized or nonexistent course
+Evidence:
+
+- decision: D-147
+- code: src/app/courses/[slug]/page.tsx#generateMetadata
+- test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › generateMetadata › loads overview without share token
+
+### S-026-9 Instructor profile returns 404 for unknown id or non-teacher student account
+
+Role: student, teacher-owner, co-teacher, admin, teacher, anonymous
+Given a request to `/instructor/[id]`
+When `id` does not match any `User`, or matches a `student`-role account with zero visible courses
+Then `getInstructorProfile` returns `null` and `InstructorPage` calls `notFound()`
+Evidence:
+
+- code: src/utils/get-instructor.ts#getInstructorProfile
+- code: src/app/instructor/[id]/page.tsx#InstructorPage
+- test: src/utils/get-instructor.test.ts › getInstructorProfile › returns null when no user matches the id
+- test: src/utils/get-instructor.test.ts › getInstructorProfile › returns null for a student account with no visible courses
 
 ## Endpoints
 
@@ -160,4 +212,14 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-026-1:** `courseListWhere` omits `ACCEPTED` `co-teacher` membership, whereas its doc comment (`src/utils/get-course.ts`) and `D-41` state that the listing query mirrors `course-access.ts` (`getCourseViewAccess`). As acknowledged in `src/utils/get-course-overview.ts` (D-147 review D5, which works around it only for the series tab), an `ACCEPTED` `co-teacher` does not see co-taught `PRIVATE` or `DRAFT` courses in `GET /api/courses`, `/courses`, `?fav=1`, or `/instructor/[id]`.
+  Evidence:
+  - decision: D-41
+  - decision: D-147
+  - code: src/utils/get-course.ts#courseListWhere
+  - code: src/utils/get-course-overview.ts#getCourseOverviewData
+- **OQ-026-2:** `CourseOverviewPage` redirects `anonymous` callers on an existing non-viewable slug (`PRIVATE`/`DRAFT`) to `/login?next=` while calling `notFound()` for nonexistent slugs (accepted by `D-147` review B1 so invite links do not dead-end), which distinguishes existing hidden slugs from nonexistent slugs despite the code comment claiming `"no existence leak"`, contradicting the existence-oracle principle in `D-133`.
+  Evidence:
+  - decision: D-133
+  - decision: D-147
+  - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage

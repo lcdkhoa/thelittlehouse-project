@@ -5,22 +5,22 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Course owners and admins manage an email-based allowlist (`CourseInvite`) for `PRIVATE` courses via `GET` / `POST /api/courses/{id}/invites` and `DELETE /api/courses/{id}/invites/{inviteId}`. Invites are stored by normalized lowercase email so teachers can invite learners before they sign up; if the invitee already has an account, `POST` creates a transactional notification linking to `/courses/{slug}`. `CourseInvite` grants `canViewOverview` and catalog visibility (`courseListWhere`) on `PRIVATE` courses: invited `student`s can then self-enroll into the course's `OPEN` class (F-007) to read lesson content, whereas invited non-team `teacher`s (who cannot enroll per `assertLearner`) are granted `canViewContent` directly.
+Course owners and admins manage an email-based allowlist (`CourseInvite`) for courses via `GET` / `POST /api/courses/{id}/invites` and `DELETE /api/courses/{id}/invites/{inviteId}` with no cap or tier gate. Invites are stored by normalized lowercase email with no acceptance step or status; if the invitee already has an account, `POST` creates an in-app transactional notification (no email; repeat `POST`s re-notify), and if they sign up later, Better Auth's `databaseHooks.user.create.after` backfills an in-app notification for each matching `CourseInvite` (D-43). `CourseInvite` grants `canViewOverview` and catalog visibility (`courseListWhere`) on `PRIVATE` courses: invited `student`s can then self-enroll into the course's `OPEN` class (F-007) to read lesson content, whereas invited non-team `teacher`s (who cannot enroll per `assertLearner`) are granted `canViewContent` directly.
 
 ## Roles
 
-| Role          | Access                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| student       | see S-029-3, S-029-4 (403 on invite API; invited email grants `PRIVATE` overview & enroll eligibility) |
-| teacher-owner | see S-029-1, S-029-2 (lists, creates, and revokes invites for own course)                              |
-| co-teacher    | see S-029-1, S-029-3 (403 on invite API — owner-only)                                                  |
-| admin         | see S-029-1, S-029-2 (lists, creates, and revokes invites on any course)                               |
-| teacher       | see S-029-3, S-029-4 (403 on invite API; invited email grants `PRIVATE` overview & content access)     |
-| anonymous     | see S-029-3 (401 on invite API)                                                                        |
+| Role          | Access                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| student       | see S-029-3, S-029-4, S-029-5 (403 on invite API; invited email grants `PRIVATE` overview & enroll)  |
+| teacher-owner | see S-029-1, S-029-2 (lists, creates, and revokes invites for own course)                            |
+| co-teacher    | see S-029-3 (403 on invite API — owner-only)                                                         |
+| admin         | see S-029-1, S-029-2 (lists, creates, and revokes invites on any course)                             |
+| teacher       | see S-029-3, S-029-4, S-029-5 (403 on invite API; invited email grants `PRIVATE` overview & content) |
+| anonymous     | see S-029-3 (401 on invite API for existing course; 404 on unknown course id)                        |
 
 ## Rules
 
-- **BR-029-1:** `GET /api/courses/{id}/invites`, `POST /api/courses/{id}/invites`, and `DELETE /api/courses/{id}/invites/{inviteId}` look up `getCourseOwner(id)` (404 if missing) and authorize via `requirePermission(req, ..., "course", { ownerId: owner.ownerId })` — admitting only `teacher-owner` and `admin`, and rejecting `ACCEPTED` `co-teacher`, non-team `teacher`, and `student` with 403 (`anonymous` with 401).
+- **BR-029-1:** `GET /api/courses/{id}/invites`, `POST /api/courses/{id}/invites`, and `DELETE /api/courses/{id}/invites/{inviteId}` look up `getCourseOwner(id)` (404 if missing, even for `anonymous`) and authorize via `requirePermission(req, ..., "course", { ownerId: owner.ownerId })` — admitting only `teacher-owner` and `admin`, and rejecting `ACCEPTED` `co-teacher`, non-team `teacher`, and `student` with 403 (`anonymous` with 401).
   Evidence:
   - decision: D-41
   - code: src/app/api/courses/[id]/invites/route.ts#GET
@@ -30,8 +30,9 @@ Course owners and admins manage an email-based allowlist (`CourseInvite`) for `P
   - test: src/app/api/courses/[id]/invites/route.test.ts › GET /api/courses/[id]/invites › maps an RBAC denial to 403
   - test: src/app/api/courses/[id]/invites/route.test.ts › POST /api/courses/[id]/invites › maps an RBAC denial to 403
   - test: src/app/api/courses/[id]/invites/[inviteId]/route.test.ts › DELETE /api/courses/[id]/invites/[inviteId] › maps an RBAC denial to 403
-- **BR-029-2:** `POST /api/courses/{id}/invites` validates `courseInviteSchema` (trimmed, lowercased email; 400 on invalid email), upserts `CourseInvite` keyed by `(courseId, email)` with `invitedBy: ctx.user.id` (201, idempotent), and sends a `createTransactionalNotification` linking to `/courses/${course.slug}` only if a `User` with that email already exists; it does not check `Course.visibility`.
+- **BR-029-2:** `POST /api/courses/{id}/invites` validates `courseInviteSchema` (trimmed, lowercased email; 400 on invalid email), upserts `CourseInvite` keyed by `(courseId, email)` with `invitedBy: ctx.user.id` (201, idempotent, no cap, no tier gate, no acceptance step), and if a `User` with that email already exists, sends an in-app `createTransactionalNotification` (no email; repeat `POST`s re-notify) linking to `/courses/${course.slug}`; it does not check `Course.visibility` (`OQ-029-1`).
   Evidence:
+  - decision: D-43
   - code: src/app/api/courses/[id]/invites/route.ts#POST
   - code: src/lib/validation.ts#courseInviteSchema
   - test: src/app/api/courses/[id]/invites/route.test.ts › POST /api/courses/[id]/invites › creates an invite and returns 201
@@ -41,13 +42,17 @@ Course owners and admins manage an email-based allowlist (`CourseInvite`) for `P
   - code: src/app/api/courses/[id]/invites/[inviteId]/route.ts#DELETE
   - test: src/app/api/courses/[id]/invites/[inviteId]/route.test.ts › DELETE /api/courses/[id]/invites/[inviteId] › revokes an invite scoped by courseId and returns it
   - test: src/app/api/courses/[id]/invites/[inviteId]/route.test.ts › DELETE /api/courses/[id]/invites/[inviteId] › returns 404 when the invite is not found
-- **BR-029-4:** On a `PRIVATE` course, a matching `CourseInvite` (`email === viewer.email`) grants `canViewOverview` (allowing `student`s to self-enroll via F-007) and surfaces the course in `courseListWhere`; `canViewContent` requires enrollment for `student`s but admits invited non-team `teacher`s directly without enrollment because `assertLearner` blocks `teacher`s from enrolling.
+- **BR-029-4:** On a `PRIVATE` course, a matching `CourseInvite` (`email === viewer.email` matched at access time) grants `canViewOverview` (allowing `student`s to self-enroll via F-007) and surfaces the course in `courseListWhere`; `canViewContent` requires enrollment for `student`s but admits invited non-team `teacher`s directly without enrollment because `assertLearner` blocks `teacher`s from enrolling.
   Evidence:
   - decision: D-41
   - decision: D-150
   - code: src/lib/course-access.ts#canViewOverview
   - code: src/lib/course-access.ts#canViewContent
   - code: src/utils/get-course.ts#courseListWhere
+- **BR-029-5:** When a user signs up with an email that already has `CourseInvite` rows, `databaseHooks.user.create.after` in `src/lib/auth-server.ts` best-effort creates an in-app `createTransactionalNotification` for each matching invite linking to `/courses/${invite.course.slug}` (never blocking signup).
+  Evidence:
+  - decision: D-43
+  - code: src/lib/auth-server.ts#auth
 
 ## Scenarios
 
@@ -68,7 +73,7 @@ Evidence:
 Role: teacher-owner, admin
 Given a `teacher-owner` or `admin`
 When they `POST /api/courses/{id}/invites` with a valid email or `DELETE /api/courses/{id}/invites/{inviteId}`
-Then `POST` upserts `CourseInvite` (201) and notifies existing users, and `DELETE` revokes only an invite belonging to that `courseId` (200, or 404 if missing)
+Then `POST` upserts `CourseInvite` (201) and sends an in-app notification if the `User` already exists (no email sent; repeat `POST`s re-notify), and `DELETE` revokes only an invite belonging to that `courseId` (200, or 404 if missing)
 Evidence:
 
 - code: src/app/api/courses/[id]/invites/route.ts#POST
@@ -81,7 +86,7 @@ Evidence:
 Role: student, co-teacher, teacher, anonymous
 Given a `student`, `ACCEPTED` `co-teacher`, non-team `teacher`, or `anonymous` caller
 When they call `GET`/`POST /api/courses/{id}/invites` or `DELETE /api/courses/{id}/invites/{inviteId}`
-Then `requirePermission` rejects with 401 (`anonymous`) or 403 (`student`, `co-teacher`, `teacher`)
+Then `getCourseOwner` returns 404 before auth if the course id does not exist; on an existing course, `requirePermission` rejects with 401 (`anonymous`) or 403 (`student`, `co-teacher`, `teacher`)
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
@@ -94,13 +99,26 @@ Evidence:
 Role: student, teacher
 Given a `PRIVATE` course with a `CourseInvite` matching `user.email`
 When the invited `student` or non-team `teacher` views the catalog or opens `/courses/[slug]`
-Then `courseListWhere` and `canViewOverview` grant access; `student` can enroll into the `OPEN` class (F-007) to unlock lesson content, while non-team `teacher` receives `canViewContent` directly without enrolling
+Then `courseListWhere` and `canViewOverview` grant access; `student` can enroll into the `OPEN` class (F-007) to unlock lesson content (`canViewContent` is false until enrolled), while non-team `teacher` receives `canViewContent` directly without enrolling
 Evidence:
 
 - code: src/lib/course-access.ts#canViewOverview
 - code: src/lib/course-access.ts#canViewContent
 - code: src/utils/get-course.ts#courseListWhere
+- test: src/lib/course-access.test.ts › getCourseViewAccess › §1.4: khóa PRIVATE + học viên chỉ ĐƯỢC MỜI ⇒ canView TRUE, canViewContent FALSE
+- test: src/lib/course-access.test.ts › getCourseViewAccess › S1: khóa PRIVATE + GIÁO VIÊN được mời ⇒ cả hai TRUE (họ không ghi danh nổi)
 - test: src/utils/get-course.test.ts › courseListWhere › returns OR clause for a regular user
+
+### S-029-5 Pre-signup invitee receives in-app notification on account creation
+
+Role: student, teacher
+Given an email with one or more existing `CourseInvite` rows before the user has an account
+When the user signs up with that email
+Then `databaseHooks.user.create.after` creates an in-app `createTransactionalNotification` linking to `/courses/${invite.course.slug}` for each matching invite without blocking signup
+Evidence:
+
+- decision: D-43
+- code: src/lib/auth-server.ts#auth
 
 ## Endpoints
 
@@ -112,11 +130,14 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, admin:** Add and remove email invites in `ShareCourseDialog`, mounted in `CourseEditor` (Settings drawer, gated on `isOwner`, mounted by `CourseEditorPage` at `/teach/courses/[id]`).
+- **teacher-owner, admin:** Add and revoke email invites in `InvitesManager`, mounted in `CourseEditor` (Settings drawer) only when `meta.visibility === "PRIVATE" && isOwner` (`isOwner` is also true client-side when `!course.ownerId`, while the server still rejects non-admin), mounted by `CourseEditorPage` at `/teach/courses/[id]`.
+  Evidence:
+  - code: src/app/teach/components/CourseEditor.tsx#InvitesManager
+  - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
+- **teacher-owner, admin:** Add and list (no revoke button) email invites in `ShareCourseDialog`, mounted in `CourseEditor` when `isOwner` regardless of course visibility.
   Evidence:
   - code: src/app/teach/components/ShareCourseDialog.tsx#ShareCourseDialog
   - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
-  - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
 
 ## Data
 
@@ -124,4 +145,9 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-029-1:** `POST /api/courses/{id}/invites` does not check `Course.visibility` and `ShareCourseDialog` allows adding invites on `PUBLIC` and `DRAFT` courses (while `InvitesManager` is `PRIVATE`-only); on a `DRAFT` course, an existing invitee receives a notification linking to `/courses/<slug>` that 404s, contradicting `D-41` (`"private is invite-only … CourseInvite allowlist"`).
+  Evidence:
+  - decision: D-41
+  - code: src/app/api/courses/[id]/invites/route.ts#POST
+  - code: src/app/teach/components/ShareCourseDialog.tsx#ShareCourseDialog
+  - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage
