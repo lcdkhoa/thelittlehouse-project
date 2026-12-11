@@ -233,7 +233,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-021-1:** `GET` and `PUT /api/courses/{id}/settings` have no course view-access check: `GET` returns defaults even for an unknown `courseId`, and `PUT` lets any signed-in user create a `CourseSetting` row on any existing `courseId` (including `DRAFT` or `PRIVATE` courses, seeded from the owner's row), contradicting `.agents/skills/rbac/SKILL.md` ("a route/loader returns only what the role should see"). Tracked in #64.
+- **OQ-021-1:** `GET` and `PUT /api/courses/{id}/settings` have no course view-access check: `GET` returns defaults even for an unknown `courseId`, and `PUT` lets any signed-in user create a `CourseSetting` row on any existing `courseId` (including `DRAFT` or `PRIVATE` courses, seeded from the owner's row), contradicting `.agents/skills/rbac/SKILL.md` (`getCourseViewAccess`/`getLessonGate` cover `"Every read of course or lesson data"`, and rule 6: `"A row the viewer may not know about returns 404, not 403."`). Tracked in #64.
   Evidence:
   - code: src/app/api/courses/[id]/settings/route.ts#GET
   - code: src/app/api/courses/[id]/settings/route.ts#PUT

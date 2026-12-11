@@ -618,12 +618,13 @@ Source:
 
 ### Course backup
 
-An owner-or-admin-only JSON snapshot (`buildCourseBackup`) of a course's module/section/lesson tree, R2 lesson bodies, quizzes, assignments, and attachment metadata (no learner data, no `bunnyVideoId`/`audioTranscript`, and no course-level metadata beyond `id` and `title`), gated on `COURSE_BACKUP_RESTORE` (Ultra, admin bypass) and restorable via `restoreCourseBackup` (preserving `Module`/`Section`/`Lesson`/`Assignment` IDs while deleting and recreating `Quiz` questions/options and `LessonAttachment` rows).
+An owner-or-admin-only JSON snapshot (`buildCourseBackup`) of a course's module/section/lesson tree, R2 lesson bodies, quizzes, assignments, and attachment metadata (export excludes learner data, `bunnyVideoId`/`audioTranscript`, and course-level metadata beyond `id` and `title`), gated on `COURSE_BACKUP_RESTORE` (Ultra, admin bypass) and restorable via `restoreCourseBackup` (preserving `Module`/`Section`/`Lesson` IDs, keeping `Assignment` IDs only on surviving lessons, deleting absent modules/lessons/assignments with their cascaded learner rows, and deleting and recreating `Quiz` questions/options and `LessonAttachment` rows).
 
 Code: `buildCourseBackup`, `restoreCourseBackup`, `requireCourseBackupAccess`
 
 Source:
 
+- decision: D-155
 - decision: D-487
 - code: src/lib/course-backup-access.ts#requireCourseBackupAccess
 - code: src/lib/course-backup-export.ts#buildCourseBackup

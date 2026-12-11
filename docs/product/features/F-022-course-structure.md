@@ -212,6 +212,7 @@ Then leaving `VIDEO` keeps the existing `bunnyVideoId` on Bunny (D-199), while e
 Evidence:
 
 - decision: D-199
+- code: src/app/api/lessons/[id]/route.ts#PATCH
 - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] › does not delete the Bunny video when the lesson type switches away from VIDEO
 - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › owner, READING -> ASSIGNMENT at the cap => 403 FEATURE_LOCKED, lesson not updated, no Assignment row
 - test: src/app/api/lessons/[id]/route.test.ts › PATCH /api/lessons/[id] — assignment cap (#51) › admin on a free-tier owner at the cap => 200 and Assignment upserted

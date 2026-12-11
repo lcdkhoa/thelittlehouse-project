@@ -171,6 +171,8 @@ When the file's MIME or extension is outside the allowlist (`pdf`, `doc`/`docx`,
 Then disallowed MIME/extension returns 400 (`errors.field.attachmentTypeNotAllowed`), over-size returns 413 (`errors.field.attachmentTooLarge`), and over-storage returns 403 `FEATURE_LOCKED` (discarding any uploaded R2 object on `POST /attachments`)
 Evidence:
 
+- code: src/app/api/courses/[id]/attachments/upload-url/route.ts#POST
+- code: src/app/api/courses/[id]/attachments/route.ts#POST
 - test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › từ chối 400 khi MIME không được phép
 - test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › từ chối 400 khi đuôi file không khớp MIME
 - test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › từ chối 413 khi vượt hạn mức mỗi tệp
@@ -192,7 +194,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given an authorized staff caller on an existing attachment
 When they call `PATCH /api/attachments/{id}` with `{}` (none of `name`, `sortOrder`, `lessonId`)
-Then the route returns 400 (`errors.validation`, `field: "name"`) without updating the row
+Then the route returns 400 (`errors.validation`, `details.field: "name"`) without updating the row
 Evidence:
 
 - test: src/app/api/attachments/[id]/route.test.ts › PATCH đổi phạm vi (D-331) › body rỗng không ghi gì và báo 400 — tránh update rỗng vô nghĩa
@@ -233,6 +235,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-023-1:** `GET /api/courses/{id}/attachments` (with `withStorage=1`) returns the course owner's `storage: { usedMb, limitMb }` quota summary to any viewer with `canViewContent`, including students, contradicting `.agents/skills/rbac/SKILL.md` ("a route/loader returns only what the role should see"). Tracked in #64.
+- **OQ-023-1:** `GET /api/courses/{id}/attachments` (with `withStorage=1`) returns the course owner's `storage: { usedMb, limitMb }` quota summary to any viewer with `canViewContent`, including students. No written RBAC rule explicitly restricts this quota figure, but exposing owner-level usage metrics to learners is a design gap relative to `.agents/skills/rbac/SKILL.md` and `D-331` (which only specifies computing the quota for the course owner). Tracked in #64.
   Evidence:
+  - decision: D-331
   - code: src/app/api/courses/[id]/attachments/route.ts#GET
