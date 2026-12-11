@@ -109,11 +109,144 @@ describe("PATCH /api/bank/questions/[id]", () => {
     });
   });
 
-  it("rejects a bare prompt-only payload (schema requires a valid question)", async () => {
-    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+  it("(a) prompt-only PATCH writes only prompt and does not delete/recreate options", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "New" });
+
     const res = await PATCH(makeReq({ prompt: "New" }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestion.update.mock.calls[0][0].data).toEqual({ prompt: "New" });
+    expect(prismaMock.bankQuestionOption.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.bankQuestionOption.createMany).not.toHaveBeenCalled();
+  });
+
+  it("(b) points-only PATCH on a row with tags does not write tags", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", points: 3, tags: ["algebra"] });
+
+    const res = await PATCH(makeReq({ points: 3 }), params);
+    expect(res.status).toBe(200);
+    const updateData = prismaMock.bankQuestion.update.mock.calls[0][0].data;
+    expect(updateData).toEqual({ points: 3 });
+    expect("tags" in updateData).toBe(false);
+  });
+
+  it("(c) explanation: null writes null to clear explanation", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", explanation: null });
+
+    const res = await PATCH(makeReq({ explanation: null }), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestion.update.mock.calls[0][0].data).toEqual({ explanation: null });
+  });
+
+  it("(d) changing type to FILL_BLANK on a SINGLE_CHOICE row with no data returns 400 and writes nothing", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+
+    const res = await PATCH(makeReq({ type: "FILL_BLANK" }), params);
     expect(res.status).toBe(400);
     expect(prismaMock.bankQuestion.update).not.toHaveBeenCalled();
+    expect(prismaMock.bankQuestionOption.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("(e) sending only 1 option on a SINGLE_CHOICE row returns 400", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+
+    const res = await PATCH(makeReq({ options: [{ text: "Only one", isCorrect: true }] }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.bankQuestion.update).not.toHaveBeenCalled();
+  });
+
+  it("(f) sending 2 valid options without type on a SINGLE_CHOICE row returns 200 and replaces options", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1" });
+    prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 2 });
+    prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
+
+    const res = await PATCH(
+      makeReq({
+        options: [
+          { text: "A", isCorrect: true },
+          { text: "B", isCorrect: false },
+        ],
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(prismaMock.bankQuestionOption.deleteMany).toHaveBeenCalledOnce();
+    expect(prismaMock.bankQuestionOption.createMany).toHaveBeenCalledOnce();
+  });
+
+  it("(g) metadata-only PATCH on an imported MATCHING row returns 200 and leaves type/data untouched", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u1",
+      type: "MATCHING",
+      data: {
+        pairs: [
+          { left: "a", right: "1" },
+          { left: "b", right: "2" },
+        ],
+      },
+      options: [],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "Updated" });
+
+    const res = await PATCH(makeReq({ prompt: "Updated", points: 5, tags: ["vocab"] }), params);
+    expect(res.status).toBe(200);
+    const updateData = prismaMock.bankQuestion.update.mock.calls[0][0].data;
+    expect(updateData).toEqual({ prompt: "Updated", points: 5, tags: ["vocab"] });
+    expect("type" in updateData).toBe(false);
+    expect("data" in updateData).toBe(false);
+  });
+
+  it("(h) allows admin on another teacher's question (200) and maps 401 when signed out", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({
+      ownerId: "u-other",
+      type: "SINGLE_CHOICE",
+      data: null,
+      options: [{ id: "o1" }, { id: "o2" }],
+    });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "Admin edit" });
+
+    mockedRequirePermission.mockResolvedValueOnce({
+      user: { id: "admin-1", role: "admin" },
+    } as never);
+    const adminRes = await PATCH(makeReq({ prompt: "Admin edit" }), params);
+    expect(adminRes.status).toBe(200);
+
+    mockedRequirePermission.mockRejectedValueOnce(new AuthError(401, "Unauthorized"));
+    const unauthRes = await PATCH(makeReq({ prompt: "Anon" }), params);
+    expect(unauthRes.status).toBe(401);
   });
 
   it("replaces the option set when options are provided", async () => {
