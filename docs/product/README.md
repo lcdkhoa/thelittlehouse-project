@@ -92,7 +92,7 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-028](./features/F-028-favorites.md)                            | Favorites                                     | Catalog & content | 4         | 0              |
 | [F-029](./features/F-029-course-invites.md)                       | Course Invites                                | Catalog & content | 5         | 1              |
 | [F-030](./features/F-030-share-links.md)                          | Share Links                                   | Catalog & content | 6         | 2              |
-| [F-031](./features/F-031-lesson-discussions.md)                   | Lesson Discussions                            | Communication     | 12        | 0              |
-| [F-032](./features/F-032-course-announcements.md)                 | Course Announcements                          | Communication     | 9         | 1              |
-| [F-033](./features/F-033-notification-inbox-and-realtime.md)      | Notification Inbox & Realtime                 | Communication     | 13        | 0              |
-| [F-034](./features/F-034-notification-preferences.md)             | Notification Preferences                      | Communication     | 6         | 0              |
+| [F-031](./features/F-031-lesson-discussions.md)                   | Lesson Discussions                            | Communication     | 12        | 2              |
+| [F-032](./features/F-032-course-announcements.md)                 | Course Announcements                          | Communication     | 11        | 3              |
+| [F-033](./features/F-033-notification-inbox-and-realtime.md)      | Notification Inbox & Realtime                 | Communication     | 15        | 4              |
+| [F-034](./features/F-034-notification-preferences.md)             | Notification Preferences                      | Communication     | 7         | 0              |

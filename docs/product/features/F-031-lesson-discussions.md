@@ -5,22 +5,22 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Every lesson supports a one-level threaded discussion (`DiscussionMessage` with optional `parentId`) via `GET` / `POST /api/lessons/{id}/discussion`, `DELETE /api/discussion/{id}`, and `POST /api/discussion/upload-image`. Reading and posting require authentication (`requireAuth`) and pass `getLessonGate` (`canView` and unlocked, or `isOwnerOrAdmin`); there is no edit endpoint or edit window, and no rate limit on posting or image upload. Lessons with `Lesson.discussionFields` require non-staff learners to submit structured field values on top-level posts (saved as `fields` JSON plus a formatted `body`), while teaching staff (`isOwnerOrAdmin`), `admin`s, and all replies post free text; authors cannot delete their own top-level structured posts (`DELETE` is restricted to `admin` or `isCourseTeacher`). Optional single images (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, max 2 MB) upload to Cloudinary (`folder: "discussion"`) and are not deleted from Cloudinary when a message is deleted.
+Every lesson supports a course-wide, one-level threaded discussion (`DiscussionMessage` with optional `parentId`, not class-scoped) via `GET` / `POST /api/lessons/{id}/discussion`, `DELETE /api/discussion/{id}`, and `POST /api/discussion/upload-image`. Reading and posting require authentication (`requireAuth`) and pass `getLessonGate` (`canView` and unlocked, or `isOwnerOrAdmin`); on a `PUBLIC` course any signed-in user (enrolled or not) can read and post, and no edit endpoint, edit window, or rate limit exists. Lessons with `Lesson.discussionFields` require non-staff callers (`!gate.isOwnerOrAdmin && user.role !== "admin"`) to submit structured field values on top-level posts (saved as `fields` JSON plus a formatted `body`), while teaching staff (`isOwnerOrAdmin`), `admin`s, and all replies post free text; non-staff authors cannot delete their own top-level structured posts (`DELETE` is restricted to `admin` or `isCourseTeacher`). Optional single images (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, max 2 MB) upload to Cloudinary (`folder: "discussion"`) and are not deleted from Cloudinary when a message is deleted.
 
 ## Roles
 
-| Role          | Access                                                                                         |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| student       | see S-031-1, S-031-2, S-031-3, S-031-4, S-031-5, S-031-6, S-031-8, S-031-9, S-031-10           |
-| teacher-owner | see S-031-1, S-031-4, S-031-7, S-031-8, S-031-9, S-031-11, S-031-12                            |
-| co-teacher    | see S-031-1, S-031-4, S-031-7, S-031-8, S-031-9, S-031-11                                      |
-| admin         | see S-031-1, S-031-4, S-031-7, S-031-8, S-031-9, S-031-11                                      |
-| teacher       | see S-031-1, S-031-2, S-031-4, S-031-6, S-031-7, S-031-9, S-031-10 (non-team `teacher` access) |
-| anonymous     | see S-031-10 (401 on all discussion APIs; UI shows sign-in prompt in `DiscussionThread`)       |
+| Role          | Access                                                                          |
+| ------------- | ------------------------------------------------------------------------------- |
+| student       | see S-031-1, S-031-2, S-031-3, S-031-4, S-031-5, S-031-6, S-031-8, S-031-9      |
+| teacher-owner | see S-031-1, S-031-4, S-031-7, S-031-8, S-031-9, S-031-11, S-031-12             |
+| co-teacher    | see S-031-1, S-031-4, S-031-7, S-031-8, S-031-9, S-031-11, S-031-12             |
+| admin         | see S-031-1, S-031-4, S-031-7, S-031-8, S-031-9, S-031-11, S-031-12             |
+| teacher       | see S-031-1, S-031-2, S-031-4, S-031-6, S-031-9 (non-team `teacher` access)     |
+| anonymous     | see S-031-10 (401 on all discussion APIs; player redirects signed-out visitors) |
 
 ## Rules
 
-- **BR-031-1:** `GET` and `POST /api/lessons/{id}/discussion` call `requireAuth(req)` (401 if unauthenticated, even for an unknown lesson id) before `getLessonGate(id, user)` — returning 404 if the lesson is missing or `!gate.canView` (so `PRIVATE`/`DRAFT` courses return 404 to non-enrolled/non-invited viewers), and 403 if `gate.lock.locked && !gate.isOwnerOrAdmin`.
+- **BR-031-1:** `GET` and `POST /api/lessons/{id}/discussion` call `requireAuth(req)` (401 if unauthenticated, even for an unknown lesson id) before `getLessonGate(id, user)` — returning 404 if the lesson is missing or `!gate.canView` (so `PRIVATE`/`DRAFT` courses return 404 to non-enrolled/non-invited viewers, and a non-team `teacher` on a `?share=` link also gets 404 because `getLessonGate` ignores `?share=` per F-030 `S-030-5` / `OQ-030-2`), and 403 if `gate.lock.locked && !gate.isOwnerOrAdmin`.
   Evidence:
   - decision: D-17
   - decision: D-41
@@ -30,37 +30,43 @@ Every lesson supports a one-level threaded discussion (`DiscussionMessage` with 
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › GET /api/lessons/[id]/discussion › không phiên + ?share=<token hợp lệ> ⇒ 401, body không có dữ liệu bài
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › GET /api/lessons/[id]/discussion › returns 403 when locked for a non-owner
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › GET /api/lessons/[id]/discussion › returns 404 when the viewer cannot view the lesson
-- **BR-031-2:** Threads are strictly one level deep: `POST /api/lessons/{id}/discussion` validates `discussionMessageSchema` (400; `body` max 5000 chars, optional `http:`/`https:` `imageUrl` max 2048 chars, optional `parentId`, optional `fields`) and when `parentId` is given, rejects with 400 `"Invalid parent message"` if the parent does not exist, belongs to another lesson, or itself has a `parentId`.
+- **BR-031-2:** Threads are strictly one level deep (`parentId` points to a top-level message in the same lesson); `POST /api/lessons/{id}/discussion` validates `discussionMessageSchema` (400; `body` max 5000 chars, optional `http:`/`https:` `imageUrl` from any host max 2048 chars per `D-89` single-image attachment, optional `parentId`, optional `fields`) and when `parentId` is given, rejects with 400 `"Invalid parent message"` if the parent does not exist, belongs to another lesson, or itself has a `parentId`.
   Evidence:
   - decision: D-89
   - code: src/app/api/lessons/[id]/discussion/route.ts#POST
   - code: src/lib/validation.ts#discussionMessageSchema
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › POST /api/lessons/[id]/discussion › rejects a reply whose parent is in another lesson (400)
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › POST /api/lessons/[id]/discussion › rejects a reply-to-a-reply (nested thread stays one level deep, 400)
-- **BR-031-3:** When `Lesson.discussionFields` has declared fields, top-level posts by non-staff learners (`!parentId && !gate.isOwnerOrAdmin && user.role !== "admin"`) are validated against `validateFieldValues` (throwing `DomainError` 400 with `field = fieldId` on missing/invalid `TEXT` or `NUMBER` values), storing `fields` JSON and `body = buildBodyFromFields(declared, values)`; replies, free-text lessons, and top-level posts by `isOwnerOrAdmin` or `admin` ignore `fields` and require non-empty `body` or `imageUrl` (400 otherwise).
+- **BR-031-3:** When `Lesson.discussionFields` has declared fields, top-level posts by non-staff callers (`student` and non-team `teacher` on `PUBLIC` courses — `!parentId && !gate.isOwnerOrAdmin && user.role !== "admin"`) are validated against `validateFieldValues` (throwing `DomainError` 400 with `field = fieldId` on missing/invalid `TEXT` or `NUMBER` values), storing `fields` JSON and `body = buildBodyFromFields(declared, values)`; replies, free-text lessons, and top-level posts by `isOwnerOrAdmin` or `admin` ignore `fields` and require non-empty `body` or `imageUrl` (400 otherwise).
   Evidence:
+  - decision: D-467
   - code: src/app/api/lessons/[id]/discussion/route.ts#POST
   - code: src/lib/discussion-fields.ts#validateFieldValues
   - code: src/lib/discussion-fields.ts#buildBodyFromFields
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › POST /api/lessons/[id]/discussion — bài có ô (§7) › học sinh đủ ô ⇒ 201, body ghép nhãn + giá trị, NUMBER là số
   - test: src/app/api/lessons/[id]/discussion/route.test.ts › POST /api/lessons/[id]/discussion — bài có ô (§7) › chủ khoá / co-teacher (isOwnerOrAdmin) đăng gốc chữ tự do ⇒ 201, fields bỏ qua
-- **BR-031-4:** `DELETE /api/discussion/{id}` calls `requireAuth(req)` (401), looks up the message's `userId`, `parentId`, `fields`, and `course.id` (404 if missing), and allows deletion only when `isAuthor` (`message.userId === user.id`) or `canModerate` (`user.role === "admin" || await isCourseTeacher(user.id, courseId)`, which includes `teacher-owner` and `ACCEPTED` `co-teacher`); however, if `!canModerate && isAuthor && message.parentId === null && message.fields !== null`, deletion is rejected with 403 (`"Structured posts cannot be deleted by their author"`). Replies cascade via the `MessageReplies` relation; no edit endpoint or edit window exists, and `imageUrl` is not deleted from Cloudinary.
+- **BR-031-4:** `DELETE /api/discussion/{id}` calls `requireAuth(req)` (401), looks up the message's `userId`, `parentId`, `fields`, and `course.id` (404 if missing), and allows deletion only when `isAuthor` (`message.userId === user.id`) or `canModerate` (`user.role === "admin" || await isCourseTeacher(user.id, courseId)`, which includes `teacher-owner` and `ACCEPTED` `co-teacher`); however, if `!canModerate && isAuthor && message.parentId === null && message.fields !== null`, deletion is rejected with 403 (`"Structured posts cannot be deleted by their author"`). Replies cascade via the `MessageReplies` relation; no edit endpoint or edit window exists, and `imageUrl` is not deleted from Cloudinary (`OQ-031-2`).
   Evidence:
   - decision: D-139
   - code: src/app/api/discussion/[id]/route.ts#DELETE
   - code: src/lib/auth.ts#isCourseTeacher
   - test: src/app/api/discussion/[id]/route.test.ts › DELETE /api/discussion/[id] › lets the course teaching team moderate someone else's message
   - test: src/app/api/discussion/[id]/route.test.ts › DELETE /api/discussion/[id] › học sinh xoá tin gốc có ô của mình ⇒ 403, không gọi delete
-- **BR-031-5:** `POST /api/discussion/upload-image` calls `requireAuth(req)` (401 if signed out, no course/lesson check and no rate limit), accepts a `multipart/form-data` `"file"` field restricted to `image/jpeg`, `image/png`, `image/webp`, or `image/gif` up to `2 * 1024 * 1024` bytes (400 otherwise), and uploads to Cloudinary (`folder: "discussion"`, returning 200 `{ url }`).
+- **BR-031-5:** `POST /api/discussion/upload-image` calls `requireAuth(req)` (401 if signed out, no course/lesson check and no rate limit — see `OQ-031-1`), accepts a `multipart/form-data` `"file"` field restricted to `image/jpeg`, `image/png`, `image/webp`, or `image/gif` up to `2 * 1024 * 1024` bytes (400 otherwise), and uploads to Cloudinary (`folder: "discussion"`, `public_id` derived from `file.name`, returning 200 `{ url }`).
   Evidence:
   - decision: D-89
   - code: src/app/api/discussion/upload-image/route.ts#POST
   - test: src/app/api/discussion/upload-image/route.test.ts › POST /api/discussion/upload-image › uploads a valid image and returns its secure URL
   - test: src/app/api/discussion/upload-image/route.test.ts › POST /api/discussion/upload-image › rejects an image over 2MB (400)
-- **BR-031-6:** User-typed text (`body` and `fields` values) is rendered as plain React text nodes inside `<Typography sx={{ whiteSpace: "pre-wrap" }}>` in `DiscussionThread` (no `dangerouslySetInnerHTML` or HTML parsing); `imageUrl` is validated as `http:`/`https:` by `discussionMessageSchema` before storage.
+- **BR-031-6:** User-typed text (`body` and `fields` values) is rendered as plain React text nodes inside `<Typography sx={{ whiteSpace: "pre-wrap" }}>` in `DiscussionThread` (no `dangerouslySetInnerHTML` or HTML parsing); `imageUrl` is validated as `http:`/`https:` (any host, permitting external hotlinks) by `discussionMessageSchema` before storage.
   Evidence:
   - code: src/app/courses/components/DiscussionThread.tsx#DiscussionThread
   - code: src/lib/validation.ts#discussionMessageSchema
+- **BR-031-7:** Threads are course-wide (`lessonId`-scoped), not class-scoped; on a `PUBLIC` course any authenticated user (enrolled or not) passes `getLessonGate` (`canView = true`), can read and post, and receives `author: { name, image, role }` and raw `userId` for every message (`shape` in `route.ts`).
+  Evidence:
+  - code: src/app/api/lessons/[id]/discussion/route.ts#GET
+  - code: src/app/api/lessons/[id]/discussion/route.ts#POST
+  - code: src/lib/course-access.ts#getLessonGate
 
 ## Scenarios
 
@@ -69,7 +75,7 @@ Every lesson supports a one-level threaded discussion (`DiscussionMessage` with 
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given an authenticated user who passes `getLessonGate` (enrolled or `PUBLIC` course for `student` / invited non-team `teacher`, or `isOwnerOrAdmin`) on an unlocked lesson (or `isOwnerOrAdmin` bypassing lock)
 When they call `GET /api/lessons/{id}/discussion`
-Then the server returns 200 with `{ messages, fields }` ordered by `createdAt` ascending (with `author: null` when `userId` is null after user deletion)
+Then the server returns 200 with `{ messages, fields }` ordered by `createdAt` ascending, exposing `{ name, image, role }` and raw `userId` (with `author: null` when `userId` is null after user deletion)
 Evidence:
 
 - code: src/app/api/lessons/[id]/discussion/route.ts#GET
@@ -176,7 +182,7 @@ Evidence:
 ### S-031-9 Hidden or missing lessons return 404 to unauthorized viewers
 
 Role: student, teacher, teacher-owner, co-teacher, admin
-Given an unknown `lessonId`, or a `PRIVATE`/`DRAFT` course where the caller lacks `canView`
+Given an unknown `lessonId`, or a `PRIVATE`/`DRAFT` course where the caller lacks `canView` (including a non-team `teacher` with `?share=`)
 When an authenticated caller sends `GET` or `POST /api/lessons/{id}/discussion`
 Then the server returns 404 `"Lesson not found"`
 Evidence:
@@ -207,23 +213,24 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given `DiscussionThread` mounted in `LessonPane` for a `DISCUSSION` lesson with `canModerate={data.isOwnerOrAdmin}` and `preview={false}`
 When the thread loads
-Then teaching staff see the free-text `Composer` (even on structured-field lessons), `teacher`/`admin` role chips on staff messages, image lightbox on image click, and the delete button + confirmation dialog on every message
+Then teaching staff see the free-text `Composer` (even on structured-field lessons), `teacher`/`admin` `ModernChip` badges shown to every viewer whenever the author's global `User.role` is `"teacher"` or `"admin"` (regardless of course team membership), image lightbox on image click, and the delete button + confirmation dialog on every message
 Evidence:
 
 - code: src/app/courses/components/DiscussionThread.tsx#DiscussionThread
 - code: src/app/courses/components/LessonPane.tsx#LessonBody
 - test: src/app/courses/components/DiscussionThread.fields.test.tsx › DiscussionThread — structured fields (Task 9) › teacher/moderator sees free-text composer
+- test: src/app/courses/components/DiscussionThread.branches.test.tsx › DiscussionThread — role chips, lightbox & moderation › labels teacher and admin authors with a role chip
 - test: src/app/courses/components/DiscussionThread.branches.test.tsx › DiscussionThread — role chips, lightbox & moderation › shows a delete control for a moderator on another user's comment
 
 ### S-031-12 Preview mode suppresses discussion POST and DELETE network writes
 
-Role: teacher-owner
-Given `DiscussionThread` rendered with `preview={true}` (`?preview=1` for `isOwnerOrAdmin` in `CoursePlayerPage`)
+Role: teacher-owner, co-teacher, admin
+Given `DiscussionThread` rendered with `preview={true}` (`?preview=1` when `data.isOwnerOrAdmin` in `CoursePlayerPage`)
 When the user posts a free-text or structured message or deletes a message
 Then `DiscussionThread` updates local React state only without calling `POST /api/lessons/{id}/discussion` or `DELETE /api/discussion/{id}`, and renders `StructuredComposer` when `discussionFields` exist
 Evidence:
 
-- decision: D-227
+- code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
 - code: src/app/courses/components/DiscussionThread.tsx#DiscussionThread
 - test: src/app/courses/components/DiscussionThread.test.tsx › DiscussionThread › preview mode appends the comment locally without calling the POST endpoint
 - test: src/app/courses/components/DiscussionThread.branches.test.tsx › DiscussionThread — preview delete › drops the message locally without calling the DELETE endpoint
@@ -245,6 +252,9 @@ Evidence:
   - code: src/app/courses/components/DiscussionThread.tsx#DiscussionThread
   - code: src/app/courses/components/LessonPane.tsx#LessonBody
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
+- **anonymous:** `CoursePlayerPage` redirects signed-out visitors to `/login?next=...`, so `DiscussionThread` never mounts for `anonymous` (its `signInToJoin` branch is unreachable via the player).
+  Evidence:
+  - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
 
 ## Data
 
@@ -253,4 +263,10 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-031-1:** `POST /api/discussion/upload-image` has no rate limit (`enforceRateLimit`), no course or lesson access check (any authenticated user may upload), and derives `public_id` from the client-supplied `file.name`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 (rate limit on abusable endpoints) and the uploads rule ("stored under a key the server builds"; `D-89` only decides one chat-light image per message).
+  Evidence:
+  - decision: D-89
+  - code: src/app/api/discussion/upload-image/route.ts#POST
+- **OQ-031-2:** `DELETE /api/discussion/{id}` deletes only the `DiscussionMessage` row and leaves the uploaded image public in Cloudinary (`folder: "discussion"`), whereas `docs/legal-compliance.md` lists Cloudinary only for editor images and avatars and tracks missing file clean-up under `R-07`.
+  Evidence:
+  - code: src/app/api/discussion/[id]/route.ts#DELETE
