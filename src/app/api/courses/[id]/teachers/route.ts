@@ -104,20 +104,24 @@ export async function POST(req: NextRequest, { params }: Params) {
       await requireWithinForTier(ownerTier, FEATURES.CO_TEACHERS_PER_COURSE, current);
     }
 
-    // Upsert: re-invite a DECLINED co-teacher resets to PENDING.
-    await prisma.courseTeacher.upsert({
-      where: { courseId_userId: { courseId: id, userId: invitee.id } },
-      create: {
-        courseId: id,
-        userId: invitee.id,
-        invitedById: ctx.user!.id,
-        status: "PENDING",
-      },
-      update: {
-        status: "PENDING",
-        invitedById: ctx.user!.id,
-      },
-    });
+    if (existing) {
+      const { count } = await prisma.courseTeacher.updateMany({
+        where: { courseId: id, userId: invitee.id, status: { not: "ACCEPTED" } },
+        data: { status: "PENDING", invitedById: ctx.user!.id },
+      });
+      if (count === 0) {
+        return jsonError(409, "ALREADY_CO_TEACHER");
+      }
+    } else {
+      await prisma.courseTeacher.create({
+        data: {
+          courseId: id,
+          userId: invitee.id,
+          invitedById: ctx.user!.id,
+          status: "PENDING",
+        },
+      });
+    }
 
     // Send a USER notification to the invitee.
     await createTransactionalNotification({
