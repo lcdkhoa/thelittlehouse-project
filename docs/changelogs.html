@@ -4914,6 +4914,13 @@
     tags: ["Entitlements", "Quiz", "RBAC"],
     reverses: true,
   },
+  {
+    id: "D-490",
+    date: "2026-12-11",
+    decision: "**Question bank PATCH writes only what was sent; the bank editor offers only the types it can author (#42).** `bankQuestionUpdateSchema` = `withoutDefaults(bankQuestionShape)` + nullable `explanation`, `.partial()` (D-279/D-280): an omitted `type`/`points`/`tags`/`options` is no longer rewritten to `SINGLE_CHOICE`/`1`/`[]`/no options. The answer-shape refine moved out of the schema into `assertBankAnswerShape`, which `PATCH /api/bank/questions/[id]` runs on the MERGED row (body ⊕ stored `type`/`data`/options) whenever the body carries `type`, `options` or `data`; metadata-only edits skip it. `explanation: null` clears. `QuestionDialog` picks from `BANK_AUTHORABLE_TYPES` (no `FILL_BLANK`/`MATCHING` until a blanks/pairs editor exists); editing an imported one disables the type field and sends no `type`/`options`/`data`. List filter and `BankPickerDialog` keep `BANK_TYPES`.",
+    notes: "Evidence: 17/17 controller mutations RED (schema back to `bankQuestionShape`, explanation not nullable, refine dropped from the helper, merged check removed, stored data/options/type fallbacks replaced, guard forced on, points default written, picker back to `BANK_TYPES`, explanation `undefined`/`null` on both paths, answer fields sent for a non-authorable edit, type field enabled). The first agy round left the three stored-row fallbacks untested (3 mutations survived) — controller round added tests (i)–(iv). Plan defect fixed in the same round: a new helper text duplicated the existing `complexTypeNote` alert; the key was dropped. Not done: a blanks/pairs editor (backlog); a CHART row switched to a choice type keeps its stale `data.chart` (pre-existing); create schema/route unchanged; course backup/restore untouched. No schema change, no migration. Spec F-015: BR-015-3 and the UI line rewritten, OQ-015-1/OQ-015-2 removed.",
+    tags: ["Quiz","Testing"],
+  },
   ];
 
   // <</DECISIONS>>
