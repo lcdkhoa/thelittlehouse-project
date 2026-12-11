@@ -338,17 +338,17 @@ Evidence:
 
 ## Open questions
 
-- **OQ-033-1:** `mintSupabaseToken` signs an HS256 JWT with `role = "authenticated"` and no `aud` claim (`src/lib/supabase-token.ts#mintSupabaseToken`) against a Supabase database shared with another app (`AGENTS.md`: `"the database is shared with another app"`), while `prisma/migrations/20260623140000_notifications_rls/migration.sql` assumes only that the `littlehouse` schema is not exposed via PostgREST; whether the other app's schemas grant access to `authenticated` is unverified, so the minted token's reach outside `littlehouse` is unknown.
+- **OQ-033-1:** `mintSupabaseToken` signs an HS256 JWT with `role = "authenticated"` and no `aud` claim (`src/lib/supabase-token.ts#mintSupabaseToken`) against a Supabase database shared with another app (`AGENTS.md`: `"the database is shared with another app"`), while `prisma/migrations/20260623140000_notifications_rls/migration.sql` assumes only that the `littlehouse` schema is not exposed via PostgREST; whether the other app's schemas grant access to `authenticated` is unverified, so the minted token's reach outside `littlehouse` is unknown. Tracked in #77.
   Evidence:
   - code: src/lib/supabase-token.ts#mintSupabaseToken
-- **OQ-033-2:** `POST /api/notifications` uses `requireAdmin` without calling `logAdminAction` (`AdminAuditLog` is not written), whereas `.agents/skills/rbac/SKILL.md` specifies `requireAdmin(req) + logAdminAction` for `/api/admin/*` (`POST /api/notifications` sits outside `/api/admin/*` with no decision either way).
+- **OQ-033-2:** `POST /api/notifications` uses `requireAdmin` without calling `logAdminAction` (`AdminAuditLog` is not written), whereas `.agents/skills/rbac/SKILL.md` specifies `requireAdmin(req) + logAdminAction` for `/api/admin/*` (`POST /api/notifications` sits outside `/api/admin/*` with no decision either way). Tracked in #78.
   Evidence:
   - code: src/app/api/notifications/route.ts#POST
-- **OQ-033-3:** `PATCH /api/notifications/{id}` upserts `NotificationReceipt` without checking `Notification` existence first, so an unknown `id` fails the FK constraint (`P2003`) and `handleApiError` returns 500 (`"errors.generic"` + `reportError`) instead of 404, contradicting `.agents/skills/rbac/SKILL.md` rule 6 (`"A row the viewer may not know about returns 404, not 403"`).
+- **OQ-033-3:** `PATCH /api/notifications/{id}` upserts `NotificationReceipt` without checking `Notification` existence first, so an unknown `id` fails the FK constraint (`P2003`) and `handleApiError` returns 500 (`"errors.generic"` + `reportError`) instead of 404, contradicting `.agents/skills/rbac/SKILL.md` rule 6 (`"A row the viewer may not know about returns 404, not 403"`). Tracked in #79.
   Evidence:
   - code: src/app/api/notifications/[id]/route.ts#PATCH
   - code: src/lib/api-helpers.ts#handleApiError
-- **OQ-033-4:** Only admin broadcasts can set `expiresAt` (`createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, `courseAnnouncementSchema`, and direct `tx.notification.create` writes in `src/lib/subscription.ts` and `src/lib/subscription-reminders.ts` never set it), so `GET /api/cron/notifications-cleanup` never purges `USER` rows (whose bodies may contain user emails or names, e.g. `quiz/submit` and `enroll`), `COURSE` rows, `ALL` broadcasts without `expiresAt`, or receipts; `docs/legal-compliance.md` has no retention entry for `Notification` / `NotificationReceipt` (Luật 91/2025 minimisation).
+- **OQ-033-4:** Only admin broadcasts can set `expiresAt` (`createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, `courseAnnouncementSchema`, and direct `tx.notification.create` writes in `src/lib/subscription.ts` and `src/lib/subscription-reminders.ts` never set it), so `GET /api/cron/notifications-cleanup` never purges `USER` rows (whose bodies may contain user emails or names, e.g. `quiz/submit` and `enroll`), `COURSE` rows, `ALL` broadcasts without `expiresAt`, or receipts; `docs/legal-compliance.md` has no retention entry for `Notification` / `NotificationReceipt` (Luật 91/2025 minimisation). Tracked in #80.
   Evidence:
   - code: src/app/api/cron/notifications-cleanup/route.ts#GET
   - code: src/lib/notifications.ts#cleanupExpiredNotifications

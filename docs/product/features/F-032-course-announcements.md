@@ -228,19 +228,19 @@ Evidence:
 
 ## Open questions
 
-- **OQ-032-1:** `AnnouncementsManager` checks `useFeature(FEATURES.ANNOUNCEMENT_EMAIL)` (the actor's tier) to lock/unlock the `sendEmail` checkbox, whereas `POST /api/courses/{id}/announcements` enforces `requireFeatureForTier` on the course **owner's** tier (`D-487` / `D-219`, even though `OwnerEntitlementProvider` already wraps `CourseEditorPage`), causing a co-teacher whose tier differs from the owner to see the wrong padlock state: an `ultra` co-teacher on a `free` owner's course sees the checkbox unlocked and gets 403 on the entire `POST` (no announcement created), while a `free` co-teacher on an `ultra` owner's course sees the checkbox disabled and `sendEmail: alsoEmail && emailAllowed` sends `false` (silently dropping email). Contradicts `D-219`.
+- **OQ-032-1:** `AnnouncementsManager` checks `useFeature(FEATURES.ANNOUNCEMENT_EMAIL)` (the actor's tier) to lock/unlock the `sendEmail` checkbox, whereas `POST /api/courses/{id}/announcements` enforces `requireFeatureForTier` on the course **owner's** tier (`D-487` / `D-219`, even though `OwnerEntitlementProvider` already wraps `CourseEditorPage`), causing a co-teacher whose tier differs from the owner to see the wrong padlock state: an `ultra` co-teacher on a `free` owner's course sees the checkbox unlocked and gets 403 on the entire `POST` (no announcement created), while a `free` co-teacher on an `ultra` owner's course sees the checkbox disabled and `sendEmail: alsoEmail && emailAllowed` sends `false` (silently dropping email). Contradicts `D-219`. Tracked in #74.
   Evidence:
   - decision: D-219
   - code: src/app/teach/components/classroom/AnnouncementsManager.tsx#AnnouncementsManager
   - code: src/app/teach/courses/[id]/page.tsx#CourseEditorPage
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
-- **OQ-032-2:** `POST /api/courses/{id}/announcements` sends `sendEmail` immediately even when `publishAt` is in the future (and `AnnouncementsManager` allows setting both `publishAt` and `sendEmail: true`), so students receive the email before the in-app announcement appears, contradicting the scheduling contract documented on `createCourseAnnouncement` in `src/lib/notifications.ts` (`"publishAt lets a teacher schedule it"`; `D-139` introduced the feature without deciding email timing).
+- **OQ-032-2:** `POST /api/courses/{id}/announcements` sends `sendEmail` immediately even when `publishAt` is in the future (and `AnnouncementsManager` allows setting both `publishAt` and `sendEmail: true`), so students receive the email before the in-app announcement appears, contradicting the scheduling contract documented on `createCourseAnnouncement` in `src/lib/notifications.ts` (`"publishAt lets a teacher schedule it"`; `D-139` introduced the feature without deciding email timing). Tracked in #75.
   Evidence:
   - decision: D-139
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
   - code: src/lib/notifications.ts#createCourseAnnouncement
   - code: src/app/teach/components/classroom/AnnouncementsManager.tsx#AnnouncementsManager
-- **OQ-032-3:** `POST /api/courses/{id}/announcements` accepts `Course.openClassId` via `resolveClassForCourse(classId, id)` without rejecting `ClassKind.OPEN`, unlike `GET /api/courses/{id}/announcements` (`canAnnounce` counts only `MANAGED`, route comment `"UI must lock Send"`, `S6a`), `AnnouncementsManager`, and `courseAnnouncementSchema`'s comment (`"announcements target a class, not free learners"`). The resulting row reaches teaching staff only; no learner or email is affected.
+- **OQ-032-3:** `POST /api/courses/{id}/announcements` accepts `Course.openClassId` via `resolveClassForCourse(classId, id)` without rejecting `ClassKind.OPEN`, unlike `GET /api/courses/{id}/announcements` (`canAnnounce` counts only `MANAGED`, route comment `"UI must lock Send"`, `S6a`), `AnnouncementsManager`, and `courseAnnouncementSchema`'s comment (`"announcements target a class, not free learners"`). The resulting row reaches teaching staff only; no learner or email is affected. Tracked in #76.
   Evidence:
   - code: src/app/api/courses/[id]/announcements/route.ts#POST
   - code: src/app/api/courses/[id]/announcements/route.ts#GET
