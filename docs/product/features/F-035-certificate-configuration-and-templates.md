@@ -262,7 +262,7 @@ Evidence:
 - **OQ-035-1:** `requireCertOwner` throws `AuthError(403, "Course not found")` when `course` does not exist instead of 404, contradicting `.agents/skills/rbac/SKILL.md` rule 6 ("A row the viewer may not know about returns 404, not 403"). (Separately, `.agents/skills/entitlements/SKILL.md` drifts by listing `course_certificate` under `requireFeatureForTier`, whereas `requireCertOwner` intentionally uses `requireFeature` per `D-124`.)
   Evidence:
   - code: src/lib/cert-config.ts#requireCertOwner
-- **OQ-035-2:** A course owner whose plan drops below Ultra gets 403 `FEATURE_LOCKED` on every certificate route — including `PUT` to disable certificates, `GET /issued`, and `POST /revoke-request` — and `CertificateSettings` shows only the locked upgrade card, contradicting the `CLAUDE.md` invariant ("the disable/clear path is always open") and deadlocking `D-263` owner transfer when `CERT_ENABLED_WITH_STUDENTS` asks the owner to disable certificates first.
+- **OQ-035-2:** A course owner whose plan drops below Ultra gets 403 `FEATURE_LOCKED` on every certificate route — including `PUT` to disable certificates, `GET /issued`, and `POST /revoke-request` — and `CertificateSettings` shows only the locked upgrade card, contradicting the `CLAUDE.md` invariant ("the disable/clear path is always open") and blocking `D-263` owner transfer to a non-Ultra recipient (`CERT_ENABLED_WITH_STUDENTS`) unless an `admin` (who bypasses `requireCertOwner` and `requireFeature`) disables certificates first.
   Evidence:
   - code: src/lib/cert-config.ts#requireCertOwner
   - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings

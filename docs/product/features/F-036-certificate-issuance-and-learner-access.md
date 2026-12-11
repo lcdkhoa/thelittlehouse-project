@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Certificates are issued automatically and idempotently by `checkAndIssueCert(userId, courseId)` (`src/lib/cert-service.ts`) after lesson completion writes in `POST /api/lessons/{id}/progress` (F-008), `POST /api/lessons/{id}/quiz/submit` (F-014), and `POST /api/lessons/{id}/submissions` (F-018). Issuance requires: no existing `Certificate` row for `(userId, courseId)` (so revoked certificates are never re-issued), an enabled `CourseCertConfig`, an Ultra-entitled course owner (`hasFeatureForTier(ownerTier, FEATURES.COURSE_CERTIFICATE)`), at least one `MANAGED` `ClassMembership` for the learner (`isEligibleForCertificate`, even if `leftAt` is set — `OPEN`-only self-study learners never receive a certificate), and 100% completion of required (`optional: false`) lessons (`isCourseComplete`, returning `false` when `requiredTotal === 0`). The issued `Certificate` freezes `studentName`, `courseTitle`, `issuerName`, `language`, and a unique `LH-XXXX-XXXX` Crockford base32 code (`generateCertCode`), persists the row before uploading the PDF to R2 (`certs/issued/{certId}.pdf`), and notifies the learner. Learners (`student` and `admin`) view earned certificates for currently enrolled non-`DRAFT` courses on `/my-learning/certificates` (`CertificatesSection`, backed by `GET /api/account/courses` in F-007) and download them via `GET /api/account/certs/{courseId}` or from the course player (`LessonPane` completion banner and `PlayerProgressBar` popover), receiving a 1-hour presigned R2 URL (404 if not issued, 410 if revoked).
+Certificates are issued automatically and idempotently by `checkAndIssueCert(userId, courseId)` (`src/lib/cert-service.ts`) after lesson completion writes in `POST /api/lessons/{id}/progress` (F-008), `POST /api/lessons/{id}/quiz/submit` (F-014), and `POST /api/lessons/{id}/submissions` (F-018). Issuance requires: no existing `Certificate` row for `(userId, courseId)` (so revoked certificates are never re-issued), an enabled `CourseCertConfig`, an Ultra-entitled course owner (`hasFeatureForTier(ownerTier, FEATURES.COURSE_CERTIFICATE)`), at least one `MANAGED` `ClassMembership` for the learner (`isEligibleForCertificate`, even if `leftAt` is set — `OPEN`-only self-study learners never receive a certificate), and 100% completion of required (`optional: false`) lessons (`isCourseComplete`, returning `false` when `requiredTotal === 0`). The issued `Certificate` freezes `studentName`, `courseTitle`, `issuerName`, `language`, and a unique `LH-XXXX-XXXX` Crockford base32 code (`generateCertCode`), persists the row before uploading the PDF to R2 (`certs/issued/{certId}.pdf`), and notifies the learner. Learners (`student` and `admin`) view earned certificates for currently enrolled non-`DRAFT` courses (or all enrolled courses, including `DRAFT`, for `admin`) on `/my-learning/certificates` (`CertificatesSection`, backed by `GET /api/account/courses` in F-007) and download them via `GET /api/account/certs/{courseId}` or from the course player (`LessonPane` completion banner and `PlayerProgressBar` popover), receiving a 1-hour presigned R2 URL (404 if not issued, 410 if revoked).
 
 ## Roles
 
@@ -61,7 +61,7 @@ Certificates are issued automatically and idempotently by `checkAndIssueCert(use
   - test: src/lib/cert-service.test.ts › checkAndIssueCert — happy path › retries code generation on collision until a free code is found
   - test: src/lib/cert-service.test.ts › checkAndIssueCert — happy path › falls back to the brand's primary color when no accentColor is configured
   - test: src/lib/cert-code.test.ts › generateCertCode › always matches the LH-XXXX-XXXX Crockford-base32 format
-- **BR-036-5:** `GET /api/account/certs/{courseId}` calls `requireAuth(req)` (401; no rate limit), looks up `certificate.findUnique({ where: { userId_courseId: { userId: user.id, courseId } } })` (returning 404 `"Certificate not yet issued"` if absent — including when another student holds a cert for that course), returns 410 `"Certificate has been revoked"` when `revoked` is `true`, and otherwise calls `getCertDownloadUrl(cert.fileKey, ...)` to return 200 `{ url, issuedAt, code }` (1-hour presigned R2 URL with `ResponseContentDisposition: attachment; filename="certificate-${cert.code}.pdf"`); because `getSignedUrl` signs locally with no network call, its `NoSuchKey` catch block never runs in production and a missing R2 object or `fileKey: ""` returns 200 with a broken URL (`route.test.ts` mocks `getCertDownloadUrl` to return `null` — see `OQ-036-1`).
+- **BR-036-5:** `GET /api/account/certs/{courseId}` calls `requireAuth(req)` (401; no rate limit), looks up `certificate.findUnique({ where: { userId_courseId: { userId: user.id, courseId } } })` (returning 404 `"Certificate not yet issued"` if absent — including when another student holds a cert for that course), returns 410 `"Certificate has been revoked"` when `revoked` is `true`, and otherwise calls `getCertDownloadUrl(cert.fileKey, ...)` to return 200 `{ url, issuedAt, code }` (1-hour presigned R2 URL with `ResponseContentDisposition: attachment; filename="certificate-${cert.code}.pdf"`); because `getSignedUrl` signs locally with no network call, its `NoSuchKey` catch block never runs in production and a missing R2 object or `fileKey: ""` presigns `fileKey: ""` (unverified whether the SDK returns a URL to no object or throws ⇒ 500; either way the learner gets no PDF; `route.test.ts` mocks `getCertDownloadUrl` to return `null` — see `OQ-036-1`).
   Evidence:
   - decision: D-124
   - code: src/app/api/account/certs/[courseId]/route.ts#GET
@@ -183,7 +183,7 @@ Evidence:
 
 Role: student, admin
 Given `MyLearningCertificatesPage` (`/my-learning/certificates`, guarded by `MyLearningLayout` `AuthGuard roles={["student", "admin"]}`) mounting `<CertificatesSection earnedOnly />` (or legacy `/account/certificates` redirecting there)
-When `CertificatesSection` fetches `/api/account/courses` (F-007, which joins certificates onto active `Enrollment` rows and hides `DRAFT` courses for non-admin non-owners)
+When `CertificatesSection` fetches `/api/account/courses` (F-007, which joins certificates onto active `Enrollment` rows and intentionally hides `DRAFT` courses for non-admin non-owners so drafted courses stop surfacing here)
 Then non-revoked certificates (`code !== null`) appear with a `/verify/{code}` link and a Download button that calls `GET /api/account/certs/{courseId}` and opens the presigned URL in a new tab (silently ignoring errors)
 Evidence:
 
@@ -199,8 +199,8 @@ Evidence:
 
 Role: student, admin
 Given `CoursePlayerPage` (`/courses/[slug]/learn`) mounting `LessonPane` and `GuestAwareProgressBar` (`PlayerProgressBar`) with `hasCertificate = data.hasCertificate` and `!preview`
-When 100% of required lessons are completed (`isCourseCompleted` in `LessonPane`, or `pct === 100` in `PlayerProgressBar`) and the user clicks Download
-Then both buttons call `GET /api/account/certs/{courseId}` and open the returned presigned URL in a new tab, silently doing nothing if no `url` is returned or the request fails
+When 100% of required (`optional: false`) lessons are completed (`isCourseCompleted` in `LessonPane`), `LessonPane` renders the completion card Download button; when 100% of all lessons including optional are completed (`pct === 100` in `PlayerProgressBar`), `PlayerProgressBar` renders its Download button
+Then clicking either button calls `GET /api/account/certs/{courseId}` and opens the returned presigned URL in a new tab, silently doing nothing if no `url` is returned or the request fails
 Evidence:
 
 - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
@@ -227,7 +227,7 @@ Evidence:
 Role: student
 Given `checkAndIssueCert` creating the `Certificate` row (`fileKey: ""`) before calling `uploadCertPdf`
 When `uploadCertPdf` throws
-Then the error is swallowed, the `Certificate` row remains persisted with `fileKey: ""`, gate 1 blocks future re-issuance, and `GET /api/account/certs/{courseId}` presigns `""` (no unit test pins `uploadCertPdf` failure)
+Then the error is swallowed, the `Certificate` row remains persisted with `fileKey: ""`, gate 1 blocks future re-issuance, and `GET /api/account/certs/{courseId}` presigns `fileKey: ""` (unverified whether the SDK returns a URL to no object or throws ⇒ 500; either way the learner gets no PDF; no unit test pins `uploadCertPdf` failure)
 Evidence:
 
 - code: src/lib/cert-service.ts#checkAndIssueCert
@@ -249,7 +249,7 @@ Evidence:
   - code: src/app/courses/[slug]/learn/page.tsx#CoursePlayerPage
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/components/PlayerProgressBar.tsx#PlayerProgressBar
-- **teacher-owner, co-teacher, teacher, anonymous:** None (`teacher` roles cannot enroll per `assertLearner` and `isCourseCompleted` is suppressed in `preview`).
+- **teacher-owner, co-teacher, teacher, anonymous:** None — teacher roles see no player Download button because they have no `LessonProgress` and `hasCertificate` is `false` (no `MANAGED` `ClassMembership`), and `?preview=1` suppresses completion/progress download UI (`src/app/courses/[slug]/learn/page.tsx`).
 
 ## Data
 
@@ -257,20 +257,20 @@ Evidence:
 
 ## Open questions
 
-- **OQ-036-1:** `getCertDownloadUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/account/certs/{courseId}` is unreachable in production and a missing R2 object (or `fileKey: ""`) returns 200 with a broken presigned URL.
+- **OQ-036-1:** `getCertDownloadUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/account/certs/{courseId}` is unreachable in production and a missing R2 object (or `fileKey: ""`) presigns `fileKey: ""` (unverified whether the SDK returns a URL to no object or throws ⇒ 500; either way the learner gets no PDF).
   Evidence:
   - code: src/utils/cert-storage.ts#getCertDownloadUrl
   - code: src/app/api/account/certs/[courseId]/route.ts#GET
-- **OQ-036-2:** `checkAndIssueCert` runs only after lesson completion writes (`progress`, `quiz/submit`, `submissions`), so enabling certificates, upgrading to Ultra, or admitting a learner to a `MANAGED` class after 100% completion issues no certificate until another completion write occurs, while `getCoursePlayerData` sets `hasCertificate: true` and the player Download button silently fails (404).
+- **OQ-036-2:** While `D-124` accepts hook-only issuance ("Auto-issue stays on the lesson/quiz completion hook"), `getCoursePlayerData` sets `hasCertificate: true` whenever `CourseCertConfig.enabled`, `hasFeatureForTier(ownerTier, COURSE_CERTIFICATE)`, and `isEligibleForCertificate` are `true` — so enabling certificates, upgrading to Ultra, or admitting a learner to a `MANAGED` class after 100% completion causes the player to show a Download button for a certificate that was never issued (clicking Download receives 404 and silently does nothing).
   Evidence:
+  - decision: D-124
   - code: src/lib/cert-service.ts#checkAndIssueCert
   - code: src/utils/get-course-player.ts#getCoursePlayerData
   - code: src/app/courses/components/LessonPane.tsx#LessonPane
-- **OQ-036-3:** `checkAndIssueCert` creates the `Certificate` row (`fileKey: ""`) before calling `uploadCertPdf` (`src/lib/cert-service.ts`) rather than after upload or inside a compensating cleanup, so an R2 failure leaves a permanent broken row that blocks gate 1 re-issuance and causes `GET /api/account/certs/{courseId}` to presign `""` (contradicting `.agents/skills/database/SKILL.md` write rule 1 on keeping DB state consistent around network calls).
+- **OQ-036-3:** `.agents/skills/database/SKILL.md` write rule 1 requires `prisma.$transaction` for two or more writes that must agree and forbids network calls inside the transaction ("do it after commit"); `checkAndIssueCert` creates the `Certificate` row with `fileKey: ""` and updates `fileKey` after `uploadCertPdf` outside a transaction, so the `create` and `update` are not atomic and an R2 upload failure leaves a permanent broken row blocking gate 1 re-issuance (fix: upload first, then a single `create` with `fileKey`).
   Evidence:
   - code: src/lib/cert-service.ts#checkAndIssueCert
-- **OQ-036-4:** `GET /api/account/courses` joins certificates only onto existing `Enrollment` rows and hides `DRAFT` courses for non-admin non-owners, while staff removal (`DELETE /api/courses/{id}/enroll` with `?userId=`, F-007) bypasses the completion guard; as a result, a valid, verifiable certificate disappears from `/my-learning/certificates` when a learner is removed or the course is drafted (contradicting `D-124`'s permanent learner credential record).
+- **OQ-036-4:** `GET /api/account/courses` joins certificates only onto existing `Enrollment` rows (hiding `DRAFT` courses for non-admin non-owners is intended), and staff removal (`DELETE /api/courses/{id}/enroll` with `?userId=`, F-007) deliberately skips the completion guard; no decision (`D-150` guards only self-unenroll) covers how a valid, verifiable certificate is listed on `/my-learning/certificates` after staff removal.
   Evidence:
-  - decision: D-124
   - code: src/app/api/account/courses/route.ts#GET
   - code: src/app/api/courses/[id]/enroll/route.ts#DELETE
