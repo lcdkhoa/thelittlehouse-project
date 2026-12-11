@@ -31,39 +31,39 @@ vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ openUpgrade: openUpgradeMock }),
   useFeature: (key: string) => ({
     allowed:
-      key === "quiz_import_docx"
-        ? flags.importDocx
-        : key === "quiz_random_pool"
-          ? flags.randomPool
-          : key === "quiz_media"
-            ? flags.media
-            : key === "interactive_chart"
-              ? flags.chart
-              : key === "interactive_classification"
-                ? flags.classify
-                : key === "question_groups"
-                  ? flags.group
-                  : true,
+      key === "quiz_random_pool"
+        ? flags.randomPool
+        : key === "quiz_media"
+          ? flags.media
+          : key === "interactive_chart"
+            ? flags.chart
+            : key === "interactive_classification"
+              ? flags.classify
+              : key === "question_groups"
+                ? flags.group
+                : true,
     requiredPlan: null,
   }),
 }));
-// QuizEditor's media/chart/classification/group/random-pool gates resolve on
-// the course OWNER's tier via useOwnerFeature (D-203/BUG#5), not useFeature —
+// QuizEditor's import/media/chart/classification/group/random-pool gates resolve on
+// the course OWNER's tier via useOwnerFeature (D-203/BUG#5, D-489), not useFeature —
 // mirror the same `flags` so existing tests keep exercising the
 // locked/unlocked branches the way they did before the switch.
 vi.mock("@/contexts/OwnerEntitlementContext", () => ({
   useOwnerFeature: (key: string) =>
-    key === "quiz_random_pool"
-      ? flags.randomPool
-      : key === "quiz_media"
-        ? flags.media
-        : key === "interactive_chart"
-          ? flags.chart
-          : key === "interactive_classification"
-            ? flags.classify
-            : key === "question_groups"
-              ? flags.group
-              : true,
+    key === "quiz_import_docx"
+      ? flags.importDocx
+      : key === "quiz_random_pool"
+        ? flags.randomPool
+        : key === "quiz_media"
+          ? flags.media
+          : key === "interactive_chart"
+            ? flags.chart
+            : key === "interactive_classification"
+              ? flags.classify
+              : key === "question_groups"
+                ? flags.group
+                : true,
 }));
 
 // jsdom lacks DOMMatrix; a transitive import can touch pdfjs-dist.

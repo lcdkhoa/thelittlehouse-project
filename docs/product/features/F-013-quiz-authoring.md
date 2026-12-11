@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-11)
 
 ## Summary
 
-Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author quizzes on `QUIZ`, `VIDEO`, and `AUDIO` lessons through a replace-all `PUT /api/lessons/{id}/quiz` save that upserts `Quiz`, deletes and recreates `Question` and `QuestionOption` rows in a 15-second transaction, forces `Lesson.completionEnforced = true` when `required` is true, indexes JSONB media references via `syncBodyMediaRefs`, and logs `CourseEditLog`. Quizzes support nine `QuestionType` values (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_BLANK`, `MATCHING`, `CHART`, `CLASSIFICATION`, `ORDERING`, `GROUP`), passing score (`passingScore`), teacher-set retry cap (`maxAttempts`), retake reflection (`askRetakeReflection`), time limit (`timeLimitSeconds`), and randomized draws (`poolSize`, `shuffleQuestions`, `shuffleOptions`). Advanced capabilities on `PUT` are gated on the course owner's tier via `requireFeatureForTier`, whereas `.docx` and `.json` imports (`import-docx`, `import-json`) return unsaved drafts and are gated on the actor's tier via `withFeature(FEATURES.QUIZ_IMPORT_DOCX)`. `DELETE /api/lessons/{id}/quiz` idempotently removes the quiz and clears `QUIZ` media refs.
+Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author quizzes on `QUIZ`, `VIDEO`, and `AUDIO` lessons through a `PUT /api/lessons/{id}/quiz` save that upserts `Quiz` and diff-updates `Question` and `QuestionOption` rows by id in a 15-second transaction (D-488), forces `Lesson.completionEnforced = true` when `required` is true, indexes JSONB media references via `syncBodyMediaRefs`, and logs `CourseEditLog`. Quizzes support nine `QuestionType` values (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, `FILL_BLANK`, `MATCHING`, `CHART`, `CLASSIFICATION`, `ORDERING`, `GROUP`), passing score (`passingScore`), teacher-set retry cap (`maxAttempts`), retake reflection (`askRetakeReflection`), time limit (`timeLimitSeconds`), and randomized draws (`poolSize`, `shuffleQuestions`, `shuffleOptions`). Advanced capabilities on `PUT` are gated on the course owner's tier via `requireFeatureForTier`, and so are the `.docx` and `.json` imports (`import-docx`, `import-json`), which return unsaved drafts gated by `quiz_import_docx` (D-489); admin bypasses every owner-tier gate (D-487). `DELETE /api/lessons/{id}/quiz` idempotently removes the quiz and clears `QUIZ` media refs.
 
 ## Roles
 
@@ -56,12 +56,24 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) author qu
   - test: src/app/teach/lessons/[id]/page.test.tsx › LessonEditorPage (/teach/lessons/[id]) › passes admin viewer role to buildOwnerSnapshot on a free-tier owner (D-487)
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates CHART questions on the course OWNER's tier (interactive_chart)
   - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › gates CLASSIFICATION questions on the course OWNER's tier (interactive_classification)
-- **BR-013-3:** `POST /api/lessons/{id}/quiz/import-docx` and `POST /api/lessons/{id}/quiz/import-json` are wrapped in `withFeature(FEATURES.QUIZ_IMPORT_DOCX, ...)` (checking the **actor's** tier) and `requirePermission(req, "update", "quiz", { courseId })`, parse uploaded `.docx` (max 5 MB, `PK` zip magic bytes) or `.json` files into draft questions without writing to the database or recording `CourseEditLog`.
+- **BR-013-3:** `POST /api/lessons/{id}/quiz/import-docx` and `POST /api/lessons/{id}/quiz/import-json` look up `getLessonContext` (404 when missing), then call `requirePermission(req, "update", "quiz", { courseId })` (owner, `ACCEPTED` co-teacher or admin), then `requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_IMPORT_DOCX, { isAdmin })` — the gate resolves on the course **owner's** tier (D-489), so a co-teacher's own plan does not matter; then they parse uploaded `.docx` (max 5 MB, `PK` zip magic bytes) or `.json` files into draft questions without writing to the database or recording `CourseEditLog`.
   Evidence:
   - decision: D-248
+  - decision: D-489
   - code: src/app/api/lessons/[id]/quiz/import-docx/route.ts#POST
   - code: src/app/api/lessons/[id]/quiz/import-json/route.ts#POST
-  - code: src/lib/with-feature.ts#withFeature
+  - code: src/lib/entitlements.ts#requireFeatureForTier
+  - test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 403 FEATURE_LOCKED when owner is on free tier
+  - test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 200 for ACCEPTED co-teacher on free tier when owner is premium
+  - test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 403 FEATURE_LOCKED for co-teacher on premium tier when owner is free
+  - test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 200 for admin even when owner is on free tier
+  - test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 403 FEATURE_LOCKED when owner is on free tier
+  - test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 200 for admin even when owner is on free tier
+  - test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 200 for ACCEPTED co-teacher on free tier when owner is premium
+  - test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 403 FEATURE_LOCKED for co-teacher on premium tier when owner is free
+  - test: src/app/teach/components/QuizEditor.owner-gate.test.tsx › QuizEditor — owner-tier gating (D-203/BUG#5 co-teacher mismatch) › QUIZ_IMPORT_DOCX: unlocks both .docx and JSON import when the owner snapshot has it, even though the actor lacks it
+  - test: src/app/teach/components/QuizEditor.owner-gate.test.tsx › QuizEditor — owner-tier gating (D-203/BUG#5 co-teacher mismatch) › QUIZ_IMPORT_DOCX: locks .docx import when the owner snapshot lacks it, even though the actor has it
+  - test: src/app/teach/components/QuizEditor.owner-gate.test.tsx › QuizEditor — owner-tier gating (D-203/BUG#5 co-teacher mismatch) › QUIZ_IMPORT_DOCX: locks JSON import when the owner snapshot lacks it, even though the actor has it
   - test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › parses an uploaded .docx and returns the draft quiz
   - test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › parses a valid JSON upload into wire-shaped questions
 - **BR-013-4:** `DELETE /api/lessons/{id}/quiz` deletes the `Quiz` idempotently via `deleteMany` (cascading `Question` and `QuestionOption` rows), clears `QUIZ` `MediaBodyRef` entries for `lessonId` via `syncBodyMediaRefs`, and logs `CourseEditLog` (`action: "DELETE"`).
@@ -139,18 +151,18 @@ Evidence:
 Role: student, teacher
 Given a `student` or a non-team `teacher`
 When the user calls `PUT /api/lessons/{id}/quiz`, `DELETE /api/lessons/{id}/quiz`, `POST /api/lessons/{id}/quiz/import-docx`, or `POST /api/lessons/{id}/quiz/import-json`
-Then `requirePermission` (or `withFeature` first on import routes if the actor lacks `quiz_import_docx`) rejects the request with 403
+Then `requirePermission` rejects the request with 403 (on the import routes it runs before the owner-tier feature gate)
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
 - test: src/app/api/lessons/[id]/quiz/route.test.ts › PUT /api/lessons/[id]/quiz › maps an AuthError from requirePermission to 403
-- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › maps an AuthError from requirePermission to 403
-- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › maps requirePermission AuthError to 403
+- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 403 when teacher is not on the course
+- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 403 when teacher is not on the course
 
 ### S-013-6 Staff imports questions from .docx or .json into an unsaved draft
 
 Role: teacher-owner, co-teacher, admin
-Given a `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` whose own tier has `quiz_import_docx` (or `admin`, who bypasses `withFeature`)
+Given a `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` on a course whose **owner's** tier has `quiz_import_docx` (or `admin`, who bypasses the owner-tier gate)
 When the user uploads a valid `.docx` to `POST /api/lessons/{id}/quiz/import-docx` or `.json` to `POST /api/lessons/{id}/quiz/import-json`
 Then the server returns the parsed draft questions and warnings/errors with 200 without persisting to the database or recording `CourseEditLog`
 Evidence:
@@ -187,20 +199,22 @@ Evidence:
 - code: src/lib/owner-transfer-core.ts#evaluateTransfer
 - test: src/lib/owner-transfer-core.test.ts › C-10: QUIZ_ADVANCED_READONLY when any advanced content lacks the matching flag
 
-### S-013-9 Anonymous visitors receive 401/404 on quiz route and 403 FEATURE_LOCKED on import routes
+### S-013-9 Anonymous visitors receive 401/404 on quiz authoring routes
 
 Role: anonymous
 Given an unauthenticated visitor
 When the visitor calls `PUT /api/lessons/{id}/quiz`, `DELETE /api/lessons/{id}/quiz`, `POST /api/lessons/{id}/quiz/import-docx`, or `POST /api/lessons/{id}/quiz/import-json`
-Then `PUT` and `DELETE` look up `getLessonContext(id)` first (returning 404 if the lesson does not exist, or 401 from `requirePermission` if it exists), whereas `import-docx` and `import-json` run `withFeature(FEATURES.QUIZ_IMPORT_DOCX, ...)` first (`userFrom(null)` resolves to `"free"`, where `quiz_import_docx` is disabled) and return 403 `FEATURE_LOCKED`
+Then every route looks up `getLessonContext(id)` first (404 if the lesson does not exist) and otherwise returns 401 from `requirePermission`; the import feature gate runs only after the permission check (D-489)
 Evidence:
 
 - code: src/app/api/lessons/[id]/quiz/route.ts#PUT
 - code: src/app/api/lessons/[id]/quiz/route.ts#DELETE
 - code: src/lib/auth.ts#requirePermission
-- code: src/lib/with-feature.ts#withFeature
-- code: src/lib/entitlements.ts#requireFeature
-- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 403 when the feature gate rejects
+- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 401 when signed out on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 403 when teacher is not on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 401 when signed out on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-json/route.test.ts › POST /api/lessons/[id]/quiz/import-json › 403 when teacher is not on a free-owner course (not FEATURE_LOCKED)
+- test: src/app/api/lessons/[id]/quiz/import-docx/route.test.ts › POST /api/lessons/[id]/quiz/import-docx › 404 when the lesson does not exist (even for free caller)
 
 ## Endpoints
 
@@ -214,7 +228,7 @@ Evidence:
 
 ## UI surfaces
 
-- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, gated by `user.role === "admin" || isCourseTeacher`), `LessonEditor` mounts `QuizEditor` for `type === "QUIZ"` (full quiz mode) and `type === "VIDEO"` / `type === "AUDIO"` (`videoMode` checkpoints). `QuizEditor` loads and saves via `GET`/`PUT`/`DELETE /api/lessons/{id}/quiz`, shows the import toolbar (`.docx`, `.json`, bank picker) only when `enabled` is true (`!videoMode`, or in `videoMode` after toggling checkpoints on), gates advanced question types and random pool controls on `useOwnerFeature` (seeded from `OwnerEntitlementProvider` with `buildOwnerSnapshot(catalog, ownerTier, viewerRole)`, so an admin viewer sees them unlocked, D-487), and gates the `.docx`/`.json` import buttons on actor-scoped `useFeature(FEATURES.QUIZ_IMPORT_DOCX)`.
+- **teacher-owner, co-teacher, admin:** On `/teach/lessons/[id]` (`LessonEditorPage`, gated by `user.role === "admin" || isCourseTeacher`), `LessonEditor` mounts `QuizEditor` for `type === "QUIZ"` (full quiz mode) and `type === "VIDEO"` / `type === "AUDIO"` (`videoMode` checkpoints). `QuizEditor` loads and saves via `GET`/`PUT`/`DELETE /api/lessons/{id}/quiz`, shows the import toolbar (`.docx`, `.json`, bank picker) only when `enabled` is true (`!videoMode`, or in `videoMode` after toggling checkpoints on), gates advanced question types and random pool controls on `useOwnerFeature` (seeded from `OwnerEntitlementProvider` with `buildOwnerSnapshot(catalog, ownerTier, viewerRole)`, so an admin viewer sees them unlocked, D-487), and gates the `.docx`/`.json` import buttons on the same owner snapshot (`useOwnerFeature(FEATURES.QUIZ_IMPORT_DOCX)`, D-489). The bank import in `BankManager` stays on the actor's `useFeature`, because the question bank belongs to the actor.
   Evidence:
   - decision: D-261
   - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
@@ -238,10 +252,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-013-2:** `D-219` explicitly keeps `quiz_import_docx` **actor-scoped**, and `.agents/skills/entitlements/SKILL.md` states `"both edits are owner-only server-side, so the actor is the owner"` — yet `POST /api/lessons/{id}/quiz/import-docx` and `POST /api/lessons/{id}/quiz/import-json` call `requirePermission(req, "update", "quiz", { courseId })` without `requireOwner: true`, admitting `ACCEPTED` `co-teacher` callers. Consequently, a free `co-teacher` on an Ultra owner's course sees the padlock and gets 403 on import, while a premium `co-teacher` on a free owner's course can import into a draft (owner-tier gates then apply at `PUT /api/lessons/{id}/quiz`). Tracked in #46.
-  Evidence:
-  - decision: D-219
-  - code: src/app/api/lessons/[id]/quiz/import-docx/route.ts#POST
-  - code: src/app/api/lessons/[id]/quiz/import-json/route.ts#POST
-  - code: src/lib/auth.ts#requirePermission
-  - code: src/lib/with-feature.ts#withFeature
+None.

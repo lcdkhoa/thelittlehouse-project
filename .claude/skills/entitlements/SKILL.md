@@ -29,7 +29,7 @@ Any authoring gate the server resolves on the course-**OWNER's** tier (`requireF
 
 **Admin bypasses owner-tier gates (D-487).** On the server every `requireFeatureForTier(tier, key, { isAdmin })` / `requireWithinForTier(tier, key, current, { isAdmin })` call passes `isAdmin: <actor role> === "admin"` (or sits inside an existing `if (role !== "admin")`); `isAdmin` is opt-in, so a new call that omits it blocks admin — always pass it. On the client the bypass lives only in `buildOwnerSnapshot` (admin viewer ⇒ most-generous values); never add a per-component `|| role === "admin"` (existing debt, not precedent: `GradebookView.tsx` and `LiveSessionsPanel.tsx` still carry one, now redundant). **Exception: class seats** (`src/lib/class-seats.ts`, rule S8) stay capped on the owner plan even for admin. The other `*ForTier` helpers (`getLimitForTier`, `hasFeatureForTier`, `getFeatureValueForTier`) take no flag: they serve auth hooks, transfer eligibility, upload caps and certificates.
 
-Currently owner-scoped in the client: QuizEditor's `quiz_media`/`interactive_chart`/`interactive_classification`/`question_groups`/`quiz_random_pool` and CourseEditor's `module_access_lock`. `quiz_import_docx` and CourseEditor's two `customize_appearance` controls (accent picker + background picker) stay **actor**-scoped by design — both edits are owner-only server-side, so the actor is the owner.
+Currently owner-scoped in the client: QuizEditor's `quiz_media`/`interactive_chart`/`interactive_classification`/`question_groups`/`quiz_random_pool`/`quiz_import_docx` (lesson `.docx`/JSON import, D-489 — a co-teacher may import, so the gate cannot sit on the actor) and CourseEditor's `module_access_lock`. Actor-scoped by design: CourseEditor's two `customize_appearance` controls (accent picker + background picker) — those edits are owner-only server-side, so the actor is the owner; and `BankManager`'s `quiz_import_docx` (bank import) — the question bank belongs to the actor, not to a course.
 
 ### Gate catalog
 
@@ -40,7 +40,7 @@ Phase 2 gates:
 - `max_students_per_course` — enrollment cap by **course-owner** tier; a plain 403, not an upsell (`enroll` route).
 - `quiz_retries` — per-plan attempts, backed by `QuizAttempt`, enforced in `quiz/submit` for QUIZ lessons only.
 - `autosave` — boolean, client `LessonEditor`.
-- `quiz_import_docx` — boolean, docx import route + button.
+- `quiz_import_docx` — boolean, `.docx`/JSON import. Lesson import routes + QuizEditor buttons gate on the course OWNER tier (D-489); bank import routes + BankManager buttons on the ACTOR tier.
 - `priority_support` — display-only.
 - `max_private_courses` — number, free **0** / premium 30 / ultra 1000; `requireWithin` when a course flips **into** `PRIVATE` (`POST /api/courses` + `PATCH /api/courses/[id]`).
 - `module_access_lock` — boolean, premium+; `requireFeature` when a module, section or lesson sets a password or scheduled window (module/section/lesson create/update routes, via `resolveLockWrite` in `src/lib/access-lock-write.ts`; owner-tier, D-410). Clearing is never gated.

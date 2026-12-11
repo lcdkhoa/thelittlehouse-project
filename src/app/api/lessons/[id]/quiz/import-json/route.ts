@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { jsonError, jsonOk } from "@/lib/api-helpers";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
-import { withFeature } from "@/lib/with-feature";
 import { parseJsonQuiz, readJsonUpload } from "@/lib/json-quiz-import";
 
 export const runtime = "nodejs";
@@ -12,19 +12,22 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/lessons/[id]/quiz/import-json ──────────────────────────────────
-// Owner/admin upload a JSON question file; the server parses it into a
-// reviewable draft (report + wire-shaped questions) and returns it. It does NOT
-// persist — the teacher reviews it in the editor and saves through PUT …/quiz,
-// which is where quiz_media is enforced on the course OWNER's tier. Mirrors the
-// .docx import, except JSON carries one media attachment per question.
-export const POST = withFeature(
-  FEATURES.QUIZ_IMPORT_DOCX,
-  async (req: NextRequest, { params }: Params) => {
+// Owner, ACCEPTED co-teacher, or admin uploads a JSON question file; the server
+// parses it into a reviewable draft (report + wire-shaped questions) and returns
+// it. It does NOT persist — the teacher reviews it in the editor and saves
+// through PUT …/quiz, which is where quiz_media is enforced on the course
+// OWNER's tier. The import gate itself also resolves on the course owner's tier
+// (D-489), with admin bypass.
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    const perm = await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
+    await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_IMPORT_DOCX, {
+      isAdmin: perm.user?.role === "admin",
+    });
 
     const text = await readJsonUpload(await req.formData());
     const report = parseJsonQuiz(text);
@@ -47,5 +50,7 @@ export const POST = withFeature(
         options: q.options,
       })),
     });
-  },
-);
+  } catch (error) {
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/import-json", req);
+  }
+}
