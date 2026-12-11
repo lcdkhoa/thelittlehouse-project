@@ -163,7 +163,9 @@ export async function requireWithinForTier(
   tier: string | null | undefined,
   featureKey: string,
   current: number,
+  opts?: { isAdmin?: boolean },
 ): Promise<void> {
+  if (opts?.isAdmin === true) return;
   const { catalog } = await getCatalog();
   const v = resolveValue(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false });
   const limit = typeof v === "number" ? v : 0;

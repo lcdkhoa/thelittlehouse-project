@@ -271,6 +271,21 @@ describe("tier-string variants (auth hooks, no request)", () => {
     );
   });
 
+  it("requireWithinForTier opts into admin bypass only when { isAdmin: true }", async () => {
+    await expect(
+      requireWithinForTier("free", "device_limit", 2, { isAdmin: true }),
+    ).resolves.toBeUndefined();
+    await expect(
+      requireWithinForTier("free", "device_limit", 10, { isAdmin: true }),
+    ).resolves.toBeUndefined();
+    await expect(requireWithinForTier("free", "device_limit", 2)).rejects.toBeInstanceOf(
+      FeatureError,
+    );
+    await expect(
+      requireWithinForTier("free", "device_limit", 2, { isAdmin: false }),
+    ).rejects.toBeInstanceOf(FeatureError);
+  });
+
   it("getFeatureValueForTier resolves an enum on the owner tier (1440p only on ultra)", async () => {
     // ultra has the "1440p" DB value; free/premium degrade to the registry default.
     expect(await getFeatureValueForTier("ultra", "video_upload_max_resolution")).toBe("1440p");
