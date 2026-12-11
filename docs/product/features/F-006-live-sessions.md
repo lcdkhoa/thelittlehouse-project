@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-10)
 
 ## Summary
 
-Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can schedule, update, and delete external live sessions (`LiveSession`) for a course (`classId = null`) or a specific `ACTIVE` `MANAGED` class via `/api/courses/{id}/sessions` and `/api/sessions/{id}`. Creating a session requires the `live_sessions` feature on the **course owner's** effective tier (with admin bypass), an `https` join URL, and a future `startsAt`, and upserts a reminder `Notification` 30 minutes before start. On `GET /api/courses/{id}/sessions`, teaching staff see all sessions and always receive the join URL, whereas learners see only whole-course sessions plus their enrolled class's sessions and receive the join URL only within the join window (`[startsAt - duration, startsAt + duration]`).
+Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can schedule, update, and delete external live sessions (`LiveSession`) for a course (`classId = null`) or a specific `ACTIVE` `MANAGED` class via `/api/courses/{id}/sessions` and `/api/sessions/{id}`. Creating or editing a session requires the `live_sessions` feature on the **course owner's** effective tier (with admin bypass; deleting is never gated), an `https` join URL, and a future `startsAt`, and upserts a reminder `Notification` 30 minutes before start. On `GET /api/courses/{id}/sessions`, teaching staff see all sessions and always receive the join URL, whereas learners see only whole-course sessions plus their enrolled class's sessions and receive the join URL only within the join window (`[startsAt - duration, startsAt + duration]`).
 
 ## Roles
 
@@ -48,6 +48,17 @@ Teaching staff (`teacher-owner`, `ACCEPTED` `co-teacher`, and `admin`) can sched
   - decision: D-139
   - test: src/app/api/sessions/[id]/route.test.ts › updates the session and re-upserts the reminder
   - test: src/app/api/sessions/[id]/route.test.ts › deletes the reminder then the session
+- **BR-006-7:** Editing a live session (`PATCH /api/sessions/{id}`) checks `live_sessions` on the **course owner's** effective tier (honoring grace period; admin bypasses, D-487) after authorization and before body validation; the actor's own tier is irrelevant. Deleting a session (`DELETE`) is never gated, so the team can always clear sessions after a downgrade (D-491).
+  Evidence:
+  - decision: D-491
+  - test: src/app/api/sessions/[id]/route.test.ts › (b) blocks owner on free tier with 403 FEATURE_LOCKED and does not write
+  - test: src/app/api/sessions/[id]/route.test.ts › (c) allows ACCEPTED co-teacher on free tier when course owner is on premium (200)
+  - test: src/app/api/sessions/[id]/route.test.ts › (d) blocks ACCEPTED co-teacher on premium when course owner is on free tier
+  - test: src/app/api/sessions/[id]/route.test.ts › (e) allows admin to bypass the gate even when course owner is on free tier (200)
+  - test: src/app/api/sessions/[id]/route.test.ts › (f-expired) blocks owner whose premium tier expired 8 days ago (past 7-day grace)
+  - test: src/app/api/sessions/[id]/route.test.ts › (f-grace) allows owner whose premium tier expired 2 days ago (within 7-day grace)
+  - test: src/app/api/sessions/[id]/route.test.ts › (g) DELETE stays open when course owner is on free tier (200)
+  - test: src/app/api/sessions/[id]/route.test.ts › (h) runs the tier gate before body validation so free owner with invalid body gets 403
 
 ## Scenarios
 
@@ -121,7 +132,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given an existing `LiveSession`
 When the `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` sends `PATCH /api/sessions/{id}`
-Then `requirePermission({ courseId })` authorizes the team, the session is updated, a new `classId` is validated if changed, and the reminder `Notification` is re-upserted
+Then `requirePermission({ courseId })` authorizes the team, `live_sessions` is checked on the course owner's effective tier (admin bypasses), the session is updated, a new `classId` is validated if changed, and the reminder `Notification` is re-upserted
 Evidence:
 
 - code: src/lib/auth.ts#requirePermission
@@ -180,9 +191,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-006-1:** `PATCH /api/sessions/{id}` never re-checks `live_sessions` on the course owner's tier, so the teaching team can continue editing existing live sessions after the owner's tier downgrades. Tracked in #37.
-  Evidence:
-  - code: src/app/api/sessions/[id]/route.ts#PATCH
 - **OQ-006-2:** Students have a read API (`GET /api/courses/{id}/sessions` with class filtering and join-window URL gating), but no in-app UI renders live sessions for students (`LiveSessionsPanel` is mounted only in `CourseEditor` with `isTeacher={true}`). Tracked in #37.
   Evidence:
   - code: src/app/api/courses/[id]/sessions/route.ts#GET

@@ -3163,6 +3163,8 @@ export const en: Messages = {
         reminderTitle: "Live session starting soon",
         reminderBody: '"{title}" for {course} starts soon.',
         futureError: "Start time must be in the future.",
+        lockedError:
+          "The course owner's plan no longer includes live sessions. You can still delete sessions.",
       },
     },
     backup: {

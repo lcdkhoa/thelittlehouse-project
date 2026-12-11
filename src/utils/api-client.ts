@@ -15,6 +15,10 @@ export async function apiClient<T = unknown>(
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) throw new Error(json.error ?? "");
+  if (!res.ok || json.success === false) {
+    throw Object.assign(new Error(json.error ?? ""), {
+      code: typeof json.code === "string" ? json.code : undefined,
+    });
+  }
   return json.data as T;
 }
