@@ -122,3 +122,8 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-058](./features/F-058-discounts.md)                                     | Discounts                                                              | Commercial        | 17        | 0              |
 | [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 13        | 1              |
 | [F-060](./features/F-060-admin-orders-console.md)                          | Admin Orders Console                                                   | Commercial        | 15        | 0              |
+| [F-061](./features/F-061-media-library-and-asset-metadata.md)              | Media Library & Asset Metadata                                         | Media             | 15        | 2              |
+| [F-062](./features/F-062-image-and-audio-uploads.md)                       | Image & Audio Uploads                                                  | Media             | 14        | 1              |
+| [F-063](./features/F-063-video-hosting-via-bunny.md)                       | Video Hosting via Bunny                                                | Media             | 13        | 0              |
+| [F-064](./features/F-064-trash-restore-and-purge.md)                       | Trash, Restore & Purge                                                 | Media             | 13        | 1              |
+| [F-065](./features/F-065-audio-transcripts-and-asr.md)                     | Audio Transcripts & ASR                                                | Media             | 14        | 1              |

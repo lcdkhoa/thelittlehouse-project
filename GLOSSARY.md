@@ -1113,3 +1113,53 @@ Source:
 - code: src/lib/subscription-core.ts#computeGrant
 - code: src/lib/subscription-core.ts#computeDowngrade
 - code: src/lib/subscription.ts#downgradeByCredit
+
+### MediaAsset
+
+A registered uploaded file (`VIDEO` on `BUNNY`, `AUDIO` on `R2`, `IMAGE` on `CLOUDINARY`) with lifecycle `MediaStatus` (`UPLOADING` | `READY` | `FAILED`), soft-delete trash state (`deletedAt`, `deletedById`, `purgeWarnedAt`), normalized `usageKey`, and optional audio transcript/ASR state.
+
+Code: `MediaAsset`, `MediaKind`, `MediaProvider`, `MediaStatus`, `createMediaAsset`
+
+Source:
+
+- decision: D-198
+- decision: D-351
+- code: src/lib/media-assets.ts#createMediaAsset
+
+### MediaBodyRef
+
+An index row linking a lesson body (`BODY`), lesson quiz JSONB (`QUIZ`), or bank question JSONB (`BANK`) to a normalized `usageKey` and (via late binding) `MediaAsset.id`, so live usage counting (`countUsage`, `findUsage`) sees media embedded inside JSON payloads.
+
+Code: `MediaBodyRef`, `syncBodyMediaRefs`, `mediaUsageKey`
+
+Source:
+
+- code: src/lib/media-body-refs.ts#syncBodyMediaRefs
+- code: src/lib/media-usage-key.ts#mediaUsageKey
+
+### Media trash (7-day soft delete)
+
+Soft-deletion state on `MediaAsset` (`deletedAt != null`) where provider bits remain intact and continue counting toward `storage_max_mb` (`trashedBytesForOwner`) until restored or permanently purged (`DELETE ?permanent=1` or the day-5 warn / day-7+24h `GET /api/cron/media-purge` cron).
+
+Code: `TRASH_RETENTION_DAYS`, `TRASH_WARN_DAYS`, `purgeAsset`, `trashedBytesForOwner`
+
+Source:
+
+- decision: D-351
+- code: src/lib/media-trash.ts#purgeAsset
+- code: src/lib/media-trash.ts#trashedBytesForOwner
+
+### Audio transcript & ASR
+
+File-level transcript text (`MediaAsset.transcript`, `transcriptSource = "manual" | "asr"`) plus background Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo`) job state (`transcriptStatus`, `transcriptRequestedAt`, `transcriptError`, `transcriptVtt`), overridden per usage via `resolveTranscript` and gated on learners via `lessonLock` or `canSeeTranscript`.
+
+Code: `resolveTranscript`, `canSeeTranscript`, `runTranscription`, `buildVtt`
+
+Source:
+
+- decision: D-251
+- decision: D-395
+- decision: D-403
+- code: src/lib/audio-transcript.ts#resolveTranscript
+- code: src/lib/asr-run.ts#runTranscription
+- code: src/lib/asr-vtt.ts#buildVtt
