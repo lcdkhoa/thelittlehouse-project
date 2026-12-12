@@ -269,7 +269,7 @@ Evidence:
 Role: teacher-owner, teacher
 Given an `OwnerUsage` row with `BigInt` `bandwidthBytes`
 When `getMonthlyBandwidthBytes` converts `Number(row.bandwidthBytes)`
-Then it returns the exact byte count for JSON serialization and GB division; `Number()` is exact up to `2^53`, while values above `2^31` are not tested (the test uses `1234n`)
+Then it returns the exact byte count for JSON serialization and GB division; `Number()` is exact up to `2^53`, while values above `2^31` are not tested (the test uses `BigInt(1234)`)
 Evidence:
 
 - code: src/lib/usage-metering.ts#getMonthlyBandwidthBytes

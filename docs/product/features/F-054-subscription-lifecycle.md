@@ -342,7 +342,7 @@ Evidence:
 Role: admin
 Given an `admin` granting a paid tier to a user with a paid `tier` and `tierExpiresAt: null` (legacy or `#114` bypass)
 When `grantTierByAdmin` / `computeGrant` computes the new grant
-Then `computeGrant` returns `eventType: "GRANT"` with `expiresAt = addDays(now, purchasedDays)`
+Then `computeGrant` returns `eventType: "GRANT"` with `expiresAt = addDays(now, purchasedDays)` (same-or-higher tier; a lower tier takes the downgrade branch with the same `now + months*30` result; the stored event type is `ADMIN`)
 Evidence:
 
 - code: src/lib/subscription-core.ts#computeGrant

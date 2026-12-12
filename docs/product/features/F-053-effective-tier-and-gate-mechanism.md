@@ -51,8 +51,7 @@ Status: as-is (verified 2026-12-12)
   Evidence:
   - decision: D-219
   - decision: D-487
-  - code: src/lib/cert-config.ts#requireCertOwner
-- code: src/lib/entitlements.ts#requireFeature
+  - code: src/lib/entitlements.ts#requireFeatureForTier
   - code: src/lib/entitlements.ts#requireWithinForTier
   - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
   - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }
@@ -156,8 +155,7 @@ Evidence:
 
 - decision: D-219
 - decision: D-487
-- code: src/lib/cert-config.ts#requireCertOwner
-- code: src/lib/entitlements.ts#requireFeature
+- code: src/lib/entitlements.ts#requireFeatureForTier
 - code: src/lib/entitlements.ts#requireWithinForTier
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }
@@ -266,8 +264,7 @@ Evidence:
 - decision: D-219
 - decision: D-472
 - code: src/lib/subscription-core.ts#effectiveTier
-- code: src/lib/cert-config.ts#requireCertOwner
-- code: src/lib/entitlements.ts#requireFeature
+- code: src/lib/entitlements.ts#requireFeatureForTier
 
 ### S-053-15 Demo teacher reads grace phase before cron runs
 
@@ -291,7 +288,7 @@ Then `adminValue` evaluates `catalog.plans.some(...)` to `false` and throws `Fea
 Evidence:
 
 - code: src/lib/entitlements-core.ts#resolveValue
-- code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeatureForTier
 - code: src/lib/entitlements.ts#requireFeature
 
 ### S-053-17 Certificate disable path remains gated (F-035 OQ-035-2 / #83)
@@ -314,8 +311,7 @@ Then the call throws `FeatureError(403)` because admin bypass is opt-in
 Evidence:
 
 - decision: D-487
-- code: src/lib/cert-config.ts#requireCertOwner
-- code: src/lib/entitlements.ts#requireFeature
+- code: src/lib/entitlements.ts#requireFeatureForTier
 - code: src/lib/entitlements.ts#requireWithinForTier
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }
