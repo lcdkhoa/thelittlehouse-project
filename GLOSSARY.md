@@ -998,7 +998,7 @@ Source:
 
 ### Plan
 
-A subscription tier (`Plan`, keyed by `"free"`, `"premium"`, `"ultra"`) ordered by `rank` (`0`, `1`, `2`), with per-interval VND prices in `PlanPrice` (`MONTH`, `QUARTER`, `YEAR`) and per-feature values in `PlanFeature`.
+A subscription tier (`Plan`, seeded as `"free"`, `"premium"`, `"ultra"`, and extensible by admins via `/admin/plans` — though `adminSetTierSchema` currently hard-codes those three keys) ordered by `rank` (`0`, `1`, `2`, …), with per-interval VND prices in `PlanPrice` (`MONTH`, `QUARTER`, `YEAR`) and per-feature values in `PlanFeature`.
 
 Code: `Plan`, `PlanPrice`, `applyPlanPrices`
 
