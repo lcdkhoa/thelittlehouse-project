@@ -100,9 +100,9 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-036](./features/F-036-certificate-issuance-and-learner-access.md) | Certificate Issuance & Learner Access         | Certificates      | 13        | 4              |
 | [F-037](./features/F-037-public-verification.md)                     | Public Verification                           | Certificates      | 5         | 3              |
 | [F-038](./features/F-038-certificate-revocation.md)                  | Certificate Revocation                        | Certificates      | 13        | 3              |
-| [F-039](./features/F-039-signup-and-email-verification.md)           | Sign-up & Email Verification                  | Identity & auth   | 12        | 1              |
-| [F-040](./features/F-040-signin-and-routing-after-auth.md)           | Sign-in & Routing After Auth                  | Identity & auth   | 12        | 2              |
-| [F-041](./features/F-041-passwords.md)                               | Passwords (Change, Reset & Temp Password)     | Identity & auth   | 10        | 0              |
-| [F-042](./features/F-042-sessions-and-device-limits.md)              | Sessions & Device Limits                      | Identity & auth   | 5         | 0              |
-| [F-043](./features/F-043-device-link-qr-signin.md)                   | Device Link (QR Sign-In)                      | Identity & auth   | 7         | 1              |
-| [F-044](./features/F-044-unverified-account-cleanup.md)              | Unverified-Account Cleanup                    | Identity & auth   | 2         | 0              |
+| [F-039](./features/F-039-signup-and-email-verification.md)           | Sign-up & Email Verification                  | Identity & auth   | 22        | 2              |
+| [F-040](./features/F-040-signin-and-routing-after-auth.md)           | Sign-in & Routing After Auth                  | Identity & auth   | 20        | 1              |
+| [F-041](./features/F-041-passwords.md)                               | Passwords (Change, Reset & Temp Password)     | Identity & auth   | 19        | 3              |
+| [F-042](./features/F-042-sessions-and-device-limits.md)              | Sessions & Device Limits                      | Identity & auth   | 13        | 2              |
+| [F-043](./features/F-043-device-link-qr-signin.md)                   | Device Link (QR Sign-In)                      | Identity & auth   | 12        | 1              |
+| [F-044](./features/F-044-unverified-account-cleanup.md)              | Unverified-Account Cleanup                    | Identity & auth   | 5         | 0              |

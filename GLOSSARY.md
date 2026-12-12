@@ -875,13 +875,14 @@ Source:
 
 ### Device limit
 
-A per-tier cap (`FEATURES.DEVICE_LIMIT`) on concurrent active sessions per user, enforced in `databaseHooks.session.create.after` by evicting the oldest sessions via `internalAdapter.deleteSessions`.
+A per-tier cap (`FEATURES.DEVICE_LIMIT`: `free` 1, `premium` 3, `ultra` 3) on concurrent active sessions per user, enforced in `databaseHooks.session.create.after` by evicting the oldest sessions via `internalAdapter.deleteSessions`.
 
 Code: `FEATURES.DEVICE_LIMIT`, `DevicesSection`
 
 Source:
 
-- decision: D-466
+- decision: D-99
+- decision: D-269
 - code: src/lib/auth-server.ts#auth
 - code: src/components/Auth/DevicesSection.tsx#DevicesSection
 

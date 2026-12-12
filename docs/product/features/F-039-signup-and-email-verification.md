@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Account registration supports email+password sign-up on `/signup` (`SignupPage`, via Better Auth `/api/auth/sign-up/email`) and Google OAuth (`SocialButtons`, gated by `flags.socialLogin` and `NEXT_PUBLIC_AUTH_GOOGLE === "true"`). Email+password sign-up requires an explicit `acceptTerms: true` tick enforced in Better Auth `hooks.before` (`400 TERMS_NOT_ACCEPTED` before user lookup so duplicate emails return the same error) and `databaseHooks.user.create.before` (stamping `termsAcceptedAt` and `termsVersion = LEGAL_EFFECTIVE_DATE`), clamps `intendedRole` to `"teacher"` or `"student"` (never `"admin"`), stamps `roleChosenAt`, captures `brandId` from the request host (`DEFAULT_BRAND_ID` stored as `null`), and triggers `emailVerification.sendVerificationEmail` without creating a session. Duplicate sign-ups return the same success response while `onExistingUserSignUp` notifies the existing owner by email (best-effort). Because Better Auth's direct `/api/auth/verify-email` GET route is blocked in `hooks.before` (`302` to `/verify-email/confirm` with a token, or `400 VERIFY_LINK_MOVED` without), the user confirms on `/verify-email/confirm` (`ConfirmVerifyForm`) by entering their sign-up password, which posts to `POST /api/account/verify-email` to verify the credential password and invoke `auth.api.verifyEmail` in-process (auto-signing in). Google OAuth sign-ups leave `roleChosenAt` and `termsAcceptedAt` `null` and are routed by `newUserCallbackURL` / `AuthGuard` to `/onboarding/role` (`OnboardingRolePage`, wrapped by `OnboardingLayout`), where they accept terms and choose `student` or `teacher` via `POST /api/account/role` (specified in domain 7b).
+Account registration supports email+password sign-up on `/signup` (`SignupPage`, via Better Auth `/api/auth/sign-up/email`) and Google OAuth (`SocialButtons`, gated by `flags.socialLogin` and `NEXT_PUBLIC_AUTH_GOOGLE === "true"`). Email+password sign-up requires an explicit `acceptTerms: true` tick enforced in Better Auth `hooks.before` (`400 TERMS_NOT_ACCEPTED` before user lookup so duplicate emails return the same error) and `databaseHooks.user.create.before` (stamping `termsAcceptedAt` and `termsVersion = LEGAL_EFFECTIVE_DATE`), clamps `intendedRole` to `"teacher"` or `"student"` (never `"admin"`), stamps `roleChosenAt`, captures `brandId` from the request host (`x-forwarded-host` preferred over `host`, `DEFAULT_BRAND_ID` stored as `null`), and triggers `emailVerification.sendVerificationEmail` without creating a session (`emailAndPassword.requireEmailVerification: true`). Duplicate sign-ups return the same success response while `onExistingUserSignUp` notifies the existing owner by email (best-effort). Because Better Auth's direct `/api/auth/verify-email` GET route is blocked in `hooks.before` (`302` to `/verify-email/confirm` with a token, or `400 VERIFY_LINK_MOVED` without), the user confirms on `/verify-email/confirm` (`ConfirmVerifyForm`) by entering their sign-up password, which posts to `POST /api/account/verify-email` to verify the credential password and invoke `auth.api.verifyEmail` in-process (auto-signing in; resends use `/api/auth/send-verification-email`, rate-limited at 3/60s by Better Auth's default special rule). Google OAuth sign-ups leave `roleChosenAt` and `termsAcceptedAt` `null` and are routed by `newUserCallbackURL` / `AuthGuard` to `/onboarding/role` (`OnboardingRolePage`, wrapped by `OnboardingLayout`), where they accept terms and choose `student` or `teacher` via `POST /api/account/role` (domain 7b).
 
 ## Roles
 
-| Role          | Access                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------- |
-| student       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-6, S-039-10, S-039-12 (signed-in/onboarding/verify)       |
-| teacher-owner | not applicable — course ownership does not change sign-up or email verification; see teacher            |
-| co-teacher    | not applicable — co-teacher status does not change sign-up or email verification; see teacher           |
-| admin         | see S-039-12 (`needsRoleChoice` exempts `admin` to prevent lock-out; cannot self-assign at sign-up)     |
-| teacher       | see S-039-1, S-039-2, S-039-4, S-039-12                                                                 |
-| anonymous     | see S-039-1, S-039-2, S-039-3, S-039-4, S-039-5, S-039-6, S-039-7, S-039-8, S-039-9, S-039-10, S-039-11 |
+| Role          | Access                                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-6, S-039-10, S-039-12, S-039-15, S-039-16, S-039-19, S-039-20                                                                             |
+| teacher-owner | not applicable — course ownership does not change sign-up or email verification; see teacher                                                                                            |
+| co-teacher    | not applicable — co-teacher status does not change sign-up or email verification; see teacher                                                                                           |
+| admin         | see S-039-12 (`needsRoleChoice` exempts `admin` to prevent lock-out; cannot self-assign at sign-up)                                                                                     |
+| teacher       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-12, S-039-19, S-039-20                                                                                                                    |
+| anonymous     | see S-039-1, S-039-2, S-039-3, S-039-4, S-039-5, S-039-6, S-039-7, S-039-8, S-039-9, S-039-10, S-039-11, S-039-13, S-039-14, S-039-15, S-039-16, S-039-17, S-039-18, S-039-21, S-039-22 |
 
 ## Rules
 
@@ -27,7 +27,7 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
   - test: src/lib/auth-server.test.ts › sign-up terms consent (R-04 / D-464) › sign-up hook rejects /sign-up/email without acceptTerms
   - test: src/lib/auth-server.test.ts › sign-up terms consent (R-04 / D-464) › sign-up hook rejects acceptTerms: "true" (string)
   - test: src/lib/auth-server.test.ts › sign-up terms consent (R-04 / D-464) › sign-up hook passes with acceptTerms: true
-- **BR-039-2:** `databaseHooks.user.create.before` clamps `intendedRole` to `"teacher"` or `"student"` (never `"admin"`), stamps `roleChosenAt` whenever `intendedRole` is present (and `null` for OAuth/admin-created accounts), stamps `termsAcceptedAt` and `termsVersion = LEGAL_EFFECTIVE_DATE` only on `/sign-up/email` with `acceptTerms === true`, sets `brandId` from `x-forwarded-host` or `host` via `resolveBrandIdFromHost` (`null` for `DEFAULT_BRAND_ID`), and validates `image` via `assertHttpImage`.
+- **BR-039-2:** `databaseHooks.user.create.before` clamps `intendedRole` to `"teacher"` or `"student"` (never `"admin"`), stamps `roleChosenAt` whenever `intendedRole` is present (and `null` for OAuth/admin-created accounts), stamps `termsAcceptedAt` and `termsVersion = LEGAL_EFFECTIVE_DATE` only on `/sign-up/email` with `acceptTerms === true`, sets `brandId` from `x-forwarded-host` (preferred) or `host` via `resolveBrandIdFromHost` (`null` for `DEFAULT_BRAND_ID`), and validates `image` via `assertHttpImage`.
   Evidence:
   - decision: D-154
   - decision: D-326
@@ -35,6 +35,7 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
   - code: src/lib/auth-server.ts#auth
   - code: src/lib/auth-server.ts#assertHttpImage
   - test: src/lib/auth-server.test.ts › databaseHooks.user.create.before — role clamping + brand capture › never allows intendedRole=admin to self-assign
+  - test: src/lib/auth-server.test.ts › databaseHooks.user.create.before — role clamping + brand capture › reads host from x-forwarded-host in preference to host
   - test: src/lib/auth-server.test.ts › databaseHooks.user.create.before — role clamping + brand capture › captures brandId from a known brand host, and nulls it for the default brand
   - test: src/lib/auth-server.test.ts › databaseHooks.user.create.before — role clamping + brand capture › KHÔNG đóng dấu khi không có intendedRole (luồng OAuth) — đây là thứ cổng vai trò bắt
   - test: src/lib/auth-server.test.ts › sign-up terms consent (R-04 / D-464) › create.before stamps consent on /sign-up/email with acceptTerms true
@@ -43,13 +44,13 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
   - code: src/lib/auth-server.ts#auth
   - test: src/lib/auth-server.test.ts › databaseHooks.user.create.after — invite→notification backfill › turns pending course invites into notifications for the new user
   - test: src/lib/auth-server.test.ts › databaseHooks.user.create.after — invite→notification backfill › never throws when the invite lookup fails (best-effort, logs instead)
-- **BR-039-4:** Email+password sign-up (`rateLimit` 5 requests per 60s on `/sign-up/email`) requires email verification (`emailVerification.requireEmailVerification = true`, `sendOnSignUp = true`, `expiresIn = EMAIL_VERIFICATION_TTL_SEC` = 3600s) and returns no session; duplicate sign-ups return the same success response while `onExistingUserSignUp` sends `accountExistsEmail` best-effort.
+- **BR-039-4:** Email+password sign-up (`rateLimit` 5 requests per 60s on `/sign-up/email`) requires email verification (`emailAndPassword.requireEmailVerification: true`, `emailVerification.sendOnSignUp: true`, `expiresIn: EMAIL_VERIFICATION_TTL_SEC` = 3600s) and returns no session; duplicate sign-ups return the same success response while `onExistingUserSignUp` sends `accountExistsEmail` best-effort.
   Evidence:
   - code: src/lib/auth-server.ts#auth
   - code: src/configs/auth-ttl.ts#EMAIL_VERIFICATION_TTL_SEC
   - test: src/lib/auth-server.test.ts › emailAndPassword.onExistingUserSignUp — duplicate-signup notification › notifies the existing account instead of staying silent (the bug: no email on duplicate)
   - test: src/lib/auth-server.test.ts › emailAndPassword.onExistingUserSignUp — duplicate-signup notification › never throws when sending fails — anti-enumeration response must stay identical
-- **BR-039-5:** `sendVerificationEmail` rewrites the link to `/verify-email/confirm?token=…[&next=…]` (keeping only a safe non-root `next` via `safeNextPath`) on the resolved brand origin, and includes `requestedAt` and coarse `device` (`describeKnownUserAgent`) only on `/sign-up/email` (omitted on resends).
+- **BR-039-5:** `sendVerificationEmail` rewrites the link to `/verify-email/confirm?token=…[&next=…]` (keeping only a safe non-root `next` via `safeNextPath`) on the resolved brand origin, includes `requestedAt` and coarse `device` (`describeKnownUserAgent`) only on `/sign-up/email` (omitted on resends), and passes `unverifiedTtlHours: UNVERIFIED_TTL_HOURS` (72h). Resend via `/api/auth/send-verification-email` is rate-limited at 3 requests per 60s by Better Auth's default special rule (`node_modules/better-auth/dist/api/rate-limiter/index.mjs:313-317`) and returns `{ status: true }` with no mail (after a 500ms floor) for unknown or already-verified addresses (`node_modules/better-auth/dist/api/routes/email-verification.mjs:105-119`).
   Evidence:
   - decision: D-466
   - code: src/lib/auth-server.ts#auth
@@ -62,7 +63,7 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
   - test: src/lib/auth-server.test.ts › verify-email direct GET moved to the confirm page (S1b / D-466) › redirects an HTTP call carrying a token to the confirm page
   - test: src/lib/auth-server.test.ts › verify-email direct GET moved to the confirm page (S1b / D-466) › blocks an HTTP call without a token with VERIFY_LINK_MOVED
   - test: src/lib/auth-server.test.ts › verify-email direct GET moved to the confirm page (S1b / D-466) › lets an in-process verifyEmail call (no ctx.request) through
-- **BR-039-7:** `POST /api/account/verify-email` is unauthenticated, validates `verifyEmailSchema` (`token`, `password`, optional `next` → 400 `errors.validation`), rate-limits by `clientIp(req)` (`30 / 900s`) and then by token-decoded `email` (`5 / 900s`), verifies the HS256 JWT (rejecting expired, invalid, email-less, or `updateTo` change-email tokens with `400 VERIFY_LINK_INVALID`), rejects already-verified users with `409 ALREADY_VERIFIED`, verifies the credential password (`400 VERIFY_PASSWORD_WRONG` on `password`), forwards only `user-agent`, `cf-connecting-ip`, `x-forwarded-for`, and `lh_did` cookie (never caller session cookies) to `auth.api.verifyEmail` (`autoSignInAfterVerification: true`), propagates `403 TEMP_PASSWORD_EXPIRED` if thrown by `session.create.before`, and returns `200 { next }` (via `safeNextPath`, defaulting to `/`) with the `set-cookie` headers.
+- **BR-039-7:** `POST /api/account/verify-email` is unauthenticated, validates `verifyEmailSchema` (`token` and `password` non-empty with no `.max()` — see `OQ-039-2`, optional `next` → 400 `errors.validation`), rate-limits by `clientIp(req)` (`30 / 900s`) and then by token-decoded `email` (`5 / 900s`), verifies the stateless HS256 JWT (rejecting expired, invalid, email-less, or `updateTo` change-email tokens with `400 VERIFY_LINK_INVALID`), rejects already-verified users with `409 ALREADY_VERIFIED`, verifies the credential password (`400 VERIFY_PASSWORD_WRONG` on `password`), forwards only `user-agent`, `cf-connecting-ip`, `x-forwarded-for`, and `lh_did` cookie (never caller session cookies) to `auth.api.verifyEmail` (`autoSignInAfterVerification: true`), propagates `403 TEMP_PASSWORD_EXPIRED` if thrown by `session.create.before`, and returns `200 { next }` (via `safeNextPath`, defaulting to `/`) with the `set-cookie` headers.
   Evidence:
   - endpoint: POST /api/account/verify-email
   - decision: D-466
@@ -81,7 +82,7 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
 Role: anonymous, student, teacher
 Given `SignupPage` (`/signup`) with `name`, `email`, `password`, `role` (`student` or `teacher`), and `TermsConsent` checked
 When the user submits the form
-Then `authClient.signUp.email` is called with `intendedRole`, `acceptTerms: true`, and `callbackURL` from `authCallbackNext(next)`, creating the `User` (clamped role, `roleChosenAt` set, `termsAcceptedAt` and `termsVersion` set, `brandId` captured) without a session, sending the verification email, and navigating to `/verify-email?email=…`
+Then `authClient.signUp.email` is called with `intendedRole`, `acceptTerms: true`, and `callbackURL` from `authCallbackNext(next)`, creating the `User` (clamped role, `roleChosenAt` set, `termsAcceptedAt` and `termsVersion` set, `brandId` captured from `x-forwarded-host` or `host`) without a session, sending the verification email, and navigating to `/verify-email?email=…`
 Evidence:
 
 - code: src/app/signup/page.tsx#SignupPage
@@ -131,8 +132,8 @@ Evidence:
 
 ### S-039-5 User confirms email verification with sign-up password and is signed in
 
-Role: anonymous, student
-Given a valid verification link `/verify-email/confirm?token=…` (`inspectVerifyToken` returns `status: "valid"` with the token's `email`)
+Role: anonymous, student, teacher
+Given a valid verification link `/verify-email/confirm?token=…` (`inspectVerifyToken` returns `status: "valid"` with the token's `email`) for a `student` or `teacher` account
 When the user enters their sign-up password and submits `ConfirmVerifyForm`
 Then `POST /api/account/verify-email` verifies the JWT and credential password, calls `auth.api.verifyEmail` with only audit headers and `lh_did`, copies the new session cookie, and returns `200 { next }` (`ConfirmVerifyForm` navigates via `window.location.assign`)
 Evidence:
@@ -173,17 +174,18 @@ Evidence:
 - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › rejects expired, forged, email-less and change-email tokens
 - test: src/app/verify-email/confirm/page.test.tsx › VerifyEmailConfirmPage › shows the missing-token alert instead of the form
 
-### S-039-8 Already-verified account receives 409 ALREADY_VERIFIED
+### S-039-8 Already-verified account or deleted user receives 409 or 400 on verify-email
 
 Role: anonymous
-Given a valid verification token for a `User` whose `emailVerified` is already `true`
+Given a valid verification token for a `User` whose `emailVerified` is already `true`, or whose row was deleted by the unverified-accounts cron
 When `POST /api/account/verify-email` is called
-Then the handler returns `409 ALREADY_VERIFIED` with no `set-cookie` header, and `ConfirmVerifyForm` redirects to `/login[?next=…]`
+Then an already-verified user receives `409 ALREADY_VERIFIED` (`ConfirmVerifyForm` redirects to `/login[?next=…]`) and a missing user receives `400 VERIFY_LINK_INVALID`, both with no `set-cookie` header
 Evidence:
 
 - code: src/app/api/account/verify-email/route.ts#POST
 - code: src/app/verify-email/confirm/ConfirmVerifyForm.tsx#ConfirmVerifyForm
 - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › reports an already verified email without verifying again
+- test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › rejects a token that matches no user
 
 ### S-039-9 Verification endpoint enforces IP and per-email rate limits (429)
 
@@ -197,12 +199,12 @@ Evidence:
 - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › 429s on the IP bucket before any token work
 - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › 429s on the email bucket before checking the password
 
-### S-039-10 User resends verification email from /verify-email or /verify-email/confirm
+### S-039-10 User resends verification email (or hits resend throttle / verified silent no-op)
 
 Role: anonymous, student
 Given `/verify-email?email=…` (`VerifyEmailPage`) or the invalid/expired resend block in `ConfirmVerifyForm`
 When the user clicks Resend
-Then `authClient.sendVerificationEmail` sends a verification email without request time or device label, and `VerifyEmailPage` hides the resend button when `?email=` is absent
+Then `/api/auth/send-verification-email` (rate-limited at 3/60s by Better Auth's default special rule) sends a verification email without request time or device label for unverified users, returns `{ status: true }` with no mail (500ms floor) for unknown or already-verified addresses, and `VerifyEmailPage` hides the resend button when `?email=` is absent
 Evidence:
 
 - code: src/app/verify-email/page.tsx#VerifyEmailPage
@@ -236,6 +238,123 @@ Evidence:
 - test: src/components/AuthGuard/index.test.tsx › AuthGuard › đá sang cổng chọn vai trò khi chưa được hỏi — TRƯỚC cả khối roles
 - test: src/components/AuthGuard/index.test.tsx › AuthGuard › mang đường đang đứng vào ?next= khi đá về cổng chọn vai trò
 
+### S-039-13 Sign-up rate limit (5/60s) and Better Auth validation errors show raw text on /signup
+
+Role: anonymous
+Given `SignupPage` (`/signup`) or `/api/auth/sign-up/email` receiving more than 5 requests in 60s from one IP, or invalid input (`PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, `INVALID_EMAIL`)
+When Better Auth rejects the request (`429` or `400`)
+Then `SignupPage` displays `error.message` verbatim in the top `ModernAlert` banner without navigating
+Evidence:
+
+- code: src/app/signup/page.tsx#SignupPage
+- code: src/lib/auth-server.ts#auth
+- test: src/app/signup/page.test.tsx › SignupPage — vai trò gửi kèm khi đăng ký › server báo lỗi thì hiện banner và KHÔNG điều hướng
+
+### S-039-14 ConfirmVerifyForm offers forgot-password exit when user did not set the password
+
+Role: anonymous
+Given `ConfirmVerifyForm` (`/verify-email/confirm`) rendered for a valid token
+When the user does not recognize or know the sign-up password
+Then the form displays the `auth.verifyConfirm.notYouPrefix` notice with a link to `/forgot-password` (no unit test pins this link)
+Evidence:
+
+- decision: D-466
+- code: src/app/verify-email/confirm/ConfirmVerifyForm.tsx#ConfirmVerifyForm
+
+### S-039-15 Expired temporary password during email verification verifies email then fails 403
+
+Role: anonymous, student
+Given a user with an active verification token and an expired temporary password (`mustChangePassword: true`, `tempPasswordExpiresAt <= now`)
+When they submit the temporary password on `/verify-email/confirm` (`POST /api/account/verify-email`)
+Then `auth.api.verifyEmail` sets `emailVerified = true` before `session.create.before` throws `403 TEMP_PASSWORD_EXPIRED` (`node_modules/better-auth/dist/api/routes/email-verification.mjs:287-293`), so `POST /api/account/verify-email` returns `403 TEMP_PASSWORD_EXPIRED` with no session cookie and a retry returns `409 ALREADY_VERIFIED`
+Evidence:
+
+- decision: D-474
+- code: src/app/api/account/verify-email/route.ts#POST
+- code: src/lib/auth-server.ts#auth
+- test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › propagates 403 TEMP_PASSWORD_EXPIRED when Better Auth rejects session creation due to expired temp password
+
+### S-039-16 Banned unverified user cannot auto-sign-in on verify-email
+
+Role: anonymous, student
+Given an unverified user with `banned: true` (and `banExpires` null or in the future)
+When they submit `POST /api/account/verify-email` with the valid token and password
+Then Better Auth's `verifyEmail` sets `emailVerified = true` and calls `createSession`, which Better Auth's admin plugin `session.create.before` blocks with `403 BANNED_USER`; `POST /api/account/verify-email` maps the non-`TEMP_PASSWORD_EXPIRED` failure to `400 VERIFY_LINK_INVALID` with no session cookie (no unit test pins this)
+Evidence:
+
+- code: src/app/api/account/verify-email/route.ts#POST
+- code: node_modules/better-auth/dist/plugins/admin/admin.mjs#admin
+
+### S-039-17 Double-submit on verify-email produces one session and 409 on the second request
+
+Role: anonymous
+Given two concurrent `POST /api/account/verify-email` requests with the same valid token and password
+When the first completes `emailVerified = true`, a sequential or later second request hits `found.user.emailVerified === true`
+Then the second request receives `409 ALREADY_VERIFIED` with no session cookie (if both pass the initial `emailVerified` check before commit, `auth.api.verifyEmail` still verifies idempotently and mints a session per D-466 notes; no unit test pins concurrent double-submit)
+Evidence:
+
+- decision: D-466
+- code: src/app/api/account/verify-email/route.ts#POST
+
+### S-039-18 Google OAuth sign-in on an existing email links if verified, or fails account_not_linked if unverified
+
+Role: anonymous
+Given a user signing in with Google whose email already exists in `User` without a `"google"` `Account`
+When Better Auth's `handleOAuthUserInfo` (`node_modules/better-auth/dist/oauth2/link-account.mjs:168-193`, default `requireLocalEmailVerified: true`) runs
+Then if the existing `User` has `emailVerified: true`, Google is implicitly linked (creating a `"google"` `Account`); if `emailVerified: false`, Better Auth rejects linking and redirects to `/login?error=account_not_linked` (no unit test pins implicit linking)
+Evidence:
+
+- decision: D-326
+- code: src/lib/auth-server.ts#auth
+- test: src/components/Auth/LoginForm.test.tsx › LoginForm › hiện banner tử tế khi Google trả account_not_linked
+
+### S-039-19 OAuth user who skips /onboarding/role retains API access (page-only gate)
+
+Role: student, teacher
+Given a signed-in Google OAuth user with `roleChosenAt === null`
+When they call `/api/*` routes directly without completing `/onboarding/role`
+Then API guards (`requireAuth`, `requirePermission`) do not check `roleChosenAt` and allow requests under the default `"student"` role (`AuthGuard` enforces the gate on pages only)
+Evidence:
+
+- decision: D-326
+- code: src/lib/auth.ts#requireAuth
+- code: src/components/AuthGuard/index.tsx#AuthGuard
+
+### S-039-20 Verification email states 72h deletion while cron deletes only empty unverified accounts
+
+Role: student, teacher
+Given a verification email sent with `unverifiedTtlHours: UNVERIFIED_TTL_HOURS` (72h)
+When the 72-hour window elapses
+Then `GET /api/cron/unverified-accounts` deletes the account only if `role !== "admin"` and all six activity relations (`courses`, `enrollments`, `orders`, `progress`, `submissions`, `quizAttempts`) are empty, leaving legacy unverified accounts with data intact (F-044)
+Evidence:
+
+- decision: D-466
+- code: src/lib/auth-server.ts#auth
+- code: src/app/api/cron/unverified-accounts/route.ts#GET
+- test: src/app/api/cron/unverified-accounts/route.test.ts › GET /api/cron/unverified-accounts › deletes only unverified non-admin users older than 72 hours
+
+### S-039-21 White-label sign-up prefers x-forwarded-host over host for User.brandId
+
+Role: anonymous
+Given a sign-up request carrying both `x-forwarded-host` (for a registered non-default brand) and a different `host` header
+When `databaseHooks.user.create.before` resolves `brandId`
+Then `x-forwarded-host` wins over `host` and is stored on `User.brandId` (`null` for `DEFAULT_BRAND_ID`)
+Evidence:
+
+- decision: D-154
+- code: src/lib/auth-server.ts#auth
+- test: src/lib/auth-server.test.ts › databaseHooks.user.create.before — role clamping + brand capture › reads host from x-forwarded-host in preference to host
+
+### S-039-22 Account linking endpoints (/list-accounts, /link-social, /unlink-account)
+
+Role: anonymous
+Given Better Auth's built-in `/api/auth/list-accounts`, `/api/auth/link-social`, and `/api/auth/unlink-account` endpoints (`node_modules/better-auth/dist/api/routes/account.mjs:24-296`, enabled by default, no UI mount in domain 7a)
+When called by a signed-in user
+Then `/list-accounts` returns `Account` metadata (`id`, `providerId`, `accountId`, `userId`, `scopes`, timestamps — never `accessToken`/`refreshToken`/`password`), `/link-social` initiates OAuth linking, and `/unlink-account` deletes an `Account` while refusing to unlink the user's last remaining account (`FAILED_TO_UNLINK_LAST_ACCOUNT`)
+Evidence:
+
+- code: src/lib/auth-server.ts#auth
+
 ## Endpoints
 
 | Method & Path                  | Purpose                                                                                         |
@@ -261,11 +380,14 @@ Evidence:
 
 - `User` (`emailVerified`, `role`, `roleChosenAt`, `brandId`, `termsAcceptedAt`, `termsVersion`)
 - `Account`
-- `Verification`
+
+_(Note: sign-up email verification uses a stateless HS256 JWT rather than the `Verification` table.)_
 
 ## Open questions
 
-- **OQ-039-1:** If someone registers an unverified credential account with another person's email address and the true mailbox owner later recovers the account via password reset or magic link, the owner inherits the `termsAcceptedAt`/`termsVersion`, `name`, and `role` chosen by the squatter (`docs/legal-compliance.md` `R-24`, Luật 91 Đ.9). Tracked in #5.
+- **OQ-039-1:** If someone registers an unverified credential account with another person's email address and the true mailbox owner later recovers the account via password reset or magic link, the owner inherits the `termsAcceptedAt`/`termsVersion`, `name`, and `role` chosen by the squatter (`docs/legal-compliance.md` `R-24`, Luật 91 Đ.9). (For magic link, Better Auth's `revokeUnprovenAccountAccess` in `node_modules/better-auth/dist/db/revoke-unproven-account-access.mjs` deletes the squatter's `Account` rows and sessions, but keeps `name`, `role`, and consent columns.) Tracked in #5.
   Evidence:
-  - decision: D-466
   - code: src/lib/auth-server.ts#auth
+- **OQ-039-2:** `verifyEmailSchema` in `src/app/api/account/verify-email/route.ts` uses `z.string().min(1)` for `token` and `password` with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)").
+  Evidence:
+  - code: src/app/api/account/verify-email/route.ts#POST
