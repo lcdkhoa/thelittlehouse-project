@@ -228,7 +228,7 @@ Then it calls `config({ jitless: true })` from `zod/v4/core` to satisfy strict C
 Evidence:
 
 - decision: D-457
-- code: src/lib/observability/index.ts#reportError
+- test: src/instrumentation-client.test.ts › instrumentation-client (D-457 Z1) › sets zod jitless to true
 
 ### S-069-14 ErrorsTab filters, debounces search, ignores stale responses, and patches issue status
 
@@ -314,5 +314,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-069-1:** Open product decision (`R-10` in `docs/legal-compliance.md` — "Luật sư xác nhận"): `access.log` rotated files are deleted after 30 days (`deploy/crontab.oracle`) and `error.log`/`app.log` rotate only by size (`10 MB` × `5`), as acknowledged in `docs/legal-compliance.md` §3.2 ("`access.log` xoá bản xoay vòng sau 30 ngày (D-462), `error.log` chỉ xoay theo dung lượng (R-10)") and `D-462` ("chấp nhận").
-- **OQ-069-2:** `src/lib/observability/request-meta.ts` reads the first `x-forwarded-for` entry when `cf-connecting-ip` is absent instead of `clientIp(req)` (`src/lib/client-ip.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("**`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP.** The first entry of `X-Forwarded-For` is whatever the client typed."). Note: `.agents/skills/legal-compliance/SKILL.md` names `request-meta.ts` as the sanctioned path; in production `cloudflared` always sets `cf-connecting-ip`, raw IP is masked to `/24` or `/48` before writing, and only `ipHash` derives from the spoofable value (separate instance beside `#98`, which covers `src/proxy.ts`).
+- **OQ-069-1:** Open product decision (`R-10` in `docs/legal-compliance.md` — "Luật sư xác nhận"): `access.log` rotated files are deleted after 30 days (`deploy/crontab.oracle`) and `error.log`/`app.log` rotate only by size (`10 MB` × `5`), as acknowledged in `docs/legal-compliance.md` §3.2 ("`access.log` xoá bản xoay vòng sau 30 ngày (D-462), `error.log` chỉ xoay theo dung lượng (R-10)"). Tracked in #140.
+- **OQ-069-2:** `src/lib/observability/request-meta.ts` reads the first `x-forwarded-for` entry when `cf-connecting-ip` is absent instead of `clientIp(req)` (`src/lib/client-ip.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("**`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP.** The first entry of `X-Forwarded-For` is whatever the client typed."). Note: `.agents/skills/legal-compliance/SKILL.md` names `request-meta.ts` as the sanctioned path; production runs behind cloudflared (`D-462`), where Cloudflare supplies `cf-connecting-ip` (`src/lib/client-ip.ts`); raw IP is masked to `/24` or `/48` before writing, and only `ipHash` derives from the spoofable value (separate instance beside `#98`, which covers `src/proxy.ts`). Tracked in #141.
