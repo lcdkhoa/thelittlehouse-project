@@ -1163,3 +1163,85 @@ Source:
 - code: src/lib/audio-transcript.ts#resolveTranscript
 - code: src/lib/asr-run.ts#runTranscription
 - code: src/lib/asr-vtt.ts#buildVtt
+
+### AdminAuditLog
+
+Append-only, denormalized audit trail (`actorId`, `actorEmail`, `resource`, `targetId`, `targetLabel`, `action`, `detail`, `createdAt`) with no Prisma relations so records survive deletion of the actor, target user, or course. Written best-effort via `logAdminAction` (or transactionally in certificate revocation and owner transfer) and keyed against `ADMIN_AUDIT_ACTIONS` and `ADMIN_AUDIT_RESOURCES`.
+
+Code: `AdminAuditLog`, `logAdminAction`, `ADMIN_AUDIT_ACTIONS`, `ADMIN_AUDIT_RESOURCES`, `recordImpersonationAudit`
+
+Source:
+
+- decision: D-42
+- decision: D-156
+- decision: D-466
+- code: src/lib/admin-audit.ts#logAdminAction
+- code: src/configs/admin-audit-actions.ts#ADMIN_AUDIT_ACTIONS
+- code: src/lib/impersonation-audit.ts#recordImpersonationAudit
+
+### CronRun
+
+Execution log row (`name`, `startedAt`, `finishedAt`, `ok`, `httpStatus`, `durationMs`, `summary`, `error`) recorded by `withCronRun` for every invocation of the 7 registered cron jobs in `CRON_JOBS`. Evaluated by `evaluateCron` into `never` | `hung` | `failed` | `overdue` | `ok`, and purged after 30 days by `runHealthCheck`.
+
+Code: `CronRun`, `withCronRun`, `isCronAuthorized`, `CRON_JOBS`, `evaluateCron`
+
+Source:
+
+- decision: D-448
+- code: src/lib/cron/with-cron-run.ts#withCronRun
+- code: src/lib/cron/cron-auth.ts#isCronAuthorized
+- code: src/lib/cron/registry.ts#CRON_JOBS
+- code: src/lib/cron/evaluate.ts#evaluateCron
+
+### HealthSummary & Incident
+
+Periodic snapshot produced by `runHealthCheck` (`GET /api/cron/health-check` every 15 minutes) covering DB connectivity (`pingDb`), `LOG_DIR` writeability/space (`checkLogDir`), all 7 cron states, `openIncidents` (`db`, `logdir`, `cron:<name>:<state>`), 24-hour `error.log` counts, and `ALERT_EMAILS` incident/bulletin dispatch.
+
+Code: `HealthSummary`, `runHealthCheck`, `resolveLiveHealthSummary`, `diffIncidents`, `selectBulletin`
+
+Source:
+
+- decision: D-448
+- code: src/lib/health/run-health-check.ts#runHealthCheck
+- code: src/lib/health/incidents.ts#diffIncidents
+- code: src/lib/health/bulletin.ts#selectBulletin
+
+### ErrorIssue & Error fingerprint
+
+DB triage state (`OPEN` | `RESOLVED` | `IGNORED`, `resolvedAt`, `resolvedVersion`, `lastNotifiedAt`) keyed by a 16-hex-char SHA-1 `errorFingerprint` computed from `source`, `name`, normalized message, and first app stack frame (or route). `deriveStatus` surfaces `"regressed"` when `error.log` receives an occurrence strictly after `resolvedAt`.
+
+Code: `ErrorIssue`, `ErrorIssueStatus`, `errorFingerprint`, `deriveStatus`, `reportError`, `groupErrors`
+
+Source:
+
+- decision: D-448
+- code: src/lib/observability/fingerprint.ts#errorFingerprint
+- code: src/lib/observability/issue-status.ts#deriveStatus
+- code: src/lib/observability/index.ts#reportError
+- code: src/lib/observability/log-reader.ts#groupErrors
+
+### Access log
+
+Per-request JSON-lines log (`access.log` under `LOG_DIR`, rotated at 20 MB × 10; rotated `access.log.*` files older than 30 days are deleted by `deploy/crontab.oracle`, while the active `access.log` file is not deleted) recorded by `installAccessLog` (`http.Server.prototype.emit` hook) with redacted URLs, `/24` or `/48` masked IP, HMAC `ipHash`, and `userId`/`role`/`impBy` attached via `noteRequestUser`.
+
+Code: `installAccessLog`, `noteRequestUser`, `buildAccessLine`, `shouldSkipPath`
+
+Source:
+
+- decision: D-462
+- code: src/lib/observability/access-log.ts#installAccessLog
+- code: src/lib/observability/access-log.ts#noteRequestUser
+
+### CSP Report-Only
+
+Per-request `Content-Security-Policy-Report-Only` header (`script-src 'nonce-<nonce>' 'strict-dynamic' ...; object-src 'none'; base-uri 'self'; report-uri /api/csp-report`) issued by `src/proxy.ts` alongside the enforced `frame-src`/`frame-ancestors` policy, with browser violation reports collected, rate-limited, sanitised, deduplicated, and logged to `app.log` by `POST /api/csp-report`.
+
+Code: `buildContentSecurityPolicy`, `buildScriptPolicy`, `createNonce`
+
+Source:
+
+- decision: D-457
+- code: src/lib/csp.ts#buildContentSecurityPolicy
+- code: src/lib/csp.ts#buildScriptPolicy
+- code: src/lib/csp-nonce.ts#createNonce
+- endpoint: POST /api/csp-report
