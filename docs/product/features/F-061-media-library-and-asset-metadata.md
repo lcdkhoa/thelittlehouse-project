@@ -308,12 +308,12 @@ Evidence:
 
 ## Open questions
 
-- **OQ-061-1:** `QuizEditor` deliberately mounts `MediaSourceDialog` without `courseId` (`QuizEditor.tsx` comment notes it resolves on the actor's tier), and `POST /api/media/upload-image` always passes `courseId: null` (`"Known gap"`), so co-teachers' quiz audio/video and lesson/cover images are owned by and charged to the co-teacher rather than the course owner — contradicting `D-203` ("course-owner tier for authoring capabilities (a course's plan decides what it may contain)").
+- **OQ-061-1:** `QuizEditor` deliberately mounts `MediaSourceDialog` without `courseId` (`QuizEditor.tsx` comment notes it resolves on the actor's tier), and `POST /api/media/upload-image` always passes `courseId: null` (`"Known gap"`), so co-teachers' quiz audio/video and lesson/cover images are owned by and charged to the co-teacher rather than the course owner — contradicting `D-203` ("course-owner tier for authoring capabilities (a course's plan decides what it may contain)"). Tracked in #129.
   Evidence:
   - decision: D-203
   - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
   - code: src/app/api/media/upload-image/route.ts#POST
-- **OQ-061-2:** `GET /api/media/assets` scopes non-admin callers to `ownerId = user.id`, so a co-teacher's own course uploads (which `resolveOwnerId` assigns to `course.ownerId`) vanish from their `/teach/multimedia` library and `MediaLibraryPicker` even though `canManageAsset` grants ID access. Open product decision per `D-395` open risk (iv): `"nới phạm vi danh sách là quyết định sản phẩm riêng, KHÔNG tự làm"`.
+- **OQ-061-2:** `GET /api/media/assets` scopes non-admin callers to `ownerId = user.id`, so a co-teacher's own course uploads (which `resolveOwnerId` assigns to `course.ownerId`) vanish from their `/teach/multimedia` library and `MediaLibraryPicker` even though `canManageAsset` grants ID access. Open product decision per `D-395` open risk (iv): `"nới phạm vi danh sách là quyết định sản phẩm riêng, KHÔNG tự làm"`. Tracked in #130.
   Evidence:
   - decision: D-395
   - code: src/app/api/media/assets/route.ts#GET

@@ -281,15 +281,15 @@ Evidence:
 
 ## Open questions
 
-- **OQ-064-1:** `GET /api/cron/media-purge` stamps `purgeWarnedAt = now` on all `toWarn` assets even when `createTransactionalNotification` throws for an owner, allowing purge 24h+ later with no warning — contradicting `D-351` notes (`"chỉ purge khi đã cảnh báo >= 24h"`).
+- **OQ-064-1:** `GET /api/cron/media-purge` stamps `purgeWarnedAt = now` on all `toWarn` assets even when `createTransactionalNotification` throws for an owner, allowing purge 24h+ later with no warning — contradicting `D-351` notes (`"chỉ purge khi đã cảnh báo >= 24h"`). Tracked in #134.
   Evidence:
   - decision: D-351
   - code: src/app/api/cron/media-purge/route.ts#GET
-- **OQ-064-2:** `POST /api/media/assets/{id}/restore` restricts access to `asset.ownerId === user.id || user.role === "admin"`, contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`) and creating an asymmetry where a co-teacher can trash and permanently delete (`?permanent=1`) an owner's course asset but cannot restore it.
+- **OQ-064-2:** `POST /api/media/assets/{id}/restore` restricts access to `asset.ownerId === user.id || user.role === "admin"`, contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`) and creating an asymmetry where a co-teacher can trash and permanently delete (`?permanent=1`) an owner's course asset but cannot restore it. Tracked in #135.
   Evidence:
   - decision: D-395
   - code: src/app/api/media/assets/[id]/restore/route.ts#POST
-- **OQ-064-3:** `PATCH /api/lessons/{id}` and `DELETE /api/lessons/{id}` (see `F-022`) call `deleteBunnyVideo` immediately when no other `Lesson` references the video, leaving the `MediaAsset` row `READY` pointing at a deleted Bunny video and still counting toward `storage_max_mb` quota — contradicting `D-351` (`"Thùng rác 7 ngày cho media, thay cho xoá thẳng"`).
+- **OQ-064-3:** `PATCH /api/lessons/{id}` and `DELETE /api/lessons/{id}` (see `F-022`) call `deleteBunnyVideo` immediately when no other `Lesson` references the video, leaving the `MediaAsset` row `READY` pointing at a deleted Bunny video and still counting toward `storage_max_mb` quota — contradicting `D-351` (`"Thùng rác 7 ngày cho media, thay cho xoá thẳng"`). Tracked in #136.
   Evidence:
   - decision: D-351
   - code: src/app/api/lessons/[id]/route.ts#PATCH

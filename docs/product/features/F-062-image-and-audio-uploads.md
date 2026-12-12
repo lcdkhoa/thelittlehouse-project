@@ -282,11 +282,11 @@ Evidence:
 
 ## Open questions
 
-- **OQ-062-1:** `POST /api/media/assets/{id}/replace` restricts ownership to `asset.ownerId === user.id || user.role === "admin"`, rejecting `ACCEPTED` co-teachers with `404` — contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`).
+- **OQ-062-1:** `POST /api/media/assets/{id}/replace` restricts ownership to `asset.ownerId === user.id || user.role === "admin"`, rejecting `ACCEPTED` co-teachers with `404` — contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`). Tracked in #131.
   Evidence:
   - decision: D-395
   - code: src/app/api/media/assets/[id]/replace/route.ts#POST
-- **OQ-062-2:** Swapping `A.url` → `B.url` in `POST /api/media/assets/{id}/replace` leaves `MediaAsset.usageKey` and `MediaBodyRef` on the old URL — contradicting the `usageKey = mediaUsageKey(url)` invariant in `prisma/schema.prisma` (`"Khoá chuẩn hoá (mediaUsageKey) để join với MediaBodyRef"`) and `createMediaAsset`, while `syncBodyMediaRefs` binds by stored `usageKey` and R2 body embeds are never re-pointed and break when the archive row is purged.
+- **OQ-062-2:** Swapping `A.url` → `B.url` in `POST /api/media/assets/{id}/replace` leaves `MediaAsset.usageKey` and `MediaBodyRef` on the old URL — contradicting the `usageKey = mediaUsageKey(url)` invariant in `prisma/schema.prisma` (`"Khoá chuẩn hoá (mediaUsageKey) để join với MediaBodyRef"`) and `createMediaAsset`, while `syncBodyMediaRefs` binds by stored `usageKey` and R2 body embeds are never re-pointed and break when the archive row is purged. Tracked in #132.
   Evidence:
   - code: src/app/api/media/assets/[id]/replace/route.ts#POST
   - code: src/lib/media-assets.ts#createMediaAsset

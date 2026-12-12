@@ -279,7 +279,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-063-1:** `QuizEditor` stores `MediaSourceDialog`'s unsigned `hlsUrl` in `Question.mediaUrl`, and `bunnySignedHlsUrl` is called only in `getCoursePlayerData` and `LessonEditorPage` (`Lesson.bunnyVideoId`), so quiz Bunny videos play unsigned (failing whenever Bunny token auth is on) and are uncounted by `countUsage`/`findUsage` (`Lesson.bunnyVideoId` only) — contradicting `D-194` (`"the HLS URL is minted — never stored"`).
+- **OQ-063-1:** `QuizEditor` stores `MediaSourceDialog`'s unsigned `hlsUrl` in `Question.mediaUrl`, and `bunnySignedHlsUrl` is called only in `getCoursePlayerData` and `LessonEditorPage` (`Lesson.bunnyVideoId`), so quiz Bunny videos play unsigned (failing whenever Bunny token auth is on) and are uncounted by `countUsage`/`findUsage` (`Lesson.bunnyVideoId` only) — contradicting `D-194` (`"the HLS URL is minted — never stored"`). Tracked in #133.
   Evidence:
   - decision: D-194
   - code: src/app/teach/components/QuizEditor.tsx#QuizEditor

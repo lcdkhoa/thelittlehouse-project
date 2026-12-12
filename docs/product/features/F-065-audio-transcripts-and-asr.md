@@ -289,7 +289,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-065-1:** `loadAssetTranscripts`, `LessonSideRail`, `QuizQuestionItem`, and `MediaManager` do not read or display `MediaAsset.transcriptSource`, so AI-generated (`"asr"`) transcripts are shown without an automatic-generation label — contradicting `.agents/skills/legal-compliance/SKILL.md` (`"Shows content an AI model produced (transcript, suggestion, grading)"` | `"Label it as automatic (R-22)."`), tracked in `docs/legal-compliance.md` §6 (`R-22`).
+- **OQ-065-1:** `loadAssetTranscripts`, `LessonSideRail`, `QuizQuestionItem`, and `MediaManager` do not read or display `MediaAsset.transcriptSource`, so AI-generated (`"asr"`) transcripts are shown without an automatic-generation label — contradicting `.agents/skills/legal-compliance/SKILL.md` (`"Shows content an AI model produced (transcript, suggestion, grading)"` | `"Label it as automatic (R-22)."`), tracked in `docs/legal-compliance.md` §6 (`R-22`). Tracked in #137.
   Evidence:
   - code: src/lib/audio-transcript-server.ts#loadAssetTranscripts
   - code: src/app/courses/components/LessonSideRail.tsx#LessonSideRail
