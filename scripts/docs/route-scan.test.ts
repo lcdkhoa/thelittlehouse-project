@@ -973,6 +973,303 @@ describe("scanRouteSource", () => {
     );
   });
 
+  it("hasErrorStatusArg uses last status and rejects spread-after-status or computed keys (review r2 A)", () => {
+    const spreadAfterSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request, init: ResponseInit) {
+        if (!isCronAuthorized(req)) {
+          return NextResponse.json({ a: 1 }, { status: 401, ...init });
+        }
+        return jsonOk({ ok: 1 });
+      }
+    `;
+    const computedKeySrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request) {
+        if (!isCronAuthorized(req)) {
+          return NextResponse.json({ a: 1 }, { status: 401, ["status"]: 200 });
+        }
+        return jsonOk({ ok: 1 });
+      }
+    `;
+    const spreadBeforeSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request, init: ResponseInit) {
+        if (!isCronAuthorized(req)) {
+          return NextResponse.json({ a: 1 }, { ...init, status: 401 });
+        }
+        return jsonOk({ ok: 1 });
+      }
+    `;
+
+    expect(
+      scanRouteSource("src/app/api/cron/x/route.ts", spreadAfterSrc, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+    expect(
+      scanRouteSource("src/app/api/cron/x/route.ts", computedKeySrc, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+    expect(
+      scanRouteSource("src/app/api/cron/x/route.ts", spreadBeforeSrc, TEST_CATALOG)[0].auth,
+    ).toBe("required");
+  });
+
+  it("isErrorReturnExpr rejects non-literal NextResponse body (review r2 B)", () => {
+    const dynamicBodyBeforeGateSrc = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request, q: boolean) {
+        if (q) return NextResponse.json(await loadSecrets(), { status: 404 });
+        await requireAuth(req);
+        return jsonOk({ s: 1 });
+      }
+    `;
+    expect(
+      scanRouteSource("src/app/api/x/route.ts", dynamicBodyBeforeGateSrc, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+  });
+
+  it("negated result in var-check does not pass handleUnlock or helper result (review r2 C)", () => {
+    const directNegatedVarSrc = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      export async function POST(req: Request) {
+        const r = !(await handleUnlock(req, "module", "1"));
+        if (r) return r;
+        return jsonOk({ s: 1 });
+      }
+    `;
+    const helperNegatedVarSrc = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      async function guard(req: Request) {
+        return handleUnlock(req, "module", "1");
+      }
+      export async function POST(req: Request) {
+        const r = !(await guard(req));
+        if (r) return r;
+        return jsonOk({ s: 1 });
+      }
+    `;
+
+    expect(
+      scanRouteSource(
+        "src/app/api/modules/[id]/unlock/route.ts",
+        directNegatedVarSrc,
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("conditional");
+    expect(
+      scanRouteSource(
+        "src/app/api/modules/[id]/unlock/route.ts",
+        helperNegatedVarSrc,
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("conditional");
+  });
+
+  it("await !requireAuth(req) yields conditional (review r2 D)", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        await !requireAuth(req);
+        return jsonOk({ s: 1 });
+      }
+    `;
+    expect(scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
+  it("varIsCheckedAndExited rejects hoisted function declaration shadowing var (review r2 E)", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guard(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        const r = await guard(req);
+        if (r) {
+          return r;
+          function r() {
+            return 1;
+          }
+        }
+        return jsonOk({ ok: true });
+      }
+    `;
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
+  it("return !handleUnlock(...) yields conditional (review r2 pin G)", () => {
+    const src = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      export async function POST(req: Request) {
+        return !handleUnlock(req, "module", "1");
+      }
+    `;
+    expect(
+      scanRouteSource("src/app/api/modules/[id]/unlock/route.ts", src, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+  });
+
+  it("return !asyncHelper(req) yields conditional (review r2 pin H)", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      async function guard(req: Request) {
+        await requireAuth(req);
+      }
+      export async function GET(req: Request) {
+        return !guard(req);
+      }
+    `;
+    expect(scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
+  it("return !syncHelper(req) with response/boolean exit yields conditional (review r2 pin I)", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      function guard(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return jsonOk({ ok: true });
+      }
+      export async function GET(req: Request) {
+        return !guard(req);
+      }
+    `;
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
+  it.each([
+    ["parenthesized", "(r) = jsonOk({ s: 1 });"],
+    ["object shorthand", "({ r } = { r: jsonOk({ s: 1 }) });"],
+    ["object renamed", "({ a: r } = { a: jsonOk({ s: 1 }) });"],
+    ["object rest", "({ ...r } = { a: jsonOk({ s: 1 }) });"],
+    ["array rest", "[...r] = [jsonOk({ s: 1 })];"],
+    ["array default", "[r = jsonOk({ s: 1 })] = [];"],
+  ])(
+    "varIsCheckedAndExited rejects %s assignment in checked branch (review r2 pin J-O)",
+    (_label, stmt) => {
+      const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guard(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        let r: any = await guard(req);
+        if (r) {
+          ${stmt}
+          return r;
+        }
+        return jsonOk({ ok: true });
+      }
+    `;
+      expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+        "conditional",
+      );
+    },
+  );
+
+  it("varIsCheckedAndExited rejects destructuring const shadowing in checked branch (review r2 pin Q)", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guard(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        const r = await guard(req);
+        if (r) {
+          const [r] = [jsonOk({ s: 1 })];
+          return r;
+        }
+        return jsonOk({ ok: true });
+      }
+    `;
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
+  it("varIsCheckedAndExited rejects for-in reassignment in checked branch (review r2 pin S)", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guard(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request, obj: Record<string, unknown>) {
+        let r: any = await guard(req);
+        if (r) {
+          for (r in obj) {
+          }
+          return r;
+        }
+        return jsonOk({ ok: true });
+      }
+    `;
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
+  it("NextResponse.json with literal body and 401 status is required (review r2 positive)", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request) {
+        if (!isCronAuthorized(req)) return NextResponse.json({ error: "x" }, { status: 401 });
+        return jsonOk({ ok: true });
+      }
+    `;
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "required",
+    );
+  });
+
+  it("throw-only boolean-gate helper called without using result is required (review r2 positive)", () => {
+    const src = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      function g(req: Request) {
+        if (!isCronAuthorized(req)) throw new Error("x");
+      }
+      export async function GET(req: Request) {
+        g(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG)[0].auth).toBe(
+      "required",
+    );
+  });
+
+  it("new Foo and NextResponse.redirect are not treated as error exits (review r2 nits)", () => {
+    const newFooSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request) {
+        if (!isCronAuthorized(req)) return new Foo("x", { status: 401 });
+        return jsonOk({ ok: true });
+      }
+    `;
+    const redirectSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      export async function GET(req: Request, u: string) {
+        if (!isCronAuthorized(req)) return NextResponse.redirect(u, { status: 401 });
+        return jsonOk({ ok: true });
+      }
+    `;
+
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", newFooSrc, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", redirectSrc, TEST_CATALOG)[0].auth).toBe(
+      "conditional",
+    );
+  });
+
   it("recursion terminates on mutually recursive helpers", () => {
     const src = `
       function a() { b(); }

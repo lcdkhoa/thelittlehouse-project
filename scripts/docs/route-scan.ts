@@ -218,6 +218,7 @@ function unwrapDirectExpr(expr: ts.Expression): {
       cur = cur.expression;
     } else if (ts.isPrefixUnaryExpression(cur)) {
       unary = true;
+      awaited = false;
       cur = cur.operand;
     } else {
       break;
@@ -229,16 +230,79 @@ function unwrapDirectExpr(expr: ts.Expression): {
 function hasErrorStatusArg(args: readonly ts.Expression[] | undefined): boolean {
   const init = args?.[1];
   if (!init || !ts.isObjectLiteralExpression(init)) return false;
-  for (const prop of init.properties) {
-    if (
-      ts.isPropertyAssignment(prop) &&
-      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
-      prop.name.text === "status" &&
-      ts.isNumericLiteral(prop.initializer)
-    ) {
-      const code = Number(prop.initializer.text);
-      return code >= 400 && code <= 599;
+  let lastStatusIdx = -1;
+  let lastStatusCode: number | undefined;
+  for (let i = 0; i < init.properties.length; i++) {
+    const prop = init.properties[i];
+    if (ts.isSpreadAssignment(prop)) {
+      if (lastStatusIdx !== -1) {
+        lastStatusCode = undefined;
+      }
+      continue;
     }
+    if (!ts.isPropertyAssignment(prop)) {
+      if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === "status") {
+        lastStatusIdx = i;
+        lastStatusCode = undefined;
+      }
+      continue;
+    }
+    if (ts.isComputedPropertyName(prop.name)) {
+      return false;
+    }
+    if (
+      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
+      prop.name.text === "status"
+    ) {
+      lastStatusIdx = i;
+      lastStatusCode = ts.isNumericLiteral(prop.initializer)
+        ? Number(prop.initializer.text)
+        : undefined;
+    }
+  }
+  return lastStatusCode !== undefined && lastStatusCode >= 400 && lastStatusCode <= 599;
+}
+
+function isLiteralValue(expr: ts.Expression): boolean {
+  if (
+    ts.isStringLiteral(expr) ||
+    ts.isNoSubstitutionTemplateLiteral(expr) ||
+    ts.isNumericLiteral(expr) ||
+    expr.kind === ts.SyntaxKind.TrueKeyword ||
+    expr.kind === ts.SyntaxKind.FalseKeyword ||
+    expr.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(expr) && expr.text === "undefined")
+  ) {
+    return true;
+  }
+  if (ts.isObjectLiteralExpression(expr)) {
+    return expr.properties.every(
+      (p) =>
+        ts.isPropertyAssignment(p) &&
+        !ts.isComputedPropertyName(p.name) &&
+        isLiteralValue(p.initializer),
+    );
+  }
+  return false;
+}
+
+function isStaticErrorBodyArg(arg: ts.Expression | undefined): boolean {
+  if (!arg) return true;
+  if (
+    arg.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(arg) && arg.text === "undefined") ||
+    ts.isStringLiteral(arg) ||
+    ts.isNoSubstitutionTemplateLiteral(arg)
+  ) {
+    return true;
+  }
+  if (ts.isObjectLiteralExpression(arg)) {
+    return arg.properties.every(
+      (p) =>
+        ts.isPropertyAssignment(p) &&
+        !ts.isComputedPropertyName(p.name) &&
+        isLiteralValue(p.initializer),
+    );
   }
   return false;
 }
@@ -253,7 +317,11 @@ function isErrorReturnExpr(expr: ts.Expression, allowedErrorVar?: string): boole
   }
   if (ts.isNewExpression(cur) && ts.isIdentifier(cur.expression)) {
     const ctor = cur.expression.text;
-    if ((ctor === "NextResponse" || ctor === "Response") && hasErrorStatusArg(cur.arguments)) {
+    if (
+      (ctor === "NextResponse" || ctor === "Response") &&
+      isStaticErrorBodyArg(cur.arguments?.[0]) &&
+      hasErrorStatusArg(cur.arguments)
+    ) {
       return true;
     }
   }
@@ -270,6 +338,7 @@ function isErrorReturnExpr(expr: ts.Expression, allowedErrorVar?: string): boole
       (cur.expression.expression.text === "NextResponse" ||
         cur.expression.expression.text === "Response") &&
       cur.expression.name.text === "json" &&
+      isStaticErrorBodyArg(cur.arguments[0]) &&
       hasErrorStatusArg(cur.arguments)
     ) {
       return true;
@@ -372,7 +441,15 @@ function bindingHasVar(name: ts.BindingName, varName: string): boolean {
 function reassignsVar(root: ts.Node, varName: string): boolean {
   let found = false;
   function walk(node: ts.Node): void {
-    if (found || isNestedFunctionBoundary(node)) return;
+    if (found) return;
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+      node.name?.text === varName
+    ) {
+      found = true;
+      return;
+    }
+    if (isNestedFunctionBoundary(node)) return;
     if (
       ts.isBinaryExpression(node) &&
       isAssignmentOperator(node.operatorToken.kind) &&
@@ -389,10 +466,7 @@ function reassignsVar(root: ts.Node, varName: string): boolean {
       found = true;
       return;
     }
-    if (
-      (ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
-      bindingHasVar(node.name, varName)
-    ) {
+    if (ts.isVariableDeclaration(node) && bindingHasVar(node.name, varName)) {
       found = true;
       return;
     }
@@ -520,15 +594,14 @@ function scanBody(
     const { expr: unwrapped, awaited, unary } = unwrapDirectExpr(expr);
     if (ts.isCallExpression(unwrapped)) {
       let effectiveUnconditional = allowUnconditional;
+      const resultFlows = !unary && (returned || resultCheckedAndExited);
       if (ts.isIdentifier(unwrapped.expression)) {
         const name = unwrapped.expression.text;
         const entry = importedCatalog.get(name);
         if (entry && entry.kind === "gate") {
           const asyncOk = !entry.async || awaited || (returned && !unary);
           const boolOk = entry.returns !== "boolean" || booleanGateExits;
-          const respOk =
-            entry.returns !== "response" ||
-            (((returned && !unary) || resultCheckedAndExited) && canPropagateReturnExit);
+          const respOk = entry.returns !== "response" || (resultFlows && canPropagateReturnExit);
           effectiveUnconditional = allowUnconditional && asyncOk && boolOk && respOk;
         } else if (localHelpers.has(name)) {
           const helper = localHelpers.get(name)!;
@@ -536,7 +609,7 @@ function scanBody(
           effectiveUnconditional = allowUnconditional && asyncOk;
         }
       }
-      recordCall(unwrapped, effectiveUnconditional, (returned && !unary) || resultCheckedAndExited);
+      recordCall(unwrapped, effectiveUnconditional, resultFlows);
       visitConditional(unwrapped.expression);
       for (const arg of unwrapped.arguments) {
         visitConditional(arg);
