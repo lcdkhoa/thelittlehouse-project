@@ -908,3 +908,90 @@ Source:
 - decision: D-327
 - code: src/components/AuthGuard/SessionSentinel.tsx#SessionSentinel
 - code: src/lib/signout-intent.ts#beginIntentionalSignOut
+
+### Role-choice gate
+
+An onboarding checkpoint (`needsRoleChoice` in `AuthGuard`) that redirects non-admin users with `User.roleChosenAt = null` (typically OAuth sign-ups) to `/onboarding/role` (`OnboardingLayout` + `OnboardingRolePage`) to pick `student` or `teacher` and accept terms if `termsAcceptedAt = null`.
+
+Code: `needsRoleChoice`, `OnboardingLayout`, `OnboardingRolePage`, `OnboardingConsentProvider`
+
+Source:
+
+- decision: D-326
+- decision: D-464
+- code: src/components/AuthGuard/needsRoleChoice.ts#needsRoleChoice
+- code: src/app/onboarding/layout.tsx#OnboardingLayout
+- code: src/app/onboarding/role/page.tsx#OnboardingRolePage
+
+### Role switch
+
+Self-service switching between `student` and `teacher` via `RoleSwitchModal` and `POST /api/account/role` (`prisma.user.update` + `refreshUserSessionCache`), preserving enrollments, courses, classes, co-teacher rows, and subscription tier; `teacher → student` uses a 2-step 10-second countdown when `GET /api/account/role-stats` reports teaching data or fails.
+
+Code: `RoleSwitchModal`, `selfRoleSchema`, `homeFor`
+
+Source:
+
+- decision: D-374
+- decision: D-375
+- decision: D-376
+- code: src/app/api/account/role/route.ts#POST
+- code: src/app/api/account/role-stats/route.ts#GET
+- code: src/components/Auth/RoleSwitchModal.tsx#RoleSwitchModal
+
+### Theme skin
+
+An app-wide color, font, shadow, and shape preset (`User.themePreset`) paired with background pattern intensity (`User.patternIntensity`: `flat`, `soft`, `bold`), freely selectable by any role or tier on `/account/theme` (`ThemeGallery` + `PATCH /api/account/theme`) and overridden on course pages by the course owner's skin (`SkinThemeProvider`).
+
+Code: `ThemeGallery`, `ThemeRegistry`, `SkinThemeProvider`, `updateThemeSchema`
+
+Source:
+
+- decision: D-181
+- decision: D-356
+- decision: D-360
+- decision: D-364
+- code: src/app/api/account/theme/route.ts#PATCH
+- code: src/app/account/theme/ThemeGallery.tsx#ThemeGallery
+- code: src/themes/SkinThemeProvider.tsx#SkinThemeProvider
+
+### Impersonation
+
+An admin-only Better Auth flow (`/api/auth/admin/impersonate-user` and `/api/auth/admin/stop-impersonating`) that swaps the admin's session for a 1-hour session with `impersonatedBy` set, audited server-side via `recordImpersonationAudit`, surfaced by `ImpersonationBanner`, and propagated into `getAuthContext` (`impersonatorId` in `CourseEditLog`, blocking QR approval).
+
+Code: `ImpersonationBanner`, `recordImpersonationAudit`, `impersonatedBy`
+
+Source:
+
+- decision: D-466
+- code: src/lib/impersonation-audit.ts#recordImpersonationAudit
+- code: src/components/ImpersonationBanner/index.tsx#ImpersonationBanner
+- code: src/lib/auth.ts#getAuthContext
+
+### Demo account
+
+A batch-created marketing/evaluation account (`User.isDemo = true`, `giaovien<NN>@ngoinhanho.com.vn` or `hocsinh<NN>@ngoinhanho.com.vn`, max 99 per role) created via `POST /api/admin/demo-accounts` and hidden by default in `/admin/users`. Demo teachers are created with a 14-day `ultra` window anchored at creation, but `user.create.before` persists them as `role: "student"` (`roleChosenAt: null`, `termsAcceptedAt: null`); first non-impersonated sign-in stamps `demoFirstLoginAt` with no Ultra re-anchor (`demoTeacherTierPatch` returns `null`) and sends the user to `/onboarding/role` (`OQ-050-1`). Demo accounts are never auto-banned when the 14 days expire (`D-470`).
+
+Code: `demoTeacherTierPatch`, `nextDemoNumbers`, `CreateDemoAccountsDialog`
+
+Source:
+
+- decision: D-343
+- decision: D-470
+- code: src/app/api/admin/demo-accounts/route.ts#POST
+- code: src/lib/demo-accounts.ts#demoTeacherTierPatch
+- code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+- code: src/lib/auth-server.ts#auth
+- code: src/components/AuthGuard/needsRoleChoice.ts#needsRoleChoice
+
+### Admin audit log
+
+An append-only audit record (`AdminAuditLog`, owned by Platform ops) written via `logAdminAction` and `recordImpersonationAudit` for admin mutations (includes `user.update`, `user.delete`, `user.ban`, `user.unban`, `user.login_warning`, `password.reset`, `user.set_password`, `role.set`, `sessions.revoke`, `sessions.revoke_all`, `user.create_demo_batch`, `impersonate.start`, `impersonate.stop`).
+
+Code: `AdminAuditLog`, `logAdminAction`, `recordImpersonationAudit`
+
+Source:
+
+- decision: D-42
+- decision: D-466
+- code: src/lib/admin-audit.ts#logAdminAction
+- code: src/lib/impersonation-audit.ts#recordImpersonationAudit
