@@ -110,6 +110,59 @@ describe("scanRouteSource", () => {
     expect(row.gates[0].unconditional).toBe(false);
   });
 
+  it("catch with conditional non-error return before throw yields conditional (item 1)", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        try {
+          await requireAuth(req);
+        } catch (e) {
+          if (e instanceof Error) {
+            return jsonOk({ leak: 1 });
+          }
+          throw e;
+        }
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("catch with non-error return before throw yields conditional (item 1)", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        try {
+          await requireAuth(req);
+        } catch (e) {
+          return jsonOk();
+          throw e;
+        }
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("conditional");
+    expect(row.gates[0].unconditional).toBe(false);
+  });
+
+  it("catch returning handleApiError still yields required (item 1)", () => {
+    const src = `
+      import { requireAuth } from "@/lib/auth";
+      export async function GET(req: Request) {
+        try {
+          await requireAuth(req);
+          return jsonOk({ ok: true });
+        } catch (e) {
+          return handleApiError(e, "x");
+        }
+      }
+    `;
+    const [row] = scanRouteSource("src/app/api/x/route.ts", src, TEST_CATALOG);
+    expect(row.auth).toBe("required");
+    expect(row.gates[0].unconditional).toBe(true);
+  });
+
   it("unawaited async gate yields conditional", () => {
     const src = `
       import { requireAuth } from "@/lib/auth";
@@ -469,6 +522,166 @@ describe("scanRouteSource", () => {
     const [row] = scanRouteSource("src/app/api/cron/x/route.ts", src, TEST_CATALOG);
     expect(row.auth).toBe("required");
     expect(row.gates[0].unconditional).toBe(true);
+  });
+
+  it("implicitly async helper returning async gate is required when awaited and conditional when unawaited (item 2)", () => {
+    const awaitedSrc = `
+      import { requireAuth } from "@/lib/auth";
+      function guard(req: Request) {
+        return requireAuth(req);
+      }
+      export async function GET(req: Request) {
+        await guard(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const unawaitedSrc = `
+      import { requireAuth } from "@/lib/auth";
+      function guard(req: Request) {
+        return requireAuth(req);
+      }
+      export async function GET(req: Request) {
+        guard(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    // Awaited: caller waits for the returned Promise, so auth rejection aborts the handler -> required
+    const [awaitedRow] = scanRouteSource("src/app/api/x/route.ts", awaitedSrc, TEST_CATALOG);
+    expect(awaitedRow.auth).toBe("required");
+    expect(awaitedRow.gates[0].unconditional).toBe(true);
+
+    // Unawaited: helper returns an async gate Promise that is dropped -> conditional
+    const [unawaitedRow] = scanRouteSource("src/app/api/x/route.ts", unawaitedSrc, TEST_CATALOG);
+    expect(unawaitedRow.auth).toBe("conditional");
+    expect(unawaitedRow.gates[0].unconditional).toBe(false);
+  });
+
+  it("varIsCheckedAndExited rejects non-error exit, side effects between, and reassignment (item 3)", () => {
+    const nonErrorExitSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        const r = await guardCron(req);
+        if (r) {
+          return jsonOk({ secret: 1 });
+        }
+        return jsonOk({ ok: true });
+      }
+    `;
+    const sideEffectBetweenSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        const r = await guardCron(req);
+        await doSideEffect();
+        if (r) return r;
+        return jsonOk({ ok: true });
+      }
+    `;
+    const reassignedSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        let r = await guardCron(req);
+        r = null;
+        if (r) return r;
+        return jsonOk({ ok: true });
+      }
+    `;
+    const errorExitSrc = `
+      import { isCronAuthorized } from "@/lib/cron/cron-auth";
+      async function guardCron(req: Request) {
+        if (!isCronAuthorized(req)) return jsonError(401, "no");
+        return null;
+      }
+      export async function GET(req: Request) {
+        const r = await guardCron(req);
+        if (r) return jsonError(401, "denied");
+        return jsonOk({ ok: true });
+      }
+    `;
+
+    expect(
+      scanRouteSource("src/app/api/cron/x/route.ts", nonErrorExitSrc, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+    expect(
+      scanRouteSource("src/app/api/cron/x/route.ts", sideEffectBetweenSrc, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+    expect(
+      scanRouteSource("src/app/api/cron/x/route.ts", reassignedSrc, TEST_CATALOG)[0].auth,
+    ).toBe("conditional");
+    expect(scanRouteSource("src/app/api/cron/x/route.ts", errorExitSrc, TEST_CATALOG)[0].auth).toBe(
+      "required",
+    );
+  });
+
+  it("concise-body arrow helper returning async gate is required when awaited and conditional when unawaited (item 4)", () => {
+    const awaitedSrc = `
+      import { requireAuth } from "@/lib/auth";
+      const guard = (req: Request) => requireAuth(req);
+      export async function GET(req: Request) {
+        await guard(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const unawaitedSrc = `
+      import { requireAuth } from "@/lib/auth";
+      const guard = (req: Request) => requireAuth(req);
+      export async function GET(req: Request) {
+        guard(req);
+        return jsonOk({ ok: true });
+      }
+    `;
+    const [awaitedRow] = scanRouteSource("src/app/api/x/route.ts", awaitedSrc, TEST_CATALOG);
+    expect(awaitedRow.auth).toBe("required");
+    expect(awaitedRow.gates[0].unconditional).toBe(true);
+
+    const [unawaitedRow] = scanRouteSource("src/app/api/x/route.ts", unawaitedSrc, TEST_CATALOG);
+    expect(unawaitedRow.auth).toBe("conditional");
+    expect(unawaitedRow.gates[0].unconditional).toBe(false);
+  });
+
+  it("const r = await handleUnlock(...); return r; agrees with helper path as required (item 5)", () => {
+    const directVarSrc = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      export async function POST(req: Request) {
+        const r = await handleUnlock(req, "module", "1");
+        return r;
+      }
+    `;
+    const helperVarSrc = `
+      import { handleUnlock } from "@/lib/access-unlock";
+      function unlock(req: Request) {
+        return handleUnlock(req, "module", "1");
+      }
+      export async function POST(req: Request) {
+        const r = await unlock(req);
+        return r;
+      }
+    `;
+    const [directRow] = scanRouteSource(
+      "src/app/api/modules/[id]/unlock/route.ts",
+      directVarSrc,
+      TEST_CATALOG,
+    );
+    const [helperRow] = scanRouteSource(
+      "src/app/api/modules/[id]/unlock/route.ts",
+      helperVarSrc,
+      TEST_CATALOG,
+    );
+    expect(directRow.auth).toBe("required");
+    expect(directRow.gates[0].unconditional).toBe(true);
+    expect(helperRow.auth).toBe("required");
+    expect(helperRow.gates[0].unconditional).toBe(true);
   });
 
   it("recursion terminates on mutually recursive helpers", () => {

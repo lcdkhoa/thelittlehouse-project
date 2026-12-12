@@ -61,9 +61,40 @@ function hasPromiseReturnType(
   );
 }
 
+function bodyReturnsAsyncCall(
+  body: ts.ConciseBody,
+  isAsyncCallee: (name: string) => boolean,
+): boolean {
+  function isAsyncCallExpr(expr: ts.Expression): boolean {
+    const { expr: unwrapped } = unwrapDirectExpr(expr);
+    return (
+      ts.isCallExpression(unwrapped) &&
+      ts.isIdentifier(unwrapped.expression) &&
+      isAsyncCallee(unwrapped.expression.text)
+    );
+  }
+
+  if (!ts.isBlock(body)) {
+    return isAsyncCallExpr(body);
+  }
+
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found || isNestedFunctionBoundary(node)) return;
+    if (ts.isReturnStatement(node) && node.expression && isAsyncCallExpr(node.expression)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(body);
+  return found;
+}
+
 function collectLocalHelpers(
   sf: ts.SourceFile,
   handlerNames: Set<string>,
+  importedCatalog: Map<string, GuardEntry>,
 ): Map<string, LocalHelper> {
   const helpers = new Map<string, LocalHelper>();
 
@@ -85,6 +116,23 @@ function collectLocalHelpers(
             isAsync: hasAsyncModifier(decl.initializer) || hasPromiseReturnType(decl.initializer),
           });
         }
+      }
+    }
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const helper of helpers.values()) {
+      if (helper.isAsync) continue;
+      const returnsAsync = bodyReturnsAsyncCall(helper.body, (name) => {
+        const entry = importedCatalog.get(name);
+        if (entry?.async) return true;
+        return Boolean(helpers.get(name)?.isAsync);
+      });
+      if (returnsAsync) {
+        helper.isAsync = true;
+        changed = true;
       }
     }
   }
@@ -172,10 +220,13 @@ function unwrapDirectExpr(expr: ts.Expression): { expr: ts.Expression; awaited: 
   return { expr: cur, awaited };
 }
 
-function isErrorReturnCall(expr: ts.Expression): boolean {
+function isErrorReturnExpr(expr: ts.Expression, allowedErrorVar?: string): boolean {
   let cur = expr;
   while (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
     cur = cur.expression;
+  }
+  if (allowedErrorVar && ts.isIdentifier(cur) && cur.text === allowedErrorVar) {
+    return true;
   }
   return (
     ts.isCallExpression(cur) &&
@@ -193,26 +244,30 @@ function isNestedFunctionBoundary(node: ts.Node): boolean {
   );
 }
 
-function stmtAlwaysExitsError(stmt: ts.Statement): boolean {
+function stmtAlwaysExitsError(stmt: ts.Statement, allowedErrorVar?: string): boolean {
   if (ts.isThrowStatement(stmt)) return true;
   if (ts.isReturnStatement(stmt)) {
-    return Boolean(stmt.expression && isErrorReturnCall(stmt.expression));
+    return Boolean(stmt.expression && isErrorReturnExpr(stmt.expression, allowedErrorVar));
   }
   if (ts.isBlock(stmt)) {
-    return stmt.statements.some((s) => stmtAlwaysExitsError(s));
+    for (const s of stmt.statements) {
+      if (containsNonErrorReturn(s, allowedErrorVar)) return false;
+      if (stmtAlwaysExitsError(s, allowedErrorVar)) return true;
+    }
+    return false;
   }
   if (ts.isIfStatement(stmt)) {
     return Boolean(
       stmt.elseStatement &&
-      stmtAlwaysExitsError(stmt.thenStatement) &&
-      stmtAlwaysExitsError(stmt.elseStatement),
+      stmtAlwaysExitsError(stmt.thenStatement, allowedErrorVar) &&
+      stmtAlwaysExitsError(stmt.elseStatement, allowedErrorVar),
     );
   }
   if (ts.isTryStatement(stmt)) {
     return Boolean(
-      (stmtAlwaysExitsError(stmt.tryBlock) &&
-        (!stmt.catchClause || stmtAlwaysExitsError(stmt.catchClause.block))) ||
-      (stmt.finallyBlock && stmtAlwaysExitsError(stmt.finallyBlock)),
+      (stmtAlwaysExitsError(stmt.tryBlock, allowedErrorVar) &&
+        (!stmt.catchClause || stmtAlwaysExitsError(stmt.catchClause.block, allowedErrorVar))) ||
+      (stmt.finallyBlock && stmtAlwaysExitsError(stmt.finallyBlock, allowedErrorVar)),
     );
   }
   return false;
@@ -223,15 +278,54 @@ function catchHandlesOrThrows(catchClause: ts.CatchClause | undefined): boolean 
   return stmtAlwaysExitsError(catchClause.block);
 }
 
-function containsNonErrorReturn(root: ts.Node): boolean {
+function containsNonErrorReturn(root: ts.Node, allowedErrorVar?: string): boolean {
   let found = false;
   function walk(node: ts.Node): void {
     if (found || isNestedFunctionBoundary(node)) return;
     if (ts.isReturnStatement(node)) {
-      if (!node.expression || !isErrorReturnCall(node.expression)) {
+      if (!node.expression || !isErrorReturnExpr(node.expression, allowedErrorVar)) {
         found = true;
         return;
       }
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(root);
+  return found;
+}
+
+function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
+  return (
+    kind === ts.SyntaxKind.EqualsToken ||
+    (kind >= ts.SyntaxKind.PlusEqualsToken && kind <= ts.SyntaxKind.CaretEqualsToken) ||
+    kind === ts.SyntaxKind.QuestionQuestionEqualsToken ||
+    kind === ts.SyntaxKind.BarBarEqualsToken ||
+    kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+  );
+}
+
+function reassignsVar(root: ts.Node, varName: string): boolean {
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found || isNestedFunctionBoundary(node)) return;
+    if (
+      ts.isBinaryExpression(node) &&
+      isAssignmentOperator(node.operatorToken.kind) &&
+      ts.isIdentifier(node.left) &&
+      node.left.text === varName
+    ) {
+      found = true;
+      return;
+    }
+    if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken ||
+        node.operator === ts.SyntaxKind.MinusMinusToken) &&
+      ts.isIdentifier(node.operand) &&
+      node.operand.text === varName
+    ) {
+      found = true;
+      return;
     }
     ts.forEachChild(node, walk);
   }
@@ -250,16 +344,21 @@ function thenExitKind(stmt: ts.Statement): "throw" | "return" | "none" {
 }
 
 function varIsCheckedAndExited(varName: string, followingStmts: readonly ts.Statement[]): boolean {
-  for (const s of followingStmts) {
-    if (
-      ts.isIfStatement(s) &&
-      ts.isIdentifier(s.expression) &&
-      s.expression.text === varName &&
-      thenExitKind(s.thenStatement) !== "none"
-    ) {
-      return true;
-    }
-    if (containsNonErrorReturn(s)) break;
+  const next = followingStmts[0];
+  if (!next) return false;
+  if (ts.isReturnStatement(next) && next.expression) {
+    const { expr } = unwrapDirectExpr(next.expression);
+    return ts.isIdentifier(expr) && expr.text === varName;
+  }
+  if (
+    ts.isIfStatement(next) &&
+    ts.isIdentifier(next.expression) &&
+    next.expression.text === varName
+  ) {
+    return (
+      !reassignsVar(next.thenStatement, varName) &&
+      stmtAlwaysExitsError(next.thenStatement, varName)
+    );
   }
   return false;
 }
@@ -341,7 +440,9 @@ function scanBody(
         if (entry && entry.kind === "gate") {
           const asyncOk = !entry.async || awaited || returned;
           const boolOk = entry.returns !== "boolean" || booleanGateExits;
-          const respOk = entry.returns !== "response" || (returned && canPropagateReturnExit);
+          const respOk =
+            entry.returns !== "response" ||
+            ((returned || resultCheckedAndExited) && canPropagateReturnExit);
           effectiveUnconditional = allowUnconditional && asyncOk && boolOk && respOk;
         } else if (localHelpers.has(name)) {
           const helper = localHelpers.get(name)!;
@@ -408,7 +509,7 @@ function scanBody(
   if (ts.isBlock(body)) {
     visitBlock(body, parentUnconditional);
   } else {
-    visitDirectExpr(body, parentUnconditional);
+    visitDirectExpr(body, parentUnconditional, false, true);
   }
 }
 
@@ -496,7 +597,7 @@ export function scanRouteSource(
   const importedCatalog = collectImportedCatalog(sf, catalog);
   const catalogByName = new Map(catalog.map((e) => [e.name, e]));
   const handlerNames = new Set<string>(handlers.map((h) => h.method));
-  const localHelpers = collectLocalHelpers(sf, handlerNames);
+  const localHelpers = collectLocalHelpers(sf, handlerNames, importedCatalog);
 
   const handlerBodies = new Map<string, { wrapperCall?: GuardCall; body?: ts.ConciseBody }>();
 
