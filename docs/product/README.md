@@ -117,3 +117,8 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-053](./features/F-053-effective-tier-and-gate-mechanism.md)             | Effective Tier & Gate Mechanism                                        | Commercial        | 19        | 0              |
 | [F-054](./features/F-054-subscription-lifecycle.md)                        | Subscription Lifecycle                                                 | Commercial        | 28        | 0              |
 | [F-055](./features/F-055-owner-usage-and-limits.md)                        | Owner Usage & Limits                                                   | Commercial        | 19        | 0              |
+| [F-056](./features/F-056-checkout-and-orders.md)                           | Checkout & Orders                                                      | Commercial        | 16        | 1              |
+| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 15        | 2              |
+| [F-058](./features/F-058-discounts.md)                                     | Discounts                                                              | Commercial        | 13        | 0              |
+| [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 9         | 0              |
+| [F-060](./features/F-060-admin-orders-console.md)                          | Admin Orders Console                                                   | Commercial        | 12        | 0              |

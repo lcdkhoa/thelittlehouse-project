@@ -1073,3 +1073,43 @@ Source:
 - decision: D-331
 - code: src/lib/usage-metering.ts#getUsageSummary
 - code: src/lib/usage-metering.ts#recordVideoPlay
+
+### Order
+
+A server-priced subscription purchase attempt (`Order`, `ORDER_STATUSES = PENDING | PAID | FAILED | CANCELED`) created by `POST /api/payments/checkout` with an `orderCode` (`LH<timestamp><4-digits>`), `provider` (`VIETQR` | `MOMO` | `VNPAY`), optional `Discount` snapshot (`originalAmount`, `discountAmount`, `amount = originalAmount - discountAmount`), and `expiresAt` (`null` for `VIETQR`, `now + 15m` for gateways).
+
+Code: `Order`, `ORDER_STATUSES`, `applySubscriptionForOrder`
+
+Source:
+
+- decision: D-114
+- decision: D-117
+- decision: D-460
+- code: src/lib/status-values.ts#ORDER_STATUSES
+- code: src/lib/subscription.ts#applySubscriptionForOrder
+
+### Discount
+
+A promo code (`kind: "CODE"`, uppercase) or auto-applied campaign (`kind: "AUTO"`, `code: null`) in `PERCENT` (`1–99`, optional `maxDiscountAmount`) or `FIXED` VND, clamped by `MIN_ORDER_TOTAL = 1000` VND with no stacking (best-for-buyer wins) and `redemptionCount` incremented at `PENDING → PAID`.
+
+Code: `Discount`, `DISCOUNT_KINDS`, `DISCOUNT_TYPES`, `MIN_ORDER_TOTAL`, `resolveCheckoutDiscount`
+
+Source:
+
+- decision: D-153
+- code: src/lib/discount-core.ts#MIN_ORDER_TOTAL
+- code: src/lib/discounts.ts#resolveCheckoutDiscount
+
+### Proration (time-proration)
+
+Conversion of leftover paid-plan value into bonus days on an `UPGRADE` (`computeGrant`) or converted days on a self-service `DOWNGRADE` (`computeDowngrade`) using the canonical daily rate `MONTH price / 30` (`Math.floor((remainingDays * oldMonthly) / newMonthly)`), with no cash refunds.
+
+Code: `computeGrant`, `computeDowngrade`, `canonicalDailyRate`, `downgradeByCredit`
+
+Source:
+
+- decision: D-104
+- decision: D-105
+- code: src/lib/subscription-core.ts#computeGrant
+- code: src/lib/subscription-core.ts#computeDowngrade
+- code: src/lib/subscription.ts#downgradeByCredit
