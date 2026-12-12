@@ -38,7 +38,7 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
   - code: src/lib/status-values.ts#ORDER_STATUSES
   - code: src/app/order/OrderView.tsx#OrderView
   - test: src/app/order/OrderView.test.tsx › OrderView — polling and lifecycle › times out after 15 minutes: sets EXPIRED, shows orderCode, and omits not-charged message
-- **BR-056-3:** `GET /api/payments/orders/{orderCode}/status` requires `requireAuth(req)` (`401`), fetches `Order` by `orderCode`, returns `404` if missing, and returns `403` if `order.userId !== user.id` (no admin bypass); `GET /api/payments/orders/by-id/{orderId}` requires `requireAuth(req)` (`401`), fetches `Order` by `id` (with `user: { name, email }`), returns `404` if missing, and returns `403` unless `order.userId === user.id || user.role === "admin"`. Because `404` precedes `403` on both routes, another user's existing order returns `403`, whereas `rbac` Rule 6 requires `404` (`OQ-056-1`).
+- **BR-056-3:** `GET /api/payments/orders/{orderCode}/status` requires `requireAuth(req)` (`401`), fetches `Order` by `orderCode`, returns `404` if missing, and returns `403` if `order.userId !== user.id` (no admin bypass); `GET /api/payments/orders/by-id/{orderId}` requires `requireAuth(req)` (`401`), fetches `Order` by `id` (with `user: { name, email }`), returns `404` if missing, and returns `403` unless `order.userId === user.id || user.role === "admin"`. Another user's existing order returns `403` while a missing one returns `404`, so a caller can tell the two apart; `rbac` Rule 6 requires `404` for both (`OQ-056-1`).
   Evidence:
   - decision: D-115
   - endpoint: GET /api/payments/orders/{orderCode}/status
@@ -389,12 +389,12 @@ Evidence:
 
 ## Open questions
 
-- **OQ-056-1:** `GET /api/payments/orders/{orderCode}/status` and `GET /api/payments/orders/by-id/{orderId}` query the order and return `404` before checking ownership (another user's existing order returns `403`, whereas `rbac` skill Rule 6 requires `404`: "A row the viewer may not know about returns 404, not 403"). Note that `orderCode` is low-entropy (`LH` + ms timestamp + 4 random digits, `src/app/api/payments/checkout/route.ts`), whereas `orderId` is a cuid.
+- **OQ-056-1:** `GET /api/payments/orders/{orderCode}/status` and `GET /api/payments/orders/by-id/{orderId}` query the order and return `404` before checking ownership (another user's existing order returns `403`, whereas `rbac` skill Rule 6 requires `404`: "A row the viewer may not know about returns 404, not 403"). Note that `orderCode` is low-entropy (`LH` + ms timestamp + 4 random digits, `src/app/api/payments/checkout/route.ts`), whereas `orderId` is a cuid. Tracked in #123.
   Evidence:
   - code: src/app/api/payments/orders/[orderCode]/status/route.ts#GET
   - code: src/app/api/payments/orders/by-id/[orderId]/route.ts#GET
   - code: src/app/api/payments/checkout/route.ts#POST
-- **OQ-056-2:** `OrderView` on `/order?id=<orderCode>` calls `/api/payments/orders/by-id/${paramId}` with `orderCode`, which always 404s because `by-id/[orderId]/route.ts` queries `where: { id }` (a cuid), causing `OrderView` to fall back to `status` (omitting `originalAmount`, `discountAmount`, and `interval`) — contradicting `D-153` ("`/order` shows the discounted breakdown") and `D-115` (`by-id` "consumed by `/order`").
+- **OQ-056-2:** `OrderView` on `/order?id=<orderCode>` calls `/api/payments/orders/by-id/${paramId}` with `orderCode`, which always 404s because `by-id/[orderId]/route.ts` queries `where: { id }` (a cuid), causing `OrderView` to fall back to `status` (omitting `originalAmount`, `discountAmount`, and `interval`) — contradicting `D-153` ("`/order` shows the discounted breakdown") and `D-115` (`by-id` "consumed by `/order`"). Tracked in #124.
   Evidence:
   - decision: D-115
   - decision: D-153

@@ -239,7 +239,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-059-1:** `downgradeSchema` uses an unbounded `z.string()` (`src/lib/validation.ts`), `getPlanContext` does not filter `Plan.isActive` (`src/lib/subscription.ts`), and `downgradeByCredit` accepts both unknown `planKey` strings (rank `-1`, monthly `0` → `0` days, `effectiveTier` keeps `"<key>"` through grace while `cellFor` resolves it to the free cells, `#119`) and inactive lower-ranked plans (normal conversion at their stored `MONTH` price) — contradicting `rbac` skill "Rules for anything a user typed" Rule 4 ("Zod bounds every string and array (`.max()`), and every `Json` payload has a real schema") and `D-105` ("A cheaper plan conversion"). Related inactive-plan behavior is tracked in `#119`.
+- **OQ-059-1:** `downgradeSchema` uses an unbounded `z.string()` (`src/lib/validation.ts`), `getPlanContext` does not filter `Plan.isActive` (`src/lib/subscription.ts`), and `downgradeByCredit` accepts both unknown `planKey` strings (rank `-1`, monthly `0` → `0` days, `effectiveTier` keeps `"<key>"` through grace while `cellFor` resolves it to the free cells, `#119`) and inactive lower-ranked plans (normal conversion at their stored `MONTH` price) — contradicting `rbac` skill "Rules for anything a user typed" Rule 4 ("Zod bounds every string and array (`.max()`), and every `Json` payload has a real schema") and `D-105` ("A cheaper plan conversion"). Related inactive-plan behavior is tracked in `#119`. Tracked in #127.
   Evidence:
   - decision: D-105
   - code: src/lib/validation.ts#downgradeSchema

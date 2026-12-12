@@ -331,13 +331,13 @@ None — API only.
 
 ## Open questions
 
-- **OQ-057-1:** `GET`/`POST /api/payments/{provider}/ipn` has no freshness check and no `enforceRateLimit` call, contradicting `rbac` skill Rule 9 ("Webhooks and IPNs verify a signature over the raw body with `crypto.timingSafeEqual`, check freshness, and are idempotent") and Rule 8 (`enforceRateLimit` for unauthenticated callers), whereas `POST /api/payments/vietqr/webhook` does rate-limit (created by `D-134` at 30/60s; `D-455` F4 moved the key to `clientIp`).
+- **OQ-057-1:** `GET`/`POST /api/payments/{provider}/ipn` has no freshness check and no `enforceRateLimit` call, contradicting `rbac` skill Rule 9 ("Webhooks and IPNs verify a signature over the raw body with `crypto.timingSafeEqual`, check freshness, and are idempotent") and Rule 8 (`enforceRateLimit` for unauthenticated callers), whereas `POST /api/payments/vietqr/webhook` does rate-limit (created by `D-134` at 30/60s; `D-455` F4 moved the key to `clientIp`). Tracked in #125.
   Evidence:
   - decision: D-134
   - decision: D-455
   - code: src/app/api/payments/[provider]/ipn/route.ts#GET
   - code: src/app/api/payments/[provider]/ipn/route.ts#POST
-- **OQ-057-2:** `POST /api/payments/vietqr/webhook` persists the full `bankNotification` payload (including VCB account balance text) in `Order.rawPayload` with no retention limit, contradicting `legal-compliance` skill / `docs/legal-compliance.md` `R-12` (data minimization; retention half tracked in `#112`, owner deferred in `D-464`).
+- **OQ-057-2:** `POST /api/payments/vietqr/webhook` persists the full `bankNotification` payload (including VCB account balance text) in `Order.rawPayload` with no retention limit, contradicting `legal-compliance` skill / `docs/legal-compliance.md` `R-12` (data minimization; retention half tracked in `#112`, owner deferred in `D-464`). Tracked in #126.
   Evidence:
   - decision: D-464
   - code: src/app/api/payments/vietqr/webhook/route.ts#POST
