@@ -9,14 +9,14 @@ Better Auth's `admin()` plugin exposes `/api/auth/admin/impersonate-user` and `/
 
 ## Roles
 
-| Role          | Access                                                                                             |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| student       | see S-049-5, S-049-6 (may be impersonated; cannot start impersonation or call `/api/auth/admin/*`) |
-| teacher-owner | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                          |
-| co-teacher    | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                          |
-| admin         | see S-049-1, S-049-2, S-049-3, S-049-4, S-049-8, S-049-9                                           |
-| teacher       | see S-049-5, S-049-6 (may be impersonated; cannot start impersonation or call `/api/auth/admin/*`) |
-| anonymous     | see S-049-8 (401 on `/api/auth/admin/*`)                                                           |
+| Role          | Access                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| student       | see S-049-5, S-049-6 (may be impersonated; cannot start impersonation or call `/api/auth/admin/*`)           |
+| teacher-owner | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                                    |
+| co-teacher    | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                                    |
+| admin         | see S-049-1, S-049-2, S-049-3, S-049-4, S-049-9, S-049-10, S-049-11, S-049-12, S-049-13, S-049-14            |
+| teacher       | see S-049-5, S-049-6, S-049-15 (may be impersonated; cannot start impersonation or call `/api/auth/admin/*`) |
+| anonymous     | see S-049-8 (401 on `/api/auth/admin/*`)                                                                     |
 
 ## Rules
 
@@ -47,16 +47,19 @@ Better Auth's `admin()` plugin exposes `/api/auth/admin/impersonate-user` and `/
   - code: src/lib/auth.ts#getCurrentUser
   - test: src/lib/auth.test.ts › getAuthContext › sets forcePasswordChange=false when session is impersonated even if forcePasswordChange=true
   - test: src/lib/auth.test.ts › getAuthContext › populates impersonatedBy from session when impersonated
-- **BR-049-5:** During impersonation: `POST /api/device-link/{requestId}/approve` rejects with `403` (F-043 BR-043-3); `recordCourseEdit` (`src/lib/course-edit-log.ts`, F-024) records `impersonatorId: actor.impersonatedBy ?? null` across course, module, section, lesson, quiz, assignment, attachment, certificate, proctor, share, and backup-restore routes (hidden from co-teachers, visible to owners/admins per `D-476`); and `access.log` records `impBy` (`D-462`).
+- **BR-049-5:** During impersonation: `POST /api/device-link/{requestId}/approve` rejects with `403` (F-043 BR-043-3); `recordCourseEdit` (`src/lib/course-edit-log.ts`, F-024) records `impersonatorId: actor.impersonatedBy ?? null` across course, module, section, lesson, quiz, assignment, attachment, certificate, proctor, share, and backup-restore routes (per F-024 BR-024-3, `impersonator: { id, name }` is returned only when `viewerIsAdmin` is `true`, `teacher-owner` sees only `impersonated: true`, and `co-teacher` receives `403`, `D-476`); and `access.log` records `impBy` (`D-462`).
   Evidence:
   - decision: D-462
   - decision: D-464
   - decision: D-476
   - code: src/lib/course-edit-log.ts#recordCourseEdit
+  - code: src/lib/course-edit-log.ts#listCourseEditLog
   - code: src/app/api/device-link/[requestId]/approve/route.ts#POST
-- **BR-049-6:** Better Auth's `admin()` plugin (`node_modules/better-auth/dist/plugins/admin/routes.mjs`) exposes 15 `/api/auth/admin/*` endpoints directly on `/api/auth/[...all]`: 5 unwrapped (`/admin/list-users`, `/admin/get-user`, `/admin/create-user`, `/admin/list-user-sessions`, `/admin/has-permission`), 8 wrapped by `/api/admin/users/*` yet still directly reachable (`/admin/set-role`, `/admin/update-user`, `/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-session`, `/admin/revoke-user-sessions`, `/admin/remove-user`, `/admin/set-user-password`), plus `/admin/impersonate-user` and `/admin/stop-impersonating`. Calling any of the 8 wrapped endpoints directly via `/api/auth/admin/*` bypasses our `AdminAuditLog` writes, and additionally bypasses `adminSetRoleSchema` + last-admin demotion guard (`/admin/set-role` allows setting `"admin"` or demoting the last admin), `adminUpdateUserSchema` (`/admin/update-user`), and `CANNOT_SET_ADMIN_PASSWORD` + `mustChangePassword` + session revocation (`/admin/set-user-password`) (`OQ-049-1`).
+- **BR-049-6:** Better Auth's `admin()` plugin (`node_modules/better-auth/dist/plugins/admin/routes.mjs`) exposes 15 `/api/auth/admin/*` endpoints directly on `/api/auth/[...all]`: 3 truly unwrapped (`/admin/list-users`, `/admin/get-user`, `/admin/has-permission`), 10 wrapped by app routes/RSCs yet still directly reachable (`/admin/create-user` wrapped by `POST /api/admin/demo-accounts`; `/admin/list-user-sessions` wrapped by `AdminUserDetailPage`; plus `/admin/set-role`, `/admin/update-user`, `/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-session`, `/admin/revoke-user-sessions`, `/admin/remove-user`, `/admin/set-user-password`), plus `/admin/impersonate-user` and `/admin/stop-impersonating`. Calling the wrapped mutation endpoints directly via `/api/auth/admin/*` bypasses `AdminAuditLog` (`docs/auth.md:84`) and route guardrails: `/admin/update-user` writes `ctx.body.data` raw with no `parseUserInput` (`routes.mjs:314-315`), allowing an admin to set a perpetual `tier` with no expiry (`D-184`), `isDemo`, `mustChangePassword`, `emailVerified`, or `role`; `/admin/set-role` has no self-change check (`routes.mjs:45-80`), allows `"admin"`, and has no last-admin guard; and `/admin/set-user-password` bypasses `CANNOT_SET_ADMIN_PASSWORD`, `mustChangePassword`, and session revocation (`OQ-049-1`).
   Evidence:
+  - decision: D-184
   - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setRole
+  - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
   - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setUserPassword
   - code: src/lib/auth-server.ts#auth
 
@@ -116,20 +119,18 @@ Evidence:
 - code: src/components/ImpersonationBanner/index.tsx#ImpersonationBanner
 - test: src/components/ImpersonationBanner/index.test.tsx › ImpersonationBanner › renders nothing when not impersonating
 
-### S-049-5 Impersonation skips LoginEvent, demo first-login Ultra clock, and forced password change
+### S-049-5 Impersonation skips LoginEvent, demo first-login clock, and forced password change (linked to 7a)
 
 Role: student, teacher
-Given an impersonated session created for a `student` or `teacher` (including a `demo` teacher or a user with `mustChangePassword: true`)
+Given an impersonated session created for a `student` or `teacher`
 When `session.create.after`, `getAuthContext`, or `AuthGuard` runs
-Then `LoginEvent` is not recorded, `demoFirstLoginAt` / `demoTeacherTierPatch` are not triggered, `forcePasswordChange` is forced `false`, and device-limit eviction still runs per F-042 S-042-7
+Then `LoginEvent` and `demoFirstLoginAt` are skipped (F-040 S-040-9), `forcePasswordChange` is forced `false` (F-041 BR-041-4), and device-limit eviction still runs (F-042 S-042-7)
 Evidence:
 
 - decision: D-470
 - decision: D-474
 - code: src/lib/auth-server.ts#auth
 - code: src/lib/auth.ts#getAuthContext
-- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does not record LoginEvent or log sign-in for admin-impersonated session
-- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does not stamp an impersonated demo teacher session
 - test: src/lib/auth.test.ts › getAuthContext › sets forcePasswordChange=false when session is impersonated even if forcePasswordChange=true
 
 ### S-049-6 Impersonated session cannot approve a QR device-link request
@@ -137,7 +138,7 @@ Evidence:
 Role: student, teacher
 Given an impersonated session (`impersonatedBy` set)
 When calling `POST /api/device-link/{requestId}/approve`
-Then the route rejects with `403` (see F-043 S-043-9)
+Then the route rejects with `403` (see F-043 S-043-7)
 Evidence:
 
 - decision: D-464
@@ -148,33 +149,101 @@ Evidence:
 Role: teacher-owner, co-teacher
 Given an admin impersonating a `teacher-owner` or `co-teacher` (`user.impersonatedBy` set)
 When a course, module, section, lesson, quiz, assignment, attachment, certificate, proctor, share, or restore write runs
-Then `recordCourseEdit` persists `impersonatorId = actor.impersonatedBy` in `CourseEditLog` (F-024)
+Then `recordCourseEdit` persists `impersonatorId = actor.impersonatedBy` in `CourseEditLog`, visible only to `admin` viewers while `teacher-owner` sees `impersonated: true` and `co-teacher` gets `403` (F-024 BR-024-3)
 Evidence:
 
 - decision: D-476
 - code: src/lib/course-edit-log.ts#recordCourseEdit
+- code: src/lib/course-edit-log.ts#listCourseEditLog
 - code: src/app/api/courses/[id]/route.ts#PATCH
 
-### S-049-8 Non-admin and anonymous callers are rejected on /api/auth/admin/*
+### S-049-8 Unauthenticated callers are rejected with 401 on /api/auth/admin/*
 
 Role: anonymous
-Given an unauthenticated caller requesting `/api/auth/admin/impersonate-user` (or any `/api/auth/admin/*` endpoint)
-When Better Auth's `adminMiddleware` runs
-Then it rejects with `401` (and `403` for non-admin roles)
+Given an unauthenticated caller requesting `/api/auth/admin/impersonate-user` or `/api/auth/admin/stop-impersonating`
+When Better Auth's `adminMiddleware` or `getSessionFromCtx` runs (`node_modules/better-auth/dist/plugins/admin/routes.mjs:645-647`)
+Then it rejects with `401` (note: a signed-in non-admin receives `403` on `adminMiddleware` endpoints, while `/admin/stop-impersonating` returns `400` to any signed-in user who is not impersonating)
 Evidence:
 
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#impersonateUser
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#stopImpersonating
 
-### S-049-9 Unwrapped Better Auth /api/auth/admin/* endpoints bypass app audit and guardrails
+### S-049-9 Direct Better Auth /api/auth/admin/* endpoints bypass app audit, schema bounds, and guardrails
 
 Role: admin
-Given an `admin` calling `/api/auth/admin/set-role`, `/api/auth/admin/set-user-password`, `/api/auth/admin/ban-user`, `/api/auth/admin/remove-user`, or `/api/auth/admin/update-user` directly
+Given an `admin` calling `/api/auth/admin/update-user`, `/set-role`, `/set-user-password`, `/ban-user`, or `/remove-user` directly
 When Better Auth handles the request
-Then it executes without writing `AdminAuditLog`, without `CANNOT_SET_ADMIN_PASSWORD` / `mustChangePassword` / session revocation, and without the `adminSetRoleSchema` / last-admin demotion guard (`OQ-049-1`)
+Then `/admin/update-user` writes raw `ctx.body.data` without `parseUserInput` (allowing perpetual `tier` with no expiry per `D-184`, `isDemo`, `mustChangePassword`, `emailVerified`, and `role`), `/admin/set-role` allows self-change and `"admin"`, and all skip `AdminAuditLog` (`OQ-049-1`)
 Evidence:
 
+- decision: D-184
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setRole
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setUserPassword
+
+### S-049-10 Impersonating a banned user fails with 403 BANNED_USER
+
+Role: admin
+Given an `admin` calling `/api/auth/admin/impersonate-user` targeting a user with `banned: true`
+When `internalAdapter.createSession` triggers `admin` plugin `session.create.before` (`node_modules/better-auth/dist/plugins/admin/admin.mjs:33-52`)
+Then Better Auth throws `403 BANNED_USER` and no impersonation session is created
+Evidence:
+
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#impersonateUser
+- code: node_modules/better-auth/dist/plugins/admin/admin.mjs#admin
+
+### S-049-11 Impersonation session expiring after 1 hour writes no impersonate.stop row
+
+Role: admin
+Given an `admin` whose 1-hour (`3600s`) impersonation session expires without clicking Stop
+When the session is evicted or expires naturally
+Then `recordImpersonationAudit` is never invoked for `/admin/stop-impersonating`, leaving an `impersonate.start` row with no matching `impersonate.stop`
+Evidence:
+
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#impersonateUser
+- code: src/lib/impersonation-audit.ts#recordImpersonationAudit
+
+### S-049-12 Calling stop-impersonating without the admin_session cookie returns 500
+
+Role: admin
+Given an impersonated session whose `admin_session` cookie is missing or invalid
+When calling `POST` to `/api/auth/admin/stop-impersonating` (`node_modules/better-auth/dist/plugins/admin/routes.mjs:652`)
+Then Better Auth throws `500` (`"Failed to find admin session"`)
+Evidence:
+
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#stopImpersonating
+
+### S-049-13 ImpersonationBanner treats a resolved { error } from stopImpersonating as success
+
+Role: admin
+Given `authClient` configured without `throw: true` (`src/lib/auth-client.ts`) and `ImpersonationBanner` clicking Stop
+When `authClient.admin.stopImpersonating()` resolves with `{ data: null, error }` instead of rejecting
+Then `ImpersonationBanner` does not inspect `error` and navigates to `/admin/users` while still impersonating
+Evidence:
+
+- code: src/components/ImpersonationBanner/index.tsx#ImpersonationBanner
+- code: src/lib/auth-client.ts#authClient
+
+### S-049-14 /admin/* pages are unreachable while impersonating
+
+Role: admin
+Given an `admin` actively impersonating a `student` or `teacher`
+When navigating to `/admin/*` (`AdminLayout` wrapping `AuthGuard roles={["admin"]}`)
+Then `AuthGuard` evaluates the impersonated user's role (`student` or `teacher`) and redirects to `/courses`
+Evidence:
+
+- code: src/app/admin/layout.tsx#AdminLayout
+- code: src/components/AuthGuard/index.tsx#AuthGuard
+
+### S-049-15 Writes outside the course tree during impersonation carry no impersonator marker
+
+Role: teacher
+Given an `admin` impersonating a `teacher` or `student`
+When performing writes outside the course tree (profile, avatar, role switch, enrollments, orders)
+Then those mutations succeed without recording `impersonatorId` or `AdminAuditLog` entries
+Evidence:
+
+- code: src/lib/auth.ts#getAuthContext
 
 ## Endpoints
 
@@ -196,4 +265,5 @@ None — uses Better Auth's `/api/auth/admin/*` routes mounted via `/api/auth/[.
 
 ## Open questions
 
-- **OQ-049-1:** Better Auth's `admin()` plugin mounts all 15 `/api/auth/admin/*` endpoints directly on `/api/auth/[...all]`, so an admin calling `/api/auth/admin/set-role`, `/set-user-password`, `/ban-user`, `/unban-user`, `/remove-user`, `/update-user`, `/revoke-user-session`, `/revoke-user-sessions`, `/create-user`, or `/list-users` directly bypasses `AdminAuditLog`, the last-admin demotion guard, `adminSetRoleSchema`, `CANNOT_SET_ADMIN_PASSWORD` + `mustChangePassword`, and `adminUpdateUserSchema` (`docs/auth.md` §3).
+- **OQ-049-1:** Better Auth's `admin()` plugin mounts `/api/auth/admin/set-role`, `/set-user-password`, `/ban-user`, `/unban-user`, `/remove-user`, `/update-user`, `/revoke-user-session`, `/revoke-user-sessions`, and `/create-user` directly on `/api/auth/[...all]`, bypassing `AdminAuditLog` (`docs/auth.md:84-85`), the self-change/last-admin/role-value checks on `/admin/set-role`, `CANNOT_SET_ADMIN_PASSWORD` + `mustChangePassword` on `/admin/set-user-password`, and `parseUserInput` on `/admin/update-user` (allowing a perpetual `tier` with no expiry, contradicting `D-184`).
+- **OQ-049-2:** `docs/auth.md:95-98` states that the UI records `impersonate.start` via `POST` to `/api/admin/audit`, whereas no `/api/admin/audit` route exists (`src/app/api/admin/` has only `audit-logs`) and impersonation is audited server-side in `hooks.after` (`src/lib/impersonation-audit.ts`).

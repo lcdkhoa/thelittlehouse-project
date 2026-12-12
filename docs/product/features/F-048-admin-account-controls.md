@@ -5,22 +5,22 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Admins manage account security and status on `/admin/users` (`UsersTable` row menu) and `/admin/users/[id]` (`UserActionsPanel`, `TempPasswordDialog`, `useAdminUserActions`) through nine endpoints. Banning (`POST/DELETE /api/admin/users/{id}/ban`) delegates to Better Auth (`banUser` revoking all sessions; `unbanUser` lifting the ban), blocking self-ban (`403`) but allowing banning another admin (`OQ-048-1`). Role updates (`PATCH /api/admin/users/{id}/role`) allow `"student" | "teacher"` only, blocking self-change (`403`) and demoting the last admin (`403`). Session controls (`POST .../sessions/revoke` and `.../revoke-all`) revoke one token or all Redis sessions (blocking self on `revoke-all` with `403`). Password controls either send a standard reset email (`POST .../reset-password`, F-041) or issue a 7-day temporary password (`POST .../set-password`, `D-474`, blocking `role === "admin"` with `403 CANNOT_SET_ADMIN_PASSWORD`, forcing password change + revoking sessions for real users, and skipping flags/revocation for demo users; the sign-in gate is in F-041). Security monitoring (`GET .../logins`, `POST .../login-warning`) exposes 30-day `LoginEvent` history and sends a 24h-throttled over-limit warning email + notification.
+Admins manage account security and status on `/admin/users` (`UsersTable` row menu) and `/admin/users/[id]` (`UserActionsPanel`, `TempPasswordDialog`, `useAdminUserActions`) through nine endpoints. Banning (`POST/DELETE /api/admin/users/{id}/ban`) delegates to Better Auth (`banUser` revoking all sessions; `unbanUser` lifting the ban), blocking self-ban (`403`) while allowing banning another admin (`docs/auth.md:85`). Role updates (`PATCH /api/admin/users/{id}/role`) allow `"student" | "teacher"` only, blocking self-change (`403`) and carrying a practically unreachable last-admin guard. Session controls (`POST .../sessions/revoke` and `.../revoke-all`) revoke one token or all Redis sessions (blocking self on `revoke-all` with `403`, while `revoke` does not scope the token to `{id}`, `OQ-048-1`). Password controls either send a standard reset email (`POST .../reset-password`, F-041) or issue a 7-day temporary password (`POST .../set-password`, `D-474`, blocking `role === "admin"` with `403 CANNOT_SET_ADMIN_PASSWORD`, forcing password change + revoking sessions for real users, and skipping flags/revocation for demo users; the sign-in gate is in F-041). Security monitoring (`GET .../logins`, `POST .../login-warning`) exposes 30-day `LoginEvent` history and sends a 24h-throttled over-limit warning email + notification.
 
 ## Roles
 
-| Role          | Access                                                                                                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-048-3, S-048-12 (403 on all `/api/admin/users/{id}/*` endpoints)                                                                          |
-| teacher-owner | not applicable — course ownership grants no admin account-control access; see teacher                                                           |
-| co-teacher    | not applicable — co-teacher status grants no admin account-control access; see teacher                                                          |
-| admin         | see S-048-1, S-048-2, S-048-3, S-048-4, S-048-5, S-048-6, S-048-7, S-048-8, S-048-9, S-048-10, S-048-11, S-048-13, S-048-14, S-048-15, S-048-16 |
-| teacher       | see S-048-3, S-048-12 (403 on all `/api/admin/users/{id}/*` endpoints)                                                                          |
-| anonymous     | see S-048-3, S-048-12 (401 on all `/api/admin/users/{id}/*` endpoints)                                                                          |
+| Role          | Access                                                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-048-3, S-048-12 (403 on all `/api/admin/users/{id}/*` endpoints)                                                                                                                                                |
+| teacher-owner | not applicable — course ownership grants no admin account-control access; see teacher                                                                                                                                 |
+| co-teacher    | not applicable — co-teacher status grants no admin account-control access; see teacher                                                                                                                                |
+| admin         | see S-048-1, S-048-2, S-048-3, S-048-4, S-048-5, S-048-6, S-048-7, S-048-8, S-048-9, S-048-10, S-048-11, S-048-13, S-048-14, S-048-15, S-048-16, S-048-17, S-048-18, S-048-19, S-048-20, S-048-21, S-048-22, S-048-23 |
+| teacher       | see S-048-3, S-048-12 (403 on all `/api/admin/users/{id}/*` endpoints)                                                                                                                                                |
+| anonymous     | see S-048-3, S-048-12 (401 on all `/api/admin/users/{id}/*` endpoints)                                                                                                                                                |
 
 ## Rules
 
-- **BR-048-1:** `POST /api/admin/users/{id}/ban` runs `requireAdmin(req)` (`401`/`403`) → `id === admin.id` (`403`) → `adminBanSchema.parse` (`reason` 1..500 optional, `banExpiresIn` positive int optional) → `findUnique` (`404`) → `auth.api.banUser` (which sets `banned: true`, `banReason`, `banExpires` and deletes all target sessions in Redis) → `logAdminAction("user.ban")`. `DELETE /api/admin/users/{id}/ban` runs `requireAdmin` → `findUnique` (`404`) → `auth.api.unbanUser` → `logAdminAction("user.unban")`. Both are idempotent and neither blocks targeting another admin (`OQ-048-1`).
+- **BR-048-1:** `POST /api/admin/users/{id}/ban` runs `requireAdmin(req)` (`401`/`403`) → `id === admin.id` (`403`) → `adminBanSchema.parse` (`reason` 1..500 optional, `banExpiresIn` positive int optional) → `findUnique` (`404`) → `auth.api.banUser` (which sets `banned: true`, `banReason`, `banExpires` and deletes all target sessions in Redis) → `logAdminAction("user.ban")`. `DELETE /api/admin/users/{id}/ban` runs `requireAdmin` → `findUnique` (`404`) → `auth.api.unbanUser` → `logAdminAction("user.unban")`. Both are idempotent and neither blocks targeting another admin (`docs/auth.md:85`).
   Evidence:
   - endpoint: POST /api/admin/users/{id}/ban
   - endpoint: DELETE /api/admin/users/{id}/ban
@@ -29,14 +29,14 @@ Admins manage account security and status on `/admin/users` (`UsersTable` row me
   - code: src/lib/validation.ts#adminBanSchema
   - test: src/app/api/admin/users/[id]/ban/route.test.ts › POST /api/admin/users/[id]/ban › refuses to ban yourself (403)
   - test: src/app/api/admin/users/[id]/ban/route.test.ts › DELETE /api/admin/users/[id]/ban › lifts the ban
-- **BR-048-2:** `PATCH /api/admin/users/{id}/role` runs `requireAdmin(req)` (`401`/`403`) → `adminSetRoleSchema.parse` (`"student" | "teacher"`, so `"admin"` cannot be assigned) → `id === admin.id` (`403`) → `findUnique` (`404`) → if `target.role === "admin"` and `adminCount <= 1` (`403` `"Cannot demote the last admin"`) → `auth.api.setRole` (updates DB + Redis session cache) → `logAdminAction("role.set", detail: { from, to })`. Setting the same role twice is idempotent.
+- **BR-048-2:** `PATCH /api/admin/users/{id}/role` runs `requireAdmin(req)` (`401`/`403`) → `adminSetRoleSchema.parse` (`"student" | "teacher"`, so `"admin"` cannot be assigned) → `id === admin.id` (`403`) → `findUnique` (`404`) → if `target.role === "admin"` and `adminCount <= 1` (`403` `"Cannot demote the last admin"` — practically unreachable because self-change is blocked first, so targeting another admin implies `adminCount >= 2`) → `auth.api.setRole` (updates DB + Redis session cache, without stamping `roleChosenAt`) → `logAdminAction("role.set", detail: { from, to })`. Setting the same role twice is idempotent.
   Evidence:
   - endpoint: PATCH /api/admin/users/{id}/role
   - code: src/app/api/admin/users/[id]/role/route.ts#PATCH
   - code: src/lib/validation.ts#adminSetRoleSchema
   - test: src/app/api/admin/users/[id]/role/route.test.ts › PATCH /api/admin/users/[id]/role › refuses changing your own role (403)
   - test: src/app/api/admin/users/[id]/role/route.test.ts › PATCH /api/admin/users/[id]/role › refuses demoting the last admin (403)
-- **BR-048-3:** `POST /api/admin/users/{id}/sessions/revoke` runs `requireAdmin(req)` (`401`/`403`) → `bodySchema.parse` (`sessionToken` min 1) → `findUnique` (`404`) → `auth.api.revokeUserSession({ body: { sessionToken } })` → `logAdminAction("sessions.revoke")`, without verifying that `sessionToken` belongs to `id` (`OQ-048-2`). `POST /api/admin/users/{id}/sessions/revoke-all` runs `requireAdmin` → `id === admin.id` (`403`) → `findUnique` (`404`) → `auth.api.revokeUserSessions({ body: { userId: id } })` → `logAdminAction("sessions.revoke_all")`. Sessions live in Redis (`F-042`).
+- **BR-048-3:** `POST /api/admin/users/{id}/sessions/revoke` runs `requireAdmin(req)` (`401`/`403`) → `bodySchema.parse` (`sessionToken` min 1) → `findUnique` (`404`) → `auth.api.revokeUserSession({ body: { sessionToken } })` → `logAdminAction("sessions.revoke")`, without verifying that `sessionToken` belongs to `{id}` and still logging `{id}` as `targetId` (`OQ-048-1`). `POST /api/admin/users/{id}/sessions/revoke-all` runs `requireAdmin` → `id === admin.id` (`403`) → `findUnique` (`404`) → `auth.api.revokeUserSessions({ body: { userId: id } })` → `logAdminAction("sessions.revoke_all")`. Sessions live in Redis (`F-042`).
   Evidence:
   - endpoint: POST /api/admin/users/{id}/sessions/revoke
   - endpoint: POST /api/admin/users/{id}/sessions/revoke-all
@@ -286,6 +286,82 @@ Evidence:
 - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › devices and sign-ins tab (Task 12) › handles /logins 500 error: fetches only once, shows error and retry button, retries on click
 
+### S-048-17 Admin demotes another admin via PATCH /api/admin/users/{id}/role
+
+Role: admin
+Given an `admin` viewing another `admin` (`!isSelf`) on `UserActionsPanel` or calling `PATCH /api/admin/users/{id}/role`
+When clicking Make teacher or Make student (`UserActionsPanel` enables both buttons for non-self admin targets)
+Then `PATCH /api/admin/users/{id}/role` sees `adminCount >= 2`, calls `auth.api.setRole`, logs `role.set`, and demotes the target admin
+Evidence:
+
+- code: src/app/api/admin/users/[id]/role/route.ts#PATCH
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+
+### S-048-18 Expiring ban (banExpiresIn) auto-unbans on next sign-in
+
+Role: admin
+Given an `admin` calling `POST /api/admin/users/{id}/ban` with `banExpiresIn` (never sent by `UsersTable` or `UserActionsPanel`, which only issue permanent bans)
+When the user next signs in after `banExpires < now`
+Then Better Auth's `admin` plugin `session.create.before` (`node_modules/better-auth/dist/plugins/admin/admin.mjs:37-43`) clears `banned`, `banReason`, and `banExpires` and allows the sign-in
+Evidence:
+
+- code: src/app/api/admin/users/[id]/ban/route.ts#POST
+- code: node_modules/better-auth/dist/plugins/admin/admin.mjs#admin
+
+### S-048-19 Issuing a temporary password for a Google-only user creates a credential account
+
+Role: admin
+Given an `admin` calling `POST /api/admin/users/{id}/set-password` for a non-demo user with no `"credential"` `Account`
+When `auth.api.setUserPassword` runs (`node_modules/better-auth/dist/plugins/admin/routes.mjs:846-852`)
+Then Better Auth creates a `"credential"` `Account` with the hashed temporary password, sets `mustChangePassword = true` and `tempPasswordExpiresAt`, and revokes all sessions
+Evidence:
+
+- decision: D-474
+- code: src/app/api/admin/users/[id]/set-password/route.ts#POST
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setUserPassword
+
+### S-048-20 Login warning writes the 24h audit lock before sendEmail; failed send leaves lock active
+
+Role: admin
+Given an `admin` calling `POST /api/admin/users/{id}/login-warning` when `sendEmail` throws (`src/lib/email/index.ts` rethrows)
+When the route executes `logAdminAction("user.login_warning")` before `await sendEmail(emailMsg)`
+Then the route returns `500` with no email sent, while the `AdminAuditLog` row remains and triggers `409 admin.loginWarning.tooSoon` for the next 24 hours
+Evidence:
+
+- code: src/app/api/admin/users/[id]/login-warning/route.ts#POST
+- code: src/lib/email/index.ts#sendEmail
+
+### S-048-21 Unbanning an unbanned user is idempotent
+
+Role: admin
+Given an `admin` calling `DELETE /api/admin/users/{id}/ban` for a user with `banned: false`
+When the route runs
+Then `auth.api.unbanUser` succeeds, `user.unban` is logged, and `200 { id, banned: false }` is returned
+Evidence:
+
+- code: src/app/api/admin/users/[id]/ban/route.ts#DELETE
+
+### S-048-22 Revoking a foreign sessionToken revokes that session while auditing target {id}
+
+Role: admin
+Given an `admin` calling `POST /api/admin/users/{id}/sessions/revoke` with a `sessionToken` belonging to another user
+When `auth.api.revokeUserSession` runs without a user-ownership check
+Then Better Auth revokes the foreign session and `logAdminAction("sessions.revoke")` records `{id}` as `targetId` (`OQ-048-1`)
+Evidence:
+
+- code: src/app/api/admin/users/[id]/sessions/revoke/route.ts#POST
+
+### S-048-23 Active impersonation sessions appear in the devices tab
+
+Role: admin
+Given a user currently being impersonated (`Session.impersonatedBy` set)
+When an `admin` opens `/admin/users/[id]` (`AdminUserDetailPage`)
+Then `auth.api.listUserSessions` (`node_modules/better-auth/dist/plugins/admin/routes.mjs:433-443`) returns all sessions without filtering `impersonatedBy`, so impersonation sessions appear in the `devices` tab
+Evidence:
+
+- code: src/app/admin/users/[id]/page.tsx#AdminUserDetailPage
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#listUserSessions
+
 ## Endpoints
 
 | Method & Path                                  | Purpose                                                                |
@@ -302,7 +378,7 @@ Evidence:
 
 ## UI surfaces
 
-- **admin:** `/admin/users` (`UsersTable` row menu: Send password reset, Ban/Unban) and `/admin/users/[id]` (`UserActionsPanel`: role buttons disabled on `isSelf`/current role, Send password reset, Issue temporary password button hidden for `user.role === "admin"` opening `TempPasswordDialog`, `devices` tab showing active sessions + `LoginEvent` table + Send warning / Sign out all devices, `audit` tab showing latest 25 `AdminAuditLog` entries, and `Danger zone` Ban/Unban).
+- **admin:** `/admin/users` (`UsersTable` row menu: Save tier [domain 8], Send password reset [shown even for `isSelf`], Ban/Unban [hidden only for `isSelf`, shown for other admin targets]) and `/admin/users/[id]` (`UserActionsPanel`: role buttons disabled on `isSelf`/current role, Send password reset, Issue temporary password button hidden for `user.role === "admin"` opening `TempPasswordDialog`, `devices` tab showing active sessions + `LoginEvent` table + Send warning / Sign out all devices, `audit` tab showing latest 25 `AdminAuditLog` entries, and `Danger zone` Ban/Unban).
   Evidence:
   - code: src/app/admin/users/UsersTable.tsx#UsersTable
   - code: src/app/admin/users/useAdminUserActions.ts#useAdminUserActions
@@ -318,5 +394,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-048-1:** `POST /api/admin/users/{id}/ban` blocks self-ban (`403`) but allows an admin to ban another `admin` account, unlike `PATCH /api/admin/users/{id}/role` (last-admin guard) and `POST /api/admin/users/{id}/set-password` (`403` on any admin target).
-- **OQ-048-2:** `POST /api/admin/users/{id}/sessions/revoke` passes `sessionToken` directly to `auth.api.revokeUserSession` without verifying that the token belongs to user `{id}` or blocking an admin's own session token, unlike `sessions/revoke-all` (`id === admin.id` → `403`).
+- **OQ-048-1:** `POST /api/admin/users/{id}/sessions/revoke` passes `sessionToken` directly to `auth.api.revokeUserSession` without verifying that the token belongs to `{id}` (contradicting `.agents/skills/rbac/SKILL.md` rule 5: take the row id from the URL and the owner from the DB) and records `{id}` as `targetId` in `AdminAuditLog` even when revoking another user's session (contradicting `docs/auth.md:84`).

@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guarded by `requireAdminPage`, using `buildUsersWhere`, `UsersToolbar`, and `UsersTable`) and inspect/edit/delete individual accounts on `/admin/users/[id]` (`AdminUserDetailPage` mounting `UserActionsPanel`). By default, the directory excludes demo accounts (`isDemo: false`) unless `?filter=demoOnly` is selected (`D-343`). `PATCH /api/admin/users/{id}` updates `name` and/or `email` via `auth.api.adminUpdateUser` (keeping `emailVerified` untouched per `D-474`, and deliberately excluding `tier`, which belongs to `PATCH /api/admin/users/{id}/tier` in domain 8) and logs `user.update` in `AdminAuditLog`. `DELETE /api/admin/users/{id}` blocks self-deletion with `400` (allowing deletion of another admin), delegates to `auth.api.removeUser`, and logs `user.delete` in `AdminAuditLog`; Postgres `onDelete: Cascade` removes owned courses/enrollments/progress/certificates while leaving `ClassMembership` (no FK) and setting `Course.ownerId` / `CourseEditLog` actor FKs to `null`, without cleaning R2/Cloudinary/Bunny objects (`R-07`).
+Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guarded by `requireAdminPage`, using `buildUsersWhere`, `UsersToolbar`, and `UsersTable`) and inspect/edit/delete individual accounts on `/admin/users/[id]` (`AdminUserDetailPage` mounting `UserActionsPanel`). By default, the directory excludes demo accounts (`isDemo: false`) unless `?filter=demoOnly` is selected (`D-343`). `PATCH /api/admin/users/{id}` updates `name` and/or `email` via `auth.api.adminUpdateUser` (keeping `emailVerified` untouched per `D-474`, and deliberately excluding `tier`, which belongs to `PATCH /api/admin/users/{id}/tier` in domain 8) and logs `user.update` in `AdminAuditLog`. `DELETE /api/admin/users/{id}` blocks self-deletion with `400` (allowing deletion of another admin), delegates to `auth.api.removeUser`, and logs `user.delete` in `AdminAuditLog`; Postgres `onDelete: Cascade` removes `Order`, `BankQuestion`, `CommentTemplate`, `OwnerUsage`, and learner/auth rows while leaving `ClassMembership` (no FK) and setting `Course.ownerId` (leaving courses ownerless), `DiscussionMessage.userId`, and `CourseEditLog` actor FKs to `null`, without cleaning R2/Cloudinary/Bunny objects (`R-07`).
 
 ## Roles
 
-| Role          | Access                                                                                                |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| student       | see S-047-4, S-047-8 (403 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`) |
-| teacher-owner | not applicable — course ownership grants no admin user-directory access; see teacher                  |
-| co-teacher    | not applicable — co-teacher status grants no admin user-directory access; see teacher                 |
-| admin         | see S-047-1, S-047-2, S-047-3, S-047-5, S-047-6, S-047-7, S-047-9, S-047-10, S-047-11, S-047-12       |
-| teacher       | see S-047-4, S-047-8 (403 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`) |
-| anonymous     | see S-047-4, S-047-8 (401 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`) |
+| Role          | Access                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-047-4, S-047-8 (403 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`)                                             |
+| teacher-owner | not applicable — course ownership grants no admin user-directory access; see teacher                                                              |
+| co-teacher    | not applicable — co-teacher status grants no admin user-directory access; see teacher                                                             |
+| admin         | see S-047-1, S-047-2, S-047-3, S-047-5, S-047-6, S-047-7, S-047-9, S-047-10, S-047-11, S-047-12, S-047-13, S-047-14, S-047-15, S-047-16, S-047-17 |
+| teacher       | see S-047-4, S-047-8 (403 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`)                                             |
+| anonymous     | see S-047-4, S-047-8 (401 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`)                                             |
 
 ## Rules
 
@@ -29,28 +29,30 @@ Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guard
   - code: src/app/admin/users/build-where.ts#buildUsersWhere
   - test: src/app/admin/users/build-where.test.ts › buildUsersWhere › lọc 'free' phải bắt cả tier NULL
   - test: src/app/admin/users/build-where.test.ts › buildUsersWhere — demoOnly › excludes demo accounts by default (demoOnly: false)
-- **BR-047-2:** `PATCH /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `adminUpdateUserSchema.parse` (`400`, accepting only optional `name` 1..120 and lowercased `email`; unknown keys including `tier` are stripped, because paid tiers require `tierExpiresAt` via `PATCH /api/admin/users/{id}/tier` in domain 8, `D-184`; note the stale `name / email / tier` comment in `route.ts`) → `prisma.user.findUnique` (`404`) → `auth.api.adminUpdateUser({ body: { userId: id, data } })` (which does not reset `emailVerified`, `D-474`) → `logAdminAction` (`action: "user.update"`, `resource: "user"`, `targetLabel: target.email`, `detail: { changed: data }`). Duplicate email (`P2002` / Better Auth conflict) maps to `409`.
+- **BR-047-2:** `PATCH /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `adminUpdateUserSchema.parse` (`400`, accepting only optional `name` 1..120 and lowercased `email`; unknown keys including `tier` are stripped, because paid tiers require `tierExpiresAt` via `PATCH /api/admin/users/{id}/tier` in domain 8, `D-184`; note the stale `name / email / tier` comment in `route.ts`) → `prisma.user.findUnique` (`404`) → `auth.api.adminUpdateUser({ body: { userId: id, data } })` (which throws `400 NO_DATA_TO_UPDATE` when `data` is `{}` at `routes.mjs:258`, throws `400 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` on duplicate email at `routes.mjs:301-302` — mapped by `handleApiError` to `400` with no `field`, while `409 P2002` occurs only in a concurrent race — and does not reset `emailVerified`, `D-474`) → `logAdminAction` (`action: "user.update"`, `resource: "user"`, `targetLabel: target.email`, `detail: { changed: data }`).
   Evidence:
   - decision: D-184
   - decision: D-474
   - endpoint: PATCH /api/admin/users/{id}
   - code: src/app/api/admin/users/[id]/route.ts#PATCH
   - code: src/lib/validation.ts#adminUpdateUserSchema
+  - code: src/lib/api-helpers.ts#handleApiError
+  - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
   - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › updates the target user and audits
   - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 on an invalid email (zod)
-- **BR-047-3:** `PATCH /api/admin/users/{id}` has no self-edit or admin-on-admin guard: an admin can update their own or another admin's `name` and `email`.
+- **BR-047-3:** `PATCH /api/admin/users/{id}` has no self-edit or admin-on-admin guard: an admin can update their own or another admin's `name` and `email` (which, combined with `POST /api/admin/users/{id}/reset-password`, allows taking over another admin account; `OQ-047-1`).
   Evidence:
   - code: src/app/api/admin/users/[id]/route.ts#PATCH
-- **BR-047-4:** `DELETE /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `id === admin.id` check (`400` `"Cannot delete your own admin account"`, before row lookup) → `prisma.user.findUnique` (`404`) → `auth.api.removeUser({ body: { userId: id } })` → `logAdminAction` (`action: "user.delete"`, `resource: "user"`, `targetLabel: target.email`, `detail: { email, name }`). Deleting another `admin` is not blocked (`OQ-047-1`).
+- **BR-047-4:** `DELETE /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `id === admin.id` check (`400` `"Cannot delete your own admin account"`, before row lookup) → `prisma.user.findUnique` (`404`) → `auth.api.removeUser({ body: { userId: id } })` → `logAdminAction` (`action: "user.delete"`, `resource: "user"`, `targetLabel: target.email`, `detail: { email, name }`). Deleting another `admin` is allowed (`docs/auth.md:85` forbids only self role-change/ban, demoting the last admin, and impersonating an admin).
   Evidence:
   - endpoint: DELETE /api/admin/users/{id}
   - code: src/app/api/admin/users/[id]/route.ts#DELETE
   - test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › deletes the target user and audits
   - test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › refuses self-deletion (400)
-- **BR-047-5:** Deleting a user cascades Postgres child tables configured with `onDelete: Cascade` (e.g. `Account`, `Session`, `LoginEvent`, `Enrollment`, `LessonProgress`, `QuizAttempt`, `Submission`, `Certificate`, `Notification`), sets `null` on `SetNull` relations (`Course.ownerId` per `docs/auth.md` §3, `CourseEditLog`, `Lesson.lastEditedById`), leaves `ClassMembership` and `AdminAuditLog` intact (`no FK` / plain string IDs), and does not delete R2, Cloudinary, or Bunny objects (`docs/legal-compliance.md` R-07).
+- **BR-047-5:** Deleting a user cascades Postgres child tables configured with `onDelete: Cascade` (`Order` — deleting billing records, `OQ-047-3` — `BankQuestion`, `CommentTemplate`, `OwnerUsage`, `Account`, `Session`, `LoginEvent`, `Enrollment`, `LessonProgress`, `QuizAttempt`, `Submission`, `Certificate`, `Notification`), sets `null` on `SetNull` relations (`Course.ownerId` — leaving courses ownerless and admin-only on `ownerId`-scoped routes per `docs/auth.md` §3 — `DiscussionMessage.userId`, `CourseEditLog`, `Lesson.lastEditedById`), leaves `ClassMembership` and `AdminAuditLog` intact (`no FK` / plain string IDs), and does not delete R2, Cloudinary (including user avatars), or Bunny objects (`OQ-047-2`, `docs/legal-compliance.md` R-07).
   Evidence:
   - code: src/app/api/admin/users/[id]/route.ts#DELETE
-- **BR-047-6:** `AdminUserDetailPage` (`/admin/users/[id]`) enforces `requireAdminPage()`, returns `notFound()` when the user is missing, loads active sessions via `auth.api.listUserSessions`, loads the 25 latest `AdminAuditLog` rows where `targetId === id`, and renders `UserActionsPanel` with `isSelf={me?.id === user.id}`.
+- **BR-047-6:** `AdminUserDetailPage` (`/admin/users/[id]`) enforces `requireAdminPage()`, returns `notFound()` when the user is missing, loads active sessions via `auth.api.listUserSessions` and serializes raw session `token`s into client props, loads the 25 latest `AdminAuditLog` rows where `targetId === id`, and renders `UserActionsPanel` with `isSelf={me?.id === user.id}`.
   Evidence:
   - decision: D-462
   - code: src/app/admin/users/[id]/page.tsx#AdminUserDetailPage
@@ -91,17 +93,18 @@ Evidence:
 - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › updates the target user and audits
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › saves profile edits via PATCH /api/admin/users/[id]
 
-### S-047-3 Invalid email, empty name, or duplicate email surfaces inline on UserActionsPanel
+### S-047-3 Invalid email, empty name, or duplicate email handling in PATCH /api/admin/users/{id} and UserActionsPanel
 
 Role: admin
 Given an `admin` editing profile fields in `UserActionsPanel` or calling `PATCH /api/admin/users/{id}`
-When `name` is empty (`400`), `email` is invalid (`400`), or `email` collides (`409`)
-Then `UserActionsPanel` paints the offending field inline (keeping Save enabled and preserving profile field errors when other panel actions run)
+When `name` is empty (`400`), `email` is invalid (`400`), or `email` already exists (`auth.api.adminUpdateUser` throws `400 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` with no `field`, while `409 P2002` occurs only in a concurrent race)
+Then `UserActionsPanel` paints `name`/`email` validation errors inline, displays the `400` duplicate-email error as a tier-2 banner (note `UserActionsPanel.test.tsx` mocks a `409` that the server does not normally return), and preserves profile errors when other panel actions run
 Evidence:
 
 - decision: D-317
 - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
 - code: src/lib/validation.ts#adminUpdateUserSchema
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
 - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 on an invalid email (zod)
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › profile field errors (tier 1) › routes a duplicate-email 409 onto the email box
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › profile field errors (tier 1) › keeps the profile field error when an unrelated action runs
@@ -215,6 +218,62 @@ Evidence:
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#removeUser
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
 
+### S-047-13 Empty or tier-only body to PATCH /api/admin/users/{id} returns 400 NO_DATA_TO_UPDATE
+
+Role: admin
+Given an `admin` calling `PATCH /api/admin/users/{id}` with `{}` or `{ tier: "ultra" }`
+When `adminUpdateUserSchema.parse` strips `tier` to `{}` and `target` exists (`404` if missing)
+Then `auth.api.adminUpdateUser` throws `400 NO_DATA_TO_UPDATE` (`node_modules/better-auth/dist/plugins/admin/routes.mjs:258`)
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#PATCH
+- code: src/lib/validation.ts#adminUpdateUserSchema
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
+
+### S-047-14 Email change via PATCH /api/admin/users/{id} refreshes the target's Redis sessions
+
+Role: admin
+Given an `admin` updating a user's `email` via `PATCH /api/admin/users/{id}`
+When `auth.api.adminUpdateUser` calls `internalAdapter.updateUser` (`node_modules/better-auth/dist/db/internal-adapter.mjs`)
+Then Better Auth runs `refreshUserSessions` to update the target's Redis session snapshots while keeping `emailVerified` unchanged (`D-474`)
+Evidence:
+
+- decision: D-474
+- code: src/app/api/admin/users/[id]/route.ts#PATCH
+- code: node_modules/better-auth/dist/db/internal-adapter.mjs#createInternalAdapter
+
+### S-047-15 Deleting a course owner leaves their courses ownerless (SetNull)
+
+Role: admin
+Given an `admin` deleting a `teacher` who owns courses via `DELETE /api/admin/users/{id}`
+When `auth.api.removeUser` deletes the `User` row
+Then `Course.ownerId` and `DiscussionMessage.userId` are set to `null` (`onDelete: SetNull`, leaving owned courses ownerless and admin-only on `ownerId`-scoped routes), while `BankQuestion`, `CommentTemplate`, and `OwnerUsage` cascade-delete
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#DELETE
+
+### S-047-16 Deleting a user with Orders cascade-deletes their billing records
+
+Role: admin
+Given an `admin` deleting a user who has `Order` rows via `DELETE /api/admin/users/{id}`
+When Postgres executes `onDelete: Cascade` on `Order.user`
+Then all `Order` records for that user are permanently deleted (`OQ-047-3`)
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#DELETE
+
+### S-047-17 Admin edits another admin's email, enabling takeover via reset-password
+
+Role: admin
+Given admin A calling `PATCH /api/admin/users/{id}` to change admin B's `email` (keeping `emailVerified` per `D-474`)
+When admin A subsequently calls `POST /api/admin/users/{id}/reset-password`
+Then the password-reset link is sent to the address admin A set, allowing takeover of admin B (`OQ-047-1`)
+Evidence:
+
+- decision: D-474
+- code: src/app/api/admin/users/[id]/route.ts#PATCH
+- code: src/app/api/admin/users/[id]/reset-password/route.ts#POST
+
 ## Endpoints
 
 | Method & Path                | Purpose                                                       |
@@ -240,4 +299,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-047-1:** `DELETE /api/admin/users/{id}` blocks self-deletion (`400`) but allows an admin to delete another `admin` account, unlike `PATCH /api/admin/users/{id}/role` which guards against demoting the last admin (`docs/auth.md` §3).
+- **OQ-047-1:** Admin A can change admin B's `email` via `PATCH /api/admin/users/{id}` (which keeps `emailVerified` untouched per `D-474` 1b) and then call `POST /api/admin/users/{id}/reset-password` (which has no admin-target block), receiving the reset link at an address A controls and circumventing `D-474`(b) and the spirit of `docs/auth.md:85`.
+- **OQ-047-2:** Deleting a user via `DELETE /api/admin/users/{id}` does not clean up their Cloudinary avatar, R2 files, or Bunny videos, leaving `docs/legal-compliance.md` R-07 open (Luật 91/2025 Đ.13–15).
+- **OQ-047-3:** `Order.user` uses `onDelete: Cascade` (`prisma/schema.prisma`), so deleting a user erases billing records, contradicting accounting retention in `docs/legal-compliance.md` R-12.

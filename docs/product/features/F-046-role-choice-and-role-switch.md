@@ -9,14 +9,14 @@ New OAuth accounts are created with `role = "student"` and `roleChosenAt = null`
 
 ## Roles
 
-| Role          | Access                                                                                                                                                                                              |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-046-1, S-046-2, S-046-3, S-046-4, S-046-5, S-046-6, S-046-7, S-046-8, S-046-10, S-046-11, S-046-12, S-046-13                                                                                  |
-| teacher-owner | not applicable — course ownership does not change role-switch eligibility, though owned courses and classes are counted by `GET /api/account/role-stats` and preserved across switches; see teacher |
-| co-teacher    | not applicable — `ACCEPTED` co-teacher courses and their classes are counted by `GET /api/account/role-stats` and preserved across switches; see teacher                                            |
-| admin         | see S-046-4, S-046-8, S-046-11 (onboarding gate stamps `roleChosenAt` without demoting `admin`; `RoleSwitchModal` is hidden)                                                                        |
-| teacher       | see S-046-1, S-046-2, S-046-3, S-046-5, S-046-6, S-046-7, S-046-8, S-046-9, S-046-10, S-046-11, S-046-12, S-046-13                                                                                  |
-| anonymous     | see S-046-14 (401 on `POST /api/account/role` and `GET /api/account/role-stats`; `/onboarding/*` redirects to `/login`)                                                                             |
+| Role          | Access                                                                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-046-1, S-046-2, S-046-3, S-046-5, S-046-6, S-046-7, S-046-8, S-046-10, S-046-11, S-046-12, S-046-13, S-046-17, S-046-18, S-046-19                          |
+| teacher-owner | see S-046-15 (switching `teacher → student` keeps owned courses and classes, but loses course-tree writes and live-session join URLs until switching back)       |
+| co-teacher    | see S-046-16 (switching `teacher → student` keeps `ACCEPTED` `CourseTeacher` rows, but loses course-tree writes and live-session join URLs until switching back) |
+| admin         | see S-046-4, S-046-11 (onboarding gate stamps `roleChosenAt` without demoting `admin`; `RoleSwitchModal` is hidden)                                              |
+| teacher       | see S-046-1, S-046-2, S-046-3, S-046-5, S-046-6, S-046-7, S-046-8, S-046-9, S-046-10, S-046-11, S-046-12, S-046-13, S-046-18, S-046-19                           |
+| anonymous     | see S-046-14 (401 on `POST /api/account/role` and `GET /api/account/role-stats`; `/onboarding/*` redirects to `/login`)                                          |
 
 ## Rules
 
@@ -51,12 +51,16 @@ New OAuth accounts are created with `role = "student"` and `roleChosenAt = null`
   - endpoint: GET /api/account/role-stats
   - code: src/app/api/account/role-stats/route.ts#GET
   - test: src/app/api/account/role-stats/route.test.ts › GET /api/account/role-stats › returns course and class counts for authenticated user
-- **BR-046-5:** Switching between `student` and `teacher` is non-destructive and reversible: `Enrollment`, owned `Course`, `Class`, `CourseTeacher`, and `User.tier` / `tierExpiresAt` rows are never deleted or modified; `homeFor(role)` updates the landing redirect (`/my-learning` for `student`, `/teach` for `teacher`, `/admin` for `admin`).
+- **BR-046-5:** Switching between `student` and `teacher` is non-destructive to rows (`Enrollment`, owned `Course`, `Class`, `CourseTeacher`, and `User.tier` / `tierExpiresAt` are never deleted), while `homeFor(role)` updates the landing redirect (`D-437`: `/my-learning` for `student`, `/teach` for `teacher`, `/admin` for `admin`) and role-gated access changes immediately: `student → teacher` causes `assertLearner` (`src/lib/auth.ts`) to reject progress/attempts/submissions with `403`, and `teacher → student` causes `can("student", "update")` to return `false` (blocking course-tree writes for `teacher-owner` and `co-teacher`) and hides live-session join URLs (`isPrivilegedTeacher` in `src/app/api/courses/[id]/sessions/route.ts`, `D-376`).
   Evidence:
   - decision: D-374
-  - decision: D-433
+  - decision: D-376
+  - decision: D-437
   - code: src/app/api/account/role/route.ts#POST
   - code: src/lib/home-for.ts#homeFor
+  - code: src/lib/auth.ts#assertLearner
+  - code: src/lib/auth.ts#can
+  - code: src/app/api/courses/[id]/sessions/route.ts#GET
 - **BR-046-6:** `RoleSwitchModal` (mounted in `HeaderAuth` and `ProfileDetails`, both hidden when `role === "admin"`) uses a 1-step confirmation for `student → teacher` and for `teacher → student` with `{ createdCoursesCount: 0, classesCount: 0 }`; when `teacher → student` has teaching data or `/api/account/role-stats` fails/returns `success: false` (fail-closed, `D-376`), it enforces a 2-step confirmation with a 10-second countdown re-armed every time step 2 is entered. Friction is client-side only (`D-374`).
   Evidence:
   - decision: D-374
@@ -167,7 +171,7 @@ Evidence:
 
 ### S-046-8 Legacy user switching role via RoleSwitchModal is not blocked by missing termsAcceptedAt
 
-Role: student, teacher, admin
+Role: student, teacher
 Given an older account with `roleChosenAt` already set and `termsAcceptedAt: null`
 When `OnboardingLayout` checks `needsConsent` or the user switches role via `POST /api/account/role`
 Then `needsConsent` is `false` and `POST /api/account/role` succeeds without `acceptTerms`, preserving `termsAcceptedAt: null` (and users who already accepted never have `termsAcceptedAt` overwritten)
@@ -265,6 +269,65 @@ Evidence:
 - test: src/app/api/account/role/route.test.ts › POST /api/account/role › maps a 401 from requireAuth
 - test: src/app/api/account/role-stats/route.test.ts › GET /api/account/role-stats › returns 401 when not authenticated
 - test: src/app/onboarding/layout.test.tsx › OnboardingLayout › no user ⇒ redirect /login
+
+### S-046-15 Teacher-owner switching to student loses course-tree writes and live-session join URLs until switching back
+
+Role: teacher-owner
+Given a `teacher-owner` who switches to `student` via `POST /api/account/role`
+When attempting a course-tree write or fetching `GET /api/courses/{id}/sessions`
+Then `Course.ownerId` and `Class` rows remain intact, `can("student", "update")` returns `false` (blocking all course-tree writes), and `isPrivilegedTeacher` is `false` (`D-376`, hiding live-session join URLs outside the window) until switching back to `teacher`
+Evidence:
+
+- decision: D-374
+- decision: D-376
+- code: src/lib/auth.ts#can
+- code: src/app/api/courses/[id]/sessions/route.ts#GET
+
+### S-046-16 Co-teacher switching to student loses course-tree writes and live-session join URLs until switching back
+
+Role: co-teacher
+Given an `ACCEPTED` `co-teacher` who switches to `student` via `POST /api/account/role`
+When attempting a course-tree write or fetching `GET /api/courses/{id}/sessions`
+Then the `CourseTeacher` row remains `ACCEPTED`, `can("student", "update")` returns `false` (blocking course-tree writes), and `isPrivilegedTeacher` is `false` until switching back to `teacher`
+Evidence:
+
+- decision: D-374
+- decision: D-376
+- code: src/lib/auth.ts#can
+- code: src/app/api/courses/[id]/sessions/route.ts#GET
+
+### S-046-17 Enrolled student switching to teacher is blocked by assertLearner until switching back
+
+Role: student
+Given an enrolled `student` who switches to `teacher` via `POST /api/account/role`
+When submitting progress, quiz attempts, or assignment submissions on existing enrollments
+Then `Enrollment` rows survive, while `assertLearner` (`src/lib/auth.ts`) returns `403` until switching back to `student`
+Evidence:
+
+- decision: D-374
+- code: src/lib/auth.ts#assertLearner
+
+### S-046-18 Role switch during impersonation is not audited
+
+Role: student, teacher
+Given an admin impersonating a `student` or `teacher`
+When `RoleSwitchModal` or `POST /api/account/role` runs
+Then the impersonated user's `role` is changed without recording any impersonator marker or `AdminAuditLog` entry
+Evidence:
+
+- code: src/app/api/account/role/route.ts#POST
+
+### S-046-19 Admin setRole does not stamp roleChosenAt, so OAuth users still hit /onboarding/role
+
+Role: student, teacher
+Given an OAuth user with `roleChosenAt: null` whose role is changed by an admin via `PATCH /api/admin/users/{id}/role` (`auth.api.setRole`)
+When the user next visits a guarded page
+Then `AuthGuard` still sees `roleChosenAt: null`, redirects to `/onboarding/role`, and allows the user to overwrite the admin's role choice
+Evidence:
+
+- decision: D-326
+- code: src/app/api/admin/users/[id]/role/route.ts#PATCH
+- code: src/components/AuthGuard/needsRoleChoice.ts#needsRoleChoice
 
 ## Endpoints
 

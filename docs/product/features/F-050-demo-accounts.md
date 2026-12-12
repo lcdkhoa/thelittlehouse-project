@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Admins batch-create demo/marketing accounts (`teacher` or `student`, 1..50 per batch, capped at 99 per role) on `/admin/users` via `CreateDemoAccountsButton` and `CreateDemoAccountsDialog` (`POST /api/admin/demo-accounts`, `D-343`, `D-470`). Accounts are generated sequentially (`giaovien01@ngoinhanho.com.vn` / `hocsinh01@ngoinhanho.com.vn`) with random 12-character `base64url` passwords returned once in the response and never stored in `AdminAuditLog`. Demo accounts are created with `isDemo: true`, `emailVerified: true`, and (for `teacher`) an initial 14-day `ultra` tier (`tierExpiresAt = now + 14 days`), then excluded from the default `/admin/users` listing (`isDemo: false`) unless `?filter=demoOnly` is active (F-047). Per `D-470`, demo accounts are never auto-banned after 14 days; instead, the first non-impersonated login (`demoFirstLoginAt: null`) starts/re-anchors the 14-day `ultra` clock for demo teachers (F-040 BR-040-5) and `POST /api/admin/users/{id}/set-password` skips forced password change (F-048 BR-048-5, F-041 BR-041-4).
+Admins batch-create demo/marketing accounts (`teacher` or `student`, 1..50 per batch, capped at 99 per role) on `/admin/users` via `CreateDemoAccountsButton` and `CreateDemoAccountsDialog` (`POST /api/admin/demo-accounts`, `D-343`, `D-470`). Accounts are generated sequentially (`giaovien01@ngoinhanho.com.vn` / `hocsinh01@ngoinhanho.com.vn`) with random 12-character `base64url` passwords returned once in the response and never stored in `AdminAuditLog`. Because `POST /api/admin/demo-accounts` passes `role` without `intendedRole` and `databaseHooks.user.create.before` (`src/lib/auth-server.ts`) derives `role` from `intendedRole` (spreading it after `...user`), demo teacher accounts are actually persisted with `role: "student"`, `roleChosenAt: null`, `termsAcceptedAt: null`, and an initial 14-day `ultra` tier (confirmed on production data by the controller, 2026-12-12; `OQ-050-1`). On first non-impersonated login (`demoFirstLoginAt: null`), `demoFirstLoginAt` is stamped, `demoTeacherTierPatch` returns `null` because `role !== "teacher"` (no Ultra re-anchor happens), and `AuthGuard` routes the user to `/onboarding/role`; note that F-040 `S-040-8` carries the same wrong assumption. Demo accounts are excluded from `/admin/users` unless `?filter=demoOnly` is active (F-047), and `POST /api/admin/users/{id}/set-password` skips forced password change (F-048 BR-048-5, F-041 BR-041-4).
 
 ## Roles
 
-| Role          | Access                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------- |
-| student       | see S-050-4 (403 on `POST /api/admin/demo-accounts`)                                   |
-| teacher-owner | not applicable — course ownership grants no demo-account creation access; see teacher  |
-| co-teacher    | not applicable — co-teacher status grants no demo-account creation access; see teacher |
-| admin         | see S-050-1, S-050-2, S-050-3, S-050-5, S-050-6                                        |
-| teacher       | see S-050-4 (403 on `POST /api/admin/demo-accounts`)                                   |
-| anonymous     | see S-050-4 (401 on `POST /api/admin/demo-accounts`)                                   |
+| Role          | Access                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-050-4 (403 on `POST /api/admin/demo-accounts`)                                                                              |
+| teacher-owner | not applicable — course ownership grants no demo-account creation access; see teacher                                             |
+| co-teacher    | not applicable — co-teacher status grants no demo-account creation access; see teacher                                            |
+| admin         | see S-050-1, S-050-2, S-050-3, S-050-6, S-050-9, S-050-10                                                                         |
+| teacher       | see S-050-4, S-050-5, S-050-7, S-050-8 (403 on `POST /api/admin/demo-accounts`; demo accounts sign in and hit `/onboarding/role`) |
+| anonymous     | see S-050-4 (401 on `POST /api/admin/demo-accounts`)                                                                              |
 
 ## Rules
 
@@ -29,15 +29,17 @@ Admins batch-create demo/marketing accounts (`teacher` or `student`, 1..50 per b
   - code: src/lib/validation.ts#adminCreateDemoAccountsSchema
   - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › continues numbering after existing demo accounts for the same role
   - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › rejects a batch that would push past the 99-account cap
-- **BR-050-2:** Each demo account is created via `auth.api.createUser` with `isDemo: true`, `emailVerified: true`, a 12-char `generateDemoPassword()` password, and (when `role === "teacher"`) `tier: "ultra"` + `tierExpiresAt = now + 14 days` (`DEMO_TIER_DAYS`). One `AdminAuditLog` row (`action: "user.create_demo_batch"`, `detail: { role, count, emails }`) is written for the batch with no passwords logged; plaintext passwords are returned once in `{ accounts: [{ email, password, name }] }`.
+- **BR-050-2:** Each demo account is created in a sequential `for` loop (non-atomic, with no transaction or advisory lock) via `auth.api.createUser` with `isDemo: true`, `emailVerified: true`, a 12-char `generateDemoPassword()` password, and (when `role === "teacher"`) `tier: "ultra"` + `tierExpiresAt = now + 14 days` (`DEMO_TIER_DAYS`). However, `databaseHooks.user.create.before` (`src/lib/auth-server.ts:370-380`) runs for `auth.api.createUser`, computes `role = requested === "teacher" ? "teacher" : "student"` from `ctx.body.intendedRole` (which the route never sends), and spreads `role`, `roleChosenAt: null`, and `termsAcceptedAt: null` after `...user`, so demo teacher accounts are persisted with `role: "student"` (`OQ-050-1`). One `AdminAuditLog` row (`action: "user.create_demo_batch"`, `detail: { role, count, emails }`) is written for the batch with no passwords logged; plaintext passwords are returned once in `{ accounts: [{ email, password, name }] }`.
   Evidence:
   - decision: D-343
   - decision: D-470
   - code: src/app/api/admin/demo-accounts/route.ts#POST
+  - code: src/lib/auth-server.ts#auth
   - code: src/lib/demo-accounts.ts#generateDemoPassword
   - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › grants ultra tier with a 14-day expiry for teacher accounts, no tier for student
   - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › audits the batch once, without leaking any password
-- **BR-050-3:** On a demo user's first non-impersonated session creation (`demoFirstLoginAt: null`), `databaseHooks.session.create.after` stamps `demoFirstLoginAt` and calls `demoTeacherTierPatch` (granting/re-anchoring 14-day `ultra` for demo teachers, F-040 BR-040-5 / S-040-10). Demo accounts are never auto-banned when 14 days expire (`D-470`, reversing `D-343` auto-lock); the `subscriptions` cron downgrades them to `free` with no grace period (`D-472`).
+  - test: src/lib/auth-server.test.ts › sign-up terms consent (R-04 / D-464) › create.before leaves consent null for admin createUser (demo accounts)
+- **BR-050-3:** On a demo user's first non-impersonated session creation (`demoFirstLoginAt: null`), `databaseHooks.session.create.after` stamps `demoFirstLoginAt` and calls `demoTeacherTierPatch` (F-040 S-040-8, which assumes `role === "teacher"`). Because created demo teacher accounts actually carry `role: "student"`, `demoTeacherTierPatch` returns `null` (`OQ-050-1`), no Ultra re-anchor occurs, and `AuthGuard` sends the user to `/onboarding/role`. Demo accounts are never auto-banned when 14 days expire (`D-470`, reversing `D-343` auto-lock); the `subscriptions` cron downgrades them to `free` with no grace period (`D-472`).
   Evidence:
   - decision: D-470
   - decision: D-472
@@ -60,7 +62,7 @@ Admins batch-create demo/marketing accounts (`teacher` or `student`, 1..50 per b
 Role: admin
 Given an `admin` on `/admin/users` opening `CreateDemoAccountsDialog` via `CreateDemoAccountsButton`
 When selecting `role` (`"teacher"` or `"student"`) and `count` (`1..50`) and clicking Create
-Then `POST /api/admin/demo-accounts` creates sequential `giaovien<NN>@ngoinhanho.com.vn` (with 14-day `ultra`) or `hocsinh<NN>@ngoinhanho.com.vn` (default `free`) accounts with `isDemo: true` and `emailVerified: true`, writes one `user.create_demo_batch` audit row without passwords, and `CreateDemoAccountsDialog` displays the one-time email/password table
+Then `POST /api/admin/demo-accounts` creates sequential `giaovien<NN>@ngoinhanho.com.vn` (with 14-day `ultra`, but persisted as `role: "student"`, `roleChosenAt: null`, `termsAcceptedAt: null` by `user.create.before` due to missing `intendedRole`, `OQ-050-1`) or `hocsinh<NN>@ngoinhanho.com.vn` (default `free`) accounts with `isDemo: true` and `emailVerified: true`, writes one `user.create_demo_batch` audit row without passwords, and `CreateDemoAccountsDialog` displays the one-time email/password table
 Evidence:
 
 - decision: D-343
@@ -108,12 +110,12 @@ Evidence:
 - code: src/app/api/admin/demo-accounts/route.ts#POST
 - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › rejects a non-admin caller (403)
 
-### S-050-5 First real login of a demo teacher starts/re-anchors the 14-day Ultra clock
+### S-050-5 First real login of a demo teacher stamps demoFirstLoginAt without re-anchoring Ultra
 
-Role: admin
-Given a demo `teacher` (`isDemo: true`, `demoFirstLoginAt: null`) signing in with their own session (not impersonated)
+Role: teacher
+Given a created demo teacher account (`isDemo: true`, `demoFirstLoginAt: null`, persisted with `role: "student"` by `user.create.before`) signing in with its own session (not impersonated)
 When `databaseHooks.session.create.after` runs `demoTeacherTierPatch`
-Then `demoFirstLoginAt` is stamped once and `tier` is set/re-anchored to `ultra` for 14 days (unless the user already holds a longer active paid plan or perpetual `ultra`), as specified in F-040 S-040-10
+Then `demoFirstLoginAt` is stamped once, `demoTeacherTierPatch` returns `null` because `user.role !== "teacher"` (`OQ-050-1`; F-040 S-040-8 carries the same wrong assumption), and no Ultra re-anchor happens (whereas `demoTeacherTierPatch` unit tests pass `role: "teacher"` directly)
 Evidence:
 
 - decision: D-470
@@ -132,6 +134,48 @@ Evidence:
 
 - code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
 - test: src/app/admin/users/CreateDemoAccountsDialog.test.tsx › CreateDemoAccountsDialog › closing after results does not call the API again
+
+### S-050-7 First sign-in of a demo account hits /onboarding/role with TermsConsent
+
+Role: teacher
+Given a newly created demo account (`roleChosenAt: null`, `termsAcceptedAt: null`) after signing in
+When `AuthGuard` evaluates access to any protected page
+Then `needsRoleChoice` redirects to `/onboarding/role`, where `OnboardingLayout` sets `needsConsent: true` and requires ticking `TermsConsent` and choosing a role (F-046)
+Evidence:
+
+- code: src/lib/auth-server.ts#auth
+- code: src/app/onboarding/layout.tsx#OnboardingLayout
+
+### S-050-8 Demo accounts can sign in immediately (emailVerified: true)
+
+Role: teacher
+Given a demo account created with `emailVerified: true` and the one-time password
+When signing in on `/login` via `/api/auth/sign-in/email`
+Then Better Auth accepts the sign-in immediately without email verification
+Evidence:
+
+- code: src/app/api/admin/demo-accounts/route.ts#POST
+
+### S-050-9 Invalid count (0, non-integer) or role "admin" returns 400
+
+Role: admin
+Given an `admin` calling `POST /api/admin/demo-accounts` with `count: 0`, `count: 1.5`, or `role: "admin"`
+When `adminCreateDemoAccountsSchema.parse` validates the body
+Then the route returns `400` without creating any accounts
+Evidence:
+
+- code: src/lib/validation.ts#adminCreateDemoAccountsSchema
+- code: src/app/api/admin/demo-accounts/route.ts#POST
+
+### S-050-10 Non-atomic batch loop collides on concurrent requests
+
+Role: admin
+Given `POST /api/admin/demo-accounts` running sequential `auth.api.createUser` calls in a `for` loop with no transaction or advisory lock
+When two concurrent requests compute overlapping `nextDemoNumbers` or a mid-loop call fails
+Then the second request fails on duplicate email (`400`/`409`) and leaves a partial batch without rolling back already-created accounts
+Evidence:
+
+- code: src/app/api/admin/demo-accounts/route.ts#POST
 
 ## Endpoints
 
@@ -155,4 +199,4 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-050-1:** `POST /api/admin/demo-accounts` sends `role` without `intendedRole`, so `databaseHooks.user.create.before` (`src/lib/auth-server.ts:370-407`) clamps demo teacher accounts to `role: "student"` with `roleChosenAt: null` and `termsAcceptedAt: null` (confirmed on production data by the controller, 2026-12-12); on first login, `demoTeacherTierPatch` returns `null` (no Ultra re-anchor) and the user is sent to `/onboarding/role`, contradicting `D-343` and `D-470` (and F-040 `S-040-8` carries the same wrong assumption).

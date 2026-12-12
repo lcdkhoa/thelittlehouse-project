@@ -983,7 +983,7 @@ Source:
 
 ### Admin audit log
 
-An append-only audit record (`AdminAuditLog`, owned by Platform ops) written via `logAdminAction` and `recordImpersonationAudit` for admin user mutations (`user.update`, `user.delete`, `user.ban`, `user.unban`, `user.login_warning`, `password.reset`, `user.set_password`, `role.set`, `sessions.revoke`, `sessions.revoke_all`, `user.create_demo_batch`, `impersonate.start`, `impersonate.stop`).
+An append-only audit record (`AdminAuditLog`, owned by Platform ops) written via `logAdminAction` and `recordImpersonationAudit` for admin mutations (includes `user.update`, `user.delete`, `user.ban`, `user.unban`, `user.login_warning`, `password.reset`, `user.set_password`, `role.set`, `sessions.revoke`, `sessions.revoke_all`, `user.create_demo_batch`, `impersonate.start`, `impersonate.stop`).
 
 Code: `AdminAuditLog`, `logAdminAction`, `recordImpersonationAudit`
 

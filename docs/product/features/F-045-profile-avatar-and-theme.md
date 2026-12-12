@@ -11,11 +11,11 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
 
 | Role          | Access                                                                                                                                                                           |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15                                           |
+| student       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-18             |
 | teacher-owner | not applicable — course ownership does not alter personal profile, avatar, or theme endpoints; see teacher (course-owner skin override on course pages uses `SkinThemeProvider`) |
 | co-teacher    | not applicable — co-teacher status does not alter personal profile, avatar, or theme endpoints; see teacher                                                                      |
-| admin         | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15                                           |
-| teacher       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15                                           |
+| admin         | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17                       |
+| teacher       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-18             |
 | anonymous     | see S-045-6 (401 on `/api/account/profile`, `/api/account/avatar`, `/api/account/theme`; `src/proxy.ts` redirects `/account*` to `/login`)                                       |
 
 ## Rules
@@ -36,10 +36,11 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   - code: src/lib/auth-server.ts#auth
   - test: src/lib/auth-server.test.ts › databaseHooks.user image guard (D-460 H3) › rejects a javascript: image with the profile-image error
   - test: src/lib/auth-server.test.ts › databaseHooks.user image guard (D-460 H3) › guards databaseHooks.user.update.before without changing non-image data
-- **BR-045-3:** `POST /api/account/avatar` calls `requireAuth(req)` (`401`), reads `formData.get("file")`, rejects missing file (`400`), non-`image/*` MIME (`400`, not `415`, `OQ-045-1`), or `file.size > 1 MB` (`1 * 1024 * 1024` bytes, `400`, whereas the route comment states 5 MB, `OQ-045-1`), uploads to Cloudinary `avatars/${authUser.id}-${Date.now()}` (`400x400`, `crop: "fill"`, `gravity: "face"`), updates `user.image` via `auth.api.updateUser`, and returns `{ url }` without deleting the previous Cloudinary asset or enforcing a rate limit (`OQ-045-1`).
+- **BR-045-3:** `POST /api/account/avatar` calls `requireAuth(req)` (`401`), reads `formData.get("file")`, rejects missing file (`400`), non-`image/*` MIME (`400`, matching `src/app/api/media/upload-image/route.ts`), or `file.size > 1 MB` (`1 * 1024 * 1024` bytes, `400`, whereas the route comment states 5 MB `OQ-045-1` and `src/app/api/media/upload-image/route.ts` returns `413` `OQ-045-3`), uploads to Cloudinary `avatars/${authUser.id}-${Date.now()}` (`400x400`, `crop: "fill"`, `gravity: "face"`), updates `user.image` via `auth.api.updateUser`, and returns `{ url }` without deleting the previous Cloudinary asset or enforcing a rate limit (`OQ-045-4`).
   Evidence:
   - endpoint: POST /api/account/avatar
   - code: src/app/api/account/avatar/route.ts#POST
+  - code: src/app/api/media/upload-image/route.ts#POST
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › uploads the avatar and writes the URL back
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › rejects a file over 1MB (400)
 - **BR-045-4:** `PATCH /api/account/theme` calls `requireAuth(req)` (`401`), validates `updateThemeSchema` (both `themePreset` — `THEME_IDS | null` — and `patternIntensity` — `"flat" | "soft" | "bold"` — optional with no `.default()`, `.refine` rejecting empty bodies with `400`), and passes only the keys present in the payload to `auth.api.updateUser` so updating one key never clears the other; no tier or role gate applies (`D-356`, `D-360`).
@@ -63,6 +64,40 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   - decision: D-364
   - code: src/app/account/components/AccountNav.tsx#AccountNav
   - test: src/app/account/components/AccountNav.test.tsx › AccountNav › hides the billing tab for a white-label brand
+
+### S-045-16 Direct /api/auth/update-user accepts unbounded fields; unknown themePreset resolves fail-closed
+
+Role: student, teacher, admin
+Given a signed-in user calling `/api/auth/update-user` directly with unbounded `name`, `phone`, `gender`, `patternIntensity`, or an unknown `themePreset`
+When `updateUser` runs (`node_modules/better-auth/dist/api/routes/update-user.mjs:50-75`)
+Then Better Auth writes the unbounded values (`OQ-045-5`), while `resolveSkinId` (`src/themes/registry.ts`) falls back fail-closed to the host brand skin for any unknown `themePreset`
+Evidence:
+
+- code: node_modules/better-auth/dist/api/routes/update-user.mjs#updateUser
+- code: src/lib/auth-server.ts#auth
+- code: src/themes/registry.ts#resolveSkinId
+
+### S-045-17 Avatar picker compresses uploads client-side and keeps the URL tab when showLibrary=false
+
+Role: student, teacher, admin
+Given `ProfileTicket` opening `ImagePickerDialog` with `showLibrary={false}` and `uploadEndpoint="/api/account/avatar"`
+When the user uploads a file or switches to the URL tab
+Then Upload compresses the file client-side via `compressImageIfNeeded` before posting to `/api/account/avatar`, and the URL tab remains available (`showLibrary={false}` hides only the Library tab) to submit any external `http(s)` URL via `PATCH /api/account/profile`
+Evidence:
+
+- code: src/app/account/components/ProfileTicket.tsx#ProfileTicket
+- code: src/components/Media/ImagePickerDialog.tsx#ImagePickerDialog
+
+### S-045-18 Profile or avatar edits during impersonation carry no impersonator audit
+
+Role: student, teacher
+Given an admin impersonating a `student` or `teacher`
+When calling `PATCH /api/account/profile` or `POST /api/account/avatar`
+Then the route mutates the impersonated user's profile or avatar without recording any impersonator marker or audit entry
+Evidence:
+
+- code: src/app/api/account/profile/route.ts#PATCH
+- code: src/app/api/account/avatar/route.ts#POST
   - test: src/app/account/components/AccountNav.test.tsx › AccountNav › lists the tabs in order
 - **BR-045-7:** `AccountProfilePage` (`/account`) redirects legacy `?tab=` query values (`payment`, `subscription`, `communication`, `communications`, `notes`, `security`, `certificates`, `notifications`) to their dedicated routes and renders `ProfileTicket` and `ProfileDetails` with `AccountTicketData` (`getAccountTicketData`).
   Evidence:
@@ -72,6 +107,11 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   Evidence:
   - code: src/app/account/components/ProfileDetails.tsx#ProfileDetails
   - code: src/app/api/account/profile/route.ts#PATCH
+- **BR-045-9:** Better Auth's direct `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs:50-75`) accepts `name` and `image` plus `user.additionalFields` without `input: false` (`phone`, `dateOfBirth`, `gender`, `themePreset`, `patternIntensity` in `src/lib/auth-server.ts`); only `image` is validated (`assertHttpImage`), while `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` are unbounded (`OQ-045-5`), though `resolveSkinId` (`src/themes/registry.ts`) resolves unknown `themePreset` values fail-closed to the host brand skin.
+  Evidence:
+  - code: node_modules/better-auth/dist/api/routes/update-user.mjs#updateUser
+  - code: src/lib/auth-server.ts#auth
+  - code: src/themes/registry.ts#resolveSkinId
 
 ## Scenarios
 
@@ -176,7 +216,7 @@ Evidence:
 Role: student, teacher, admin
 Given a signed-in user calling `POST /api/account/avatar`
 When `file` is missing, `file.type` does not start with `"image/"`, or `file.size > 1 * 1024 * 1024`
-Then the route returns `400` (`"No file provided"`, `"Only image files are allowed"`, or `"File size must be 1 MB or less"`) without calling Cloudinary (`OQ-045-1`: `400` instead of `413`/`415`, and comment states 5 MB)
+Then the route returns `400` (`"No file provided"`, `"Only image files are allowed"`, or `"File size must be 1 MB or less"`) without calling Cloudinary (`OQ-045-1`, `OQ-045-3`)
 Evidence:
 
 - code: src/app/api/account/avatar/route.ts#POST
@@ -189,7 +229,7 @@ Evidence:
 Role: student, teacher, admin
 Given `ProfileTicket` on `/account`
 When rendered for a `paid`, `free`, `student`, `admin`, or `billing: false` account
-Then it renders the corresponding stub variant (`ticketVariant`), omits the pricing link for `student` and `admin`, shows `account.profile.googleSignIn` when `hasPassword` is `false`, and disables re-opening the picker while an avatar save is in flight
+Then it renders the corresponding stub variant (`ticketVariant`), omits the pricing link for `student` and `admin`, shows `account.ticket.google` when `hasPassword` is `false`, and disables re-opening the picker while an avatar save is in flight
 Evidence:
 
 - code: src/app/account/components/ProfileTicket.tsx#ProfileTicket
@@ -235,7 +275,6 @@ When the older request rejects after the newer request has already settled
 Then `ThemeGallery` tracks sequence numbers (`themeSeq` / `patternSeq`) and only rolls back to `confirmedTheme` / `confirmedPattern` when the failing request is the latest, showing `errors.generic` in a snackbar
 Evidence:
 
-- decision: D-376
 - code: src/app/account/theme/ThemeGallery.tsx#ThemeGallery
 - test: src/app/account/theme/ThemeGallery.test.tsx › ThemeGallery — lưu bộ giao diện › lần bấm cũ hỏng KHÔNG lăn ngược đè lên lựa chọn mới đã lưu
 - test: src/app/account/theme/ThemeGallery.test.tsx › ThemeGallery — lưu bộ giao diện › lăn ngược khi mất mạng (fetch ném)
@@ -278,6 +317,40 @@ Evidence:
 - code: src/app/account/components/AccountNav.tsx#AccountNav
 - test: src/app/account/components/AccountNav.test.tsx › AccountNav › hides the billing tab for a white-label brand
 
+### S-045-16 Direct /api/auth/update-user accepts unbounded fields; unknown themePreset resolves fail-closed
+
+Role: student, teacher, admin
+Given a signed-in user calling `/api/auth/update-user` directly with unbounded `name`, `phone`, `gender`, `patternIntensity`, or an unknown `themePreset`
+When `updateUser` runs (`node_modules/better-auth/dist/api/routes/update-user.mjs:50-75`)
+Then Better Auth writes the unbounded values (`OQ-045-5`), while `resolveSkinId` (`src/themes/registry.ts`) falls back fail-closed to the host brand skin for any unknown `themePreset`
+Evidence:
+
+- code: node_modules/better-auth/dist/api/routes/update-user.mjs#updateUser
+- code: src/lib/auth-server.ts#auth
+- code: src/themes/registry.ts#resolveSkinId
+
+### S-045-17 Avatar picker compresses uploads client-side and keeps the URL tab when showLibrary=false
+
+Role: student, teacher, admin
+Given `ProfileTicket` opening `ImagePickerDialog` with `showLibrary={false}` and `uploadEndpoint="/api/account/avatar"`
+When the user uploads a file or switches to the URL tab
+Then Upload compresses the file client-side via `compressImageIfNeeded` before posting to `/api/account/avatar`, and the URL tab remains available (`showLibrary={false}` hides only the Library tab) to submit any external `http(s)` URL via `PATCH /api/account/profile`
+Evidence:
+
+- code: src/app/account/components/ProfileTicket.tsx#ProfileTicket
+- code: src/components/Media/ImagePickerDialog.tsx#ImagePickerDialog
+
+### S-045-18 Profile or avatar edits during impersonation carry no impersonator audit
+
+Role: student, teacher
+Given an admin impersonating a `student` or `teacher`
+When calling `PATCH /api/account/profile` or `POST /api/account/avatar`
+Then the route mutates the impersonated user's profile or avatar without recording any impersonator marker or audit entry
+Evidence:
+
+- code: src/app/api/account/profile/route.ts#PATCH
+- code: src/app/api/account/avatar/route.ts#POST
+
 ## Endpoints
 
 | Method & Path              | Purpose                                                                     |
@@ -304,5 +377,8 @@ Evidence:
 
 ## Open questions
 
-- **OQ-045-1:** `POST /api/account/avatar` has four discrepancies with repo conventions and its own header comment: (1) its comment says max 5 MB while `MAX_SIZE_BYTES` enforces 1 MB; (2) it accepts any `image/*` MIME string (including `image/svg+xml`) without magic-byte verification and returns `400` rather than `413` / `415`; (3) it has no `enforceRateLimit` (violating `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints); and (4) replacing an avatar leaves the previous Cloudinary object behind (`docs/legal-compliance.md` R-07).
-- **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open (Luật 91/2025 Đ.13–15; `terms` §14).
+- **OQ-045-1:** `POST /api/account/avatar` (`src/app/api/account/avatar/route.ts`) header comment states a 5 MB limit while `MAX_SIZE_BYTES` enforces 1 MB (`1 * 1024 * 1024`), contradicting itself.
+- **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open as an already-tracked risk (Luật 91/2025 Đ.13–15; `terms` §14).
+- **OQ-045-3:** `POST /api/account/avatar` returns `400` for oversize files, whereas sibling `src/app/api/media/upload-image/route.ts` returns `413` (`errors.field.imageTooLarge`).
+- **OQ-045-4:** `POST /api/account/avatar` has no `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints.
+- **OQ-045-5:** `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs`) accepts unbounded `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` (`src/lib/auth-server.ts` `user.additionalFields` omits `input: false` on these), bypassing `updateProfileSchema` / `updateThemeSchema` and contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string").
