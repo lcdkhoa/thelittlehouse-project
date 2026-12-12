@@ -9,14 +9,14 @@ Better Auth's `admin()` plugin exposes `/api/auth/admin/impersonate-user` and `/
 
 ## Roles
 
-| Role          | Access                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| student       | see S-049-5, S-049-6 (may be impersonated; cannot start impersonation or call `/api/auth/admin/*`)           |
-| teacher-owner | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                                    |
-| co-teacher    | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                                    |
-| admin         | see S-049-1, S-049-2, S-049-3, S-049-4, S-049-9, S-049-10, S-049-11, S-049-12, S-049-13, S-049-14            |
-| teacher       | see S-049-5, S-049-6, S-049-15 (may be impersonated; cannot start impersonation or call `/api/auth/admin/*`) |
-| anonymous     | see S-049-8 (401 on `/api/auth/admin/*`)                                                                     |
+| Role          | Access                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| student       | see S-049-5, S-049-6, S-049-15 (may be impersonated; cannot start impersonation or use admin mutations) |
+| teacher-owner | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                               |
+| co-teacher    | see S-049-7 (when impersonated, `CourseEditLog` records `impersonatorId`)                               |
+| admin         | see S-049-1, S-049-2, S-049-3, S-049-4, S-049-9, S-049-10, S-049-11, S-049-12, S-049-13, S-049-14       |
+| teacher       | see S-049-5, S-049-6, S-049-15 (may be impersonated; cannot start impersonation or use admin mutations) |
+| anonymous     | see S-049-8 (401 on `/api/auth/admin/impersonate-user` and `/api/auth/admin/stop-impersonating`)        |
 
 ## Rules
 
@@ -237,10 +237,10 @@ Evidence:
 
 ### S-049-15 Writes outside the course tree during impersonation carry no impersonator marker
 
-Role: teacher
-Given an `admin` impersonating a `teacher` or `student`
+Role: student, teacher
+Given an `admin` impersonating a `student` or `teacher`
 When performing writes outside the course tree (profile, avatar, role switch, enrollments, orders)
-Then those mutations succeed without recording `impersonatorId` or `AdminAuditLog` entries
+Then those mutations succeed with no `impersonatorId` and no `AdminAuditLog` row; only the access-log `impBy` field (`D-462`) shows it
 Evidence:
 
 - code: src/lib/auth.ts#getAuthContext

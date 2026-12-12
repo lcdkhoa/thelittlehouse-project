@@ -49,7 +49,7 @@ Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guard
   - code: src/app/api/admin/users/[id]/route.ts#DELETE
   - test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › deletes the target user and audits
   - test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › refuses self-deletion (400)
-- **BR-047-5:** Deleting a user cascades Postgres child tables configured with `onDelete: Cascade` (`Order` — deleting billing records, `OQ-047-3` — `BankQuestion`, `CommentTemplate`, `OwnerUsage`, `Account`, `Session`, `LoginEvent`, `Enrollment`, `LessonProgress`, `QuizAttempt`, `Submission`, `Certificate`, `Notification`), sets `null` on `SetNull` relations (`Course.ownerId` — leaving courses ownerless and admin-only on `ownerId`-scoped routes per `docs/auth.md` §3 — `DiscussionMessage.userId`, `CourseEditLog`, `Lesson.lastEditedById`), leaves `ClassMembership` and `AdminAuditLog` intact (`no FK` / plain string IDs), and does not delete R2, Cloudinary (including user avatars), or Bunny objects (`OQ-047-2`, `docs/legal-compliance.md` R-07).
+- **BR-047-5:** Deleting a user cascades Postgres child tables configured with `onDelete: Cascade` (`Order` and `SubscriptionEvent` — deleting billing records, `OQ-047-3` — `BankQuestion`, `CommentTemplate`, `OwnerUsage`, `Account`, `Session`, `LoginEvent`, `Enrollment`, `LessonProgress`, `QuizAttempt`, `Submission`, `Certificate`, `Notification`), sets `null` on `SetNull` relations (`Course.ownerId` — leaving courses ownerless and admin-only on `ownerId`-scoped routes per `docs/auth.md` §3 — `DiscussionMessage.userId`, `CourseEditLog`, `Lesson.lastEditedById`), leaves `ClassMembership` and `AdminAuditLog` intact (`no FK` / plain string IDs), and does not delete R2, Cloudinary (including user avatars), or Bunny objects (`OQ-047-2`, `docs/legal-compliance.md` R-07).
   Evidence:
   - code: src/app/api/admin/users/[id]/route.ts#DELETE
 - **BR-047-6:** `AdminUserDetailPage` (`/admin/users/[id]`) enforces `requireAdminPage()`, returns `notFound()` when the user is missing, loads active sessions via `auth.api.listUserSessions` and serializes raw session `token`s into client props, loads the 25 latest `AdminAuditLog` rows where `targetId === id`, and renders `UserActionsPanel` with `isSelf={me?.id === user.id}`.
@@ -98,7 +98,7 @@ Evidence:
 Role: admin
 Given an `admin` editing profile fields in `UserActionsPanel` or calling `PATCH /api/admin/users/{id}`
 When `name` is empty (`400`), `email` is invalid (`400`), or `email` already exists (`auth.api.adminUpdateUser` throws `400 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` with no `field`, while `409 P2002` occurs only in a concurrent race)
-Then `UserActionsPanel` paints `name`/`email` validation errors inline, displays the `400` duplicate-email error as a tier-2 banner (note `UserActionsPanel.test.tsx` mocks a `409` that the server does not normally return), and preserves profile errors when other panel actions run
+Then `UserActionsPanel` paints `name`/`email` validation errors inline, displays the `400` duplicate-email error as a tier-2 banner (note `UserActionsPanel.test.tsx` mocks a `409` that the server does not normally return, and no test pins the `400` tier-2 banner path), and preserves profile errors when other panel actions run
 Evidence:
 
 - decision: D-317
@@ -106,7 +106,6 @@ Evidence:
 - code: src/lib/validation.ts#adminUpdateUserSchema
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
 - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 on an invalid email (zod)
-- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › profile field errors (tier 1) › routes a duplicate-email 409 onto the email box
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › profile field errors (tier 1) › keeps the profile field error when an unrelated action runs
 
 ### S-047-4 Non-admin or unauthenticated caller receives 403/401 on PATCH /api/admin/users/{id}
@@ -252,12 +251,12 @@ Evidence:
 
 - code: src/app/api/admin/users/[id]/route.ts#DELETE
 
-### S-047-16 Deleting a user with Orders cascade-deletes their billing records
+### S-047-16 Deleting a user with Orders and SubscriptionEvents cascade-deletes their billing records
 
 Role: admin
-Given an `admin` deleting a user who has `Order` rows via `DELETE /api/admin/users/{id}`
-When Postgres executes `onDelete: Cascade` on `Order.user`
-Then all `Order` records for that user are permanently deleted (`OQ-047-3`)
+Given an `admin` deleting a user who has `Order` and `SubscriptionEvent` rows via `DELETE /api/admin/users/{id}`
+When Postgres executes `onDelete: Cascade` on `Order.user` and `SubscriptionEvent.user`
+Then all `Order` and `SubscriptionEvent` records for that user are permanently deleted (`OQ-047-3`)
 Evidence:
 
 - code: src/app/api/admin/users/[id]/route.ts#DELETE
@@ -301,4 +300,4 @@ Evidence:
 
 - **OQ-047-1:** Admin A can change admin B's `email` via `PATCH /api/admin/users/{id}` (which keeps `emailVerified` untouched per `D-474` 1b) and then call `POST /api/admin/users/{id}/reset-password` (which has no admin-target block), receiving the reset link at an address A controls and circumventing `D-474`(b) and the spirit of `docs/auth.md:85`.
 - **OQ-047-2:** Deleting a user via `DELETE /api/admin/users/{id}` does not clean up their Cloudinary avatar, R2 files, or Bunny videos, leaving `docs/legal-compliance.md` R-07 open (Luật 91/2025 Đ.13–15).
-- **OQ-047-3:** `Order.user` uses `onDelete: Cascade` (`prisma/schema.prisma`), so deleting a user erases billing records, contradicting accounting retention in `docs/legal-compliance.md` R-12.
+- **OQ-047-3:** `docs/legal-compliance.md` R-12 calls for a retention period set by accounting/tax law; `Order` and `SubscriptionEvent` cascade on user delete (`prisma/schema.prisma`), so no minimum retention exists.

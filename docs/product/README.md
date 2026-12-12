@@ -106,7 +106,7 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 2              |
 | [F-043](./features/F-043-device-link-qr-signin.md)                         | Device Link (QR Sign-In)                                               | Identity & auth   | 12        | 1              |
 | [F-044](./features/F-044-unverified-account-cleanup.md)                    | Unverified-Account Cleanup                                             | Identity & auth   | 5         | 0              |
-| [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 5              |
+| [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 4              |
 | [F-046](./features/F-046-role-choice-and-role-switch.md)                   | Role Choice & Role Switch                                              | Identity & auth   | 19        | 0              |
 | [F-047](./features/F-047-admin-user-directory-edit-and-delete.md)          | Admin User Directory, Edit & Delete                                    | Identity & auth   | 17        | 3              |
 | [F-048](./features/F-048-admin-account-controls.md)                        | Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords) | Identity & auth   | 23        | 1              |

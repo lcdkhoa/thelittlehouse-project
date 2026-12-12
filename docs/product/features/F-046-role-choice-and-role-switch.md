@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-New OAuth accounts are created with `role = "student"` and `roleChosenAt = null`, so `AuthGuard` (`needsRoleChoice`) intercepts them (after `needsPasswordChange` and before `roles`, with `admin` exempt to avoid lock-out) and redirects to `/onboarding/role` (`OnboardingLayout` + `OnboardingRolePage`, `D-326`). Because `OnboardingLayout` does not use `AuthGuard`, it checks `getCurrentUser()` directly, mounts `SessionSentinel`, and passes `needsConsent = (termsAcceptedAt == null && roleChosenAt === null)` via `OnboardingConsentProvider` (`D-464`, `R-04`). Signed-in `student` and `teacher` users can also switch roles self-service via `RoleSwitchModal` (mounted in `HeaderAuth` and `ProfileDetails`, hidden for `admin`, `D-374`). Switching calls `POST /api/account/role`, which writes `role` + `roleChosenAt` directly via Prisma (never `auth.api.updateUser`, because Better Auth's admin plugin marks `role` `input: false`) and calls `refreshUserSessionCache(user.id)` (`D-122`); switching preserves all enrollments, owned courses, classes, co-teacher rows, and subscription tier, while `D-375` hides pricing/tier badges when the active role is `student`.
+New OAuth accounts are created with `role = "student"` and `roleChosenAt = null`, so `AuthGuard` (`needsRoleChoice`) intercepts them (after `needsPasswordChange` and before `roles`, with `admin` exempt to avoid lock-out) and redirects to `/onboarding/role` (`OnboardingLayout` + `OnboardingRolePage`, `D-326`). Because `OnboardingLayout` does not use `AuthGuard`, it checks `getCurrentUser()` directly, mounts `SessionSentinel`, and passes `needsConsent = (termsAcceptedAt == null && roleChosenAt === null)` via `OnboardingConsentProvider` (`D-464`, `R-04`). Signed-in `student` and `teacher` users can also switch roles self-service via `RoleSwitchModal` (mounted in `HeaderAuth` and `ProfileDetails`, hidden for `admin`, `D-374`). Switching preserves all enrollments, owned courses, classes, co-teacher rows, and subscription tier, while changing role-gated access (`BR-046-5`) and hiding pricing/tier badges when the active role is `student` (`D-375`). Switching calls `POST /api/account/role`, which writes `role` + `roleChosenAt` directly via Prisma (never `auth.api.updateUser`, because Better Auth's admin plugin marks `role` `input: false`) and calls `refreshUserSessionCache(user.id)` (`D-122`); switching preserves all enrollments, owned courses, classes, co-teacher rows, and subscription tier, while `D-375` hides pricing/tier badges when the active role is `student`.
 
 ## Roles
 
@@ -51,7 +51,7 @@ New OAuth accounts are created with `role = "student"` and `roleChosenAt = null`
   - endpoint: GET /api/account/role-stats
   - code: src/app/api/account/role-stats/route.ts#GET
   - test: src/app/api/account/role-stats/route.test.ts › GET /api/account/role-stats › returns course and class counts for authenticated user
-- **BR-046-5:** Switching between `student` and `teacher` is non-destructive to rows (`Enrollment`, owned `Course`, `Class`, `CourseTeacher`, and `User.tier` / `tierExpiresAt` are never deleted), while `homeFor(role)` updates the landing redirect (`D-437`: `/my-learning` for `student`, `/teach` for `teacher`, `/admin` for `admin`) and role-gated access changes immediately: `student → teacher` causes `assertLearner` (`src/lib/auth.ts`) to reject progress/attempts/submissions with `403`, and `teacher → student` causes `can("student", "update")` to return `false` (blocking course-tree writes for `teacher-owner` and `co-teacher`) and hides live-session join URLs (`isPrivilegedTeacher` in `src/app/api/courses/[id]/sessions/route.ts`, `D-376`).
+- **BR-046-5:** Switching between `student` and `teacher` is non-destructive to rows (`Enrollment`, owned `Course`, `Class`, `CourseTeacher`, and `User.tier` / `tierExpiresAt` are never deleted), while `homeFor(role)` updates the landing redirect (`D-437`: `/my-learning` for `student`, `/teach` for `teacher`, `/admin` for `admin`) and role-gated access changes immediately: `student → teacher` causes `assertLearner` (`src/lib/auth.ts`) to reject progress/attempts/submissions with `403`, and `teacher → student` causes `can("student", "update")` to return `false` (blocking course-tree writes for `teacher-owner` and `co-teacher`) and hides join URLs outside the join window (`isPrivilegedTeacher` in `src/app/api/courses/[id]/sessions/route.ts`, `D-376`).
   Evidence:
   - decision: D-374
   - decision: D-376
@@ -307,14 +307,16 @@ Evidence:
 - decision: D-374
 - code: src/lib/auth.ts#assertLearner
 
-### S-046-18 Role switch during impersonation is not audited
+### S-046-18 Role switch during impersonation carries no impersonatorId or AdminAuditLog
 
 Role: student, teacher
 Given an admin impersonating a `student` or `teacher`
 When `RoleSwitchModal` or `POST /api/account/role` runs
-Then the impersonated user's `role` is changed without recording any impersonator marker or `AdminAuditLog` entry
+Then the impersonated user's `role` is changed with no `impersonatorId` and no `AdminAuditLog` row; only the access-log `impBy` field (`D-462`) shows it
 Evidence:
 
+- decision: D-462
+- code: src/lib/auth.ts#getAuthContext
 - code: src/app/api/account/role/route.ts#POST
 
 ### S-046-19 Admin setRole does not stamp roleChosenAt, so OAuth users still hit /onboarding/role

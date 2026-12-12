@@ -36,7 +36,7 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   - code: src/lib/auth-server.ts#auth
   - test: src/lib/auth-server.test.ts › databaseHooks.user image guard (D-460 H3) › rejects a javascript: image with the profile-image error
   - test: src/lib/auth-server.test.ts › databaseHooks.user image guard (D-460 H3) › guards databaseHooks.user.update.before without changing non-image data
-- **BR-045-3:** `POST /api/account/avatar` calls `requireAuth(req)` (`401`), reads `formData.get("file")`, rejects missing file (`400`), non-`image/*` MIME (`400`, matching `src/app/api/media/upload-image/route.ts`), or `file.size > 1 MB` (`1 * 1024 * 1024` bytes, `400`, whereas the route comment states 5 MB `OQ-045-1` and `src/app/api/media/upload-image/route.ts` returns `413` `OQ-045-3`), uploads to Cloudinary `avatars/${authUser.id}-${Date.now()}` (`400x400`, `crop: "fill"`, `gravity: "face"`), updates `user.image` via `auth.api.updateUser`, and returns `{ url }` without deleting the previous Cloudinary asset or enforcing a rate limit (`OQ-045-4`).
+- **BR-045-3:** `POST /api/account/avatar` calls `requireAuth(req)` (`401`), reads `formData.get("file")`, rejects missing file (`400`), non-`image/*` MIME (`400`, matching `src/app/api/media/upload-image/route.ts`), or `file.size > 1 MB` (`1 * 1024 * 1024` bytes, `400`, whereas the route comment states 5 MB `OQ-045-1` and `src/app/api/media/upload-image/route.ts` returns `413`), uploads to Cloudinary `avatars/${authUser.id}-${Date.now()}` (`400x400`, `crop: "fill"`, `gravity: "face"`), updates `user.image` via `auth.api.updateUser`, and returns `{ url }` without deleting the previous Cloudinary asset or enforcing a rate limit (`OQ-045-4`).
   Evidence:
   - endpoint: POST /api/account/avatar
   - code: src/app/api/account/avatar/route.ts#POST
@@ -64,40 +64,6 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   - decision: D-364
   - code: src/app/account/components/AccountNav.tsx#AccountNav
   - test: src/app/account/components/AccountNav.test.tsx › AccountNav › hides the billing tab for a white-label brand
-
-### S-045-16 Direct /api/auth/update-user accepts unbounded fields; unknown themePreset resolves fail-closed
-
-Role: student, teacher, admin
-Given a signed-in user calling `/api/auth/update-user` directly with unbounded `name`, `phone`, `gender`, `patternIntensity`, or an unknown `themePreset`
-When `updateUser` runs (`node_modules/better-auth/dist/api/routes/update-user.mjs:50-75`)
-Then Better Auth writes the unbounded values (`OQ-045-5`), while `resolveSkinId` (`src/themes/registry.ts`) falls back fail-closed to the host brand skin for any unknown `themePreset`
-Evidence:
-
-- code: node_modules/better-auth/dist/api/routes/update-user.mjs#updateUser
-- code: src/lib/auth-server.ts#auth
-- code: src/themes/registry.ts#resolveSkinId
-
-### S-045-17 Avatar picker compresses uploads client-side and keeps the URL tab when showLibrary=false
-
-Role: student, teacher, admin
-Given `ProfileTicket` opening `ImagePickerDialog` with `showLibrary={false}` and `uploadEndpoint="/api/account/avatar"`
-When the user uploads a file or switches to the URL tab
-Then Upload compresses the file client-side via `compressImageIfNeeded` before posting to `/api/account/avatar`, and the URL tab remains available (`showLibrary={false}` hides only the Library tab) to submit any external `http(s)` URL via `PATCH /api/account/profile`
-Evidence:
-
-- code: src/app/account/components/ProfileTicket.tsx#ProfileTicket
-- code: src/components/Media/ImagePickerDialog.tsx#ImagePickerDialog
-
-### S-045-18 Profile or avatar edits during impersonation carry no impersonator audit
-
-Role: student, teacher
-Given an admin impersonating a `student` or `teacher`
-When calling `PATCH /api/account/profile` or `POST /api/account/avatar`
-Then the route mutates the impersonated user's profile or avatar without recording any impersonator marker or audit entry
-Evidence:
-
-- code: src/app/api/account/profile/route.ts#PATCH
-- code: src/app/api/account/avatar/route.ts#POST
   - test: src/app/account/components/AccountNav.test.tsx › AccountNav › lists the tabs in order
 - **BR-045-7:** `AccountProfilePage` (`/account`) redirects legacy `?tab=` query values (`payment`, `subscription`, `communication`, `communications`, `notes`, `security`, `certificates`, `notifications`) to their dedicated routes and renders `ProfileTicket` and `ProfileDetails` with `AccountTicketData` (`getAccountTicketData`).
   Evidence:
@@ -216,7 +182,7 @@ Evidence:
 Role: student, teacher, admin
 Given a signed-in user calling `POST /api/account/avatar`
 When `file` is missing, `file.type` does not start with `"image/"`, or `file.size > 1 * 1024 * 1024`
-Then the route returns `400` (`"No file provided"`, `"Only image files are allowed"`, or `"File size must be 1 MB or less"`) without calling Cloudinary (`OQ-045-1`, `OQ-045-3`)
+Then the route returns `400` (`"No file provided"`, `"Only image files are allowed"`, or `"File size must be 1 MB or less"`) without calling Cloudinary (`OQ-045-1`)
 Evidence:
 
 - code: src/app/api/account/avatar/route.ts#POST
@@ -340,14 +306,16 @@ Evidence:
 - code: src/app/account/components/ProfileTicket.tsx#ProfileTicket
 - code: src/components/Media/ImagePickerDialog.tsx#ImagePickerDialog
 
-### S-045-18 Profile or avatar edits during impersonation carry no impersonator audit
+### S-045-18 Profile or avatar edits during impersonation carry no impersonatorId or AdminAuditLog
 
 Role: student, teacher
 Given an admin impersonating a `student` or `teacher`
 When calling `PATCH /api/account/profile` or `POST /api/account/avatar`
-Then the route mutates the impersonated user's profile or avatar without recording any impersonator marker or audit entry
+Then the route mutates the impersonated user's profile or avatar with no `impersonatorId` and no `AdminAuditLog` row; only the access-log `impBy` field (`D-462`) shows it
 Evidence:
 
+- decision: D-462
+- code: src/lib/auth.ts#getAuthContext
 - code: src/app/api/account/profile/route.ts#PATCH
 - code: src/app/api/account/avatar/route.ts#POST
 
@@ -379,6 +347,5 @@ Evidence:
 
 - **OQ-045-1:** `POST /api/account/avatar` (`src/app/api/account/avatar/route.ts`) header comment states a 5 MB limit while `MAX_SIZE_BYTES` enforces 1 MB (`1 * 1024 * 1024`), contradicting itself.
 - **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open as an already-tracked risk (Luật 91/2025 Đ.13–15; `terms` §14).
-- **OQ-045-3:** `POST /api/account/avatar` returns `400` for oversize files, whereas sibling `src/app/api/media/upload-image/route.ts` returns `413` (`errors.field.imageTooLarge`).
 - **OQ-045-4:** `POST /api/account/avatar` has no `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints.
 - **OQ-045-5:** `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs`) accepts unbounded `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` (`src/lib/auth-server.ts` `user.additionalFields` omits `input: false` on these), bypassing `updateProfileSchema` / `updateThemeSchema` and contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string").

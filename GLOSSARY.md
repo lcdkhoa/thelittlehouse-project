@@ -969,7 +969,7 @@ Source:
 
 ### Demo account
 
-A batch-created marketing/evaluation account (`User.isDemo = true`, `giaovien<NN>@ngoinhanho.com.vn` or `hocsinh<NN>@ngoinhanho.com.vn`, max 99 per role) created via `POST /api/admin/demo-accounts`, hidden by default in `/admin/users`, and granting demo teachers a 14-day `ultra` window from first real login (`demoTeacherTierPatch`) with no auto-ban and no forced temp-password change.
+A batch-created marketing/evaluation account (`User.isDemo = true`, `giaovien<NN>@ngoinhanho.com.vn` or `hocsinh<NN>@ngoinhanho.com.vn`, max 99 per role) created via `POST /api/admin/demo-accounts` and hidden by default in `/admin/users`. Demo teachers are created with a 14-day `ultra` window anchored at creation, but `user.create.before` persists them as `role: "student"` (`roleChosenAt: null`, `termsAcceptedAt: null`); first non-impersonated sign-in stamps `demoFirstLoginAt` with no Ultra re-anchor (`demoTeacherTierPatch` returns `null`) and sends the user to `/onboarding/role` (`OQ-050-1`).
 
 Code: `demoTeacherTierPatch`, `nextDemoNumbers`, `CreateDemoAccountsDialog`
 
