@@ -340,5 +340,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-052-1:** `/pricing` (`PricingPage`) reads `Feature.name`, `order`, and fallback `category` from the DB (seeded in Vietnamese, so `en` visitors see Vietnamese labels), and an admin-created non-registry `Feature` is advertised on `/pricing` even though `getCatalog()` builds from `FEATURE_REGISTRY` and never enforces it. Contradicts `.agents/skills/entitlements/SKILL.md` (DB `name/icon/order/category` columns are legacy/unused by the UI; names live in i18n `features.names.*`) and `decision: D-200`.
-- **OQ-052-2:** `decision: D-200` states that CI runs `check-feature-sync.ts` (`npm run test:features`), but no workflow in `.github/` runs `npm run test:features`.
+- **OQ-052-1:** `/pricing` (`PricingPage`) reads `Feature.name`, `order`, and fallback `category` from the DB (seeded in Vietnamese, so `en` visitors see Vietnamese labels), and an admin-created non-registry `Feature` is advertised on `/pricing` even though `getCatalog()` builds from `FEATURE_REGISTRY` and never enforces it. Contradicts `.agents/skills/entitlements/SKILL.md` (DB `name/icon/order/category` columns are legacy/unused by the UI; names live in i18n `features.names.*`) and `decision: D-200`. Tracked in #120.
+- **OQ-052-2:** `decision: D-200` states that CI runs `check-feature-sync.ts` (`npm run test:features`), but no workflow in `.github/` runs `npm run test:features`. Tracked in #121.
