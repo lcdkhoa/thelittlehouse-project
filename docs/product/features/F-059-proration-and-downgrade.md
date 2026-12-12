@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Time-proration (`src/lib/subscription-core.ts`) converts leftover subscription value into bonus or converted days at the canonical daily rate `MONTH price / 30` (integer-exact `Math.floor((remainingDays * oldMonthly) / newMonthly)` so `/ 30` cancels without float drift), with no cash refunds (`D-104`, `D-105`). Upgrades via `computeGrant` (`applySubscriptionForOrder`, `F-057`) add floored bonus days during `active` (0 bonus days in `grace`); renewals (`RENEW`) extend from `currentExpiresAt` (including during `grace`, `D-471`). Active paid users can self-service downgrade to a strictly lower-ranked plan without payment via `POST /api/payments/downgrade` (`downgradeByCredit`), which converts remaining days into a longer term on the cheaper plan, writes a `DOWNGRADE` `SubscriptionEvent`, and refreshes `refreshUserSessionCache` (`D-122`), while rejecting downgrades during `grace` with `409 errors.subscription.downgradeInGrace` (`D-471`).
+Time-proration (`src/lib/subscription-core.ts`) converts leftover subscription value into bonus or converted days at the canonical daily rate `MONTH price / 30` (integer-exact `Math.floor((remainingDays * oldMonthly) / newMonthly)` so `/ 30` cancels without float drift), with no cash refunds (`D-104`, `D-105`). Upgrades via `computeGrant` (`applySubscriptionForOrder`, `F-057`) add floored bonus days during `active` (0 bonus days in `grace`); renewals (`RENEW`) extend from `currentExpiresAt` (including during `grace`, `D-471`). Active paid users can self-service downgrade without payment via `POST /api/payments/downgrade` (`downgradeByCredit`), which converts remaining days into a longer term on a lower-ranked plan (or sets `User.tier` to an unknown/inactive string with 0 days, `OQ-059-1`), writes a `DOWNGRADE` `SubscriptionEvent`, and refreshes `refreshUserSessionCache` (`D-122`), while rejecting downgrades during `grace` with `409 errors.subscription.downgradeInGrace` (`D-471`). `/upgrade` proration/downgrade previews are specified in `F-051` (`S-051-12`).
 
 ## Roles
 
-| Role          | Access                                                                                                                                                |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-059-1, S-059-2, S-059-3, S-059-4, S-059-5, S-059-7, S-059-8 (may call `POST /api/payments/downgrade`; 400 `DOWNGRADE_NO_ACTIVE_PLAN` on `free`) |
-| teacher-owner | not applicable — course ownership grants no extra proration/downgrade access; see teacher                                                             |
-| co-teacher    | not applicable — co-teacher status grants no extra proration/downgrade access; see teacher                                                            |
-| admin         | see S-059-1, S-059-2, S-059-3, S-059-4, S-059-5, S-059-7, S-059-8                                                                                     |
-| teacher       | see S-059-1, S-059-2, S-059-3, S-059-4, S-059-5, S-059-7, S-059-8, S-059-9                                                                            |
-| anonymous     | see S-059-6 (401 on `POST /api/payments/downgrade`; `/upgrade` redirects to `/login`)                                                                 |
+| Role          | Access                                                                                                                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| student       | see S-059-1, S-059-2, S-059-3, S-059-4, S-059-5, S-059-7, S-059-8, S-059-9, S-059-10, S-059-11, S-059-12, S-059-13 (may call `POST /api/payments/downgrade`; 400 `DOWNGRADE_NO_ACTIVE_PLAN` on `free`) |
+| teacher-owner | not applicable — course ownership grants no extra proration/downgrade access; see teacher                                                                                                              |
+| co-teacher    | not applicable — co-teacher status grants no extra proration/downgrade access; see teacher                                                                                                             |
+| admin         | see S-059-1, S-059-2, S-059-3, S-059-4, S-059-5, S-059-7, S-059-8, S-059-9, S-059-10, S-059-11, S-059-12, S-059-13                                                                                     |
+| teacher       | see S-059-1, S-059-2, S-059-3, S-059-4, S-059-5, S-059-7, S-059-8, S-059-9, S-059-10, S-059-11, S-059-12, S-059-13                                                                                     |
+| anonymous     | see S-059-6 (401 on `POST /api/payments/downgrade`; `/upgrade` redirects to `/login`)                                                                                                                  |
 
 ## Rules
 
@@ -28,14 +28,14 @@ Time-proration (`src/lib/subscription-core.ts`) converts leftover subscription v
   - code: src/lib/subscription-core.ts#TERM_DAYS
   - test: src/lib/subscription-core.test.ts › computeGrant › upgrade premium→ultra adds 30 + floored bonus days
   - test: src/lib/subscription-core.test.ts › computeGrant — bảng 3.1 › grace + gói cao hơn ⇒ UPGRADE now + 30, không bonus
-- **BR-059-2:** `computeDowngrade` (`src/lib/subscription-core.ts`) converts `remainingDays(currentExpiresAt, now)` via `targetMonthly > 0 ? Math.floor((rem * currentMonthly) / targetMonthly) : 0` and sets `expiresAt = addDays(now, days)`. `canonicalDailyRate(monthlyAmount)` is `monthlyAmount / 30` (used for display/audit; integer ratio cancels `/ 30` to avoid float drift).
+- **BR-059-2:** `computeDowngrade` (`src/lib/subscription-core.ts`) converts `remainingDays(currentExpiresAt, now)` via `targetMonthly > 0 ? Math.floor((rem * currentMonthly) / targetMonthly) : 0` and sets `expiresAt = addDays(now, days)`. `canonicalDailyRate(monthlyAmount)` (`monthlyAmount / 30`) is unused outside tests (integer ratio cancels `/ 30` to avoid float drift).
   Evidence:
   - decision: D-105
   - code: src/lib/subscription-core.ts#computeDowngrade
   - code: src/lib/subscription-core.ts#canonicalDailyRate
   - test: src/lib/subscription-core.test.ts › computeDowngrade › cheaper target ⇒ more days from converted leftover value
   - test: src/lib/subscription-core.test.ts › computeDowngrade › zero target price yields zero days (same-instant expiry)
-- **BR-059-3:** `POST /api/payments/downgrade` runs `requireAuth(req)` (`401`) → `downgradeSchema.parse` (`400`) → `downgradeByCredit(user.id, planKey)` (no rate limit, no `brand.flags.billing` check). Inside `prisma.$transaction`, `downgradeByCredit` rejects `curTier === "free"` (`400 DOWNGRADE_NO_ACTIVE_PLAN`), `subscriptionPhase === "grace"` (`409 errors.subscription.downgradeInGrace`, `D-471`), and `(ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)` (`400 DOWNGRADE_NOT_LOWER`), updates `User` (`tier`, `tierExpiresAt`, `tierStartedAt = now`, clears reminder markers), writes `SubscriptionEvent` (`DOWNGRADE`, `orderId: null`), calls `invalidateEntitlements()`, and runs `refreshUserSessionCache(userId)` post-commit (`D-122`). Unlike `applySubscriptionForOrder` and `grantTierByAdmin`, `downgradeByCredit` does not call `cancelLowerPendingOrders`.
+- **BR-059-3:** `POST /api/payments/downgrade` runs `requireAuth(req)` (`401`) → `downgradeSchema.parse` (`400`, unbounded `z.string()`, `OQ-059-1`) → `downgradeByCredit(user.id, planKey)` (no rate limit, no `brand.flags.billing` check). Inside `prisma.$transaction`, `downgradeByCredit` loads `getPlanContext(tx)` (which does not filter `Plan.isActive` or `PlanPrice.isActive`), rejects `curTier === "free"` (`400 DOWNGRADE_NO_ACTIVE_PLAN`), `subscriptionPhase === "grace"` (`409 errors.subscription.downgradeInGrace`, `D-471`), and `(ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)` (`400 DOWNGRADE_NOT_LOWER`; unknown/inactive `planKey` values pass with `-1` when `curTier` rank `>= 0`, `OQ-059-1`), updates `User` (`tier`, `tierExpiresAt`, `tierStartedAt = now`, clears reminder markers), writes `SubscriptionEvent` (`DOWNGRADE`, `orderId: null`), calls `invalidateEntitlements()`, and runs `refreshUserSessionCache(userId)` post-commit (`D-122`). Unlike `applySubscriptionForOrder` and `grantTierByAdmin`, `downgradeByCredit` does not call `cancelLowerPendingOrders`.
   Evidence:
   - decision: D-105
   - decision: D-122
@@ -43,6 +43,7 @@ Time-proration (`src/lib/subscription-core.ts`) converts leftover subscription v
   - endpoint: POST /api/payments/downgrade
   - code: src/app/api/payments/downgrade/route.ts#POST
   - code: src/lib/subscription.ts#downgradeByCredit
+  - code: src/lib/subscription.ts#getPlanContext
   - code: src/lib/validation.ts#downgradeSchema
   - test: src/app/api/payments/downgrade/route.test.ts › POST /api/payments/downgrade › downgrades and returns the credit-conversion result
   - test: src/lib/subscription.test.ts › downgradeByCredit › rejects with 409 errors.subscription.downgradeInGrace when the user is in grace
@@ -77,12 +78,12 @@ Evidence:
 - test: src/app/api/payments/downgrade/route.test.ts › POST /api/payments/downgrade › maps DomainError(errors.subscription.downgradeInGrace, 409) to 409
 - test: src/lib/subscription.test.ts › downgradeByCredit › rejects with 409 errors.subscription.downgradeInGrace when the user is in grace
 
-### S-059-3 Downgrade rejects free users and equal/higher/unknown target plans (400)
+### S-059-3 Downgrade rejects free users, equal/higher known plans, missing body (400), and malformed JSON (500)
 
 Role: student, teacher, admin
-Given an authenticated user on `free` or targeting a plan with rank `>=` current rank (or missing `planKey` body)
-When calling `POST /api/payments/downgrade`
-Then `free` returns `400 DOWNGRADE_NO_ACTIVE_PLAN`, equal/higher/unknown target returns `400 DOWNGRADE_NOT_LOWER` (unknown target defaults to rank `-1`, except when `curTier` is also absent at rank `0`), and invalid JSON body returns `400` zod
+Given an authenticated user calling `POST /api/payments/downgrade`
+When `curTier === "free"` (`400 DOWNGRADE_NO_ACTIVE_PLAN`), `targetPlanKey` is an equal/higher known plan (`400 DOWNGRADE_NOT_LOWER`), `planKey` is missing (`400` zod `errors.validation`), or the request body is malformed JSON (`req.json()` throws `SyntaxError` → `500` via `handleApiError`, unpinned)
+Then the route rejects without mutating `User` or `SubscriptionEvent`
 Evidence:
 
 - code: src/app/api/payments/downgrade/route.ts#POST
@@ -91,7 +92,6 @@ Evidence:
 - test: src/app/api/payments/downgrade/route.test.ts › POST /api/payments/downgrade › returns 400 on an invalid body (zod)
 - test: src/lib/subscription.test.ts › downgradeByCredit › rejects when the user has no active paid plan
 - test: src/lib/subscription.test.ts › downgradeByCredit › rejects a target that is not strictly lower
-- test: src/lib/subscription.test.ts › downgradeByCredit › does not crash when the current tier and target plan are both absent from the plan table
 
 ### S-059-4 Upgrade proration adds floored integer bonus days (0 when purchasedMonthly is 0 or in grace)
 
@@ -133,25 +133,22 @@ Evidence:
 - code: src/app/api/payments/downgrade/route.ts#POST
 - test: src/app/api/payments/downgrade/route.test.ts › POST /api/payments/downgrade › maps an AuthError to 401 when unauthenticated
 
-### S-059-7 UpgradePage computes proration vs downgrade previews from MONTH prices
+### S-059-7 Unknown or inactive planKey downgrade succeeds (200) and writes arbitrary User.tier with 0 days (OQ-059-1)
 
 Role: student, teacher, admin
-Given an authenticated user visiting `/upgrade?plan=<planKey>&interval=<interval>` on a billing-enabled brand
-When `targetRank < userRank && phase !== "grace"` (`isDowngrade = true`) vs upgrade/renew/grace
-Then `UpgradePage` passes `targetMonthlyPrice` (the `MONTH` `PlanPrice`) into `computeDowngrade` / `computeGrant` so bonus/converted days never use the multi-month term price, and sets `renewFromExpiry` on same-tier renewal during `grace`
+Given an authenticated `active` paid user calling `POST /api/payments/downgrade` with an unknown or inactive `planKey` (e.g. `"unknown-plan"`)
+When `(ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)` evaluates to `false` (and `downgradeSchema` accepts any unbounded string)
+Then `downgradeByCredit` succeeds (`200`), sets `User.tier` to that string and `tierExpiresAt = now` (`0` days, entering 7-day grace while `effectiveTier` resolves the unknown plan to `"free"`), and writes a `DOWNGRADE` `SubscriptionEvent` (`OQ-059-1`)
 Evidence:
 
-- decision: D-272
-- decision: D-471
-- code: src/app/upgrade/page.tsx#UpgradePage
-- test: src/app/upgrade/page.test.tsx › UpgradePage — grace phase flow (D-471 P1) › keeps lower-ranked target as credit downgrade (isDowngrade=true) when user is active
-- test: src/app/upgrade/page.test.tsx › UpgradePage — grace phase flow (D-471 P1) › treats lower-ranked target as a fresh purchase (isDowngrade=false, bonusDays=0) when user is in grace
-- test: src/app/upgrade/page.test.tsx › UpgradePage — grace phase flow (D-471 P1) › extends from old expiry on same-tier renewal during grace and sets renewFromExpiry + fromDate
+- code: src/lib/subscription.ts#downgradeByCredit
+- code: src/lib/subscription-core.ts#computeDowngrade
+- test: src/lib/subscription.test.ts › downgradeByCredit › does not crash when the current tier and target plan are both absent from the plan table
 
 ### S-059-8 UpgradeForm executes downgrade via ConfirmDialog and refreshes session
 
 Role: student, teacher, admin
-Given an authenticated user on `/upgrade` with `prorationPreview.isDowngrade === true`
+Given an authenticated user on `/upgrade` with `prorationPreview.isDowngrade === true` (previewed by `UpgradePage` in `F-051` `S-051-12`)
 When clicking the downgrade button, confirming in `ModernDialog`, and `POST /api/payments/downgrade` succeeds (or returns `409` / error)
 Then on success `UpgradeForm` refreshes `authClient.getSession` (best-effort), closes the dialog, and navigates to `/account/subscription?success=1` (`router.refresh()`); on error it closes the dialog and renders the localized error in `ModernAlert`
 Evidence:
@@ -162,18 +159,63 @@ Evidence:
 - test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — downgrade flow › shows a localized message when downgrade returns 409 errors.subscription.downgradeInGrace
 - test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — downgrade flow › still navigates even when refreshing the session throws (best-effort)
 
-### S-059-9 UpgradeForm renders proration bonus days and grace continuation caption
+### S-059-9 Active paid user downgrades to free via /upgrade?plan=free (0 days, remaining value forfeited)
 
-Role: teacher
-Given an authenticated `teacher` on `/upgrade` (`UpgradeForm`)
-When `prorationPreview.bonusDays > 0` or `renewFromExpiry` is `true`
-Then `UpgradeForm` renders the bonus-days row (omitted when `0`) and the old-expiry → new-expiry continuation caption
+Role: student, teacher, admin
+Given an authenticated `active` paid user visiting `/upgrade?plan=free`
+When `UpgradePage` sets `isDowngrade = true` (`targetRank < userRank && phase !== "grace"`) and the user confirms in `UpgradeForm`
+Then `POST /api/payments/downgrade` calls `downgradeByCredit(user.id, "free")` with `targetMonthly = 0` → `0` converted days, setting `User.tier = "free"` and `tierExpiresAt = now` (forfeiting remaining value)
 Evidence:
 
-- decision: D-471
-- code: src/app/upgrade/UpgradeForm.tsx#UpgradeForm
-- test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — receipt layout & payment methods › proration row shows only when there is a credit
-- test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — receipt layout & payment methods › shows old expiry → new expiry and continuation caption when renewFromExpiry is true
+- code: src/app/upgrade/page.tsx#UpgradePage
+- code: src/lib/subscription.ts#downgradeByCredit
+- code: src/lib/subscription-core.ts#computeDowngrade
+- test: src/lib/subscription-core.test.ts › computeDowngrade › zero target price yields zero days (same-instant expiry)
+
+### S-059-10 Missing User row in downgradeByCredit returns 404 P2025 (unpinned)
+
+Role: student, teacher, admin
+Given an authenticated session whose `User` row was deleted before `POST /api/payments/downgrade` runs
+When `tx.user.findUniqueOrThrow` fails with `P2025`
+Then `handleApiError` returns `404` (no test pins this)
+Evidence:
+
+- code: src/lib/subscription.ts#downgradeByCredit
+- code: src/lib/api-helpers.ts#handleApiError
+
+### S-059-11 Proration credit uses catalog MONTH price and floors partial days
+
+Role: student, teacher, admin
+Given an `active` paid user who bought at a discount or on `YEAR` pricing with fractional remaining days
+When `applySubscriptionForOrder` or `downgradeByCredit` computes proration via `getPlanContext` + `computeGrant` / `computeDowngrade`
+Then credit is calculated from the catalog `MONTH` `PlanPrice` (not the discounted/annual amount paid), and `remainingDays` floors (`Math.floor(ms / DAY_MS)`) so any partial day is lost
+Evidence:
+
+- code: src/lib/subscription.ts#applySubscriptionForOrder
+- code: src/lib/subscription-core.ts#remainingDays
+- test: src/lib/subscription-core.test.ts › remainingDays › counts whole days to a future expiry
+
+### S-059-12 Lower-tier PENDING gateway order paid while a higher tier is active runs UPGRADE branch
+
+Role: student, teacher, admin
+Given a `PENDING` `MOMO` or `VNPAY` order for `"premium"` whose buyer subsequently obtained `"ultra"` (`active`) before the gateway IPN arrives
+When the IPN fulfills the `"premium"` order via `applySubscriptionForOrder` → `computeGrant`
+Then because `computeGrant` has no active-lower guard and `curTier !== purchasedTier` (`phase === "active"`), it executes the `UPGRADE` branch: writing a `"UPGRADE"` `SubscriptionEvent`, dropping `User.tier` to `"premium"`, and awarding `bonusDays = Math.floor(rem * ultraMonthly / premiumMonthly)`
+Evidence:
+
+- code: src/lib/subscription.ts#applySubscriptionForOrder
+- code: src/lib/subscription-core.ts#computeGrant
+
+### S-059-13 getPlanContext ignores PlanPrice.isActive while UpgradePage filters it (preview/grant drift)
+
+Role: student, teacher, admin
+Given a plan whose `MONTH` `PlanPrice` row has `isActive: false` (`amount: null` / deactivated in `/admin/plans`, `F-051`)
+When `UpgradePage` previews proration vs `applySubscriptionForOrder` / `downgradeByCredit` executes `getPlanContext`
+Then `UpgradePage` (`where: { isActive: true }`) treats the monthly price as `0`, whereas `getPlanContext` (`prices: { where: { interval: "MONTH" } }`, no `isActive` filter) still reads the deactivated `amount`, causing preview and grant/downgrade math to diverge
+Evidence:
+
+- code: src/lib/subscription.ts#getPlanContext
+- code: src/app/upgrade/page.tsx#UpgradePage
 
 ## Endpoints
 
@@ -183,7 +225,7 @@ Evidence:
 
 ## UI surfaces
 
-- **student, teacher, admin:** `/upgrade` (`UpgradePage` → `UpgradeForm`) renders `prorationPreview` (bonus days, grace continuation caption, or downgrade converted days) and the downgrade confirmation `ModernDialog`; hidden on `flags.billing: false` brands (redirects to `/courses`).
+- **student, teacher, admin:** `/upgrade` (`UpgradePage` → `UpgradeForm`, preview rules in `F-051` `S-051-12`) renders `prorationPreview` (bonus days, grace continuation caption, or downgrade converted days) and the downgrade confirmation `ModernDialog`; hidden on `flags.billing: false` brands (redirects to `/courses`).
   Evidence:
   - code: src/app/upgrade/page.tsx#UpgradePage
   - code: src/app/upgrade/UpgradeForm.tsx#UpgradeForm
@@ -196,4 +238,9 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-059-1:** `downgradeSchema` uses an unbounded `z.string()` (`src/lib/validation.ts`), `getPlanContext` does not filter `Plan.isActive` (`src/lib/subscription.ts`), and `downgradeByCredit` passes unknown or inactive `planKey` values (`ranks[targetPlanKey] ?? -1 < ranks[curTier]`), writing arbitrary strings to `User.tier` with `0` days — contradicting `rbac` skill "Rules for anything a user typed" Rule 4 ("Zod bounds every string and array (`.max()`), and every `Json` payload has a real schema") and `D-105` ("A cheaper plan conversion"). Related inactive-plan behavior is tracked in `#119`.
+  Evidence:
+  - decision: D-105
+  - code: src/lib/validation.ts#downgradeSchema
+  - code: src/lib/subscription.ts#downgradeByCredit
+  - code: src/lib/subscription.ts#getPlanContext

@@ -1076,7 +1076,7 @@ Source:
 
 ### Order
 
-A server-priced subscription purchase attempt (`Order`, `ORDER_STATUSES = PENDING | PAID | FAILED | CANCELED`) created by `POST /api/payments/checkout` with an `orderCode` (`LH<timestamp><4-digits>`), `provider` (`VIETQR` | `MOMO` | `VNPAY`), optional `Discount` snapshot (`originalAmount`, `discountAmount`, `amount = originalAmount - discountAmount`), and `expiresAt` (`null` for `VIETQR`, `now + 15m` for gateways).
+A server-priced subscription purchase attempt (`Order`, `ORDER_STATUSES = PENDING | PAID | FAILED | CANCELED`) created by `POST /api/payments/checkout` with an `orderCode` (`LH<timestamp><4-digits>`), `provider` (`VIETQR` | `MOMO` | `VNPAY`), optional `Discount` snapshot (`originalAmount`, `discountAmount`, and `amount = originalAmount - discountAmount` when a discount applies; otherwise `originalAmount` is `null` and `discountAmount` is `0`), and `expiresAt` (`null` for `VIETQR`, `now + 15m` for gateways).
 
 Code: `Order`, `ORDER_STATUSES`, `applySubscriptionForOrder`
 

@@ -9,14 +9,14 @@ Admins review and manually resolve orders (the active fulfillment path for `VIET
 
 ## Roles
 
-| Role          | Access                                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| student       | see S-060-9 (403 on `/api/admin/orders*`; `/admin/orders` guarded by `AuthGuard`)                        |
-| teacher-owner | not applicable — course ownership grants no admin order-console access; see teacher                      |
-| co-teacher    | not applicable — co-teacher status grants no admin order-console access; see teacher                     |
-| admin         | see S-060-1, S-060-2, S-060-3, S-060-4, S-060-5, S-060-6, S-060-7, S-060-8, S-060-10, S-060-11, S-060-12 |
-| teacher       | see S-060-9 (403 on `/api/admin/orders*`; `/admin/orders` guarded by `AuthGuard`)                        |
-| anonymous     | see S-060-9 (401 unpinned on `/api/admin/orders*`; `/admin/orders` guarded by `AuthGuard`)               |
+| Role          | Access                                                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-060-9 (403 on `/api/admin/orders*`; `/admin/orders` guarded by `AuthGuard`)                                                      |
+| teacher-owner | not applicable — course ownership grants no admin order-console access; see teacher                                                    |
+| co-teacher    | not applicable — co-teacher status grants no admin order-console access; see teacher                                                   |
+| admin         | see S-060-1, S-060-2, S-060-3, S-060-4, S-060-5, S-060-6, S-060-7, S-060-8, S-060-10, S-060-11, S-060-12, S-060-13, S-060-14, S-060-15 |
+| teacher       | see S-060-9 (403 on `/api/admin/orders*`; `/admin/orders` guarded by `AuthGuard`)                                                      |
+| anonymous     | see S-060-9 (401 unpinned on `/api/admin/orders*`; `/admin/orders` guarded by `AuthGuard`)                                             |
 
 ## Rules
 
@@ -116,7 +116,7 @@ Evidence:
 ### S-060-6 Non-PENDING order or concurrent webhook claim returns 400 on PATCH
 
 Role: admin
-Given an order already `PAID`, `FAILED`, or `CANCELED` (or claimed concurrently by the VietQR webhook between read and `updateMany`)
+Given an order already `PAID`, `FAILED`, or `CANCELED` (or claimed concurrently by the VietQR webhook between read and `updateMany`, where `count === 0` throws `ORDER_NOT_PENDING` — no test pins the race path; the cited test covers only an already-non-`PENDING` row)
 When an `admin` calls `PATCH /api/admin/orders/{orderCode}/status`
 Then the route returns `400` `"Order is not pending review"` without re-applying the subscription
 Evidence:
@@ -129,7 +129,7 @@ Evidence:
 Role: admin
 Given an authenticated `admin` sending a status other than `"PAID"` or `"CANCELED"` (e.g. `"PENDING"` or `"EXPIRED"`)
 When `adminOrderStatusSchema.parse` runs
-Then `handleApiError` returns `400` `errors.validation`
+Then `handleApiError` returns `400` `errors.validation` (no test pins this)
 Evidence:
 
 - code: src/app/api/admin/orders/[orderCode]/status/route.ts#PATCH
@@ -141,7 +141,7 @@ Evidence:
 Role: admin
 Given an authenticated `admin` calling `GET /api/admin/orders` with `page < 1` or `pageSize > 100`
 When `adminOrdersQuerySchema.parse` runs
-Then `handleApiError` returns `400` `errors.validation`
+Then `handleApiError` returns `400` `errors.validation` (no test pins this)
 Evidence:
 
 - code: src/app/api/admin/orders/route.ts#GET
@@ -164,12 +164,14 @@ Evidence:
 
 Role: admin
 Given an `admin` on `/admin/orders` (`AdminOrdersPage`)
-When typing in `ModernSearchBar` (350ms debounce), applying `ModernFilter` (`status`, `plan`, `provider`, `created` date range via `apiFilterParams`), or removing an `ActiveFilterChips` chip
+When typing in `ModernSearchBar` (350ms debounce), applying `ModernFilter` (`status` including `"EXPIRED"` — a dead option added in `D-300` that `D-460`'s `CHECK` constraint made unmatchable, `plan`, `provider`, `created` date range via `apiFilterParams`), or removing an `ActiveFilterChips` chip
 Then the page resets `page=1` when filters change (unless already on page 1), preserves filters in `ModernPagination` and `RowActionsMenu` `viewHref`, and fetches `/api/admin/orders`
 Evidence:
 
+- decision: D-300
 - decision: D-301
 - decision: D-445
+- decision: D-460
 - code: src/app/admin/orders/page.tsx#AdminOrdersPage
 - test: src/app/admin/orders/page.test.tsx › /admin/orders — filter → query param › dịch preset ngày thành from/to, không gửi khoá 'created'
 - test: src/app/admin/orders/page.test.tsx › /admin/orders — đổi filter thì về trang 1 › đang ở trang 2, áp bộ lọc mới ⇒ nhảy về trang 1
@@ -180,7 +182,7 @@ Evidence:
 Role: admin
 Given an `admin` opening `/admin/orders?id=<orderId>` or clicking a row
 When the order is not in the current `orders` page
-Then `AdminOrdersPage` fetches `GET /api/payments/orders/by-id/{orderId}` (`F-056`) to populate the detail `ModernDialog` (showing `Activate`/`Cancel` actions when `status === "PENDING"`)
+Then `AdminOrdersPage` fetches `GET /api/payments/orders/by-id/{orderId}` (`F-056`) to populate the detail `ModernDialog` (showing `Activate`/`Cancel` actions when `status === "PENDING"`; no test pins the `by-id` call in `page.test.tsx`). When deep-linked via `?id=<orderCode>` and the row is not on the current page, it hits the same `by-id` 404 wall as `/order` (`OQ-056-2`).
 Evidence:
 
 - decision: D-120
@@ -199,6 +201,38 @@ Evidence:
 - test: src/app/admin/orders/page.test.tsx › /admin/orders — lỗi GET và PATCH › routes a GET list failure to the system snackbar
 - test: src/app/admin/orders/page.test.tsx › /admin/orders — lỗi GET và PATCH › shows a PATCH authorization error in the action banner
 - test: src/app/admin/orders/page.test.tsx › /admin/orders — lỗi GET và PATCH › routes a PATCH 500 response to the system snackbar
+
+### S-060-13 Admin cannot activate a CANCELED or FAILED order that was actually paid (400)
+
+Role: admin
+Given a `CANCELED` or `FAILED` `Order` for which a late transfer or gateway payment actually arrived
+When an `admin` tries to activate it via `PATCH /api/admin/orders/{orderCode}/status` with `{ status: "PAID" }`
+Then the route rejects with `400` `"Order is not pending review"`; the only remediation is a manual tier grant (`F-054`) or manual refund
+Evidence:
+
+- code: src/app/api/admin/orders/[orderCode]/status/route.ts#PATCH
+- test: src/app/api/admin/orders/[orderCode]/status/route.test.ts › PATCH /api/admin/orders/[orderCode]/status › returns 400 when the order is not pending
+
+### S-060-14 Admin PATCH accepts MOMO/VNPAY orders, ignores expiresAt, and sends no email
+
+Role: admin
+Given a `PENDING` `Order` with `provider: "MOMO"` or `"VNPAY"` (even past `expiresAt`)
+When an `admin` calls `PATCH /api/admin/orders/{orderCode}/status` with `"PAID"` or `"CANCELED"`
+Then `PATCH` succeeds (ignoring `provider` and `expiresAt`), and neither branch sends an email to the buyer or admin
+Evidence:
+
+- code: src/app/api/admin/orders/[orderCode]/status/route.ts#PATCH
+
+### S-060-15 Unparseable from/to date query returns 500 on GET /api/admin/orders (unpinned)
+
+Role: admin
+Given an authenticated `admin` calling `GET /api/admin/orders` with an unparseable `from` or `to` string (e.g. `from=not-a-date`)
+When `new Date(from)` produces `Invalid Date` and passes to `prisma.order.findMany`
+Then Prisma throws a validation error and `handleApiError` returns `500` (no test pins this)
+Evidence:
+
+- code: src/app/api/admin/orders/route.ts#GET
+- code: src/lib/api-helpers.ts#handleApiError
 
 ## Endpoints
 

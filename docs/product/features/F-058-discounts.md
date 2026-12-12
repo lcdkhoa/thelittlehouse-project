@@ -11,11 +11,11 @@ Status: as-is (verified 2026-12-12)
 
 | Role          | Access                                                                                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13 (validate codes; 403 on `/api/admin/discounts*`)                              |
+| student       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13, S-058-14, S-058-15 (validate codes; 403 on `/api/admin/discounts*`)          |
 | teacher-owner | not applicable — course ownership grants no extra discount privileges; see teacher                                                                          |
 | co-teacher    | not applicable — co-teacher status grants no extra discount privileges; see teacher                                                                         |
-| admin         | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-6, S-058-7, S-058-8, S-058-9, S-058-11, S-058-12, S-058-13                                           |
-| teacher       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13 (validate codes; 403 on `/api/admin/discounts*`)                              |
+| admin         | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-6, S-058-7, S-058-8, S-058-9, S-058-11, S-058-12, S-058-13, S-058-14, S-058-15, S-058-16, S-058-17   |
+| teacher       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13, S-058-14, S-058-15 (validate codes; 403 on `/api/admin/discounts*`)          |
 | anonymous     | see S-058-5, S-058-10, S-058-13 (401 on validate and `/api/admin/discounts/{id}`; 401 unpinned on `/api/admin/discounts`; sees `AUTO` promos on `/pricing`) |
 
 ## Rules
@@ -149,7 +149,7 @@ Evidence:
 Role: admin
 Given an authenticated `admin`
 When calling `GET /api/admin/discounts` or `GET /api/admin/discounts/{id}`
-Then `GET` returns discounts ordered by `createdAt` desc with `_count.orders` (`404 P2025` if `{id}` is missing)
+Then `GET` returns discounts ordered by `createdAt` desc with `_count.orders` (`404 P2025` if `{id}` is missing; no test pins `404`)
 Evidence:
 
 - code: src/app/api/admin/discounts/route.ts#GET
@@ -174,7 +174,7 @@ Evidence:
 Role: admin
 Given an existing `Discount` and an authenticated `admin` calling `PATCH /api/admin/discounts/{id}`
 When partial fields are merged with the existing row and validated by `discountConsistencySchema`
-Then valid updates save (`AUTO` clears `code: null`), log `discount.update`, and return `200`, while merged rule violations return `400` and missing `{id}` returns `404` (`P2025`)
+Then valid updates save (`AUTO` clears `code: null`), log `discount.update`, and return `200`, while merged rule violations return `400` and missing `{id}` returns `404` (`P2025`, no test pins `404`)
 Evidence:
 
 - code: src/app/api/admin/discounts/[id]/route.ts#PATCH
@@ -252,6 +252,50 @@ Evidence:
 - code: src/app/upgrade/UpgradeForm.tsx#UpgradeForm
 - test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — discount code › shows an inline error for an invalid code and keeps the input editable
 - test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — discount code › includes the applied discount code in the checkout request body
+
+### S-058-14 Abandoned VietQR PENDING order consumes per-user cap until canceled
+
+Role: student, teacher, admin
+Given a `Discount` with `maxRedemptionsPerUser = 1` and a buyer who created an unpaid `PENDING` `VIETQR` order using that discount
+When the buyer abandons payment and later tries to validate or check out with the same discount (and no higher-ranked purchase has canceled the `PENDING` order)
+Then because `VIETQR` `PENDING` orders never expire (`D-117`) and `resolveDiscountCode` / `findApplicableAutoDiscounts` count `status: { in: ["PENDING", "PAID"] }`, the buyer's allowance remains exhausted until an admin cancels the `PENDING` order (`F-060`)
+Evidence:
+
+- decision: D-117
+- code: src/lib/discounts.ts#resolveDiscountCode
+- code: src/lib/discounts.ts#findApplicableAutoDiscounts
+
+### S-058-15 Parallel checkouts can overshoot maxRedemptionsPerUser (count-then-create race)
+
+Role: student, teacher, admin
+Given a `Discount` with `maxRedemptionsPerUser` near exhaustion
+When a buyer sends parallel `POST /api/payments/checkout` requests
+Then `resolveDiscountCode` / `findApplicableAutoDiscounts` runs `prisma.order.count` before `prisma.order.create` without an advisory lock or DB constraint, allowing concurrent requests to pass the check and exceed `maxRedemptionsPerUser`
+Evidence:
+
+- code: src/lib/discounts.ts#resolveDiscountCode
+- code: src/app/api/payments/checkout/route.ts#POST
+
+### S-058-16 DELETE /api/admin/discounts/{id} missing id (404 unpinned) and count-then-delete race
+
+Role: admin
+Given an authenticated `admin` calling `DELETE /api/admin/discounts/{id}`
+When `{id}` does not exist (`404 P2025`, no test pins this) or a concurrent checkout creates an `Order` between `prisma.order.count` and `prisma.discount.delete`
+Then missing `{id}` returns `404`, and a concurrent `Order` survives with `discountId: null` via `Order.discount` `onDelete: SetNull`
+Evidence:
+
+- code: src/app/api/admin/discounts/[id]/route.ts#DELETE
+
+### S-058-17 PATCH /api/admin/discounts/{id} allows lowering maxRedemptions below redemptionCount
+
+Role: admin
+Given an existing `Discount` with `redemptionCount = 10`
+When an `admin` sends `PATCH /api/admin/discounts/{id}` with `{ maxRedemptions: 5 }`
+Then `PATCH` succeeds (`200`) without comparing against `redemptionCount`, and `isDiscountApplicable` (`redemptionCount >= maxRedemptions`) immediately rejects future redemptions
+Evidence:
+
+- code: src/app/api/admin/discounts/[id]/route.ts#PATCH
+- code: src/lib/discount-core.ts#isDiscountApplicable
 
 ## Endpoints
 
