@@ -683,12 +683,13 @@ Evidence:
 `,
       );
       const issues = checkSpecSource("F-001.md", inRules, makeFakeContext());
-      expect(
-        issues.some((i) => i.message.includes("S-001-9") && i.message.includes("## Rules")),
-      ).toBe(true);
+      expect(issues).toContainEqual({
+        file: "F-001.md",
+        message: 'Scenario heading "S-001-9" found outside "## Scenarios" (in "## Rules")',
+      });
     });
 
-    it("2. rejects duplicate scenario ID pasted inside ## Rules while also in ## Scenarios", () => {
+    it("rejects a scenario pasted inside ## Rules even when its ID also exists in ## Scenarios (no Duplicate ID is raised; only this check catches it)", () => {
       const dupInRules = VALID_SPEC.replace(
         "  - code: src/lib/class-roster.ts#listClasses\n",
         `  - code: src/lib/class-roster.ts#listClasses
@@ -730,6 +731,46 @@ Evidence:
       expect(
         issues.some(
           (i) => i.message.includes("S-001-9") && i.message.includes("## Open questions"),
+        ),
+      ).toBe(true);
+    });
+
+    it("5. rejects ### S-001-9 placed before any section", () => {
+      const beforeAny = VALID_SPEC.replace("\n## Summary", "\n### S-001-9 Early\n\n## Summary");
+      const issues = checkSpecSource("F-001.md", beforeAny, makeFakeContext());
+      expect(
+        issues.some(
+          (i) => i.message.includes("S-001-9") && i.message.includes("before any section"),
+        ),
+      ).toBe(true);
+    });
+
+    it("handles indented ## Scenarios consistently without misleading outside-section issues", () => {
+      const indentedScenarios = VALID_SPEC.replace("## Scenarios", " ## Scenarios");
+      const issues = checkSpecSource("F-001.md", indentedScenarios, makeFakeContext());
+      expect(issues.some((i) => i.message.includes("found outside"))).toBe(false);
+    });
+  });
+
+  describe("duplicate section headings", () => {
+    it("rejects a duplicate ## Scenarios section", () => {
+      const dupScenarios =
+        VALID_SPEC +
+        "\n## Scenarios\n\n### S-001-99 Ghost\nRole: student\nGiven a student\nWhen something happens\nThen something is returned\nEvidence:\n- code: src/lib/class-roster.ts#listClasses\n";
+      const issues = checkSpecSource("F-001.md", dupScenarios, makeFakeContext());
+      expect(
+        issues.some(
+          (i) => i.message.includes("Duplicate section") && i.message.includes("## Scenarios"),
+        ),
+      ).toBe(true);
+    });
+
+    it("rejects a duplicate ## Rules section", () => {
+      const dupRules = VALID_SPEC + "\n## Rules\n- **BR-001-99:** Ghost rule.\n";
+      const issues = checkSpecSource("F-001.md", dupRules, makeFakeContext());
+      expect(
+        issues.some(
+          (i) => i.message.includes("Duplicate section") && i.message.includes("## Rules"),
         ),
       ).toBe(true);
     });

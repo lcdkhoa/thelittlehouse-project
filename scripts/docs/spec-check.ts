@@ -449,6 +449,8 @@ export function checkSpecSource(
     if ((REQUIRED_SECTIONS as readonly string[]).includes(trimmed)) {
       if (!sectionLineIndices.has(trimmed)) {
         sectionLineIndices.set(trimmed, i);
+      } else {
+        issues.push({ file, message: `Duplicate section "${trimmed}"` });
       }
     }
   }
@@ -470,7 +472,7 @@ export function checkSpecSource(
     if (start === undefined) return [];
     let end = lines.length;
     for (let i = start + 1; i < lines.length; i++) {
-      if (!isFenced[i] && lines[i].startsWith("## ")) {
+      if (!isFenced[i] && lines[i].trimStart().startsWith("## ")) {
         end = i;
         break;
       }
@@ -618,7 +620,7 @@ export function checkSpecSource(
   for (let i = 0; i < lines.length; i++) {
     if (isFenced[i]) continue;
     const line = lines[i];
-    if (line.startsWith("## ")) {
+    if (line.trimStart().startsWith("## ")) {
       currentSection = line.trim();
       continue;
     }
@@ -706,7 +708,7 @@ export function checkSpecSource(
   let epEnd = lines.length;
   if (epStart !== undefined) {
     for (let i = epStart + 1; i < lines.length; i++) {
-      if (!isFenced[i] && lines[i].startsWith("## ")) {
+      if (!isFenced[i] && lines[i].trimStart().startsWith("## ")) {
         epEnd = i;
         break;
       }
