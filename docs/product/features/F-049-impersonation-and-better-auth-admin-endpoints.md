@@ -235,7 +235,7 @@ Evidence:
 - code: src/app/admin/layout.tsx#AdminLayout
 - code: src/components/AuthGuard/index.tsx#AuthGuard
 
-### S-049-15 Writes outside the course tree during impersonation carry no impersonator marker
+### S-049-15 Writes outside the course tree during impersonation carry no impersonatorId or AdminAuditLog
 
 Role: student, teacher
 Given an `admin` impersonating a `student` or `teacher`

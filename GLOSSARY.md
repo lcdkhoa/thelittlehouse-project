@@ -969,7 +969,7 @@ Source:
 
 ### Demo account
 
-A batch-created marketing/evaluation account (`User.isDemo = true`, `giaovien<NN>@ngoinhanho.com.vn` or `hocsinh<NN>@ngoinhanho.com.vn`, max 99 per role) created via `POST /api/admin/demo-accounts` and hidden by default in `/admin/users`. Demo teachers are created with a 14-day `ultra` window anchored at creation, but `user.create.before` persists them as `role: "student"` (`roleChosenAt: null`, `termsAcceptedAt: null`); first non-impersonated sign-in stamps `demoFirstLoginAt` with no Ultra re-anchor (`demoTeacherTierPatch` returns `null`) and sends the user to `/onboarding/role` (`OQ-050-1`).
+A batch-created marketing/evaluation account (`User.isDemo = true`, `giaovien<NN>@ngoinhanho.com.vn` or `hocsinh<NN>@ngoinhanho.com.vn`, max 99 per role) created via `POST /api/admin/demo-accounts` and hidden by default in `/admin/users`. Demo teachers are created with a 14-day `ultra` window anchored at creation, but `user.create.before` persists them as `role: "student"` (`roleChosenAt: null`, `termsAcceptedAt: null`); first non-impersonated sign-in stamps `demoFirstLoginAt` with no Ultra re-anchor (`demoTeacherTierPatch` returns `null`) and sends the user to `/onboarding/role` (`OQ-050-1`). Demo accounts are never auto-banned when the 14 days expire (`D-470`).
 
 Code: `demoTeacherTierPatch`, `nextDemoNumbers`, `CreateDemoAccountsDialog`
 
@@ -980,6 +980,8 @@ Source:
 - code: src/app/api/admin/demo-accounts/route.ts#POST
 - code: src/lib/demo-accounts.ts#demoTeacherTierPatch
 - code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+- code: src/lib/auth-server.ts#auth
+- code: src/components/AuthGuard/needsRoleChoice.ts#needsRoleChoice
 
 ### Admin audit log
 
