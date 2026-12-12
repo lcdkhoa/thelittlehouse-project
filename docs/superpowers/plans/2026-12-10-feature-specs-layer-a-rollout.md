@@ -19,6 +19,7 @@ F-numbers continue in sequence across PRs. One PR is open at a time.
 | 5 | Communication | Discussions, notifications, preferences. |
 | 6 | Certificates | Issue, verify, revoke. |
 | 7 | Identity & auth | Sign-up/in, sessions, devices, role switch. |
+|   | ↳ split (2026-12-12) | **7a** authentication & sessions: Better Auth flows (`/api/auth/*`, not in the matrix — cite `src/lib/auth-server.ts`), email verification, password change/reset, sessions + device limits, device link (QR), login events, routing after sign-in, unverified-accounts cron. **7b** account & user administration: profile, avatar, theme, role switch, admin user edit/delete/ban/role/password/sessions/login warning, demo accounts. `PATCH /api/admin/users/{id}/tier` belongs to domain 8. |
 | 8 | Commercial | Plans, orders, billing, discounts, seats/usage. |
 | 9 | Media | Uploads, video hosting, media assets. |
 | 10 | Platform ops | Admin audit, cron, error issues. |
