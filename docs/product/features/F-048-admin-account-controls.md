@@ -394,4 +394,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-048-1:** `POST /api/admin/users/{id}/sessions/revoke` passes `sessionToken` directly to `auth.api.revokeUserSession` without verifying that the token belongs to `{id}` (contradicting `.agents/skills/rbac/SKILL.md` rule 5: take the row id from the URL and the owner from the DB) and records `{id}` as `targetId` in `AdminAuditLog` even when revoking another user's session (contradicting `docs/auth.md:84`).
+- **OQ-048-1:** `POST /api/admin/users/{id}/sessions/revoke` passes `sessionToken` directly to `auth.api.revokeUserSession` without verifying that the token belongs to `{id}` (contradicting `.agents/skills/rbac/SKILL.md` rule 5: take the row id from the URL and the owner from the DB) and records `{id}` as `targetId` in `AdminAuditLog` even when revoking another user's session (contradicting `docs/auth.md:84`). Tracked in #113.

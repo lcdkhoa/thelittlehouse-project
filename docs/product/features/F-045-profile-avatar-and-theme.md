@@ -345,7 +345,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-045-1:** `POST /api/account/avatar` (`src/app/api/account/avatar/route.ts`) header comment states a 5 MB limit while `MAX_SIZE_BYTES` enforces 1 MB (`1 * 1024 * 1024`), contradicting itself.
-- **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open as an already-tracked risk (Luật 91/2025 Đ.13–15; `terms` §14).
-- **OQ-045-4:** `POST /api/account/avatar` has no `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints.
-- **OQ-045-5:** `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs`) accepts unbounded `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` (`src/lib/auth-server.ts` `user.additionalFields` omits `input: false` on these), bypassing `updateProfileSchema` / `updateThemeSchema` and contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string").
+- **OQ-045-1:** `POST /api/account/avatar` (`src/app/api/account/avatar/route.ts`) header comment states a 5 MB limit while `MAX_SIZE_BYTES` enforces 1 MB (`1 * 1024 * 1024`), contradicting itself. Tracked in #106.
+- **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open as an already-tracked risk (Luật 91/2025 Đ.13–15; `terms` §14). Tracked in #107.
+- **OQ-045-4:** `POST /api/account/avatar` has no `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints. Tracked in #108.
+- **OQ-045-5:** `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs`) accepts unbounded `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` (`src/lib/auth-server.ts` `user.additionalFields` omits `input: false` on these), bypassing `updateProfileSchema` / `updateThemeSchema` and contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string"). Tracked in #109.

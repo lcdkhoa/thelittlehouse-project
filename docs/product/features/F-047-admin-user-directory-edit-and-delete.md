@@ -298,6 +298,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-047-1:** Admin A can change admin B's `email` via `PATCH /api/admin/users/{id}` (which keeps `emailVerified` untouched per `D-474` 1b) and then call `POST /api/admin/users/{id}/reset-password` (which has no admin-target block), receiving the reset link at an address A controls and circumventing `D-474`(b) and the spirit of `docs/auth.md:85`.
-- **OQ-047-2:** Deleting a user via `DELETE /api/admin/users/{id}` does not clean up their Cloudinary avatar, R2 files, or Bunny videos, leaving `docs/legal-compliance.md` R-07 open (Luật 91/2025 Đ.13–15).
-- **OQ-047-3:** `docs/legal-compliance.md` R-12 calls for a retention period set by accounting/tax law; `Order` and `SubscriptionEvent` cascade on user delete (`prisma/schema.prisma`), so no minimum retention exists.
+- **OQ-047-1:** Admin A can change admin B's `email` via `PATCH /api/admin/users/{id}` (which keeps `emailVerified` untouched per `D-474` 1b) and then call `POST /api/admin/users/{id}/reset-password` (which has no admin-target block), receiving the reset link at an address A controls and circumventing `D-474`(b) and the spirit of `docs/auth.md:85`. Tracked in #110.
+- **OQ-047-2:** Deleting a user via `DELETE /api/admin/users/{id}` does not clean up their Cloudinary avatar, R2 files, or Bunny videos, leaving `docs/legal-compliance.md` R-07 open (Luật 91/2025 Đ.13–15). Tracked in #111.
+- **OQ-047-3:** `docs/legal-compliance.md` R-12 calls for a retention period set by accounting/tax law; `Order` and `SubscriptionEvent` cascade on user delete (`prisma/schema.prisma`), so no minimum retention exists. Tracked in #112.

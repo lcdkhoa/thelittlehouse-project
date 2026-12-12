@@ -200,4 +200,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-050-1:** `POST /api/admin/demo-accounts` sends `role` without `intendedRole`, so `databaseHooks.user.create.before` (`src/lib/auth-server.ts:370-407`) clamps demo teacher accounts to `role: "student"` with `roleChosenAt: null` and `termsAcceptedAt: null` (confirmed on production data by the controller, 2026-12-12); on first login, `demoTeacherTierPatch` returns `null` (no Ultra re-anchor) and the user is sent to `/onboarding/role`, contradicting `D-343` and `D-470` (and F-040 `S-040-8` carries the same wrong assumption).
+- **OQ-050-1:** `POST /api/admin/demo-accounts` sends `role` without `intendedRole`, so `databaseHooks.user.create.before` (`src/lib/auth-server.ts:370-407`) clamps demo teacher accounts to `role: "student"` with `roleChosenAt: null` and `termsAcceptedAt: null` (confirmed on production data by the controller, 2026-12-12); on first login, `demoTeacherTierPatch` returns `null` (no Ultra re-anchor) and the user is sent to `/onboarding/role`, contradicting `D-343` and `D-470` (and F-040 `S-040-8` carries the same wrong assumption). Tracked in #116.
