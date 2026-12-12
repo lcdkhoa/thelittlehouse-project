@@ -56,7 +56,7 @@ Run:
 npm run docs:specs:check
 ```
 
-Note: `spec-check.ts` verifies that every referenced file, top-level symbol, test title, decision ID, and endpoint exists in the repository; it does **not** prove that the cited evidence semantically supports the prose claim (that is verified by human/controller review).
+Note: `spec-check.ts` verifies that every referenced file, top-level symbol, test title, decision ID, and endpoint exists in the repository, and rejects scenario headings outside `## Scenarios`; it does **not** prove that the cited evidence semantically supports the prose claim (that is verified by human/controller review).
 
 ## Feature Index
 

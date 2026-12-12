@@ -666,4 +666,72 @@ describe.skip("skipped suite", () => {
     const bogusIssues = checkSpecSource("F-001.md", withBogus, ctx);
     expect(bogusIssues.some((i) => i.message.includes("BogusEnum"))).toBe(true);
   });
+
+  describe("scenario headings outside ## Scenarios", () => {
+    it("1. rejects scenario block placed inside ## Rules", () => {
+      const inRules = VALID_SPEC.replace(
+        "  - code: src/lib/class-roster.ts#listClasses\n",
+        `  - code: src/lib/class-roster.ts#listClasses
+
+### S-001-9 Stray scenario in rules
+Role: student
+Given a student
+When something happens
+Then something is returned
+Evidence:
+- code: src/lib/class-roster.ts#listClasses
+`,
+      );
+      const issues = checkSpecSource("F-001.md", inRules, makeFakeContext());
+      expect(
+        issues.some((i) => i.message.includes("S-001-9") && i.message.includes("## Rules")),
+      ).toBe(true);
+    });
+
+    it("2. rejects duplicate scenario ID pasted inside ## Rules while also in ## Scenarios", () => {
+      const dupInRules = VALID_SPEC.replace(
+        "  - code: src/lib/class-roster.ts#listClasses\n",
+        `  - code: src/lib/class-roster.ts#listClasses
+
+### S-001-2 Owner lists classes
+Role: teacher-owner
+Given a course owned by the teacher
+When the teacher lists classes
+Then all classes are returned
+Evidence:
+- code: src/lib/class-roster.ts#listClasses
+`,
+      );
+      const issues = checkSpecSource("F-001.md", dupInRules, makeFakeContext());
+      expect(
+        issues.some(
+          (i) =>
+            i.message.includes("S-001-2") &&
+            i.message.includes("outside") &&
+            i.message.includes("## Rules"),
+        ),
+      ).toBe(true);
+    });
+
+    it("3. ignores ### S-001-9 inside a fenced code block in ## Summary", () => {
+      const fencedInSummary = VALID_SPEC.replace(
+        "Courses have one OPEN class and zero or more MANAGED classes.",
+        "Courses have one OPEN class and zero or more MANAGED classes.\n\n```markdown\n### S-001-9 Example heading\n```",
+      );
+      expect(checkSpecSource("F-001.md", fencedInSummary, makeFakeContext())).toEqual([]);
+    });
+
+    it("4. rejects ### S-001-9 under ## Open questions", () => {
+      const inOpenQuestions = VALID_SPEC.replace(
+        "## Open questions\nNone.",
+        "## Open questions\n### S-001-9 Stray scenario in open questions\n",
+      );
+      const issues = checkSpecSource("F-001.md", inOpenQuestions, makeFakeContext());
+      expect(
+        issues.some(
+          (i) => i.message.includes("S-001-9") && i.message.includes("## Open questions"),
+        ),
+      ).toBe(true);
+    });
+  });
 });

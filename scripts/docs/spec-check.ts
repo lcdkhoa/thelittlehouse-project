@@ -613,6 +613,25 @@ export function checkSpecSource(
     issues.push({ file, message: `No scenarios found under "## Scenarios"` });
   }
 
+  // Reject scenario headings (### S-NNN-N) outside "## Scenarios"
+  let currentSection: string | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    if (isFenced[i]) continue;
+    const line = lines[i];
+    if (line.startsWith("## ")) {
+      currentSection = line.trim();
+      continue;
+    }
+    const headingMatch = line.match(/^###\s+(S-\d+-\d+)\b/);
+    if (headingMatch && currentSection !== "## Scenarios") {
+      const location = currentSection ? `in "${currentSection}"` : "before any section";
+      issues.push({
+        file,
+        message: `Scenario heading "${headingMatch[1]}" found outside "## Scenarios" (${location})`,
+      });
+    }
+  }
+
   for (const sc of scenarioBlocks) {
     if (statsOut) statsOut.scenarios++;
     registerId(sc.id);
