@@ -995,3 +995,81 @@ Source:
 - decision: D-466
 - code: src/lib/admin-audit.ts#logAdminAction
 - code: src/lib/impersonation-audit.ts#recordImpersonationAudit
+
+### Plan
+
+A subscription tier (`Plan`, keyed by `"free"`, `"premium"`, `"ultra"`) ordered by `rank` (`0`, `1`, `2`), with per-interval VND prices in `PlanPrice` (`MONTH`, `QUARTER`, `YEAR`) and per-feature values in `PlanFeature`.
+
+Code: `Plan`, `PlanPrice`, `applyPlanPrices`
+
+Source:
+
+- decision: D-99
+- decision: D-284
+- code: src/lib/plan-prices.ts#applyPlanPrices
+
+### Feature registry
+
+The code-owned `FEATURE_REGISTRY` (`src/configs/features.ts`) declaring every gated capability's key, `valueType` (`boolean | number | enum`), fail-closed `default`, `FeatureCategory`, and optional `unit`/`options`, synced against seed and `vi.ts`/`en.ts` (`D-200`). DB `Feature` and `PlanFeature` rows store per-plan overrides and global `enabled` flags.
+
+Code: `FEATURE_REGISTRY`, `FEATURES`, `Feature`, `PlanFeature`
+
+Source:
+
+- decision: D-99
+- decision: D-200
+- code: src/configs/features.ts#FEATURE_REGISTRY
+- code: scripts/check-feature-sync.ts#registryKeys
+
+### Effective tier
+
+The plan key resolved from `User.tier` and `User.tierExpiresAt` via `effectiveTier` (`src/lib/subscription-core.ts`): active before `tierExpiresAt` and through the 7-day Vietnam-time grace period, then `"free"` (`D-472`). Authoring gates resolve on the course owner's effective tier (`requireFeatureForTier` + `OwnerEntitlementContext`, `D-219`) with opt-in `{ isAdmin: true }` (`D-487`).
+
+Code: `effectiveTier`, `subscriptionPhase`, `requireFeatureForTier`, `OwnerEntitlementProvider`
+
+Source:
+
+- decision: D-219
+- decision: D-472
+- decision: D-487
+- code: src/lib/subscription-core.ts#effectiveTier
+- code: src/lib/entitlements.ts#requireFeatureForTier
+- code: src/contexts/OwnerEntitlementContext.tsx#OwnerEntitlementProvider
+
+### Grace period
+
+The 7-day window (`GRACE_DAYS = 7`, ending `23:59:59.999` `Asia/Ho_Chi_Minh` on day `+7`, `D-472`) after `User.tierExpiresAt` during which a non-demo user keeps their paid tier while receiving `GRACE_START` / `GRACE_LAST` reminders before `expireDueSubscriptions` downgrades them to `"free"`.
+
+Code: `GRACE_DAYS`, `graceEndsAt`, `graceCutoff`, `expireDueSubscriptions`
+
+Source:
+
+- decision: D-472
+- code: src/lib/subscription-core.ts#graceEndsAt
+- code: src/lib/subscription.ts#expireDueSubscriptions
+
+### Subscription event
+
+An append-only audit row (`SubscriptionEvent`) recording every tier/expiry transition (`GRANT`, `RENEW`, `UPGRADE`, `DOWNGRADE`, `EXPIRE`, `ADMIN` in `SUBSCRIPTION_EVENT_TYPES`), including admin grants (`PATCH /api/admin/users/{id}/tier`) and cron expiries.
+
+Code: `SubscriptionEvent`, `SUBSCRIPTION_EVENT_TYPES`, `grantTierByAdmin`
+
+Source:
+
+- decision: D-184
+- decision: D-460
+- code: src/lib/status-values.ts#SUBSCRIPTION_EVENT_TYPES
+- code: src/lib/subscription.ts#grantTierByAdmin
+
+### Owner usage
+
+Monthly per-owner video delivery metering (`OwnerUsage`, keyed by `(ownerId, period)` in UTC `"YYYY-MM"`) combined with live class-seat counts (`getSeatStatus`) and storage bytes (`usedBytesForOwner`) in `getUsageSummary` (`GET /api/teach/usage`, `/teach/usage`).
+
+Code: `OwnerUsage`, `getUsageSummary`, `recordVideoPlay`
+
+Source:
+
+- decision: D-272
+- decision: D-331
+- code: src/lib/usage-metering.ts#getUsageSummary
+- code: src/lib/usage-metering.ts#recordVideoPlay

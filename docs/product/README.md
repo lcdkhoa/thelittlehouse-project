@@ -112,3 +112,8 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-048](./features/F-048-admin-account-controls.md)                        | Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords) | Identity & auth   | 23        | 1              |
 | [F-049](./features/F-049-impersonation-and-better-auth-admin-endpoints.md) | Impersonation & Unwrapped Better Auth Admin Endpoints                  | Identity & auth   | 15        | 2              |
 | [F-050](./features/F-050-demo-accounts.md)                                 | Demo Accounts                                                          | Identity & auth   | 10        | 1              |
+| [F-051](./features/F-051-plans-and-prices.md)                              | Plans & Prices                                                         | Commercial        | 14        | 0              |
+| [F-052](./features/F-052-features-and-plan-values.md)                      | Features & Plan Values                                                 | Commercial        | 12        | 0              |
+| [F-053](./features/F-053-effective-tier-and-gate-mechanism.md)             | Effective Tier & Gate Mechanism                                        | Commercial        | 13        | 0              |
+| [F-054](./features/F-054-subscription-lifecycle.md)                        | Subscription Lifecycle                                                 | Commercial        | 15        | 0              |
+| [F-055](./features/F-055-owner-usage-and-limits.md)                        | Owner Usage & Limits                                                   | Commercial        | 8         | 0              |
