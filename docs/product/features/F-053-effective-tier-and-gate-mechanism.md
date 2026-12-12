@@ -47,11 +47,12 @@ Status: as-is (verified 2026-12-12)
   - code: src/lib/api-helpers.ts#handleApiError
   - test: src/lib/entitlements.test.ts › requireFeature (boolean gate) › admin bypasses the gate
   - test: src/lib/entitlements.test.ts › requireWithin (quota gate) › throws FEATURE_LOCKED at or above the limit with limit/current details
-- **BR-053-4:** Owner-tier server gates (`requireFeatureForTier(tier, key, opts?)`, `requireWithinForTier(tier, key, current, opts?)`) resolve on the course owner's effective tier (`D-219`) and opt into admin handling **only** when the caller explicitly passes `{ isAdmin: true }` (`D-487`); omitting `opts.isAdmin` blocks admins. On `requireFeatureForTier`, `{ isAdmin: true }` resolves `adminValue` (most generous across active plans — still blocked if disabled or enabled on no active plan), whereas `requireWithinForTier` returns early when `opts?.isAdmin === true`. Requestless helpers (`getLimitForTier`, `hasFeatureForTier`, `getFeatureValueForTier`) take no `isAdmin` flag, and class seats (`src/lib/class-seats.ts`, F-001) intentionally remain capped on the owner's plan even for admins. Examples of owner-tier gates live in their own domain specs (F-006 `live_sessions`, F-009 `module_access_lock`, F-013 `quiz_media` / `interactive_chart` / `quiz_random_pool`, F-017 `grading_rubric` / `max_assignments_per_course`, F-025 `course_backup_restore`, F-032 `announcement_email`, F-035 `course_certificate`).
+- **BR-053-4:** Owner-tier server gates (`requireFeatureForTier(tier, key, opts?)`, `requireWithinForTier(tier, key, current, opts?)`) resolve on the course owner's effective tier (`D-219`) and opt into admin handling **only** when the caller explicitly passes `{ isAdmin: true }` (`D-487`); omitting `opts.isAdmin` blocks admins. On `requireFeatureForTier`, `{ isAdmin: true }` resolves `adminValue` (most generous across active plans — still blocked if disabled or enabled on no active plan), whereas `requireWithinForTier` returns early when `opts?.isAdmin === true`. Requestless helpers (`getLimitForTier`, `hasFeatureForTier`, `getFeatureValueForTier`) take no `isAdmin` flag, and class seats (`src/lib/class-seats.ts`, F-001) intentionally remain capped on the owner's plan even for admins. Examples of owner-tier gates live in their own domain specs (F-006 `live_sessions`, F-009 `module_access_lock`, F-013 `quiz_media` / `interactive_chart` / `quiz_random_pool`, F-017 `grading_rubric` / `max_assignments_per_course`, F-025 `course_backup_restore`, F-032 `announcement_email`; `course_certificate` is actor-tier via `requireCertOwner`, F-035).
   Evidence:
   - decision: D-219
   - decision: D-487
-  - code: src/lib/entitlements.ts#requireFeatureForTier
+  - code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeature
   - code: src/lib/entitlements.ts#requireWithinForTier
   - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
   - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }
@@ -155,7 +156,8 @@ Evidence:
 
 - decision: D-219
 - decision: D-487
-- code: src/lib/entitlements.ts#requireFeatureForTier
+- code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeature
 - code: src/lib/entitlements.ts#requireWithinForTier
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }
@@ -264,7 +266,8 @@ Evidence:
 - decision: D-219
 - decision: D-472
 - code: src/lib/subscription-core.ts#effectiveTier
-- code: src/lib/entitlements.ts#requireFeatureForTier
+- code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeature
 
 ### S-053-15 Demo teacher reads grace phase before cron runs
 
@@ -274,8 +277,10 @@ When `subscriptionPhase` and `effectiveTier` evaluate the user
 Then `subscriptionPhase` returns `"grace"` and `effectiveTier` keeps `"ultra"` until `expireDueSubscriptions` downgrades them (because `subscriptionPhase` has no `isDemo` arm)
 Evidence:
 
+- decision: D-470
 - code: src/lib/subscription-core.ts#subscriptionPhase
 - code: src/lib/subscription-core.ts#effectiveTier
+- test: src/lib/subscription.test.ts › getSubscriptionStatus › demo user in grace (expired 1h ago) returns phase='grace' and graceEndsAt=null
 
 ### S-053-16 Globally disabled feature blocks even admin under requireFeature and requireFeatureForTier
 
@@ -286,7 +291,8 @@ Then `adminValue` evaluates `catalog.plans.some(...)` to `false` and throws `Fea
 Evidence:
 
 - code: src/lib/entitlements-core.ts#resolveValue
-- code: src/lib/entitlements.ts#requireFeatureForTier
+- code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeature
 
 ### S-053-17 Certificate disable path remains gated (F-035 OQ-035-2 / #83)
 
@@ -296,7 +302,8 @@ When `requireCertOwner` runs
 Then the request is rejected with `403 FEATURE_LOCKED` (exception to `BR-053-5`; tracked in `#83`)
 Evidence:
 
-- code: src/lib/entitlements.ts#requireFeatureForTier
+- code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeature
 
 ### S-053-18 Owner-tier gate without opts.isAdmin blocks admin (D-487)
 
@@ -307,7 +314,8 @@ Then the call throws `FeatureError(403)` because admin bypass is opt-in
 Evidence:
 
 - decision: D-487
-- code: src/lib/entitlements.ts#requireFeatureForTier
+- code: src/lib/cert-config.ts#requireCertOwner
+- code: src/lib/entitlements.ts#requireFeature
 - code: src/lib/entitlements.ts#requireWithinForTier
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireFeatureForTier opts into admin bypass only when { isAdmin: true }
 - test: src/lib/entitlements.test.ts › tier-string variants (auth hooks, no request) › requireWithinForTier opts into admin bypass only when { isAdmin: true }

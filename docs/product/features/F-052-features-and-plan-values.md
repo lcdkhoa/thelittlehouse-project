@@ -35,7 +35,7 @@ Gated capabilities follow a split ownership model (`D-99`, `D-200`): `FEATURE_RE
   - code: src/lib/validation.ts#featureCreateSchema
   - test: src/app/api/admin/features/route.test.ts › GET /api/admin/features › lists features by order
   - test: src/app/api/admin/features/route.test.ts › POST /api/admin/features › creates a feature and invalidates entitlements
-- **BR-052-3:** `PATCH /api/admin/features/{id}` runs `requireAdmin(req)`, parses `featureUpdateSchema` (`400`), updates `Feature` (`404 P2025` if missing; `409 P2002` on duplicate `key` — field routing depends on Prisma `meta.target`, which the Prisma 7 driver adapter omits, see `#49`), calls `invalidateEntitlements()`, and logs `feature.update` to `AdminAuditLog`. Changing `name` or `order` changes the public `/pricing` label and row order (`PricingPage` queries `prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } })` and passes `name: f.name`, which is seeded in Vietnamese), and setting `enabled: false` removes the row from `/pricing` (`OQ-052-1`), whereas `PlansManager` reads `t(\`features.names.${key}\`)`and ignores DB`name`/`icon`/`order`/`category`. `PATCH`also allows changing`key`or`valueType` on a registry feature, which orphans its cells.
+- **BR-052-3:** `PATCH /api/admin/features/{id}` runs `requireAdmin(req)`, parses `featureUpdateSchema` (`400`), updates `Feature` (`404 P2025` if missing; `409 P2002` on duplicate `key` — field routing depends on Prisma `meta.target`, which the Prisma 7 driver adapter omits, see `#49`), calls `invalidateEntitlements()`, and logs `feature.update` to `AdminAuditLog`. Changing `name` or `order` changes the public `/pricing` label and row order (`PricingPage` queries `prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } })` and passes `name: f.name`, which is seeded in Vietnamese), and setting `enabled: false` removes the row from `/pricing` (`OQ-052-1`), whereas `PlansManager` reads `t(\`features.names.${key}\`)`and ignores DB`name`/`icon`/`order`/`category`. `PATCH` `key`on a registry feature orphans its cells; the gate falls back to`false`/`meta.default`. `PATCH` `valueType` leaves gates unchanged (`getCatalog`uses`def.type`) but changes `PUT /api/admin/plan-features`validation and`/pricing` cell rendering.
   Evidence:
   - decision: D-200
   - endpoint: PATCH /api/admin/features/{id}
@@ -236,12 +236,12 @@ Evidence:
 - code: src/app/pricing/page.tsx#PricingPage
 - code: src/app/admin/plans/PlansManager.tsx#PlansManager
 
-### S-052-15 PATCH /api/admin/features/{id} changing key or valueType orphans registry cells
+### S-052-15 PATCH /api/admin/features/{id} key orphans cells; valueType leaves gates unchanged
 
 Role: admin
 Given an existing `Feature` whose `key` is in `FEATURE_REGISTRY`
 When an `admin` updates `key` or `valueType` via `PATCH /api/admin/features/{id}`
-Then `PATCH` succeeds with `200`, orphaning `PlanFeature` cells from the old `FEATURE_REGISTRY` key (falling back to registry `default`)
+Then `PATCH` `key` on a registry feature orphans its cells; the gate falls back to `false`/`meta.default`. `PATCH` `valueType` leaves gates unchanged (`getCatalog` uses `def.type`) but changes `PUT /api/admin/plan-features` validation and `/pricing` cell rendering
 Evidence:
 
 - code: src/app/api/admin/features/[id]/route.ts#PATCH

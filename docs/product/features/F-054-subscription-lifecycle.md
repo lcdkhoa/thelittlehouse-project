@@ -9,14 +9,14 @@ Admins grant or reset a user's subscription tier via `PATCH /api/admin/users/{id
 
 ## Roles
 
-| Role          | Access                                                                                                                                                                                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| student       | see S-054-5, S-054-13 (403 on `PATCH /api/admin/users/{id}/tier`; `/account/subscription` renders student stub pointing to `/courses`)                                                                                                                 |
-| teacher-owner | not applicable — course ownership grants no extra subscription-lifecycle access; see teacher                                                                                                                                                           |
-| co-teacher    | not applicable — co-teacher status grants no extra subscription-lifecycle access; see teacher                                                                                                                                                          |
-| admin         | see S-054-1, S-054-2, S-054-3, S-054-4, S-054-14, S-054-16, S-054-18, S-054-20 (grants/resets any user incl. self/admin; `/account/subscription` no benefits)                                                                                          |
-| teacher       | see S-054-5, S-054-12, S-054-15, S-054-17 (403 on admin tier endpoint; `/account/subscription` + `/teach` `SubscriptionBanner`)                                                                                                                        |
-| anonymous     | see S-054-5, S-054-6, S-054-7, S-054-8, S-054-9, S-054-10, S-054-11, S-054-15, S-054-19, S-054-21, S-054-22, S-054-23, S-054-24, S-054-25, S-054-26, S-054-27, S-054-28 (401 unpinned on admin tier; cron caller; `/account/subscription` header only) |
+| Role          | Access                                                                                                                                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-054-5, S-054-13 (403 on `PATCH /api/admin/users/{id}/tier`; `/account/subscription` renders student stub pointing to `/courses`)                                                                                             |
+| teacher-owner | not applicable — course ownership grants no extra subscription-lifecycle access; see teacher                                                                                                                                       |
+| co-teacher    | not applicable — co-teacher status grants no extra subscription-lifecycle access; see teacher                                                                                                                                      |
+| admin         | see S-054-1, S-054-2, S-054-3, S-054-4, S-054-14, S-054-16, S-054-18, S-054-19, S-054-20, S-054-21 (grants/resets any user incl. self/admin; `/account/subscription` no benefits)                                                  |
+| teacher       | see S-054-5, S-054-12, S-054-15, S-054-17 (403 on admin tier endpoint; `/account/subscription` + `/teach` `SubscriptionBanner`)                                                                                                    |
+| anonymous     | see S-054-5, S-054-6, S-054-7, S-054-8, S-054-9, S-054-10, S-054-11, S-054-15, S-054-22, S-054-23, S-054-24, S-054-25, S-054-26, S-054-27, S-054-28 (401 unpinned on admin tier; cron caller; `/account/subscription` header only) |
 
 ## Rules
 
@@ -28,7 +28,7 @@ Admins grant or reset a user's subscription tier via `PATCH /api/admin/users/{id
   - code: src/lib/validation.ts#adminSetTierSchema
   - test: src/app/api/admin/users/[id]/tier/route.test.ts › PATCH /api/admin/users/[id]/tier › grants the tier for the requested number of months
   - test: src/app/api/admin/users/[id]/tier/route.test.ts › PATCH /api/admin/users/[id]/tier › returns 400 when a paid tier is granted with no duration
-- **BR-054-2:** `grantTierByAdmin` (`src/lib/subscription.ts`) resets `"free"` by clearing `tierExpiresAt` and `tierStartedAt` to `null` (forfeiting remaining time). For a paid tier (`termDays = months * 30`), downgrading below the user's current effective rank sets `expiresAt = addDays(now, termDays)` and `tierStartedAt = now` with no proration, whereas granting the same tier or upgrading reuses `computeGrant` (intended stacking per `D-184`: calling twice with the same paid tier stacks another `months * 30` days as `RENEW` while preserving `tierStartedAt`). Every call clears `expiryReminderFor`/`expiryReminderStage`, writes an `ADMIN` `SubscriptionEvent`, cancels lower-ranked `VIETQR` `PENDING` orders (`cancelLowerPendingOrders`, `D-472`), calls `invalidateEntitlements()`, and calls `refreshUserSessionCache(userId)` after commit (`F-042`).
+- **BR-054-2:** `grantTierByAdmin` (`src/lib/subscription.ts`) resets `"free"` by clearing `tierExpiresAt` and `tierStartedAt` to `null` (forfeiting remaining time). For a paid tier (`termDays = months * 30`), downgrading below the user's current effective rank sets `expiresAt = addDays(now, termDays)` and `tierStartedAt = now` with no proration, whereas granting the same tier or upgrading reuses `computeGrant` (intended stacking per `D-184`: calling twice with the same paid tier stacks another `months * 30` days as `RENEW` while preserving `tierStartedAt`). Every paid grant clears `expiryReminderFor`/`expiryReminderStage`, writes an `ADMIN` `SubscriptionEvent`, cancels lower-ranked `VIETQR` `PENDING` orders (`cancelLowerPendingOrders`, `D-472`), calls `invalidateEntitlements()`, and calls `refreshUserSessionCache(userId)` after commit (`F-042`); the `"free"` reset clears reminder markers, writes the `ADMIN` event, invalidates entitlements, and refreshes the session cache, but cancels nothing (`planRanks` is unset on the free path).
   Evidence:
   - decision: D-184
   - decision: D-472
@@ -339,10 +339,10 @@ Evidence:
 
 ### S-054-19 Granting a tier on a legacy perpetual row (tierExpiresAt = null) starts fresh from now
 
-Role: anonymous
-Given a user with a paid `tier` and `tierExpiresAt: null` (legacy or `#114` bypass)
-When `computeGrant` computes a new grant
-Then it returns `eventType: "GRANT"` with `expiresAt = addDays(now, purchasedDays)`
+Role: admin
+Given an `admin` granting a paid tier to a user with a paid `tier` and `tierExpiresAt: null` (legacy or `#114` bypass)
+When `grantTierByAdmin` / `computeGrant` computes the new grant
+Then `computeGrant` returns `eventType: "GRANT"` with `expiresAt = addDays(now, purchasedDays)`
 Evidence:
 
 - code: src/lib/subscription-core.ts#computeGrant
@@ -361,9 +361,9 @@ Evidence:
 
 ### S-054-21 Admin grant cancels lower-ranked VIETQR PENDING orders
 
-Role: anonymous
-Given a user with a `PENDING` `VIETQR` order for `"premium"`
-When `grantTierByAdmin` grants `"ultra"` inside the transaction
+Role: admin
+Given an `admin` granting `"ultra"` to a user with a `PENDING` `VIETQR` order for `"premium"`
+When `grantTierByAdmin` runs inside the transaction
 Then `cancelLowerPendingOrders` sets the lower-ranked `VIETQR` `PENDING` order to `"CANCELED"`
 Evidence:
 
@@ -399,7 +399,7 @@ Evidence:
 Role: anonymous
 Given a user previously reminded for an earlier `tierExpiresAt` who renewed to a new `tierExpiresAt`
 When `sendExpiryReminders(now)` evaluates the user in the new expiry window
-Then `shouldSendReminder` sees `sent.for !== expiresAt` and sends `T7`/`T3` for the new cycle
+Then `shouldSendReminder` sees `sent.for !== expiresAt` and sends the stage for the new window (test: `T7`)
 Evidence:
 
 - code: src/lib/subscription-core.ts#shouldSendReminder

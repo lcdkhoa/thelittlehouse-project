@@ -9,14 +9,14 @@ Status: as-is (verified 2026-12-12)
 
 ## Roles
 
-| Role          | Access                                                                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-051-4, S-051-10, S-051-11, S-051-12, S-051-13, S-051-20, S-051-22 (403 on `/api/admin/plans*`; pricing nav hidden; `/upgrade` not blocked)           |
-| teacher-owner | not applicable — course ownership grants no extra plan-catalog privileges; see teacher                                                                     |
-| co-teacher    | not applicable — co-teacher status grants no extra plan-catalog privileges; see teacher                                                                    |
-| admin         | see S-051-1, S-051-2, S-051-3, S-051-5, S-051-6, S-051-7, S-051-8, S-051-9, S-051-11, S-051-13, S-051-15, S-051-16, S-051-18, S-051-19, S-051-21           |
-| teacher       | see S-051-4, S-051-10, S-051-11, S-051-12, S-051-13, S-051-17, S-051-20, S-051-23, S-051-24 (403 on `/api/admin/plans*`; `/pricing` + `/upgrade`)          |
-| anonymous     | see S-051-4, S-051-10, S-051-13, S-051-14, S-051-17, S-051-20, S-051-23, S-051-24 (401 unpinned on `/api/admin/plans*`; `/pricing`; `/upgrade` → `/login`) |
+| Role          | Access                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-051-4, S-051-10, S-051-11, S-051-12, S-051-13, S-051-20, S-051-22, S-051-24 (403 on `/api/admin/plans*`; pricing nav hidden; `/upgrade` not blocked; `/teaching`/`/learning`) |
+| teacher-owner | not applicable — course ownership grants no extra plan-catalog privileges; see teacher                                                                                              |
+| co-teacher    | not applicable — co-teacher status grants no extra plan-catalog privileges; see teacher                                                                                             |
+| admin         | see S-051-1, S-051-2, S-051-3, S-051-5, S-051-6, S-051-7, S-051-8, S-051-9, S-051-11, S-051-13, S-051-15, S-051-16, S-051-18, S-051-19, S-051-21, S-051-24                          |
+| teacher       | see S-051-4, S-051-10, S-051-11, S-051-12, S-051-13, S-051-17, S-051-20, S-051-23, S-051-24 (403 on `/api/admin/plans*`; `/pricing` + `/upgrade`)                                   |
+| anonymous     | see S-051-4, S-051-10, S-051-13, S-051-14, S-051-17, S-051-20, S-051-23, S-051-24 (401 unpinned on `/api/admin/plans*`; `/pricing`; `/upgrade` → `/login`)                          |
 
 ## Rules
 
@@ -67,12 +67,14 @@ Status: as-is (verified 2026-12-12)
   - code: src/components/AppShell/TeachShell.tsx#TeachShell
   - test: src/app/pricing/page.test.tsx › PricingPage — server page role tests › redirects to /courses when brand billing flag is false
   - test: src/components/Header/components/HeaderPricingLink.test.tsx › brand flags.billing=false: KHÔNG render gì cả
-- **BR-051-7:** Public `/` landing pricing band (`Home` → `getLandingData` in `src/lib/landing-data.ts` → `MarketingSections`) loads active `Plan` rows ordered by `rank` ascending with their active `MONTH` `PlanPrice` and `max_active_students` seat cap (`planSeatCap`), failing open to an empty array on error.
+- **BR-051-7:** Public landing pricing band on `/` (`Home`, anonymous only; signed-in users redirect via `homeFor`), `/teaching` (`TeachingLandingPage`, any visitor), and `/learning` (`LearningLandingPage`, any visitor) calls `getLandingData` (`src/lib/landing-data.ts`) → `MarketingSections` to load active `Plan` rows ordered by `rank` ascending with their active `MONTH` `PlanPrice` and `max_active_students` seat cap (`planSeatCap`), failing open to an empty array on error; none of these routes or `getLandingData` checks `brand.flags.billing`.
   Evidence:
   - decision: D-387
   - decision: D-444
   - code: src/lib/landing-data.ts#getLandingData
   - code: src/app/page.tsx#Home
+  - code: src/app/teaching/page.tsx#TeachingLandingPage
+  - code: src/app/learning/page.tsx#LearningLandingPage
   - code: src/components/Landing/MarketingSections.tsx#LandingPlan
 
 ## Scenarios
@@ -286,8 +288,8 @@ Evidence:
 
 Role: anonymous, teacher
 Given a `PlanPrice` with `amount: 0` (active) vs `amount: null` (`isActive: false`)
-When `PricingTable` and `UpgradePage` render
-Then `PricingTable` hides any interval tab where no plan has `amount > 0` and displays `pricing.free` for `termPrice === 0`, while `UpgradePage` redirects non-downgrade targets with `chargeAmount <= 0` to `/pricing`
+When `PricingTable` renders (anonymous or `teacher`) or `UpgradePage` renders (authenticated `teacher`; anonymous redirects to `/login` before the `chargeAmount` check)
+Then `PricingTable` hides any interval tab where no plan has `amount > 0`, displays `pricing.free` for `termPrice === 0`, and falls back `termPrice` to the `MONTH` price when a term's `PlanPrice` is inactive (`amount: null`); `UpgradePage` redirects non-downgrade targets with `chargeAmount <= 0` to `/pricing` (note: the cited test covers only `plan=free`, and no test covers a non-free plan with `amount: 0`), while an inactive `amount: null` row is filtered out so `chargeAmount` falls back to the `MONTH` price without redirecting
 Evidence:
 
 - code: src/app/pricing/PricingTable.tsx#PricingTable
@@ -343,7 +345,7 @@ Evidence:
 Role: student
 Given an authenticated `student` visiting `/upgrade?plan=premium&interval=MONTH` on a billing-enabled brand
 When `UpgradePage` runs without a `student` role check
-Then `UpgradePage` renders `UpgradeForm` (no student redirect exists on `/upgrade`, unlike `/account/subscription`)
+Then `UpgradePage` renders `UpgradeForm` (no student redirect exists on `/upgrade`, unlike `/account/subscription`, which shows students a stub)
 Evidence:
 
 - code: src/app/upgrade/page.tsx#UpgradePage
@@ -361,9 +363,9 @@ Evidence:
 
 ### S-051-24 Landing page pricing band displays active plans and seat caps
 
-Role: anonymous, teacher
-Given a visitor on `/` (`Home`)
-When `getLandingData()` queries active `Plan` rows by `rank` ascending with active `MONTH` `PlanPrice` and `max_active_students`
+Role: anonymous, student, teacher, admin
+Given a visitor on `/` (anonymous only; signed-in users redirect via `homeFor`), `/teaching` (`TeachingLandingPage`, any visitor), or `/learning` (`LearningLandingPage`, any visitor)
+When `getLandingData()` queries active `Plan` rows by `rank` ascending with active `MONTH` `PlanPrice` and `max_active_students` (without checking `brand.flags.billing`, so a billing-off brand still shows prices there)
 Then `MarketingSections` renders the landing pricing band with each plan's monthly amount and seat cap
 Evidence:
 
@@ -371,6 +373,8 @@ Evidence:
 - decision: D-444
 - code: src/lib/landing-data.ts#getLandingData
 - code: src/app/page.tsx#Home
+- code: src/app/teaching/page.tsx#TeachingLandingPage
+- code: src/app/learning/page.tsx#LearningLandingPage
 
 ## Endpoints
 
@@ -383,11 +387,13 @@ Evidence:
 
 ## UI surfaces
 
-- **anonymous / teacher:** Public comparison matrix at `/pricing` (`PricingPage` → `PricingTable`), hidden/redirected to `/courses` when `flags.billing` is `false`; landing pricing band on `/` (`Home` → `getLandingData` → `MarketingSections`). Desktop header link via `HeaderPricingLink` (`brand.flags.billing && user?.role !== "student"`), mobile drawer link via `HeaderMobileNav` (`brand.flags.billing && user?.role !== "student"`), and teacher rail footer link via `TeachShell` (`brand.flags.billing && user?.role !== "student"`).
+- **anonymous / student / teacher / admin:** Public comparison matrix at `/pricing` (`PricingPage` → `PricingTable`), hidden/redirected to `/courses` when `flags.billing` is `false`; landing pricing band at `/` (anonymous) and `/teaching` / `/learning` (any visitor) via `Home` / `TeachingLandingPage` / `LearningLandingPage` → `getLandingData` → `MarketingSections` (does not check `flags.billing`). Desktop header link via `HeaderPricingLink` (`brand.flags.billing && user?.role !== "student"`), mobile drawer link via `HeaderMobileNav` (`brand.flags.billing && user?.role !== "student"`), and teacher rail footer link via `TeachShell` (`brand.flags.billing && user?.role !== "student"`).
   Evidence:
   - code: src/app/pricing/page.tsx#PricingPage
   - code: src/app/pricing/PricingTable.tsx#PricingTable
   - code: src/app/page.tsx#Home
+  - code: src/app/teaching/page.tsx#TeachingLandingPage
+  - code: src/app/learning/page.tsx#LearningLandingPage
   - code: src/components/Header/components/HeaderPricingLink.tsx#HeaderPricingLink
   - code: src/components/Header/components/HeaderMobileNav.tsx#HeaderMobileNav
   - code: src/components/AppShell/TeachShell.tsx#TeachShell

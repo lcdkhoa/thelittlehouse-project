@@ -25,7 +25,7 @@ Status: as-is (verified 2026-12-12)
   - decision: D-272
   - endpoint: GET /api/teach/usage
   - code: src/app/api/teach/usage/route.ts#GET
-- **BR-055-2:** `getUsageSummary(ownerId, now)` (`src/lib/usage-metering.ts`) computes `tier = effectiveTier(owner?.tier, owner?.tierExpiresAt, now)` (missing/null `owner` falls back to `"free"`) and resolves every limit on that owner tier via `getLimitForTier` (`isAdmin: false`): `seats` (`max_active_students` + alive `bonusSeats` via `getSeatStatus`), `perClassLimit` (`max_students_per_course`), `bandwidthGb` (`OwnerUsage.bandwidthBytes` `BigInt` narrowed via `Number()` for UTC `"YYYY-MM"` `periodKey(now)` converted by binary `1024^3` against `bandwidth_gb_per_month`), and `storageMb` (`usedBytesForOwner` including media assets and attachments against `storage_max_mb`, `D-331`). Both `bandwidthGb.used` and `storageMb.used` are rounded to 2 decimal places.
+- **BR-055-2:** `getUsageSummary(ownerId, now)` (`src/lib/usage-metering.ts`) computes `tier = effectiveTier(owner?.tier, owner?.tierExpiresAt, now)` (missing/null `owner` falls back to `"free"`) and resolves every limit on that owner tier via `getLimitForTier` (`isAdmin: false`): `seats` (`max_active_students` + alive `bonusSeats` via `getSeatStatus`), `perClassLimit` (`max_students_per_course`), `bandwidthGb` (`OwnerUsage.bandwidthBytes` `BigInt` narrowed via `Number()`, exact up to `2^53`, for UTC `"YYYY-MM"` `periodKey(now)` converted by binary `1024^3` against `bandwidth_gb_per_month`), and `storageMb` (`usedBytesForOwner` including media assets and attachments against `storage_max_mb`, `D-331`). Both `bandwidthGb.used` and `storageMb.used` are rounded to 2 decimal places.
   Evidence:
   - decision: D-272
   - decision: D-331
@@ -88,7 +88,7 @@ Evidence:
 ### S-055-3 Expired paid tier falls back to free limits in getUsageSummary
 
 Role: teacher-owner, admin, teacher
-Given a teacher whose paid `tierExpiresAt` is past the 7-day grace window
+Given a `teacher` or `admin` whose paid `tierExpiresAt` is past the 7-day grace window
 When `getUsageSummary` resolves `effectiveTier`
 Then `seats`, `perClassLimit`, `bandwidthGb.limit`, and `storageMb.limit` all resolve against `"free"`
 Evidence:
@@ -182,7 +182,7 @@ Evidence:
 Role: teacher-owner, teacher
 Given a play or read occurring between `00:00` and `06:59` `Asia/Ho_Chi_Minh` on the 1st of a month (still the previous day in UTC)
 When `periodKey(now)` computes `"YYYY-MM"` using `getUTCFullYear` / `getUTCMonth`
-Then `OwnerUsage` buckets the event under the previous UTC calendar month
+Then `OwnerUsage` buckets the event under the previous UTC calendar month (note: the Vietnam-time 1st-of-month boundary is not tested)
 Evidence:
 
 - code: src/lib/usage-metering-core.ts#periodKey
@@ -264,12 +264,12 @@ Evidence:
 - code: src/lib/usage-metering.ts#getUsageSummary
 - test: src/lib/usage-metering.test.ts › getUsageSummary › không nổ khi không đọc được hàng User của chủ khóa
 
-### S-055-18 BigInt bandwidthBytes beyond 2^31 narrows safely to Number
+### S-055-18 BigInt bandwidthBytes narrows safely to Number
 
 Role: teacher-owner, teacher
-Given an `OwnerUsage` row whose `bandwidthBytes` exceeds 32-bit `Int` (`> 2.1 GB`)
+Given an `OwnerUsage` row with `BigInt` `bandwidthBytes`
 When `getMonthlyBandwidthBytes` converts `Number(row.bandwidthBytes)`
-Then it returns the exact byte count for JSON serialization and GB division
+Then it returns the exact byte count for JSON serialization and GB division; `Number()` is exact up to `2^53`, while values above `2^31` are not tested (the test uses `1234n`)
 Evidence:
 
 - code: src/lib/usage-metering.ts#getMonthlyBandwidthBytes
