@@ -291,7 +291,7 @@ Evidence:
 Role: anonymous
 Given two `POST /api/account/verify-email` requests with the same valid token and password
 When the first completes `emailVerified = true`
-Then a sequential second request gets `409 ALREADY_VERIFIED`, whereas a concurrent second request that already passed the `emailVerified` check gets `200 { next }` with no session cookie because Better Auth sees the user already verified, returns `{ status: true, user: null }`, and does not call `createSession` (`node_modules/better-auth/dist/api/routes/email-verification.mjs:279-285`; `src/app/api/account/verify-email/route.ts:111-128`; `D-466` notes measured "200, 200, one session")
+Then a sequential second request gets `409 ALREADY_VERIFIED`, whereas a concurrent second request that already passed the `emailVerified` check gets `200 { next }` with no session cookie because Better Auth sees the user already verified, returns `{ status: true, user: null }`, and does not call `createSession` (`node_modules/better-auth/dist/api/routes/email-verification.mjs:279-285`; `src/app/api/account/verify-email/route.ts:111-128`; D-466 notes measured a double-click as 200, 200 with one session) (if both requests also pass Better Auth's own `emailVerified` lookup before either commits, both create a session; no unit test pins this)
 Evidence:
 
 - decision: D-466
@@ -361,7 +361,7 @@ Evidence:
 Role: student, teacher, admin
 Given Better Auth's built-in `/api/auth/get-access-token`, `/api/auth/refresh-token`, and `/api/auth/account-info` endpoints (`node_modules/better-auth/dist/api/index.mjs:142-144`, `account.mjs:409-633`, enabled by default, no UI mount in domain 7a)
 When called by a signed-in user with a linked OAuth `Account`
-Then `/get-access-token` returns the decrypted Google `accessToken`, `idToken`, `accessTokenExpiresAt`, and `scopes` to the browser; `/refresh-token` returns refreshed `accessToken`, `refreshToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt`, `scope`, `idToken`, `providerId`, and `accountId`; and `/account-info` returns provider `user` (`name`, `email`, `image`, `emailVerified`), raw provider profile `data`, and `account` (`id`, `providerId`, `accountId`)
+Then `/get-access-token` returns the stored Google `accessToken`, `idToken`, `accessTokenExpiresAt`, and `scopes` to the browser. The `accessToken` is plaintext, because `account.encryptOAuthTokens` is unset (`node_modules/better-auth/dist/oauth2/utils.mjs` ~10-19). It can also be expired: there is no refresh token, so the token is never refreshed (`account.mjs` ~381-382). `/refresh-token` returns `400 REFRESH_TOKEN_NOT_FOUND`. The reason: the Google provider sets no `accessType: "offline"` (`src/lib/auth-server.ts` socialProviders.google; `node_modules/@better-auth/core/dist/social-providers/google.mjs` ~80), so Google issues no refresh token (`account.mjs` ~498-502). `/account-info` returns the provider `user` (`name`, `email`, `image`, `emailVerified`), the decoded Google ID-token claims as `data`, and `account` (`id`, `providerId`, `accountId`). No non-test file in `src/` calls these three endpoints.
 Evidence:
 
 - code: src/lib/auth-server.ts#auth

@@ -11,7 +11,7 @@ Users sign in on `/login` (`LoginPage` + `LoginForm`) via email+password (Better
 
 | Role          | Access                                                                                                                                  |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-040-1, S-040-5, S-040-6, S-040-8, S-040-10, S-040-11, S-040-12, S-040-13, S-040-16, S-040-19, S-040-20                            |
+| student       | see S-040-1, S-040-5, S-040-6, S-040-10, S-040-11, S-040-12, S-040-13, S-040-16, S-040-19, S-040-20                                     |
 | teacher-owner | not applicable — course ownership does not alter sign-in or home routing; see teacher                                                   |
 | co-teacher    | see S-040-11 (`homeFor("teacher")` routes both owners and co-teachers to `/teach`)                                                      |
 | admin         | see S-040-1, S-040-9, S-040-11, S-040-12, S-040-13, S-040-19, S-040-20                                                                  |
@@ -303,7 +303,7 @@ Evidence:
 - code: src/components/Auth/QrLogin.tsx#QrLogin
 - test: src/components/Auth/QrLogin.test.tsx › QrLogin › APPROVED ⇒ calls /api/auth/device-link/claim with the requestId and navigates home
 
-### S-040-18 Magic link and Google sign-in rate limit (5/60s), raw error text, or ignored query codes
+### S-040-18 Magic-link rate limit (5/60s), raw error text, or ignored query codes on magic link and Google sign-in
 
 Role: anonymous
 Given a user hitting the magic-link plugin's `5 / 60s` rate limit (`/sign-in/magic-link` and `/magic-link/verify`), a raw error, or arriving at `/login?error=INVALID_TOKEN`
