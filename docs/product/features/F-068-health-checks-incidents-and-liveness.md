@@ -14,9 +14,9 @@ Platform health spans three endpoints: `GET /api/health` (public Docker/deploy l
 | student       | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
 | teacher-owner | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
 | co-teacher    | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
-| admin         | see S-068-1, S-068-2, S-068-3, S-068-13, S-068-14, S-068-15 (`POST /api/admin/health/check` and `/admin/health` Overview)     |
+| admin         | see S-068-1, S-068-2, S-068-3, S-068-13, S-068-14, S-068-15 (`POST /api/admin/health/check`, `/admin/health` Overview; `403` while impersonating a non-admin in S-068-3) |
 | teacher       | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
-| anonymous     | see S-068-1, S-068-3, S-068-4, S-068-5, S-068-6, S-068-7, S-068-8, S-068-9, S-068-10, S-068-11, S-068-12 (`GET /api/health` + cron) |
+| anonymous     | see S-068-1, S-068-3, S-068-4, S-068-5, S-068-6, S-068-7, S-068-8, S-068-9, S-068-10, S-068-11, S-068-12, S-068-16 (`GET /api/health` + cron) |
 
 ## Rules
 
@@ -89,15 +89,16 @@ Evidence:
 - code: src/app/api/admin/health/check/route.ts#POST
 - test: src/app/api/admin/health/check/route.test.ts › POST /api/admin/health/check › returns 200 with live check results { db, logDir, version, uptimeSec } without sending email or writing CronRun
 
-### S-068-3 Non-admin or unauthenticated caller is rejected on POST /api/admin/health/check
+### S-068-3 Non-admin, unauthenticated, or impersonating caller is rejected on POST /api/admin/health/check
 
-Role: anonymous, student, teacher, teacher-owner, co-teacher
-Given an unauthenticated visitor (`401`) or a signed-in non-admin / impersonating admin (`403`)
+Role: anonymous, student, teacher, teacher-owner, co-teacher, admin
+Given an unauthenticated visitor (`401`) or a signed-in non-admin / `admin` currently impersonating a non-admin user (`403`, Better Auth's intended behaviour via `getAuthContext`/`requireAdmin`)
 When calling `POST /api/admin/health/check`
 Then `requireAdmin(req)` throws `AuthError` and `handleApiError` returns `401` or `403`
 Evidence:
 
 - code: src/app/api/admin/health/check/route.ts#POST
+- code: src/lib/auth.ts#requireAdmin
 - test: src/app/api/admin/health/check/route.test.ts › POST /api/admin/health/check › returns 401 when unauthenticated
 - test: src/app/api/admin/health/check/route.test.ts › POST /api/admin/health/check › returns 403 when non-admin
 
@@ -252,6 +253,17 @@ Evidence:
 - test: src/app/admin/health/HealthOverviewTab.test.tsx › HealthOverviewTab › renders green band when openIncidents is empty
 - test: src/app/admin/health/HealthOverviewTab.test.tsx › HealthOverviewTab › renders red band and incident count when openIncidents has items
 - test: src/app/admin/health/HealthOverviewTab.test.tsx › HealthOverviewTab › shows not writable when logDir.ok is false
+
+### S-068-16 Flapping incident sends one email per 15-minute cron run without throttling
+
+Role: anonymous
+Given an incident (e.g., `cron:asr-sweep:overdue`) that toggles between open and resolved across consecutive 15-minute `GET /api/cron/health-check` runs
+When `diffIncidents(prevOpen, currentOpen)` finds non-empty `opened` or `closed` on each run
+Then `runHealthCheck` sends a `healthIncidentEmail` to every `ALERT_EMAILS` recipient on every flip with no cooldown or per-incident throttle beyond the open/close diff
+Evidence:
+
+- code: src/lib/health/run-health-check.ts#runHealthCheck
+- code: src/lib/health/incidents.ts#diffIncidents
 
 ## Endpoints
 

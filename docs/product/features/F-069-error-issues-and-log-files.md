@@ -14,7 +14,7 @@ Application logs and errors are written as JSON-lines files under `LOG_DIR` rath
 | student       | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
 | teacher-owner | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
 | co-teacher    | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
-| admin         | see S-069-1, S-069-3, S-069-4, S-069-5, S-069-6, S-069-7, S-069-8, S-069-9, S-069-10, S-069-14, S-069-15, S-069-16 |
+| admin         | see S-069-1, S-069-3, S-069-4, S-069-5, S-069-6, S-069-7, S-069-8, S-069-9, S-069-10, S-069-14, S-069-15, S-069-16, S-069-17 |
 | teacher       | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
 | anonymous     | see S-069-2, S-069-11, S-069-12, S-069-13 (`401` on admin endpoints; unauthenticated requests logged to `access.log` / `error.log`) |
 
@@ -44,7 +44,7 @@ Application logs and errors are written as JSON-lines files under `LOG_DIR` rath
   - code: src/app/api/admin/health/errors/[fp]/route.ts#PATCH
   - test: src/app/api/admin/health/errors/[fp]/route.test.ts › GET /api/admin/health/errors/[fp] › returns 404 when group is not found in logs
   - test: src/app/api/admin/health/errors/[fp]/route.test.ts › PATCH /api/admin/health/errors/[fp] › upserts RESOLVED with resolvedAt and resolvedVersion, logs audit action, and returns { fingerprint, status }
-- **BR-069-4:** `GET /api/admin/health/logs` reads only hardcoded `app.log` and `error.log` (ignoring any `?file=` query param, preventing path traversal), merges newest-first while deduplicating `warn` lines present in both files, filters by `level` (default `"info"`, unrecognized falls back to `"info"`), `q` (`msg`/`route`/`requestId`), and valid ISO `from`/`to`, and paginates with a numeric offset `cursor` (default page size `200`).
+- **BR-069-4:** `GET /api/admin/health/logs` reads only hardcoded `app.log` and `error.log` plus their rotations `.1`…`.5` (`MAX_ROTATIONS = 5`, each file parsed in full and cached in a module-level `Map` keyed by `size:mtimeMs`, ignoring any `?file=` query param to prevent path traversal), merges newest-first while deduplicating `warn` lines present in both files, filters by `level` (default `"info"`, unrecognized falls back to `"info"`), `q` (`msg`/`route`/`requestId`), and valid ISO `from`/`to`, and paginates with a numeric offset `cursor` (default page size `200`).
   Evidence:
   - decision: D-448
   - code: src/app/api/admin/health/logs/route.ts#GET
@@ -223,12 +223,12 @@ Evidence:
 
 Role: anonymous
 Given a browser loading the Next.js client bundle
-When `src/instrumentation-client.ts` executes before client code
+When `src/instrumentation-client.ts` (no exported symbol; verified no `window.onerror` or `unhandledrejection` handlers exist in `src/`) executes before client code
 Then it calls `config({ jitless: true })` from `zod/v4/core` to satisfy strict CSP (`no eval`) and performs no client-side error capture or upload
 Evidence:
 
 - decision: D-457
-- code: src/lib/csp.ts#buildScriptPolicy
+- code: src/lib/observability/index.ts#reportError
 
 ### S-069-14 ErrorsTab filters, debounces search, ignores stale responses, and patches issue status
 
@@ -271,6 +271,17 @@ Evidence:
 - test: src/app/admin/health/errors/[fp]/ErrorDetailView.test.tsx › ErrorDetailView › fetches error detail, hides node_modules stack lines by default, and reveals on click
 - test: src/app/admin/health/errors/[fp]/ErrorDetailView.test.tsx › ErrorDetailView › renders 404 empty state when error group is not found
 
+### S-069-17 PATCH /api/admin/health/errors/{fp} upserts orphan ErrorIssue rows without checking error.log
+
+Role: admin
+Given an authenticated `admin` sending `PATCH /api/admin/health/errors/{fp}` with a valid 16-hex-char `fp` that does not exist in `error.log`
+When `patchSchema.parse` succeeds
+Then `prisma.errorIssue.upsert` creates an `ErrorIssue` row in the database without checking `error.log` (contrasting `GET`, which returns `404`), leaving an orphan row with no purge job
+Evidence:
+
+- code: src/app/api/admin/health/errors/[fp]/route.ts#PATCH
+- code: src/app/api/admin/health/errors/[fp]/route.ts#GET
+
 ## Endpoints
 
 | Method & Path                       | Purpose                                                               |
@@ -298,10 +309,10 @@ Evidence:
 
 ## Data
 
-- `ErrorIssue`
+- `ErrorIssue` (no retention purge: `errorIssue.delete` / `deleteMany` is absent across `src/`, `scripts/`, and `deploy/`)
 - `ErrorIssueStatus`
 
 ## Open questions
 
-- **OQ-069-1:** `access.log` rotated files are deleted after 30 days (`deploy/crontab.oracle`), and `error.log`/`app.log` rotate only by size (`10 MB` × `5`), contradicting `docs/legal-compliance.md` §3.2 / `R-10` ("Nhật ký hệ thống phục vụ điều tra vi phạm an ninh mạng: giữ tối thiểu 12 tháng [TT]" — NĐ 333/2026).
-- **OQ-069-2:** `reportError` logs raw `req.headers.get("user-agent")` (512 chars) without `maskEmails` or `redactUrl`, and `requestMeta` reads the first `x-forwarded-for` entry when `cf-connecting-ip` is absent rather than `clientIp(req)`, contradicting `.agents/skills/rbac/SKILL.md` ("`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP") and `.agents/skills/legal-compliance/SKILL.md` ("raw IP, email or token never reach a log"). (Note: `proxy.ts` visit log is separately tracked in `OQ-040-1` / `#98`.)
+- **OQ-069-1:** Open product decision (`R-10` in `docs/legal-compliance.md` — "Luật sư xác nhận"): `access.log` rotated files are deleted after 30 days (`deploy/crontab.oracle`) and `error.log`/`app.log` rotate only by size (`10 MB` × `5`), as acknowledged in `docs/legal-compliance.md` §3.2 ("`access.log` xoá bản xoay vòng sau 30 ngày (D-462), `error.log` chỉ xoay theo dung lượng (R-10)") and `D-462` ("chấp nhận").
+- **OQ-069-2:** `src/lib/observability/request-meta.ts` reads the first `x-forwarded-for` entry when `cf-connecting-ip` is absent instead of `clientIp(req)` (`src/lib/client-ip.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("**`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP.** The first entry of `X-Forwarded-For` is whatever the client typed."). Note: `.agents/skills/legal-compliance/SKILL.md` names `request-meta.ts` as the sanctioned path; in production `cloudflared` always sets `cf-connecting-ip`, raw IP is masked to `/24` or `/48` before writing, and only `ipHash` derives from the spoofable value (separate instance beside `#98`, which covers `src/proxy.ts`).

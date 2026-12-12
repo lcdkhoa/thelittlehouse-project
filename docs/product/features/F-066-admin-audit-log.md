@@ -5,18 +5,18 @@ Status: as-is (verified 2026-12-13)
 
 ## Summary
 
-`AdminAuditLog` is an append-only, denormalized audit trail (`actorId`, `actorEmail`, `resource`, `targetId`, `targetLabel`, `action`, `detail`, `createdAt`) with no Prisma foreign-key relations so entries survive deletion of the actor, target user, or course (`D-42`, `D-156`, `docs/legal-compliance.md` §2.2). Thirty-one non-test source files write to it: 29 call `logAdminAction` (best-effort — logs an `info` event to `app.log`, swallows DB write failures via `reportError` so the underlying mutation stays committed, and types `action`/`resource` against `ADMIN_AUDIT_ACTIONS`/`ADMIN_AUDIT_RESOURCES`), and 2 (`PATCH /api/admin/certificates/{code}/revoke` and `acceptOwnerTransfer` / `createTransfer` in `src/lib/owner-transfer.ts`) call `tx.adminAuditLog.create` inside a Prisma transaction. Server-side Better Auth after-hooks (`recordImpersonationAudit`, `D-466`, closing `R-13`) record `impersonate.start` and `impersonate.stop` (inferring the stop target from the admin's latest start row with `detail: { targetInferred: true }`). Admins query the trail via `GET /api/admin/audit-logs` and view it on `/admin/audits`, `/admin` (top 5 recent actions), and `/admin/users/[id]` (top 25 rows where `targetId = id`).
+`AdminAuditLog` is an append-only, denormalized audit trail (`actorId`, `actorEmail`, `resource`, `targetId`, `targetLabel`, `action`, `detail`, `createdAt`) with no Prisma foreign-key relations so entries survive deletion of the actor, target user, or course (`D-42`, `D-156`, `docs/legal-compliance.md` §2.2). Thirty-two non-test source files write to it: 30 call `logAdminAction` (29 route files plus `src/lib/impersonation-audit.ts`; best-effort — logs an `info` event to `app.log`, swallows DB write failures via `reportError` so the underlying mutation stays committed, and types `action`/`resource` against `ADMIN_AUDIT_ACTIONS`/`ADMIN_AUDIT_RESOURCES`), and 2 (`PATCH /api/admin/certificates/{code}/revoke` via `prisma.adminAuditLog.create` inside an array `prisma.$transaction([...])`, and `acceptOwnerTransfer` in `src/lib/owner-transfer.ts` via `tx.adminAuditLog.create`) write transactionally. Direct Better Auth `/api/auth/admin/*` endpoints skip `AdminAuditLog` (tracked in `#114` / `OQ-049-1`, see `F-049`). Server-side Better Auth after-hooks (`recordImpersonationAudit`, `D-466`, closing `R-13`) record `impersonate.start` and `impersonate.stop` (inferring the stop target from the admin's latest start row with `detail: { targetInferred: true }`). Admins query the trail via `GET /api/admin/audit-logs` and view it on `/admin/audits`, `/admin` (top 5 recent actions), and `/admin/users/[id]` (top 25 rows where `targetId = id`).
 
 ## Roles
 
 | Role          | Access                                                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | student       | see S-066-3 (`403` on `GET /api/admin/audit-logs`; redirected by `<AuthGuard roles={["admin"]}>` on `/admin/audits`)                         |
-| teacher-owner | see S-066-3, S-066-12, S-066-14 (`403` on `GET /api/admin/audit-logs`; course share/transfer/backup/class-reset actions write audit rows)   |
+| teacher-owner | see S-066-3, S-066-12 (`403` on `GET /api/admin/audit-logs`; course share/transfer/backup/class-reset actions write audit rows)             |
 | co-teacher    | see S-066-3, S-066-12 (`403` on `GET /api/admin/audit-logs`; class progress reset writes `class.progress.reset` via `logAdminAction`)       |
-| admin         | see S-066-1, S-066-2, S-066-4, S-066-5, S-066-6, S-066-7, S-066-8, S-066-9, S-066-10, S-066-11, S-066-12, S-066-13, S-066-14, S-066-15      |
+| admin         | see S-066-1, S-066-2, S-066-3, S-066-4, S-066-5, S-066-6, S-066-7, S-066-8, S-066-9, S-066-10, S-066-11, S-066-12, S-066-14, S-066-15, S-066-16 (`403` while impersonating a non-admin in S-066-3) |
 | teacher       | see S-066-3 (`403` on `GET /api/admin/audit-logs`; redirected by `<AuthGuard roles={["admin"]}>` on `/admin/audits`)                         |
-| anonymous     | see S-066-3, S-066-13 (`401` on `GET /api/admin/audit-logs`; VietQR webhook writes `order.auto-activate` with `system:vietqr-webhook`)      |
+| anonymous     | see S-066-3, S-066-13 (`401` on `GET /api/admin/audit-logs`; VietQR webhook writes `order.auto-activate` with `vietqr-webhook@system`)      |
 
 ## Rules
 
@@ -35,7 +35,7 @@ Status: as-is (verified 2026-12-13)
   - code: src/lib/admin-audit.ts#logAdminAction
   - test: src/lib/admin-audit.test.ts › logAdminAction › swallows a write failure and reports it via reportError instead of throwing
   - test: src/lib/admin-audit.test.ts › logAdminAction › emits logEvent to app.log with action, resource, and targetId
-- **BR-066-3:** `ADMIN_AUDIT_ACTIONS` (44 actions) and `ADMIN_AUDIT_RESOURCES` (13 resources) are the compile-time catalog for `logAdminAction` and the `/admin/audits` filter dropdown; transactional writers (`PATCH /api/admin/certificates/{code}/revoke` and `src/lib/owner-transfer.ts`) write `tx.adminAuditLog.create` directly inside `prisma.$transaction`.
+- **BR-066-3:** `ADMIN_AUDIT_ACTIONS` (46 actions) and `ADMIN_AUDIT_RESOURCES` (13 resources) are the compile-time catalog for `logAdminAction` and the `/admin/audits` filter dropdown; transactional writers call `prisma.adminAuditLog.create` inside array `prisma.$transaction([...])` (`PATCH /api/admin/certificates/{code}/revoke`) or `tx.adminAuditLog.create` (`acceptOwnerTransfer` in `src/lib/owner-transfer.ts`). Direct Better Auth `/api/auth/admin/*` endpoints skip `AdminAuditLog` (`#114` / `OQ-049-1`).
   Evidence:
   - decision: D-156
   - code: src/configs/admin-audit-actions.ts#ADMIN_AUDIT_ACTIONS
@@ -48,7 +48,7 @@ Status: as-is (verified 2026-12-13)
   - code: src/lib/impersonation-audit.ts#recordImpersonationAudit
   - test: src/lib/impersonation-audit.test.ts › recordImpersonationAudit › records impersonate.start from the impersonate-user result
   - test: src/lib/impersonation-audit.test.ts › recordImpersonationAudit › records impersonate.stop using the admin's latest start row
-- **BR-066-5:** `AdminAuditLog` has no foreign keys (`User`, `Course`, etc. deletions leave `actorEmail` and `targetLabel` intact) and no retention purge (`deleteMany` is never called on `adminAuditLog`); `AuditLogsTable` renders `detail` via `JSON.stringify(..., null, 2)` inside a `<pre>` element (React text escaping, no `dangerouslySetInnerHTML`).
+- **BR-066-5:** `AdminAuditLog` has no foreign keys (`User`, `Course`, etc. deletions leave `actorEmail` and `targetLabel` intact) and no retention purge (`adminAuditLog.delete` / `deleteMany` is absent across `src/`, `scripts/`, `prisma/`, and `deploy/crontab.oracle`); `AuditLogsTable` renders `detail` via `JSON.stringify(..., null, 2)` inside a `<pre>` element (React text escaping, no `dangerouslySetInnerHTML`).
   Evidence:
   - decision: D-42
   - code: src/app/admin/audits/AuditLogsTable.tsx#AuditLogsTable
@@ -85,8 +85,8 @@ Evidence:
 
 ### S-066-3 Unauthenticated, non-admin, or impersonating caller is rejected on GET /api/admin/audit-logs
 
-Role: anonymous, student, teacher, teacher-owner, co-teacher
-Given an unauthenticated visitor (`401`), a `student` or `teacher` (`403`), or an `admin` currently impersonating a `student`/`teacher` (whose `getAuthContext` resolves `user.role` from the impersonated user)
+Role: anonymous, student, teacher, teacher-owner, co-teacher, admin
+Given an unauthenticated visitor (`401`), a `student` or `teacher` (`403`), or an `admin` currently impersonating a non-admin user (Better Auth's intended behaviour: `getAuthContext`/`requireAdmin` read `session.user` = the impersonated user, so the admin returns to admin access via `/api/auth/admin/stop-impersonating`)
 When calling `GET /api/admin/audit-logs`
 Then `requireAdmin(req)` throws `AuthError(401)` or `AuthError(403)` and `handleApiError` returns `401` or `403` without querying `AdminAuditLog` (`401` and impersonation are enforced by `requireAdmin` + `getAuthContext`, not pinned in `audit-logs/route.test.ts`)
 Evidence:
@@ -201,7 +201,7 @@ Evidence:
 ### S-066-12 Non-admin actors (course owners, co-teachers) also write to AdminAuditLog
 
 Role: teacher-owner, co-teacher, admin
-Given a `teacher-owner` or `ACCEPTED` `co-teacher` resetting class progress (`POST /api/classes/{id}/reset-progress`), or a `teacher-owner` managing share links, owner transfers, or course backups
+Given a `teacher-owner`, `ACCEPTED` `co-teacher`, or `admin` resetting class progress (`POST /api/classes/{id}/reset-progress`), or a `teacher-owner` managing share links, owner transfers, or course backups
 When the action succeeds
 Then `logAdminAction` (or `tx.adminAuditLog.create` in `owner-transfer.ts`) records the actor's `id` and `email` in `AdminAuditLog` (F-005, F-025, F-030)
 Evidence:
@@ -215,12 +215,11 @@ Evidence:
 Role: anonymous
 Given a valid signed VietQR bank notification arriving at `POST /api/payments/vietqr/webhook` (F-057)
 When an order transitions atomically from `PENDING` to `PAID`
-Then `logAdminAction` writes an `order.auto-activate` row with `actor: { id: "system:vietqr-webhook", email: "system:vietqr-webhook" }` and `resource: "order"`
+Then `logAdminAction` writes an `order.auto-activate` row with `actor: { id: "system:vietqr-webhook", email: "vietqr-webhook@system" }` and `resource: "order"` (unpinned by `vietqr/webhook/route.test.ts`, which mocks `logAdminAction` and never asserts it)
 Evidence:
 
 - decision: D-134
 - code: src/app/api/payments/vietqr/webhook/route.ts#POST
-- test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › activates a matching PENDING order and grants the tier
 
 ### S-066-14 Admin overview and user-detail page display recent AdminAuditLog slices
 
@@ -247,6 +246,18 @@ Evidence:
 - decision: D-462
 - code: src/app/admin/layout.tsx#AdminLayout
 - test: src/app/admin/admin-pages-guarded.test.ts › admin server pages guard themselves › %s imports requireAdminPage and awaits it
+
+### S-066-16 Invalid from or to date query string returns 500 from Prisma validation error
+
+Role: admin
+Given an authenticated `admin` requesting `GET /api/admin/audit-logs` with an invalid date string (e.g., `from=abc`)
+When `adminAuditLogsQuerySchema` accepts any `z.string().optional()` and the handler passes `new Date("abc")` to `prisma.adminAuditLog.findMany`
+Then Prisma throws a `PrismaClientValidationError` (not `PrismaClientKnownRequestError`), which `handleApiError` maps to `500` (`errors.generic`) and logs via `reportError` (contrast `GET /api/admin/health/logs`, which guards with `parseIsoDate`)
+Evidence:
+
+- code: src/app/api/admin/audit-logs/route.ts#GET
+- code: src/lib/validation.ts#adminAuditLogsQuerySchema
+- code: src/lib/api-helpers.ts#handleApiError
 
 ## Endpoints
 
@@ -277,5 +288,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-066-1:** `AdminAuditLog` has no retention limit or purge job (`deleteMany` is never called anywhere in `src/`), contradicting `docs/legal-compliance.md` §5 ("Thời hạn lưu: 🟡 ... Thiếu: `Order`, `Session`, `AdminAuditLog`, tài khoản không hoạt động") and `.agents/skills/legal-compliance/SKILL.md` ("Deletes, purges or sets retention for data → Luật 91 Đ.14").
-- **OQ-066-2:** `src/app/admin/audits/page.tsx` is a `"use client"` page, so `src/app/admin/admin-pages-guarded.test.ts` exempts it from `requireAdminPage()` and relies on `AdminLayout` (`<AuthGuard roles={["admin"]}>`) + API `requireAdmin`, contradicting `D-462` ("Mọi trang `/admin` server tự gọi `requireAdminPage()` ở page ... layout guard không đủ vì partial rendering"). (Note: `OQ-048-1` `#113`, `OQ-049-1` `#114`, and `OQ-049-2` `#115` already track admin session-revoke target mismatch, unwrapped Better Auth `/api/auth/admin/*` endpoints, and stale `docs/auth.md` references.)
+- **OQ-066-1:** Open product decision (no `R-xx` row in `docs/legal-compliance.md` and no GitHub issue tracks it): `AdminAuditLog` has no retention limit or purge (`adminAuditLog.delete` / `deleteMany` is absent across `src/`, `scripts/`, `prisma/`, and `deploy/crontab.oracle`), as recorded in `docs/legal-compliance.md` §2.2 ("Giữ email + tên người bị xoá, không hạn") and §5 ("Thời hạn lưu: 🟡 ... Thiếu: `Order`, `Session`, `AdminAuditLog`, tài khoản không hoạt động").

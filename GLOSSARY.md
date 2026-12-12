@@ -1222,7 +1222,7 @@ Source:
 
 ### Access log
 
-Per-request JSON-lines log (`access.log` under `LOG_DIR`, rotated at 20 MB × 10 and deleted after 30 days by `deploy/crontab.oracle`) recorded by `installAccessLog` (`http.Server.prototype.emit` hook) with redacted URLs, `/24` or `/48` masked IP, HMAC `ipHash`, and `userId`/`role`/`impBy` attached via `noteRequestUser`.
+Per-request JSON-lines log (`access.log` under `LOG_DIR`, rotated at 20 MB × 10; rotated `access.log.*` files older than 30 days are deleted by `deploy/crontab.oracle`, while the active `access.log` file is not deleted) recorded by `installAccessLog` (`http.Server.prototype.emit` hook) with redacted URLs, `/24` or `/48` masked IP, HMAC `ipHash`, and `userId`/`role`/`impBy` attached via `noteRequestUser`.
 
 Code: `installAccessLog`, `noteRequestUser`, `buildAccessLine`, `shouldSkipPath`
 

@@ -14,9 +14,9 @@ Every scheduled job in the application authenticates via `isCronAuthorized(req)`
 | student       | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
 | teacher-owner | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
 | co-teacher    | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
-| admin         | see S-067-2, S-067-11, S-067-12, S-067-13, S-067-14 (`401` on cron endpoints; views cron status on `/admin/health`) |
+| admin         | see S-067-2, S-067-12 (`401` on cron endpoints; views cron status on `/admin/health`) |
 | teacher       | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
-| anonymous     | see S-067-1, S-067-2, S-067-3, S-067-4, S-067-5, S-067-6, S-067-7, S-067-8, S-067-9, S-067-10, S-067-14 (`CRON_SECRET` bearer caller vs unauthorized caller) |
+| anonymous     | see S-067-1, S-067-2, S-067-3, S-067-4, S-067-5, S-067-6, S-067-7, S-067-8, S-067-9, S-067-10, S-067-11, S-067-13, S-067-14 (`CRON_SECRET` bearer caller vs unauthorized caller) |
 
 ## Rules
 
@@ -31,7 +31,7 @@ Every scheduled job in the application authenticates via `isCronAuthorized(req)`
   - code: src/lib/cron/with-cron-run.ts#withCronRun
   - test: src/lib/cron/with-cron-run.test.ts › withCronRun › thành công: tạo CronRun, chạy handler, cập nhật finishedAt, ok: true, httpStatus: 200 và summary từ data
   - test: src/lib/cron/with-cron-run.test.ts › withCronRun › cắt error của body nếu dài quá 1 KB (1024 ký tự)
-- **BR-067-3:** `withCronRun` never masks DB failures of its own bookkeeping (if `cronRun.create` or `cronRun.update` throws, it calls `reportError` and still runs/returns the handler's response); if `handler()` throws an uncaught error, `withCronRun` updates `CronRun` with `ok: false`, `httpStatus: 500`, `error` (≤ 1024 chars) and re-throws.
+- **BR-067-3:** `withCronRun` bookkeeping DB failures (`cronRun.create` or `cronRun.update` throwing) are reported via `reportError` and never block the handler or alter its returned `Response`; if `handler()` throws an uncaught error, `withCronRun` updates `CronRun` with `ok: false`, `httpStatus: 500`, `error` (≤ 1024 chars) and re-throws.
   Evidence:
   - code: src/lib/cron/with-cron-run.ts#withCronRun
   - test: src/lib/cron/with-cron-run.test.ts › withCronRun › prisma.cronRun.create ném: reportError và vẫn chạy handler bình thường
@@ -124,7 +124,7 @@ Evidence:
 Role: anonymous
 Given two overlapping requests to the same cron endpoint while the first is still running
 When `withCronRun` executes for each request
-Then no advisory or in-memory lock serializes them; both insert separate `CronRun` rows and execute `handler()` concurrently (documented as-is; individual routes rely on idempotent queries or batch limits)
+Then no advisory or in-memory lock serializes them; both insert separate `CronRun` rows and execute `handler()` concurrently
 Evidence:
 
 - code: src/lib/cron/with-cron-run.ts#withCronRun
@@ -167,9 +167,9 @@ Evidence:
 
 ### S-067-11 CronRun rows older than 30 days are purged in batches by health-check
 
-Role: admin
+Role: anonymous
 Given `CronRun` rows with `startedAt < now - 30 days`
-When `runHealthCheck` executes (`GET /api/cron/health-check`, `F-068`)
+When `GET /api/cron/health-check` executes `runHealthCheck` (`F-068`; `POST /api/admin/health/check` does not purge)
 Then up to 10 batches of 1000 rows are deleted via `prisma.cronRun.deleteMany` and the count is reported in `summary.purged.cronRuns`
 Evidence:
 
@@ -189,7 +189,7 @@ Evidence:
 
 ### S-067-13 Cross-cutting cron routes link to their respective feature specs
 
-Role: admin
+Role: anonymous
 Given the 7 registered cron endpoints (`/api/cron/course-edit-log-purge` in `F-024`, `/api/cron/notifications-cleanup` in `F-033`, `/api/cron/unverified-accounts` in `F-044`, `/api/cron/subscriptions` in `F-054`, `/api/cron/media-purge` in `F-064`, `/api/cron/asr-sweep` in `F-065`, and `/api/cron/health-check` in `F-068`)
 When any of them runs
 Then it enforces `isCronAuthorized(req)` and delegates execution tracking to `withCronRun`
