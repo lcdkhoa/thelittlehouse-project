@@ -14,9 +14,9 @@ Password management covers three flows: self-service change, email password rese
 | student       | see S-041-1, S-041-2, S-041-3, S-041-5, S-041-6, S-041-7, S-041-8, S-041-10, S-041-12, S-041-13, S-041-14, S-041-15, S-041-16, S-041-17, S-041-18, S-041-19 |
 | teacher-owner | not applicable — course ownership does not alter password flows; see teacher                                                                                |
 | co-teacher    | not applicable — co-teacher status does not alter password flows; see teacher                                                                               |
-| admin         | see S-041-1, S-041-2, S-041-3, S-041-5, S-041-6, S-041-7, S-041-12, S-041-15, S-041-16, S-041-18 (admin set-password is in 7b)                              |
+| admin         | see S-041-1, S-041-2, S-041-3, S-041-5, S-041-6, S-041-7, S-041-13, S-041-14, S-041-15, S-041-16, S-041-18 (admin set-password is in 7b)                    |
 | teacher       | see S-041-1, S-041-2, S-041-3, S-041-5, S-041-6, S-041-7, S-041-8, S-041-10, S-041-12, S-041-13, S-041-14, S-041-15, S-041-16, S-041-17, S-041-18, S-041-19 |
-| anonymous     | see S-041-4, S-041-5, S-041-6, S-041-7, S-041-9, S-041-11, S-041-12, S-041-13, S-041-14 (401 on `POST /api/account/password`)                               |
+| anonymous     | see S-041-4, S-041-5, S-041-6, S-041-7, S-041-9, S-041-11, S-041-12 (401 on `POST /api/account/password`)                                                   |
 
 ## Rules
 
@@ -210,8 +210,8 @@ Evidence:
 
 ### S-041-12 Password reset on a squatted unverified account preserves squatter role and consent
 
-Role: anonymous, student, teacher, admin
-Given an unverified account created by someone else with squatter-chosen `name`, `role`, and `termsAcceptedAt`/`termsVersion`
+Role: anonymous, student, teacher
+Given an unverified account created by someone else with squatter-chosen `name`, `role` (clamped to `student` or `teacher` at sign-up), and `termsAcceptedAt`/`termsVersion`
 When the true mailbox owner completes password reset
 Then `onPasswordReset` sets `emailVerified = true` without clearing `termsAcceptedAt`, `termsVersion`, `name`, or `role` (`docs/legal-compliance.md` `R-24`; see F-039 `OQ-039-1`)
 Evidence:
@@ -222,7 +222,7 @@ Evidence:
 
 ### S-041-13 POST /api/account/password has no rate limit (unlimited guessing risk)
 
-Role: anonymous, student, teacher
+Role: student, teacher, admin
 Given `POST /api/account/password` has no `enforceRateLimit` and calls `auth.api.changePassword` in-process (bypassing Better Auth's router limiter at `node_modules/better-auth/dist/api/index.mjs:168-176`)
 When a caller with a stolen session cookie repeatedly guesses `currentPassword`
 Then requests are not throttled (`OQ-041-1`), and a successful guess with `revokeOtherSessions: true` signs out the real owner (no unit test pins this)
@@ -232,7 +232,7 @@ Evidence:
 
 ### S-041-14 Direct Better Auth /api/auth/change-password bypasses PASSWORD_UNCHANGED and flag clearing
 
-Role: anonymous, student, teacher
+Role: student, teacher, admin
 Given Better Auth's `/api/auth/change-password` endpoint is not in `disabledPaths`
 When a signed-in user calls `/api/auth/change-password` directly (`node_modules/better-auth/dist/api/routes/update-user.mjs:160-192`)
 Then Better Auth accepts `newPassword === currentPassword` and does not clear `User.mustChangePassword` or `tempPasswordExpiresAt` (`OQ-041-2`; no unit test pins this)
@@ -328,7 +328,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-041-1:** `POST /api/account/password` has no `enforceRateLimit`, and its in-process `auth.api.changePassword` call skips Better Auth's router rate limiter (`node_modules/better-auth/dist/api/index.mjs:168-176`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 for abusable endpoints (allowing unlimited `currentPassword` guessing with a stolen session cookie, after which `revokeOtherSessions: true` signs out the owner).
+- **OQ-041-1:** `POST /api/account/password` has no `enforceRateLimit`, and its in-process `auth.api.changePassword` call skips Better Auth's router rate limiter (`node_modules/better-auth/dist/api/index.mjs:168-176`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 covers new abusable endpoints; this existing route allows unlimited `currentPassword` guessing with a stolen session cookie, after which `revokeOtherSessions: true` signs out the owner).
   Evidence:
   - code: src/app/api/account/password/route.ts#POST
 - **OQ-041-2:** Better Auth's direct `/api/auth/change-password` endpoint is still reachable (`disabledPaths` is unset in `src/lib/auth-server.ts`), and `node_modules/better-auth/dist/api/routes/update-user.mjs:161-177` neither rejects `newPassword === currentPassword` (`PASSWORD_UNCHANGED`) nor clears `User.mustChangePassword` / `tempPasswordExpiresAt`, contradicting `D-474`.

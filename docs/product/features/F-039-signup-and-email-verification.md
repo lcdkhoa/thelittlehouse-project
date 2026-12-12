@@ -9,14 +9,14 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
 
 ## Roles
 
-| Role          | Access                                                                                                                                                                                  |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-6, S-039-10, S-039-12, S-039-15, S-039-16, S-039-19, S-039-20                                                                             |
-| teacher-owner | not applicable — course ownership does not change sign-up or email verification; see teacher                                                                                            |
-| co-teacher    | not applicable — co-teacher status does not change sign-up or email verification; see teacher                                                                                           |
-| admin         | see S-039-12 (`needsRoleChoice` exempts `admin` to prevent lock-out; cannot self-assign at sign-up)                                                                                     |
-| teacher       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-12, S-039-19, S-039-20                                                                                                                    |
-| anonymous     | see S-039-1, S-039-2, S-039-3, S-039-4, S-039-5, S-039-6, S-039-7, S-039-8, S-039-9, S-039-10, S-039-11, S-039-13, S-039-14, S-039-15, S-039-16, S-039-17, S-039-18, S-039-21, S-039-22 |
+| Role          | Access                                                                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-6, S-039-10, S-039-12, S-039-15, S-039-16, S-039-19, S-039-20, S-039-22, S-039-23                                               |
+| teacher-owner | not applicable — course ownership does not change sign-up or email verification; see teacher                                                                                  |
+| co-teacher    | not applicable — co-teacher status does not change sign-up or email verification; see teacher                                                                                 |
+| admin         | see S-039-12, S-039-22, S-039-23 (`needsRoleChoice` exempts `admin` to prevent lock-out; cannot self-assign at sign-up)                                                       |
+| teacher       | see S-039-1, S-039-2, S-039-4, S-039-5, S-039-12, S-039-19, S-039-20, S-039-22, S-039-23                                                                                      |
+| anonymous     | see S-039-1, S-039-2, S-039-3, S-039-4, S-039-5, S-039-6, S-039-7, S-039-8, S-039-9, S-039-10, S-039-11, S-039-13, S-039-14, S-039-15, S-039-16, S-039-17, S-039-18, S-039-21 |
 
 ## Rules
 
@@ -255,11 +255,12 @@ Evidence:
 Role: anonymous
 Given `ConfirmVerifyForm` (`/verify-email/confirm`) rendered for a valid token
 When the user does not recognize or know the sign-up password
-Then the form displays the `auth.verifyConfirm.notYouPrefix` notice with a link to `/forgot-password` (no unit test pins this link)
+Then the form displays the `auth.verifyConfirm.notYouPrefix` notice with a link to `/forgot-password`
 Evidence:
 
 - decision: D-466
 - code: src/app/verify-email/confirm/ConfirmVerifyForm.tsx#ConfirmVerifyForm
+- test: src/app/verify-email/confirm/page.test.tsx › VerifyEmailConfirmPage › links a learner who did not set the password to /forgot-password
 
 ### S-039-15 Expired temporary password during email verification verifies email then fails 403
 
@@ -285,12 +286,12 @@ Evidence:
 - code: src/app/api/account/verify-email/route.ts#POST
 - code: node_modules/better-auth/dist/plugins/admin/admin.mjs#admin
 
-### S-039-17 Double-submit on verify-email produces one session and 409 on the second request
+### S-039-17 Double-submit on verify-email yields one session
 
 Role: anonymous
-Given two concurrent `POST /api/account/verify-email` requests with the same valid token and password
-When the first completes `emailVerified = true`, a sequential or later second request hits `found.user.emailVerified === true`
-Then the second request receives `409 ALREADY_VERIFIED` with no session cookie (if both pass the initial `emailVerified` check before commit, `auth.api.verifyEmail` still verifies idempotently and mints a session per D-466 notes; no unit test pins concurrent double-submit)
+Given two `POST /api/account/verify-email` requests with the same valid token and password
+When the first completes `emailVerified = true`
+Then a sequential second request gets `409 ALREADY_VERIFIED`, whereas a concurrent second request that already passed the `emailVerified` check gets `200 { next }` with no session cookie because Better Auth sees the user already verified, returns `{ status: true, user: null }`, and does not call `createSession` (`node_modules/better-auth/dist/api/routes/email-verification.mjs:279-285`; `src/app/api/account/verify-email/route.ts:111-128`; `D-466` notes measured "200, 200, one session")
 Evidence:
 
 - decision: D-466
@@ -347,10 +348,20 @@ Evidence:
 
 ### S-039-22 Account linking endpoints (/list-accounts, /link-social, /unlink-account)
 
-Role: anonymous
+Role: student, teacher, admin
 Given Better Auth's built-in `/api/auth/list-accounts`, `/api/auth/link-social`, and `/api/auth/unlink-account` endpoints (`node_modules/better-auth/dist/api/routes/account.mjs:24-296`, enabled by default, no UI mount in domain 7a)
 When called by a signed-in user
 Then `/list-accounts` returns `Account` metadata (`id`, `providerId`, `accountId`, `userId`, `scopes`, timestamps — never `accessToken`/`refreshToken`/`password`), `/link-social` initiates OAuth linking, and `/unlink-account` deletes an `Account` while refusing to unlink the user's last remaining account (`FAILED_TO_UNLINK_LAST_ACCOUNT`)
+Evidence:
+
+- code: src/lib/auth-server.ts#auth
+
+### S-039-23 OAuth token and provider-info endpoints (/get-access-token, /refresh-token, /account-info)
+
+Role: student, teacher, admin
+Given Better Auth's built-in `/api/auth/get-access-token`, `/api/auth/refresh-token`, and `/api/auth/account-info` endpoints (`node_modules/better-auth/dist/api/index.mjs:142-144`, `account.mjs:409-633`, enabled by default, no UI mount in domain 7a)
+When called by a signed-in user with a linked OAuth `Account`
+Then `/get-access-token` returns the decrypted Google `accessToken`, `idToken`, `accessTokenExpiresAt`, and `scopes` to the browser; `/refresh-token` returns refreshed `accessToken`, `refreshToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt`, `scope`, `idToken`, `providerId`, and `accountId`; and `/account-info` returns provider `user` (`name`, `email`, `image`, `emailVerified`), raw provider profile `data`, and `account` (`id`, `providerId`, `accountId`)
 Evidence:
 
 - code: src/lib/auth-server.ts#auth

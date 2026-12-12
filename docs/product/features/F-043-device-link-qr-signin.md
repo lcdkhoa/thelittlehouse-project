@@ -16,7 +16,7 @@ QR device link lets an unauthenticated desktop browser sign in by having an alre
 | co-teacher    | not applicable — co-teacher status does not alter QR device login; see teacher                           |
 | admin         | see S-043-2, S-043-3, S-043-4, S-043-5, S-043-6, S-043-7, S-043-8, S-043-9, S-043-10, S-043-11, S-043-12 |
 | teacher       | see S-043-2, S-043-3, S-043-4, S-043-5, S-043-6, S-043-8, S-043-9, S-043-10, S-043-11, S-043-12          |
-| anonymous     | see S-043-1, S-043-5, S-043-6, S-043-7, S-043-8, S-043-9, S-043-10, S-043-11 (401 on `/approve`)         |
+| anonymous     | see S-043-1, S-043-5, S-043-6, S-043-7, S-043-9, S-043-10 (401 on `/approve`)                            |
 
 ## Rules
 
@@ -116,7 +116,7 @@ Evidence:
 ### S-043-5 Expired, already-handled, or unknown request returns 404, EXPIRED, or 400 (and 404 after purge)
 
 Role: anonymous, student, teacher, admin
-Given an unknown `requestId`, a `PENDING` request purged by another device's `POST /api/device-link`, or an expired/non-`PENDING` `DeviceLoginRequest`
+Given an unknown `requestId`, an expired `PENDING` request purged by another device's `POST /api/device-link` (`expiresAt < now` in `src/app/api/device-link/route.ts`), or an expired/non-`PENDING` `DeviceLoginRequest`
 When polled (`GET`), approved (`POST /approve`), claimed (`/api/auth/device-link/claim`), or opened in `LinkDevicePage`
 Then unknown/purged `requestId` returns `404` on GET and POST `/approve`; expired requests report `EXPIRED` on GET (causing `QrLogin` to show a retry button, and `LinkDevicePage` to show `auth.link.alreadyHandled`), `400 DEVICE_LINK_EXPIRED` on `/approve`, and `400 device_link_invalid` on claim (both before approval and after expiry)
 Evidence:
@@ -158,7 +158,7 @@ Evidence:
 
 ### S-043-8 Signed-in user clicking Cancel on /link-device navigates away without rejecting on server
 
-Role: anonymous, student, teacher, admin
+Role: student, teacher, admin
 Given a signed-in user viewing `/link-device?req={requestId}`
 When they click Cancel
 Then `LinkDevicePage` navigates to `/account` without calling any server endpoint, leaving the `DeviceLoginRequest` `PENDING` until it expires
@@ -189,7 +189,7 @@ Evidence:
 
 ### S-043-11 Any signed-in user knowing requestId can read requester raw IP and UA via GET
 
-Role: anonymous, student, teacher, admin
+Role: student, teacher, admin
 Given any signed-in user (not necessarily the intended approver) who learns a `requestId`
 When they call `GET /api/device-link/{requestId}`
 Then the route returns the requester's raw `ipAddress`, `userAgent`, and `createdAt` (`D-486`)

@@ -9,18 +9,18 @@ Users sign in on `/login` (`LoginPage` + `LoginForm`) via email+password (Better
 
 ## Roles
 
-| Role          | Access                                                                                                                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-040-1, S-040-5, S-040-6, S-040-8, S-040-11, S-040-12, S-040-13, S-040-16, S-040-19, S-040-20                            |
-| teacher-owner | not applicable — course ownership does not alter sign-in or home routing; see teacher                                         |
-| co-teacher    | see S-040-11 (`homeFor("teacher")` routes both owners and co-teachers to `/teach`)                                            |
-| admin         | see S-040-1, S-040-9, S-040-10, S-040-11, S-040-12, S-040-13, S-040-19, S-040-20                                              |
-| teacher       | see S-040-1, S-040-8, S-040-9, S-040-11, S-040-12, S-040-13, S-040-16, S-040-19, S-040-20                                     |
-| anonymous     | see S-040-1, S-040-2, S-040-3, S-040-4, S-040-5, S-040-6, S-040-7, S-040-12, S-040-14, S-040-15, S-040-17, S-040-18, S-040-19 |
+| Role          | Access                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-040-1, S-040-5, S-040-6, S-040-8, S-040-10, S-040-11, S-040-12, S-040-13, S-040-16, S-040-19, S-040-20                            |
+| teacher-owner | not applicable — course ownership does not alter sign-in or home routing; see teacher                                                   |
+| co-teacher    | see S-040-11 (`homeFor("teacher")` routes both owners and co-teachers to `/teach`)                                                      |
+| admin         | see S-040-1, S-040-9, S-040-11, S-040-12, S-040-13, S-040-19, S-040-20                                                                  |
+| teacher       | see S-040-1, S-040-8, S-040-9, S-040-10, S-040-11, S-040-12, S-040-13, S-040-16, S-040-19, S-040-20                                     |
+| anonymous     | see S-040-1, S-040-2, S-040-3, S-040-4, S-040-5, S-040-6, S-040-7, S-040-10, S-040-12, S-040-14, S-040-15, S-040-17, S-040-18, S-040-19 |
 
 ## Rules
 
-- **BR-040-1:** `auth` configures `rateLimit` (default 60/60s, `/sign-in/email` 5/60s, `/sign-in/social` 3/10s via Better Auth default special rule in `node_modules/better-auth/dist/api/rate-limiter/index.mjs:307-311`) backed by Upstash Redis secondary storage when configured (in-memory otherwise), `trustedOrigins` built from `appUrl` and all `BRANDS` hostnames plus `www.` counterparts (`withWwwCounterparts`), and `emailBrandContext` so auth emails use the validated request host's brand and origin.
+- **BR-040-1:** `auth` configures `rateLimit` (default 60/60s, `/sign-in/email` 5/60s, `/sign-in/social` 3/10s via Better Auth default special rule in `node_modules/better-auth/dist/api/rate-limiter/index.mjs:307-311`, and `5 / 60s` on `/sign-in/magic-link` and `/magic-link/verify` via the magic-link plugin overriding `/sign-in` per `node_modules/better-auth/dist/plugins/magic-link/index.mjs:214-220` and `rate-limiter/index.mjs:249-262`) backed by Upstash Redis secondary storage when configured (in-memory otherwise), `trustedOrigins` built from `appUrl` and all `BRANDS` hostnames plus `www.` counterparts (`withWwwCounterparts`), and `emailBrandContext` so auth emails use the validated request host's brand and origin.
   Evidence:
   - decision: D-154
   - code: src/lib/auth-server.ts#auth
@@ -142,7 +142,7 @@ Evidence:
 
 Role: anonymous, student
 Given `LoginForm` in magic-link mode (`useMagicLink`)
-When anyone submits an email address, `/api/auth/sign-in/magic-link` creates a 300s `Verification` row and emails the link to **any** address (even a stranger's mailbox) returning `{ status: true }`
+When anyone submits an email address, `/api/auth/sign-in/magic-link` creates a 300s verification value (Redis-only when Upstash is configured) and emails the link to **any** address (even a stranger's mailbox) returning `{ status: true }`
 Then `LoginForm` shows the sent confirmation; when the link is clicked (`/api/auth/magic-link/verify`), unknown emails redirect to `/login?error=new_user_signup_disabled` (showing the info notice + `/signup` link preserving `?next=`), unverified existing accounts run `revokeUnprovenAccountAccess` (deleting squatter `Account`/sessions and marking `emailVerified: true`), and expired/reused tokens redirect with `?error=INVALID_TOKEN` (ignored by `LoginForm`)
 Evidence:
 
@@ -205,8 +205,8 @@ Evidence:
 
 ### S-040-10 Magic link, Google OAuth, and QR sign-ins bypass the temporary-password gate
 
-Role: admin
-Given a non-demo user with `mustChangePassword: true`
+Role: anonymous, student, teacher
+Given a non-demo user with `mustChangePassword: true` (never `admin`, as `D-474` refuses admin targets with `CANNOT_SET_ADMIN_PASSWORD`)
 When they sign in via magic link (`/magic-link/verify`), Google OAuth (`/callback/google`), or QR device link (`/device-link/claim`)
 Then `isPasswordSessionPath` returns `false`, so `session.create.before` allows session creation without `forcePasswordChange` even if `tempPasswordExpiresAt` is in the past
 Evidence:
@@ -303,10 +303,10 @@ Evidence:
 - code: src/components/Auth/QrLogin.tsx#QrLogin
 - test: src/components/Auth/QrLogin.test.tsx › QrLogin › APPROVED ⇒ calls /api/auth/device-link/claim with the requestId and navigates home
 
-### S-040-18 Magic link and Google sign-in fail with raw Better Auth error text or ignored query codes
+### S-040-18 Magic link and Google sign-in rate limit (5/60s), raw error text, or ignored query codes
 
 Role: anonymous
-Given a user hitting a magic-link 429/error or arriving at `/login?error=INVALID_TOKEN`
+Given a user hitting the magic-link plugin's `5 / 60s` rate limit (`/sign-in/magic-link` and `/magic-link/verify`), a raw error, or arriving at `/login?error=INVALID_TOKEN`
 When `LoginForm` renders or handles the error
 Then `LoginForm` ignores `?error=INVALID_TOKEN` (showing no banner) and renders Better Auth's raw English `error.message` for non-mapped errors
 Evidence:
@@ -314,22 +314,22 @@ Evidence:
 - code: src/components/Auth/LoginForm.tsx#LoginForm
 - test: src/components/Auth/LoginForm.test.tsx › LoginForm › mã lỗi lạ không làm vỡ trang, cũng không doạ người dùng bằng chuỗi máy móc
 
-### S-040-19 Banned user signing in via magic link, Google, or QR is blocked at session creation
+### S-040-19 Banned user signing in via magic link, Google, or QR is blocked or redirected with BANNED_USER
 
 Role: anonymous, student, teacher, admin
 Given a `banned: true` user with null or future `banExpires`
 When they complete magic-link verification, Google OAuth callback, or QR claim
-Then Better Auth's admin plugin `session.create.before` throws `403 BANNED_USER` (unless `banExpires < now`)
+Then magic-link verify and QR claim throw `403 BANNED_USER` at `session.create.before`, whereas the Google OAuth callback catches the `APIError` and redirects to `errorCallbackURL` (`/login?error=BANNED_USER`, `node_modules/better-auth/dist/api/routes/callback.mjs:162-164`), which `LoginForm` ignores so no banner shows (unless `banExpires < now`, which auto-unbans)
 Evidence:
 
 - code: node_modules/better-auth/dist/plugins/admin/admin.mjs#admin
 
-### S-040-20 Direct HTTP Better Auth sign-in/sign-out/magic-link endpoints
+### S-040-20 Direct HTTP Better Auth /get-session and sign-in/sign-out/magic-link endpoints
 
 Role: student, teacher, admin
-Given Better Auth's `/api/auth/sign-in/email`, `/api/auth/sign-in/social`, `/api/auth/sign-in/magic-link`, `/api/auth/magic-link/verify`, `/api/auth/sign-out`, and `/api/auth/get-session`
+Given Better Auth's `/api/auth/get-session` (alongside `/api/auth/sign-in/email`, `/api/auth/sign-in/social`, `/api/auth/sign-in/magic-link`, `/api/auth/magic-link/verify`, and `/api/auth/sign-out`)
 When called by clients
-Then `/api/auth/get-session` returns `{ session, user }` (including all `user.additionalFields` without `returned: false`, such as `phone`, `dateOfBirth`, `gender`, `role`, `roleChosenAt`, `tier`, `tierExpiresAt`, `brandId`, `isDemo`, `demoFirstLoginAt`, `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `mustChangePassword`, `tempPasswordExpiresAt`, and `session.forcePasswordChange`)
+Then `/api/auth/sign-in/*`, `/api/auth/magic-link/verify`, and `/api/auth/sign-out` manage credentials, callbacks, and cookie clearing, while `/api/auth/get-session` returns `{ session, user }` including all `user.additionalFields` without `returned: false` (`phone`, `dateOfBirth`, `gender`, `role`, `roleChosenAt`, `tier`, `tierExpiresAt`, `brandId`, `isDemo`, `demoFirstLoginAt`, `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `mustChangePassword`, `tempPasswordExpiresAt`), admin-plugin user fields (`banned`, `banReason`, `banExpires` in `node_modules/better-auth/dist/plugins/admin/schema.mjs`), and session fields (`forcePasswordChange`, `ipAddress`, `userAgent`, `token`, `impersonatedBy`)
 Evidence:
 
 - code: src/lib/auth-server.ts#auth
@@ -361,7 +361,7 @@ None — sign-in, magic-link, and OAuth callbacks are handled by Better Auth und
 
 ## Open questions
 
-- **OQ-040-1:** `src/proxy.ts` logs the first `x-forwarded-for` entry (client-controlled) in its stdout visit log instead of using `clientIp` (last entry / `cf-connecting-ip`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (noted as existing debt in `.agents/skills/rbac/SKILL.md`).
+- **OQ-040-1:** Existing debt listed in `.agents/skills/rbac/SKILL.md`: `src/proxy.ts` logs the first `x-forwarded-for` entry (client-controlled) in its stdout visit log instead of using `clientIp` (last entry / `cf-connecting-ip`), contradicting `.agents/skills/rbac/SKILL.md` rule 8; an owner decision is needed on whether to switch or accept the debt.
   Evidence:
   - code: src/proxy.ts#proxy
   - code: src/lib/client-ip.ts#clientIp

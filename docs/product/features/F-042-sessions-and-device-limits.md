@@ -160,7 +160,7 @@ Evidence:
 Role: student, teacher, admin
 Given an active session with `expiresIn = 604800` and `updateAge = 86400`
 When `/api/auth/get-session` is called and `session.expiresAt - expiresIn + updateAge <= Date.now()` (`node_modules/better-auth/dist/api/routes/session.mjs:180-210`)
-Then Better Auth extends `expiresAt` by another 7 days and updates `updatedAt`
+Then Better Auth resets `expiresAt` to `now + 7 days` and updates `updatedAt` (`node_modules/better-auth/dist/api/routes/session.mjs:201-203`)
 Evidence:
 
 - code: src/lib/auth-server.ts#auth
@@ -203,7 +203,7 @@ Evidence:
 Role: student, teacher, admin
 Given `user.additionalFields` and `session.additionalFields` in `src/lib/auth-server.ts`
 When `/api/auth/get-session` is called
-Then Better Auth returns `session` (including `forcePasswordChange`) and `user` (including all `additionalFields` without `returned: false`: `phone`, `dateOfBirth`, `gender`, `role`, `roleChosenAt`, `tier`, `tierExpiresAt`, `brandId`, `isDemo`, `demoFirstLoginAt`, `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `mustChangePassword`, `tempPasswordExpiresAt`)
+Then Better Auth returns `session` (including `forcePasswordChange`, `ipAddress`, `userAgent`, `token`, `impersonatedBy`) and `user` (including all `additionalFields` without `returned: false`: `phone`, `dateOfBirth`, `gender`, `role`, `roleChosenAt`, `tier`, `tierExpiresAt`, `brandId`, `isDemo`, `demoFirstLoginAt`, `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `mustChangePassword`, `tempPasswordExpiresAt`, plus admin-plugin fields `banned`, `banReason`, `banExpires` in `node_modules/better-auth/dist/plugins/admin/schema.mjs`)
 Evidence:
 
 - code: src/lib/auth-server.ts#auth

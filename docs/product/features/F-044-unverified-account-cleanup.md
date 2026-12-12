@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-A daily cron endpoint `GET /api/cron/unverified-accounts` (scheduled at `30 4 * * *` UTC in `deploy/crontab.oracle`) purges stale, unverified, empty accounts to limit the window of email-squatting registrations and honour data minimisation. Protected by `isCronAuthorized(req)` (SHA-256 + `timingSafeEqual` against `Bearer ${CRON_SECRET}`, returning `401` when missing or when `CRON_SECRET` is unset) and wrapped in `withCronRun("unverified-accounts", ...)`, the handler deletes `User` rows where `emailVerified` is `false`, `createdAt` is strictly less than `now - UNVERIFIED_TTL_HOURS` (72 hours), `role` is not `"admin"`, and all six activity relations (`courses`, `enrollments`, `orders`, `progress`, `submissions`, `quizAttempts`) are empty — keeping legacy unverified accounts with data intact despite the verification email's 72h deletion notice. Related rows (`Account`, `Session`, `LoginEvent`, notifications, notes, co-teacher invites) cascade-delete from `User`, while email-addressed `ClassInvite` rows remain, freeing the email for the real owner to sign up fresh. Demo accounts created by `POST /api/admin/demo-accounts` set `emailVerified: true` at creation, so they do not match the filter (though the `where` clause has no explicit `isDemo: false` predicate).
+A daily cron endpoint `GET /api/cron/unverified-accounts` (scheduled at `30 4 * * *` UTC in `deploy/crontab.oracle`) purges stale, unverified, empty accounts to limit the window of email-squatting registrations and honour data minimisation. Protected by `isCronAuthorized(req)` (SHA-256 + `timingSafeEqual` against `Bearer ${CRON_SECRET}`, returning `401` when missing or when `CRON_SECRET` is unset) and wrapped in `withCronRun("unverified-accounts", ...)`, the handler deletes `User` rows where `emailVerified` is `false`, `createdAt` is strictly less than `now - UNVERIFIED_TTL_HOURS` (72 hours), `role` is not `"admin"`, and all six activity relations (`courses`, `enrollments`, `orders`, `progress`, `submissions`, `quizAttempts`) are empty — keeping legacy unverified accounts with data intact despite the verification email's 72h deletion notice. Related rows (`Account`, `Session` — Postgres rows only; production sessions live in Redis and unverified users have none — `LoginEvent`, notifications, notes, co-teacher invites) cascade-delete from `User`, while email-addressed `ClassInvite` rows remain, freeing the email for the real owner to sign up fresh. Demo accounts created by `POST /api/admin/demo-accounts` set `emailVerified: true` at creation, so they do not match the filter (though the `where` clause has no explicit `isDemo: false` predicate).
 
 ## Roles
 
@@ -81,7 +81,7 @@ Evidence:
 Role: anonymous
 Given a squatted unverified empty account deleted by `GET /api/cron/unverified-accounts`
 When `prisma.user.deleteMany` removes the `User` row
-Then schema cascades delete `Account`, `Session`, `LoginEvent`, notifications, notes, and co-teacher invites while preserving `ClassInvite` rows (keyed by email), allowing the real owner to sign up fresh with that email (`D-464` notes)
+Then schema cascades delete `Account`, `Session` (Postgres rows only; production sessions live in Redis and unverified users have none), `LoginEvent`, notifications, notes, and co-teacher invites while preserving `ClassInvite` rows (keyed by email), allowing the real owner to sign up fresh with that email (`D-464` notes)
 Evidence:
 
 - decision: D-464
