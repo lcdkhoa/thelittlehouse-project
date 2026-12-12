@@ -3706,16 +3706,11 @@
       "file": "src/app/api/lessons/[id]/quiz/import-docx/route.ts",
       "path": "/api/lessons/{id}/quiz/import-docx",
       "method": "POST",
-      "exportForm": "const",
+      "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
       "usesSearchParams": false,
       "gates": [
-        {
-          "name": "withFeature",
-          "kind": "gate",
-          "unconditional": true
-        },
         {
           "name": "requirePermission",
           "kind": "gate",
@@ -3725,6 +3720,11 @@
           "scope": [
             "courseId"
           ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": true
         }
       ],
       "checks": [
@@ -3739,16 +3739,11 @@
       "file": "src/app/api/lessons/[id]/quiz/import-json/route.ts",
       "path": "/api/lessons/{id}/quiz/import-json",
       "method": "POST",
-      "exportForm": "const",
+      "exportForm": "function",
       "auth": "required",
       "scannedAuth": "required",
       "usesSearchParams": false,
       "gates": [
-        {
-          "name": "withFeature",
-          "kind": "gate",
-          "unconditional": true
-        },
         {
           "name": "requirePermission",
           "kind": "gate",
@@ -3758,6 +3753,11 @@
           "scope": [
             "courseId"
           ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": true
         }
       ],
       "checks": [
@@ -4952,6 +4952,11 @@
           "scope": [
             "courseId"
           ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": true
         }
       ],
       "checks": []
