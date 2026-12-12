@@ -35,7 +35,7 @@ Time-proration (`src/lib/subscription-core.ts`) converts leftover subscription v
   - code: src/lib/subscription-core.ts#canonicalDailyRate
   - test: src/lib/subscription-core.test.ts › computeDowngrade › cheaper target ⇒ more days from converted leftover value
   - test: src/lib/subscription-core.test.ts › computeDowngrade › zero target price yields zero days (same-instant expiry)
-- **BR-059-3:** `POST /api/payments/downgrade` runs `requireAuth(req)` (`401`) → `downgradeSchema.parse` (`400`, unbounded `z.string()`, `OQ-059-1`) → `downgradeByCredit(user.id, planKey)` (no rate limit, no `brand.flags.billing` check). Inside `prisma.$transaction`, `downgradeByCredit` loads `getPlanContext(tx)` (which does not filter `Plan.isActive` or `PlanPrice.isActive`), rejects `curTier === "free"` (`400 DOWNGRADE_NO_ACTIVE_PLAN`), `subscriptionPhase === "grace"` (`409 errors.subscription.downgradeInGrace`, `D-471`), and `(ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)` (`400 DOWNGRADE_NOT_LOWER`; unknown/inactive `planKey` values pass with `-1` when `curTier` rank `>= 0`, `OQ-059-1`), updates `User` (`tier`, `tierExpiresAt`, `tierStartedAt = now`, clears reminder markers), writes `SubscriptionEvent` (`DOWNGRADE`, `orderId: null`), calls `invalidateEntitlements()`, and runs `refreshUserSessionCache(userId)` post-commit (`D-122`). Unlike `applySubscriptionForOrder` and `grantTierByAdmin`, `downgradeByCredit` does not call `cancelLowerPendingOrders`.
+- **BR-059-3:** `POST /api/payments/downgrade` runs `requireAuth(req)` (`401`) → `downgradeSchema.parse` (`400`, unbounded `z.string()`, `OQ-059-1`) → `downgradeByCredit(user.id, planKey)` (no rate limit, no `brand.flags.billing` check). Inside `prisma.$transaction`, `downgradeByCredit` loads `getPlanContext(tx)` (which does not filter `Plan.isActive` or `PlanPrice.isActive`), rejects `curTier === "free"` (`400 DOWNGRADE_NO_ACTIVE_PLAN`), `subscriptionPhase === "grace"` (`409 errors.subscription.downgradeInGrace`, `D-471`), and `(ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)` (`400 DOWNGRADE_NOT_LOWER`; unknown `planKey` gets rank `-1` and monthly `0` → `0` days, whereas an inactive lower-ranked plan gets normal `computeDowngrade` conversion at its stored `MONTH` price, `OQ-059-1`), updates `User` (`tier`, `tierExpiresAt`, `tierStartedAt = now`, clears reminder markers), writes `SubscriptionEvent` (`DOWNGRADE`, `orderId: null`), calls `invalidateEntitlements()`, and runs `refreshUserSessionCache(userId)` post-commit (`D-122`). Unlike `applySubscriptionForOrder` and `grantTierByAdmin`, `downgradeByCredit` does not call `cancelLowerPendingOrders`.
   Evidence:
   - decision: D-105
   - decision: D-122
@@ -133,16 +133,17 @@ Evidence:
 - code: src/app/api/payments/downgrade/route.ts#POST
 - test: src/app/api/payments/downgrade/route.test.ts › POST /api/payments/downgrade › maps an AuthError to 401 when unauthenticated
 
-### S-059-7 Unknown or inactive planKey downgrade succeeds (200) and writes arbitrary User.tier with 0 days (OQ-059-1)
+### S-059-7 Unknown or inactive planKey downgrade succeeds (200) (OQ-059-1)
 
 Role: student, teacher, admin
-Given an authenticated `active` paid user calling `POST /api/payments/downgrade` with an unknown or inactive `planKey` (e.g. `"unknown-plan"`)
-When `(ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)` evaluates to `false` (and `downgradeSchema` accepts any unbounded string)
-Then `downgradeByCredit` succeeds (`200`), sets `User.tier` to that string and `tierExpiresAt = now` (`0` days, entering 7-day grace while `effectiveTier` resolves the unknown plan to `"free"`), and writes a `DOWNGRADE` `SubscriptionEvent` (`OQ-059-1`)
+Given an authenticated `active` paid user calling `POST /api/payments/downgrade` with an unknown `planKey` (e.g. `"unknown-plan"`) or an inactive lower-ranked `planKey`
+When `downgradeSchema` accepts any unbounded string and `getPlanContext` loads inactive plans without filtering `Plan.isActive`
+Then an unknown key gets rank `-1`, monthly `0` → `0` days, setting `User.tier` to that string (`effectiveTier` keeps `"<key>"` through grace; entitlement lookup `cellFor` resolves it to the free cells, `#119`), whereas an inactive lower-ranked plan gets normal `computeDowngrade` conversion at its stored `MONTH` price (`OQ-059-1`)
 Evidence:
 
 - code: src/lib/subscription.ts#downgradeByCredit
 - code: src/lib/subscription-core.ts#computeDowngrade
+- code: src/lib/entitlements-core.ts#resolveValue
 - test: src/lib/subscription.test.ts › downgradeByCredit › does not crash when the current tier and target plan are both absent from the plan table
 
 ### S-059-8 UpgradeForm executes downgrade via ConfirmDialog and refreshes session
@@ -164,7 +165,7 @@ Evidence:
 Role: student, teacher, admin
 Given an authenticated `active` paid user visiting `/upgrade?plan=free`
 When `UpgradePage` sets `isDowngrade = true` (`targetRank < userRank && phase !== "grace"`) and the user confirms in `UpgradeForm`
-Then `POST /api/payments/downgrade` calls `downgradeByCredit(user.id, "free")` with `targetMonthly = 0` → `0` converted days, setting `User.tier = "free"` and `tierExpiresAt = now` (forfeiting remaining value)
+Then `POST /api/payments/downgrade` calls `downgradeByCredit(user.id, "free")` with `targetMonthly = 0` → `0` converted days, setting `User.tier = "free"` and `tierExpiresAt = now` (forfeiting remaining value; no test covers `/upgrade?plan=free` for an `active` user — `page.test.tsx` covers only the `grace` case)
 Evidence:
 
 - code: src/app/upgrade/page.tsx#UpgradePage
@@ -188,7 +189,7 @@ Evidence:
 Role: student, teacher, admin
 Given an `active` paid user who bought at a discount or on `YEAR` pricing with fractional remaining days
 When `applySubscriptionForOrder` or `downgradeByCredit` computes proration via `getPlanContext` + `computeGrant` / `computeDowngrade`
-Then credit is calculated from the catalog `MONTH` `PlanPrice` (not the discounted/annual amount paid), and `remainingDays` floors (`Math.floor(ms / DAY_MS)`) so any partial day is lost
+Then credit is calculated from the catalog `MONTH` `PlanPrice` (not the discounted/annual amount paid — no test pins this), and `remainingDays` floors (`Math.floor(ms / DAY_MS)`) so any partial day is lost (the cited `remainingDays` test pins only the floor)
 Evidence:
 
 - code: src/lib/subscription.ts#applySubscriptionForOrder
@@ -209,7 +210,7 @@ Evidence:
 ### S-059-13 getPlanContext ignores PlanPrice.isActive while UpgradePage filters it (preview/grant drift)
 
 Role: student, teacher, admin
-Given a plan whose `MONTH` `PlanPrice` row has `isActive: false` (`amount: null` / deactivated in `/admin/plans`, `F-051`)
+Given a plan where an admin clears the `MONTH` price (payload `amount: null` → row `isActive: false`, `amount` kept per `src/lib/plan-prices.ts`, `F-051`)
 When `UpgradePage` previews proration vs `applySubscriptionForOrder` / `downgradeByCredit` executes `getPlanContext`
 Then `UpgradePage` (`where: { isActive: true }`) treats the monthly price as `0`, whereas `getPlanContext` (`prices: { where: { interval: "MONTH" } }`, no `isActive` filter) still reads the deactivated `amount`, causing preview and grant/downgrade math to diverge
 Evidence:
@@ -238,7 +239,7 @@ Evidence:
 
 ## Open questions
 
-- **OQ-059-1:** `downgradeSchema` uses an unbounded `z.string()` (`src/lib/validation.ts`), `getPlanContext` does not filter `Plan.isActive` (`src/lib/subscription.ts`), and `downgradeByCredit` passes unknown or inactive `planKey` values (`ranks[targetPlanKey] ?? -1 < ranks[curTier]`), writing arbitrary strings to `User.tier` with `0` days — contradicting `rbac` skill "Rules for anything a user typed" Rule 4 ("Zod bounds every string and array (`.max()`), and every `Json` payload has a real schema") and `D-105` ("A cheaper plan conversion"). Related inactive-plan behavior is tracked in `#119`.
+- **OQ-059-1:** `downgradeSchema` uses an unbounded `z.string()` (`src/lib/validation.ts`), `getPlanContext` does not filter `Plan.isActive` (`src/lib/subscription.ts`), and `downgradeByCredit` accepts both unknown `planKey` strings (rank `-1`, monthly `0` → `0` days, `effectiveTier` keeps `"<key>"` through grace while `cellFor` resolves it to the free cells, `#119`) and inactive lower-ranked plans (normal conversion at their stored `MONTH` price) — contradicting `rbac` skill "Rules for anything a user typed" Rule 4 ("Zod bounds every string and array (`.max()`), and every `Json` payload has a real schema") and `D-105` ("A cheaper plan conversion"). Related inactive-plan behavior is tracked in `#119`.
   Evidence:
   - decision: D-105
   - code: src/lib/validation.ts#downgradeSchema

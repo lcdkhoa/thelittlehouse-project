@@ -11,11 +11,11 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
 
 | Role          | Access                                                                                                                                                                                               |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-056-1, S-056-2, S-056-3, S-056-4, S-056-5, S-056-6, S-056-7, S-056-8, S-056-10, S-056-11, S-056-12, S-056-13, S-056-14, S-056-15, S-056-16, S-056-17, S-056-18, S-056-19                       |
+| student       | see S-056-1, S-056-2, S-056-3, S-056-4, S-056-5, S-056-6, S-056-7, S-056-8, S-056-11, S-056-12, S-056-13, S-056-14, S-056-15, S-056-16, S-056-17, S-056-18, S-056-19                                 |
 | teacher-owner | not applicable — course ownership grants no extra checkout or order-read privileges; see teacher                                                                                                     |
 | co-teacher    | not applicable — co-teacher status grants no extra checkout or order-read privileges; see teacher                                                                                                    |
-| admin         | see S-056-1, S-056-2, S-056-3, S-056-4, S-056-5, S-056-6, S-056-7, S-056-8, S-056-9, S-056-10, S-056-11, S-056-12, S-056-13, S-056-14, S-056-15, S-056-16, S-056-17, S-056-18, S-056-19              |
-| teacher       | see S-056-1, S-056-2, S-056-3, S-056-4, S-056-5, S-056-6, S-056-7, S-056-8, S-056-10, S-056-11, S-056-12, S-056-13, S-056-14, S-056-15, S-056-16, S-056-17, S-056-18, S-056-19                       |
+| admin         | see S-056-1, S-056-2, S-056-3, S-056-4, S-056-5, S-056-6, S-056-7, S-056-8, S-056-9, S-056-11, S-056-12, S-056-13, S-056-14, S-056-15, S-056-16, S-056-17, S-056-18, S-056-19                        |
+| teacher       | see S-056-1, S-056-2, S-056-3, S-056-4, S-056-5, S-056-6, S-056-7, S-056-8, S-056-11, S-056-12, S-056-13, S-056-14, S-056-15, S-056-16, S-056-17, S-056-18, S-056-19                                 |
 | anonymous     | see S-056-10, S-056-15 (401 on checkout and order-read endpoints; `/order` redirects to `/login`; `/payment/result` is public and polls `status` 30 times to `PENDING`, or `unknown` without a code) |
 
 ## Rules
@@ -38,7 +38,7 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
   - code: src/lib/status-values.ts#ORDER_STATUSES
   - code: src/app/order/OrderView.tsx#OrderView
   - test: src/app/order/OrderView.test.tsx › OrderView — polling and lifecycle › times out after 15 minutes: sets EXPIRED, shows orderCode, and omits not-charged message
-- **BR-056-3:** `GET /api/payments/orders/{orderCode}/status` requires `requireAuth(req)` (`401`), fetches `Order` by `orderCode`, returns `404` if missing, and returns `403` if `order.userId !== user.id` (no admin bypass); `GET /api/payments/orders/by-id/{orderId}` requires `requireAuth(req)` (`401`), fetches `Order` by `id` (with `user: { name, email }`), returns `404` if missing, and returns `403` unless `order.userId === user.id || user.role === "admin"`. Because `404` precedes `403` on both routes, authenticated callers can probe order existence (`OQ-056-1`).
+- **BR-056-3:** `GET /api/payments/orders/{orderCode}/status` requires `requireAuth(req)` (`401`), fetches `Order` by `orderCode`, returns `404` if missing, and returns `403` if `order.userId !== user.id` (no admin bypass); `GET /api/payments/orders/by-id/{orderId}` requires `requireAuth(req)` (`401`), fetches `Order` by `id` (with `user: { name, email }`), returns `404` if missing, and returns `403` unless `order.userId === user.id || user.role === "admin"`. Because `404` precedes `403` on both routes, another user's existing order returns `403`, whereas `rbac` Rule 6 requires `404` (`OQ-056-1`).
   Evidence:
   - decision: D-115
   - endpoint: GET /api/payments/orders/{orderCode}/status
@@ -65,7 +65,7 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
   - code: src/lib/email/templates.ts#adminOrderNotificationEmail
   - test: src/app/api/payments/checkout/route.test.ts › POST /api/payments/checkout › emails the admin on a VietQR checkout
   - test: src/lib/email/templates.test.ts › adminOrderNotificationEmail › HTML-escapes a malicious user name and email
-- **BR-056-6:** Deleting a `User` cascades to their `Order` rows (`Order.user` `onDelete: Cascade` — billing retention gap tracked in `#112`), whereas deleting a `Discount` sets `Order.discountId` to `null` (`onDelete: SetNull`, blocked in admin API by `F-058`). Neither `/order`, `/payment/result`, nor any `/api/payments/*` route checks `brand.flags.billing` (`flags.billing: false` is UI-only on `/pricing`, `/upgrade`, `/account/subscription`, and navigation per `D-154`). On compliance, seller identity (`R-08`, naming `/order`) and electronic invoicing (`R-11`) remain open in [the legal register](docs/legal-compliance.md) (`/order` renders only bank, account number, and QR with no legal entity name).
+- **BR-056-6:** Deleting a `User` cascades to their `Order` rows (`Order.user` `onDelete: Cascade` — billing retention gap tracked in `#112`), whereas deleting a `Discount` sets `Order.discountId` to `null` (`onDelete: SetNull`, blocked in admin API by `F-058`). Neither `/order`, `/payment/result`, nor any `/api/payments/*` route checks `brand.flags.billing` (`flags.billing: false` is UI-only on `/pricing`, `/upgrade`, `/account/subscription`, and navigation per `D-154`). On compliance, seller identity (`R-08`, naming `/order`) and electronic invoicing (`R-11`) remain open in [the legal register](../../legal-compliance.md) (`/order` renders only bank, account number, and QR with no legal entity name).
   Evidence:
   - decision: D-154
   - code: src/app/order/page.tsx#OrderPage
@@ -158,6 +158,8 @@ Evidence:
 
 - decision: D-118
 - code: src/app/api/payments/checkout/route.ts#POST
+- code: src/app/api/payments/discounts/validate/route.ts#POST
+- code: src/app/api/payments/downgrade/route.ts#POST
 - code: src/lib/api-helpers.ts#handleApiError
 - test: src/app/api/payments/checkout/route.test.ts › POST /api/payments/checkout › returns 400 on an invalid body (zod)
 
@@ -309,16 +311,17 @@ Evidence:
 - test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — plan summary + checkout › shows a friendly checkout error and re-enables the button on failure
 - test: src/app/upgrade/UpgradeForm.test.tsx › UpgradeForm — plan summary + checkout › falls back to the generic checkout error when the response carries no error code
 
-### S-056-17 Double-submit / parallel checkout creates duplicate PENDING orders (no idempotency key)
+### S-056-17 Concurrent API checkout calls create duplicate PENDING orders (no idempotency key)
 
 Role: student, teacher, admin
-Given an authenticated user double-clicking or sending concurrent `POST /api/payments/checkout` requests
+Given an authenticated user sending concurrent API calls (direct requests or several tabs; the UI disables the pay button while `submitting` and navigates away on success) to `POST /api/payments/checkout`
 When up to 8 requests arrive within 60 seconds (`enforceRateLimit` limit `8`, window `60`)
-Then each request creates a separate `PENDING` `Order` with its own `orderCode` and sends a separate `adminOrderNotificationEmail` for `VIETQR` (no idempotency key; 9th request within 60s hits `429`)
+Then each request creates a separate `PENDING` `Order` with its own `orderCode` and sends a separate `adminOrderNotificationEmail` for `VIETQR` (no idempotency key; 9th request within 60s hits `429`; no test pins this)
 Evidence:
 
 - decision: D-118
 - code: src/app/api/payments/checkout/route.ts#POST
+- code: src/app/upgrade/UpgradeForm.tsx#UpgradeForm
 
 ### S-056-18 Missing NEXT_PUBLIC_APP_URL or gateway env vars leaves an orphan PENDING order (500)
 
@@ -343,6 +346,8 @@ Then `handleApiError` logs the error and returns `500` (no test pins this)
 Evidence:
 
 - code: src/app/api/payments/checkout/route.ts#POST
+- code: src/app/api/payments/discounts/validate/route.ts#POST
+- code: src/app/api/payments/downgrade/route.ts#POST
 - code: src/lib/api-helpers.ts#handleApiError
 
 ## Endpoints

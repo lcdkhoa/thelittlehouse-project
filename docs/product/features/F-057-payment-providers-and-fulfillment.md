@@ -281,7 +281,7 @@ Evidence:
 Role: anonymous
 Given a validly signed success IPN callback with matching amount and provider on an order already `CANCELED` or `FAILED`
 When the atomic `updateMany({ where: { id, status: "PENDING" } })` returns `count === 0`
-Then the route grants no tier and sends no admin email (`CANCELED` logs a PII-free `warn`, `FAILED` logs nothing), returning `{ RspCode: "00", Message: "Confirm success" }` for VNPay or `204` for MoMo (consistent with `D-472`)
+Then the route grants no tier and sends no admin email (`CANCELED` logs a PII-free `warn`, `FAILED` logs nothing), returning `{ RspCode: "00", Message: "Confirm success" }` for VNPay or `204` for MoMo (`D-472` covers only `CANCELED`; the `FAILED` half has no decision; only the MoMo `CANCELED` path is pinned by a test, while the VNPay ack and `FAILED` path are unpinned)
 Evidence:
 
 - decision: D-472
@@ -305,7 +305,7 @@ Evidence:
 Role: anonymous
 Given a `PENDING` `MOMO` or `VNPAY` order whose `expiresAt` has passed
 When a validly signed success IPN callback arrives
-Then `processIpn` activates the order (`PENDING → PAID`) and grants the tier because `ipn/route.ts` never reads `Order.expiresAt`
+Then `processIpn` activates the order (`PENDING → PAID`) and grants the tier because `ipn/route.ts` never reads `Order.expiresAt` (no test pins this)
 Evidence:
 
 - code: src/app/api/payments/[provider]/ipn/route.ts#GET
@@ -331,8 +331,9 @@ None — API only.
 
 ## Open questions
 
-- **OQ-057-1:** `GET`/`POST /api/payments/{provider}/ipn` has no freshness check and no `enforceRateLimit` call, contradicting `rbac` skill Rule 9 ("Webhooks and IPNs verify a signature over the raw body with `crypto.timingSafeEqual`, check freshness, and are idempotent") and Rule 8 (`enforceRateLimit` for unauthenticated callers), whereas `POST /api/payments/vietqr/webhook` does rate-limit (`D-455` F4).
+- **OQ-057-1:** `GET`/`POST /api/payments/{provider}/ipn` has no freshness check and no `enforceRateLimit` call, contradicting `rbac` skill Rule 9 ("Webhooks and IPNs verify a signature over the raw body with `crypto.timingSafeEqual`, check freshness, and are idempotent") and Rule 8 (`enforceRateLimit` for unauthenticated callers), whereas `POST /api/payments/vietqr/webhook` does rate-limit (created by `D-134` at 30/60s; `D-455` F4 moved the key to `clientIp`).
   Evidence:
+  - decision: D-134
   - decision: D-455
   - code: src/app/api/payments/[provider]/ipn/route.ts#GET
   - code: src/app/api/payments/[provider]/ipn/route.ts#POST

@@ -129,7 +129,7 @@ Evidence:
 Role: admin
 Given an authenticated `admin` sending a status other than `"PAID"` or `"CANCELED"` (e.g. `"PENDING"` or `"EXPIRED"`)
 When `adminOrderStatusSchema.parse` runs
-Then `handleApiError` returns `400` `errors.validation` (no test pins this)
+Then `handleApiError` returns `400` `errors.validation` (status pinned by the cited test; the `errors.validation` body is unpinned)
 Evidence:
 
 - code: src/app/api/admin/orders/[orderCode]/status/route.ts#PATCH

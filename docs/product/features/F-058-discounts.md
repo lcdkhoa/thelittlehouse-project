@@ -9,14 +9,14 @@ Status: as-is (verified 2026-12-12)
 
 ## Roles
 
-| Role          | Access                                                                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13, S-058-14, S-058-15 (validate codes; 403 on `/api/admin/discounts*`)          |
-| teacher-owner | not applicable — course ownership grants no extra discount privileges; see teacher                                                                          |
-| co-teacher    | not applicable — co-teacher status grants no extra discount privileges; see teacher                                                                         |
-| admin         | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-6, S-058-7, S-058-8, S-058-9, S-058-11, S-058-12, S-058-13, S-058-14, S-058-15, S-058-16, S-058-17   |
-| teacher       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13, S-058-14, S-058-15 (validate codes; 403 on `/api/admin/discounts*`)          |
-| anonymous     | see S-058-5, S-058-10, S-058-13 (401 on validate and `/api/admin/discounts/{id}`; 401 unpinned on `/api/admin/discounts`; sees `AUTO` promos on `/pricing`) |
+| Role          | Access                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13, S-058-14, S-058-15 (validate codes; 403 on `/api/admin/discounts*`)        |
+| teacher-owner | not applicable — course ownership grants no extra discount privileges; see teacher                                                                        |
+| co-teacher    | not applicable — co-teacher status grants no extra discount privileges; see teacher                                                                       |
+| admin         | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-6, S-058-7, S-058-8, S-058-9, S-058-11, S-058-12, S-058-13, S-058-14, S-058-15, S-058-16, S-058-17 |
+| teacher       | see S-058-1, S-058-2, S-058-3, S-058-4, S-058-5, S-058-10, S-058-12, S-058-13, S-058-14, S-058-15 (validate codes; 403 on `/api/admin/discounts*`)        |
+| anonymous     | see S-058-5, S-058-10 (401 on validate and `/api/admin/discounts/{id}`; 401 unpinned on `/api/admin/discounts`; sees `AUTO` promos on `/pricing`)         |
 
 ## Rules
 
