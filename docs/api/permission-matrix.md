@@ -225,7 +225,7 @@
 | GET | `/api/cron/health-check` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/media-purge` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/notifications-cleanup` | required | isCronAuthorized | withCronRun |
-| GET | `/api/cron/subscriptions` | required | isCronAuthorized | withCronRun (if) |
+| GET | `/api/cron/subscriptions` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/unverified-accounts` | required | isCronAuthorized | withCronRun |
 
 ## /api/csp-report
