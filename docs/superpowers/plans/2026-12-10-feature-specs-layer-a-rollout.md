@@ -21,6 +21,7 @@ F-numbers continue in sequence across PRs. One PR is open at a time.
 | 7 | Identity & auth | Sign-up/in, sessions, devices, role switch. |
 |   | ↳ split (2026-12-12) | **7a** authentication & sessions: Better Auth flows (`/api/auth/*`, not in the matrix — cite `src/lib/auth-server.ts`), email verification, password change/reset, sessions + device limits, device link (QR), login events, routing after sign-in, unverified-accounts cron. **7b** account & user administration: profile, avatar, theme, role switch, admin user edit/delete/ban/role/password/sessions/login warning, demo accounts. `PATCH /api/admin/users/{id}/tier` belongs to domain 8. |
 | 8 | Commercial | Plans, orders, billing, discounts, seats/usage. |
+|   | ↳ split (2026-12-12) | **8a** catalog & subscription state: plans + prices, features + plan values (`FEATURE_REGISTRY` vs DB), admin tier grant `PATCH /api/admin/users/{id}/tier`, effective tier / expiry / grace / reminders (`GET /api/cron/subscriptions`), `SubscriptionEvent`, owner usage `GET /api/teach/usage`, pricing/subscription pages. **8b** buying: checkout, discount validation + admin discounts, orders (learner status + admin list/status), payment providers (VietQR webhook, MoMo/VNPay IPN), proration/downgrade. Seats stay in F-001. |
 | 9 | Media | Uploads, video hosting, media assets. |
 | 10 | Platform ops | Admin audit, cron, error issues. |
 
