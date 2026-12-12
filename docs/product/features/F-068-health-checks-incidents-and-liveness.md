@@ -9,14 +9,14 @@ Platform health spans three endpoints: `GET /api/health` (public Docker/deploy l
 
 ## Roles
 
-| Role          | Access                                                                                                                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
-| teacher-owner | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
-| co-teacher    | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
+| Role          | Access                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| student       | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`)                                        |
+| teacher-owner | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`)                                        |
+| co-teacher    | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`)                                        |
 | admin         | see S-068-1, S-068-2, S-068-3, S-068-13, S-068-14, S-068-15 (`POST /api/admin/health/check`, `/admin/health` Overview; `403` while impersonating a non-admin in S-068-3) |
-| teacher       | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`) |
-| anonymous     | see S-068-1, S-068-3, S-068-4, S-068-5, S-068-6, S-068-7, S-068-8, S-068-9, S-068-10, S-068-11, S-068-12, S-068-16 (`GET /api/health` + cron) |
+| teacher       | see S-068-1, S-068-3 (`200` on `GET /api/health`; `403` on `POST /api/admin/health/check`; `401` on `GET /api/cron/health-check`)                                        |
+| anonymous     | see S-068-1, S-068-3, S-068-4, S-068-5, S-068-6, S-068-7, S-068-8, S-068-9, S-068-10, S-068-11, S-068-12, S-068-16 (`GET /api/health` + cron)                            |
 
 ## Rules
 
@@ -267,11 +267,11 @@ Evidence:
 
 ## Endpoints
 
-| Method & Path               | Purpose                                                      |
-| --------------------------- | ------------------------------------------------------------ |
-| POST /api/admin/health/check | Admin-only live DB + `LOG_DIR` check (no email, no `CronRun`) |
-| GET /api/cron/health-check  | Scheduled 15m health check, incident/bulletin email, 30d purge |
-| GET /api/health             | Public Docker/deploy liveness probe (no DB, `config` flag)   |
+| Method & Path                | Purpose                                                        |
+| ---------------------------- | -------------------------------------------------------------- |
+| POST /api/admin/health/check | Admin-only live DB + `LOG_DIR` check (no email, no `CronRun`)  |
+| GET /api/cron/health-check   | Scheduled 15m health check, incident/bulletin email, 30d purge |
+| GET /api/health              | Public Docker/deploy liveness probe (no DB, `config` flag)     |
 
 ## UI surfaces
 

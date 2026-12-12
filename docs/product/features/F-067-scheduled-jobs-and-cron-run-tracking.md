@@ -9,13 +9,13 @@ Every scheduled job in the application authenticates via `isCronAuthorized(req)`
 
 ## Roles
 
-| Role          | Access                                                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| student       | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
-| teacher-owner | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
-| co-teacher    | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
-| admin         | see S-067-2, S-067-12 (`401` on cron endpoints; views cron status on `/admin/health`) |
-| teacher       | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)          |
+| Role          | Access                                                                                                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)                                                                                           |
+| teacher-owner | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)                                                                                           |
+| co-teacher    | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)                                                                                           |
+| admin         | see S-067-2, S-067-12 (`401` on cron endpoints; views cron status on `/admin/health`)                                                                                            |
+| teacher       | see S-067-2 (`401` on cron endpoints; user sessions do not satisfy `isCronAuthorized`)                                                                                           |
 | anonymous     | see S-067-1, S-067-2, S-067-3, S-067-4, S-067-5, S-067-6, S-067-7, S-067-8, S-067-9, S-067-10, S-067-11, S-067-13, S-067-14 (`CRON_SECRET` bearer caller vs unauthorized caller) |
 
 ## Rules

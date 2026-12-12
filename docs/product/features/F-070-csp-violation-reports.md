@@ -9,13 +9,13 @@ The app sends two Content Security Policy headers (`D-457`): an enforced `Conten
 
 ## Roles
 
-| Role          | Access                                                                                         |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| student       | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)        |
-| teacher-owner | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)        |
-| co-teacher    | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)        |
-| admin         | see S-070-1, S-070-10 (`204` on `POST /api/csp-report`; views logged violations in `LogsTab`)  |
-| teacher       | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)        |
+| Role          | Access                                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| student       | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)                |
+| teacher-owner | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)                |
+| co-teacher    | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)                |
+| admin         | see S-070-1, S-070-10 (`204` on `POST /api/csp-report`; views logged violations in `LogsTab`)          |
+| teacher       | see S-070-1 (browser may submit unauthenticated `POST /api/csp-report`; receives `204`)                |
 | anonymous     | see S-070-1, S-070-2, S-070-3, S-070-4, S-070-5, S-070-6, S-070-7, S-070-8, S-070-9 (public collector) |
 
 ## Rules
@@ -180,9 +180,9 @@ Evidence:
 
 ## Endpoints
 
-| Method & Path       | Purpose                                                            |
-| ------------------- | ------------------------------------------------------------------ |
-| POST /api/csp-report | Public, rate-limited CSP Report-Only violation collector (`204`)  |
+| Method & Path        | Purpose                                                          |
+| -------------------- | ---------------------------------------------------------------- |
+| POST /api/csp-report | Public, rate-limited CSP Report-Only violation collector (`204`) |
 
 ## UI surfaces
 

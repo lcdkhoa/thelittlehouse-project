@@ -9,14 +9,14 @@ Status: as-is (verified 2026-12-13)
 
 ## Roles
 
-| Role          | Access                                                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-066-3 (`403` on `GET /api/admin/audit-logs`; redirected by `<AuthGuard roles={["admin"]}>` on `/admin/audits`)                         |
-| teacher-owner | see S-066-3, S-066-12 (`403` on `GET /api/admin/audit-logs`; course share/transfer/backup/class-reset actions write audit rows)             |
-| co-teacher    | see S-066-3, S-066-12 (`403` on `GET /api/admin/audit-logs`; class progress reset writes `class.progress.reset` via `logAdminAction`)       |
+| Role          | Access                                                                                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-066-3 (`403` on `GET /api/admin/audit-logs`; redirected by `<AuthGuard roles={["admin"]}>` on `/admin/audits`)                                                                               |
+| teacher-owner | see S-066-3, S-066-12 (`403` on `GET /api/admin/audit-logs`; course share/transfer/backup/class-reset actions write audit rows)                                                                    |
+| co-teacher    | see S-066-3, S-066-12 (`403` on `GET /api/admin/audit-logs`; class progress reset writes `class.progress.reset` via `logAdminAction`)                                                              |
 | admin         | see S-066-1, S-066-2, S-066-3, S-066-4, S-066-5, S-066-6, S-066-7, S-066-8, S-066-9, S-066-10, S-066-11, S-066-12, S-066-14, S-066-15, S-066-16 (`403` while impersonating a non-admin in S-066-3) |
-| teacher       | see S-066-3 (`403` on `GET /api/admin/audit-logs`; redirected by `<AuthGuard roles={["admin"]}>` on `/admin/audits`)                         |
-| anonymous     | see S-066-3, S-066-13 (`401` on `GET /api/admin/audit-logs`; VietQR webhook writes `order.auto-activate` with `vietqr-webhook@system`)      |
+| teacher       | see S-066-3 (`403` on `GET /api/admin/audit-logs`; redirected by `<AuthGuard roles={["admin"]}>` on `/admin/audits`)                                                                               |
+| anonymous     | see S-066-3, S-066-13 (`401` on `GET /api/admin/audit-logs`; VietQR webhook writes `order.auto-activate` with `vietqr-webhook@system`)                                                             |
 
 ## Rules
 
@@ -261,8 +261,8 @@ Evidence:
 
 ## Endpoints
 
-| Method & Path         | Purpose                                                 |
-| --------------------- | ------------------------------------------------------- |
+| Method & Path             | Purpose                                             |
+| ------------------------- | --------------------------------------------------- |
 | GET /api/admin/audit-logs | Filtered, paginated list of `AdminAuditLog` entries |
 
 ## UI surfaces

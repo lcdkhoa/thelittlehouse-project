@@ -9,13 +9,13 @@ Application logs and errors are written as JSON-lines files under `LOG_DIR` rath
 
 ## Roles
 
-| Role          | Access                                                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| student       | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
-| teacher-owner | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
-| co-teacher    | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
-| admin         | see S-069-1, S-069-3, S-069-4, S-069-5, S-069-6, S-069-7, S-069-8, S-069-9, S-069-10, S-069-14, S-069-15, S-069-16, S-069-17 |
-| teacher       | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                |
+| Role          | Access                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                                     |
+| teacher-owner | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                                     |
+| co-teacher    | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                                     |
+| admin         | see S-069-1, S-069-3, S-069-4, S-069-5, S-069-6, S-069-7, S-069-8, S-069-9, S-069-10, S-069-14, S-069-15, S-069-16, S-069-17        |
+| teacher       | see S-069-2 (`403` on `/api/admin/health/errors*` and `/api/admin/health/logs`)                                                     |
 | anonymous     | see S-069-2, S-069-11, S-069-12, S-069-13 (`401` on admin endpoints; unauthenticated requests logged to `access.log` / `error.log`) |
 
 ## Rules
