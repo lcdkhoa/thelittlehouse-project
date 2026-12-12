@@ -833,3 +833,77 @@ Source:
 - code: src/app/api/courses/[id]/certificate/revoke-request/route.ts#POST
 - code: src/app/api/admin/certificates/[code]/revoke/route.ts#PATCH
 - code: src/app/admin/certificates/RevocationQueue.tsx#RevocationQueue
+
+### Role-choice gate
+
+A mandatory post-login gate (`needsRoleChoice` in `AuthGuard`) for accounts with `User.roleChosenAt === null` (created via Google OAuth without `intendedRole`), redirecting non-admin users to `/onboarding/role` to accept terms if needed and choose `student` or `teacher`.
+
+Code: `needsRoleChoice`, `ONBOARDING_ROLE_PATH`, `OnboardingRolePage`
+
+Source:
+
+- decision: D-326
+- code: src/components/AuthGuard/needsRoleChoice.ts#needsRoleChoice
+- code: src/app/onboarding/role/page.tsx#OnboardingRolePage
+
+### Temporary-password gate
+
+A forced password-change gate (`needsPasswordChange` in `AuthGuard`) triggered when `databaseHooks.session.create.before` (`decideTempPasswordSession`) flags `Session.forcePasswordChange = true` on `/sign-in/email` or `/verify-email` for a non-demo user with an active admin-issued temporary password, redirecting to `/onboarding/password` until changed.
+
+Code: `needsPasswordChange`, `decideTempPasswordSession`, `ForcedPasswordForm`
+
+Source:
+
+- decision: D-474
+- code: src/lib/temp-password.ts#decideTempPasswordSession
+- code: src/components/AuthGuard/needsPasswordChange.ts#needsPasswordChange
+- code: src/app/onboarding/password/ForcedPasswordForm.tsx#ForcedPasswordForm
+
+### Device link
+
+A cross-device QR sign-in flow backed by `DeviceLoginRequest` (`PENDING` → `APPROVED` → `CONSUMED`), binding the requesting browser via an `httpOnly` `dl_poll_{requestId}` cookie (`matchesPollSecret`) so an authenticated phone can approve `/api/device-link/{requestId}/approve` and the desktop can mint its own session via `POST /api/auth/device-link/claim` (`deviceLinkClaim`).
+
+Code: `DeviceLoginRequest`, `deviceLinkClaim`, `matchesPollSecret`, `QrLogin`, `LinkDevicePage`
+
+Source:
+
+- decision: D-464
+- decision: D-486
+- code: src/lib/auth-plugins/device-link-claim.ts#handleDeviceLinkClaim
+- code: src/app/api/device-link/route.ts#POST
+- code: src/app/link-device/page.tsx#LinkDevicePage
+
+### Device limit
+
+A per-tier cap (`FEATURES.DEVICE_LIMIT`) on concurrent active sessions per user, enforced in `databaseHooks.session.create.after` by evicting the oldest sessions via `internalAdapter.deleteSessions`.
+
+Code: `FEATURES.DEVICE_LIMIT`, `DevicesSection`
+
+Source:
+
+- decision: D-466
+- code: src/lib/auth-server.ts#auth
+- code: src/components/Auth/DevicesSection.tsx#DevicesSection
+
+### Login event
+
+An audit row (`LoginEvent`) recorded in `databaseHooks.session.create.after` via `recordLoginEvent` for every non-impersonated sign-in (`ip`, `userAgent`, `deviceId` from `lh_did`, `method` from `loginMethodFromPath`), purged after 30 days by `runHealthCheck`.
+
+Code: `LoginEvent`, `recordLoginEvent`, `loginMethodFromPath`, `DEVICE_COOKIE`
+
+Source:
+
+- code: src/lib/login-events.ts#recordLoginEvent
+- code: src/lib/health/run-health-check.ts#runHealthCheck
+
+### Session sentinel
+
+A client-side watchdog (`SessionSentinel`, mounted by `AuthGuard` and `OnboardingLayout`) that redirects to `/login` via `router.replace` if the session disappears mid-page, except during loading, fetch error, or an intentional sign-out (`isIntentionalSignOut`).
+
+Code: `SessionSentinel`, `beginIntentionalSignOut`, `isIntentionalSignOut`
+
+Source:
+
+- decision: D-327
+- code: src/components/AuthGuard/SessionSentinel.tsx#SessionSentinel
+- code: src/lib/signout-intent.ts#beginIntentionalSignOut
