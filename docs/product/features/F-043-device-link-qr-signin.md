@@ -238,6 +238,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-043-1:** `GET /api/device-link/{requestId}` is unauthenticated and hits Postgres (`prisma.deviceLoginRequest.findUnique`) on every request without `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 applies to new endpoints, and any limit added must accommodate the 2-second poll, i.e., ≥ 30 requests/min per IP).
+- **OQ-043-1:** `GET /api/device-link/{requestId}` is unauthenticated and hits Postgres (`prisma.deviceLoginRequest.findUnique`) on every request without `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 applies to new endpoints, and any limit added must accommodate the 2-second poll, i.e., ≥ 30 requests/min per IP). Tracked in #104.
   Evidence:
   - code: src/app/api/device-link/[requestId]/route.ts#GET

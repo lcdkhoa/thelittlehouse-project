@@ -399,6 +399,6 @@ _(Note: sign-up email verification uses a stateless HS256 JWT rather than the `V
 - **OQ-039-1:** If someone registers an unverified credential account with another person's email address and the true mailbox owner later recovers the account via password reset or magic link, the owner inherits the `termsAcceptedAt`/`termsVersion`, `name`, and `role` chosen by the squatter (`docs/legal-compliance.md` `R-24`, Luật 91 Đ.9). (For magic link, Better Auth's `revokeUnprovenAccountAccess` in `node_modules/better-auth/dist/db/revoke-unproven-account-access.mjs` deletes the squatter's `Account` rows and sessions, but keeps `name`, `role`, and consent columns.) Tracked in #5.
   Evidence:
   - code: src/lib/auth-server.ts#auth
-- **OQ-039-2:** `verifyEmailSchema` in `src/app/api/account/verify-email/route.ts` uses `z.string().min(1)` for `token` and `password` with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)").
+- **OQ-039-2:** `verifyEmailSchema` in `src/app/api/account/verify-email/route.ts` uses `z.string().min(1)` for `token` and `password` with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)"). Tracked in #97.
   Evidence:
   - code: src/app/api/account/verify-email/route.ts#POST

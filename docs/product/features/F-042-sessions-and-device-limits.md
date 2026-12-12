@@ -241,10 +241,10 @@ None — session listing and revocation use Better Auth's `/api/auth/list-sessio
 
 ## Open questions
 
-- **OQ-042-1:** `databaseHooks.session.create.after` calls `getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` which passes `isAdmin: false` (`src/lib/entitlements.ts#getLimitForTier`), and the hook ignores `user.role` — so `admin` has no `device_limit` exemption, contradicting `AGENTS.md` ("`admin` role bypasses tier checks") and `.agents/skills/rbac/SKILL.md` ("Admin bypasses ownership and tier checks everywhere"). Additionally, `getLimitForTier` returns `0` if the resolved feature value is not a number, which would delete every session including the newly created one.
+- **OQ-042-1:** `databaseHooks.session.create.after` calls `getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` which passes `isAdmin: false` (`src/lib/entitlements.ts#getLimitForTier`), and the hook ignores `user.role` — so `admin` has no `device_limit` exemption, contradicting `AGENTS.md` ("`admin` role bypasses tier checks") and `.agents/skills/rbac/SKILL.md` ("Admin bypasses ownership and tier checks everywhere"). Additionally, `getLimitForTier` returns `0` if the resolved feature value is not a number, which would delete every session including the newly created one. Tracked in #102.
   Evidence:
   - code: src/lib/auth-server.ts#auth
   - code: src/lib/entitlements.ts#getLimitForTier
-- **OQ-042-2:** `docs/auth.md:16` states "DB sessions; Upstash Redis as secondary storage", whereas with `secondaryStorage` configured and `storeSessionInDatabase` unset, Better Auth writes sessions (and `Verification` tokens) **only** to Redis (`node_modules/better-auth/dist/db/internal-adapter.mjs:322-330,781-796`), and nothing in `src/` queries `prisma.session` or `prisma.verification`.
+- **OQ-042-2:** `docs/auth.md:16` states "DB sessions; Upstash Redis as secondary storage", whereas with `secondaryStorage` configured and `storeSessionInDatabase` unset, Better Auth writes sessions (and `Verification` tokens) **only** to Redis (`node_modules/better-auth/dist/db/internal-adapter.mjs:322-330,781-796`), and nothing in `src/` queries `prisma.session` or `prisma.verification`. Tracked in #103.
   Evidence:
   - code: src/lib/auth-server.ts#auth

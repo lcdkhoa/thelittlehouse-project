@@ -361,7 +361,7 @@ None — sign-in, magic-link, and OAuth callbacks are handled by Better Auth und
 
 ## Open questions
 
-- **OQ-040-1:** Existing debt listed in `.agents/skills/rbac/SKILL.md`: `src/proxy.ts` logs the first `x-forwarded-for` entry (client-controlled) in its stdout visit log instead of using `clientIp` (last entry / `cf-connecting-ip`), contradicting `.agents/skills/rbac/SKILL.md` rule 8; an owner decision is needed on whether to switch or accept the debt.
+- **OQ-040-1:** Existing debt listed in `.agents/skills/rbac/SKILL.md`: `src/proxy.ts` logs the first `x-forwarded-for` entry (client-controlled) in its stdout visit log instead of using `clientIp` (last entry / `cf-connecting-ip`), contradicting `.agents/skills/rbac/SKILL.md` rule 8; an owner decision is needed on whether to switch or accept the debt. Tracked in #98.
   Evidence:
   - code: src/proxy.ts#proxy
   - code: src/lib/client-ip.ts#clientIp

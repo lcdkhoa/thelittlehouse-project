@@ -328,13 +328,13 @@ Evidence:
 
 ## Open questions
 
-- **OQ-041-1:** `POST /api/account/password` has no `enforceRateLimit`, and its in-process `auth.api.changePassword` call skips Better Auth's router rate limiter (`node_modules/better-auth/dist/api/index.mjs:168-176`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 covers new abusable endpoints; this existing route allows unlimited `currentPassword` guessing with a stolen session cookie, after which `revokeOtherSessions: true` signs out the owner).
+- **OQ-041-1:** `POST /api/account/password` has no `enforceRateLimit`, and its in-process `auth.api.changePassword` call skips Better Auth's router rate limiter (`node_modules/better-auth/dist/api/index.mjs:168-176`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 covers new abusable endpoints; this existing route allows unlimited `currentPassword` guessing with a stolen session cookie, after which `revokeOtherSessions: true` signs out the owner). Tracked in #99.
   Evidence:
   - code: src/app/api/account/password/route.ts#POST
-- **OQ-041-2:** Better Auth's direct `/api/auth/change-password` endpoint is still reachable (`disabledPaths` is unset in `src/lib/auth-server.ts`), and `node_modules/better-auth/dist/api/routes/update-user.mjs:161-177` neither rejects `newPassword === currentPassword` (`PASSWORD_UNCHANGED`) nor clears `User.mustChangePassword` / `tempPasswordExpiresAt`, contradicting `D-474`.
+- **OQ-041-2:** Better Auth's direct `/api/auth/change-password` endpoint is still reachable (`disabledPaths` is unset in `src/lib/auth-server.ts`), and `node_modules/better-auth/dist/api/routes/update-user.mjs:161-177` neither rejects `newPassword === currentPassword` (`PASSWORD_UNCHANGED`) nor clears `User.mustChangePassword` / `tempPasswordExpiresAt`, contradicting `D-474`. Tracked in #100.
   Evidence:
   - decision: D-474
   - code: src/lib/auth-server.ts#auth
-- **OQ-041-3:** `changePasswordSchema` in `src/lib/validation.ts` bounds `currentPassword` and `newPassword` only with `.min()`, with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)").
+- **OQ-041-3:** `changePasswordSchema` in `src/lib/validation.ts` bounds `currentPassword` and `newPassword` only with `.min()`, with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)"). Tracked in #101.
   Evidence:
   - code: src/lib/validation.ts#changePasswordSchema
