@@ -127,3 +127,8 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-063](./features/F-063-video-hosting-via-bunny.md)                       | Video Hosting via Bunny                                                | Media             | 15        | 1              |
 | [F-064](./features/F-064-trash-restore-and-purge.md)                       | Trash, Restore & Purge                                                 | Media             | 15        | 3              |
 | [F-065](./features/F-065-audio-transcripts-and-asr.md)                     | Audio Transcripts & ASR                                                | Media             | 15        | 1              |
+| [F-066](./features/F-066-admin-audit-log.md)                               | Admin Audit Log                                                        | Platform ops      | 15        | 2              |
+| [F-067](./features/F-067-scheduled-jobs-and-cron-run-tracking.md)          | Scheduled Jobs & Cron Run Tracking                                     | Platform ops      | 14        | 0              |
+| [F-068](./features/F-068-health-checks-incidents-and-liveness.md)          | Health Checks, Incidents & Liveness                                    | Platform ops      | 15        | 0              |
+| [F-069](./features/F-069-error-issues-and-log-files.md)                    | Error Issues & Log Files                                               | Platform ops      | 16        | 2              |
+| [F-070](./features/F-070-csp-violation-reports.md)                         | CSP Violation Reports                                                  | Platform ops      | 10        | 0              |
