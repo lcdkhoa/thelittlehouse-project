@@ -9,23 +9,24 @@ Teachers and admins upload video directly to Bunny Stream via `POST /api/media/v
 
 ## Roles
 
-| Role          | Access                                                                                                                                         |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-063-2 (`403` on `/api/media/video/create`, `/api/media/video/{id}/status`, `/api/media/video-duration`; playback via `F-010` / `F-023`)  |
-| teacher-owner | see S-063-1, S-063-3, S-063-4, S-063-5, S-063-6, S-063-8, S-063-9, S-063-10, S-063-11, S-063-12, S-063-13                                      |
-| co-teacher    | see S-063-7, S-063-8, S-063-9, S-063-10 (`isCourseTeacher` allows course-scoped `video/create` and `status` polling)                           |
-| admin         | see S-063-1, S-063-6, S-063-8, S-063-9, S-063-10, S-063-11, S-063-12, S-063-13 (bypasses size, resolution, storage, and team checks)           |
-| teacher       | see S-063-1, S-063-6, S-063-7, S-063-9, S-063-13 (`403` on unowned course `video/create` or attached `status`; allowed on unattached `status`) |
-| anonymous     | see S-063-2 (`401` pinned on `video-duration`; `401` unpinned on `video/create` and `video/{id}/status`)                                       |
+| Role          | Access                                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-063-2, S-063-14 (`403` on `/api/media/video/create`, `/api/media/video/{id}/status`, `/api/media/video-duration`; playback via `F-010` / `F-023`)  |
+| teacher-owner | see S-063-1, S-063-3, S-063-4, S-063-5, S-063-8, S-063-9, S-063-10, S-063-11, S-063-12, S-063-13, S-063-14, S-063-15                                     |
+| co-teacher    | see S-063-7, S-063-8, S-063-9, S-063-10, S-063-14, S-063-15 (`isCourseTeacher` allows course-scoped `video/create` and `status` polling)                 |
+| admin         | see S-063-1, S-063-6, S-063-8, S-063-9, S-063-10, S-063-11, S-063-12, S-063-13, S-063-14, S-063-15 (bypasses size, resolution, storage, and team checks) |
+| teacher       | see S-063-1, S-063-6, S-063-7, S-063-9 (`403` on unowned course `video/create` or attached `status`; allowed on unattached `status`)                     |
+| anonymous     | see S-063-2, S-063-13 (`401` pinned on `video-duration`; `401` unpinned on `video/create` and `video/{id}/status`; cron caller in purge)                 |
 
 ## Rules
 
-- **BR-063-1:** `POST /api/media/video/create` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `bodySchema.parse(await req.json())` (`title`, `size`, `sourceHeight` default `0`, `courseId`; `400` on invalid schema, `500` on malformed JSON) → tier resolution (`admin` uncapped; `courseId` set ⇒ `404` missing course, `403` `!isCourseTeacher`, course owner's `effectiveTier`; else actor's `effectiveTier`) → `capMb <= 0` (`403`) → `size > capMb * 1024 * 1024` (`413`) → `sourceHeight > maxHeight` (`403`; `0` = unknown, allowed) → `assertStorageWithin` for non-admin → `createBunnyVideo(title)` + `signTusUpload(videoId)` (`3600s` expiry) + `createMediaAsset({ kind: "VIDEO", provider: "BUNNY", status: "UPLOADING" })`.
+- **BR-063-1:** `POST /api/media/video/create` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `bodySchema.parse(await req.json())` (`title`, `size`, `sourceHeight` default `0`, `courseId`; `400` on invalid schema, `500` on malformed JSON) → tier resolution (`admin` uncapped; `courseId` set ⇒ `404` missing course, `403` `!isCourseTeacher`, course owner's `effectiveTier`; else actor's `effectiveTier`) → `capMb <= 0` (`403`) → `size > capMb * 1024 * 1024` (`413`) → `sourceHeight > maxHeight` (`403`; `0` = unknown, allowed) → `assertStorageWithin` for non-admin (see `F-055`) → `createBunnyVideo(title)` (sending the file name as the Bunny video title) + `signTusUpload(videoId)` (`3600s` expiry) + `createMediaAsset({ kind: "VIDEO", provider: "BUNNY", status: "UPLOADING" })`. If `createMediaAsset` fails, the Bunny video is not rolled back.
   Evidence:
   - decision: D-193
   - decision: D-246
   - endpoint: POST /api/media/video/create
   - code: src/app/api/media/video/create/route.ts#POST
+  - code: src/lib/auth.ts#isCourseTeacher
   - code: src/utils/bunny-stream.ts#createBunnyVideo
   - code: src/utils/bunny-stream.ts#signTusUpload
   - test: src/app/api/media/video/create/route.test.ts › POST /api/media/video/create › creates a video and returns signed TUS credentials within the size cap
@@ -35,17 +36,18 @@ Teachers and admins upload video directly to Bunny Stream via `POST /api/media/v
   - decision: D-199
   - endpoint: GET /api/media/video/{id}/status
   - code: src/app/api/media/video/[id]/status/route.ts#GET
+  - code: src/lib/auth.ts#isCourseTeacher
   - code: src/lib/media-assets.ts#completeMediaAsset
   - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › returns finished + durationSec from Bunny length for the course's teacher
   - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › allows an upload in flight, which no lesson references yet
-- **BR-063-3:** Bunny playback and thumbnails use directory-scoped SHA-256 tokens (`token = base64url(sha256(key + dir + expires + "token_path=" + dir))`, `12h` TTL) minted per request by `bunnySignedHlsUrl` and `bunnySignedThumbUrl` when `BUNNY_STREAM_TOKEN_AUTH_KEY` is configured (`D-194`). Signed URLs are never persisted; `Lesson.bunnyVideoId` and `MediaAsset.bunnyVideoId` are the durable identifiers.
+- **BR-063-3:** Bunny playback and thumbnails use directory-scoped SHA-256 tokens (`token = base64url(sha256(key + dir + expires + "token_path=" + dir))`, `12h` TTL) minted per request by `bunnySignedHlsUrl` and `bunnySignedThumbUrl` when `BUNNY_STREAM_TOKEN_AUTH_KEY` is configured (`D-194`). Signed URLs are never persisted; `Lesson.bunnyVideoId` and `MediaAsset.bunnyVideoId` are the durable identifiers (`bunnySignedHlsUrl` is called only in `getCoursePlayerData` and `LessonEditorPage`, see `F-010`, `F-023`, `F-025`).
   Evidence:
   - decision: D-194
   - code: src/utils/bunny-stream.ts#bunnySignedHlsUrl
   - code: src/utils/bunny-stream.ts#bunnySignedThumbUrl
   - test: src/utils/bunny-stream.test.ts › bunnySignedHlsUrl › signs a DIRECTORY-scoped token: base64url(sha256(key + dir + expires + token_path=dir))
   - test: src/utils/bunny-stream.test.ts › bunnySignedThumbUrl › appends the same directory token when token auth is on
-- **BR-063-4:** `GET /api/media/video-duration` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `enforceRateLimit(user.id, { name: "video-duration", limit: 30, windowSec: 60 })` (`429`) → `url` query check (`400` `"Missing url"`). It resolves YouTube URLs via Google Data API v3 (`YTB_API_KEY`, ISO-8601 duration) and Vimeo URLs via keyless oEmbed, returning `{ seconds: null }` when keys are absent, upstream fails, or the URL is another provider.
+- **BR-063-4:** `GET /api/media/video-duration` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `enforceRateLimit(user.id, { name: "video-duration", limit: 30, windowSec: 60 })` (`429`) → `url` query check (`400` `"Missing url"`). It forwards pasted YouTube URLs to Google Data API v3 (`YTB_API_KEY`, ISO-8601 duration) and Vimeo URLs to keyless oEmbed, returning `{ seconds: null }` when keys are absent, upstream fails, or the URL is another provider.
   Evidence:
   - endpoint: GET /api/media/video-duration
   - code: src/app/api/media/video-duration/route.ts#GET
@@ -142,6 +144,7 @@ Then missing course returns `404` `"Course not found"` and non-team teacher retu
 Evidence:
 
 - code: src/app/api/media/video/create/route.ts#POST
+- code: src/lib/auth.ts#isCourseTeacher
 - test: src/app/api/media/video/create/route.test.ts › POST /api/media/video/create › 404s when the course doesn't exist
 - test: src/app/api/media/video/create/route.test.ts › POST /api/media/video/create › rejects a teacher who is not owner or co-teacher of the course (403)
 
@@ -154,6 +157,7 @@ Then `completeMediaAsset` updates the `MediaAsset` row to `READY` (persisting `d
 Evidence:
 
 - code: src/app/api/media/video/[id]/status/route.ts#GET
+- code: src/lib/auth.ts#isCourseTeacher
 - code: src/lib/media-assets.ts#completeMediaAsset
 - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › returns finished + durationSec from Bunny length for the course's teacher
 
@@ -168,6 +172,7 @@ Evidence:
 - decision: D-196
 - decision: D-199
 - code: src/app/api/media/video/[id]/status/route.ts#GET
+- code: src/lib/auth.ts#isCourseTeacher
 - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › allows an upload in flight, which no lesson references yet
 - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › refuses a teacher who is not on the video's course team
 - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › lets an admin bypass the ownership scope
@@ -182,6 +187,7 @@ Evidence:
 
 - decision: D-199
 - code: src/components/Media/upload-helpers.ts#uploadVideoFile
+- test: src/components/Media/MediaSourceDialog.test.tsx › MediaSourceDialog encoding poll (D-199) › resolves the encoded duration once Bunny finishes
 
 ### S-063-11 Directory-scoped Bunny tokens sign HLS playlists and thumbnails per request
 
@@ -213,14 +219,39 @@ Evidence:
 
 ### S-063-13 deleteBunnyVideo treats 404 as idempotent success
 
-Role: teacher-owner, admin
-Given `deleteBunnyVideo(videoId)` called during purge or cleanup
+Role: teacher-owner, admin, anonymous
+Given `deleteBunnyVideo(videoId)` called during purge (`anonymous` cron caller) or cleanup
 When Bunny returns HTTP `404` vs another non-OK status
 Then `404` resolves without throwing (idempotent), whereas other HTTP errors throw
 Evidence:
 
 - code: src/utils/bunny-stream.ts#deleteBunnyVideo
 - test: src/utils/bunny-stream.test.ts › bunny-stream API calls (mocked fetch) › deleteBunnyVideo is idempotent: a 404 is not an error, other failures throw
+
+### S-063-14 Quiz Bunny videos store unsigned hlsUrl and are uncounted by usage/cleanup
+
+Role: teacher-owner, co-teacher, admin, student
+Given a Bunny video uploaded or picked in `QuizEditor` (see `F-013`, `F-015`)
+When `QuizEditor` stores `MediaSourceDialog`'s `url` (the unsigned `hlsUrl`) in `Question.mediaUrl`
+Then `bunnySignedHlsUrl` is never called for quiz playback (only `getCoursePlayerData` and `LessonEditorPage` mint signed URLs), so quiz videos fail when Bunny token auth is enabled, and `countUsage`/`findUsage` (which count `VIDEO` only via `Lesson.bunnyVideoId`) allow the asset to be trashed without `409`, purged without loss notification, skipped by `replace`, and deleted by lesson cleanup
+Evidence:
+
+- decision: D-194
+- code: src/app/teach/components/QuizEditor.tsx#QuizEditor
+- code: src/utils/get-course-player.ts#getCoursePlayerData
+- code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
+- code: src/lib/media-usage.ts#countUsage
+
+### S-063-15 Failed DB registration orphans Bunny video; abandoned UPLOADING rows consume quota
+
+Role: teacher-owner, co-teacher, admin
+Given `POST /api/media/video/create` provisioning a video on Bunny before `createMediaAsset`, or a client abandoning a TUS upload mid-flight
+When `createMediaAsset` throws or the client never finishes uploading
+Then Bunny retains the provisioned video with no DB rollback, and any created `UPLOADING` `MediaAsset` row continues counting toward `usedBytesForOwner` (`status != "FAILED"`)
+Evidence:
+
+- code: src/app/api/media/video/create/route.ts#POST
+- code: src/lib/media-storage.ts#usedBytesForOwner
 
 ## Endpoints
 
@@ -248,4 +279,10 @@ Evidence:
 
 ## Open questions
 
-None.
+- **OQ-063-1:** `QuizEditor` stores `MediaSourceDialog`'s unsigned `hlsUrl` in `Question.mediaUrl`, and `bunnySignedHlsUrl` is called only in `getCoursePlayerData` and `LessonEditorPage` (`Lesson.bunnyVideoId`), so quiz Bunny videos play unsigned (failing whenever Bunny token auth is on) and are uncounted by `countUsage`/`findUsage` (`Lesson.bunnyVideoId` only) — contradicting `D-194` (`"the HLS URL is minted — never stored"`).
+  Evidence:
+  - decision: D-194
+  - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
+  - code: src/utils/get-course-player.ts#getCoursePlayerData
+  - code: src/app/teach/lessons/[id]/page.tsx#LessonEditorPage
+  - code: src/lib/media-usage.ts#countUsage

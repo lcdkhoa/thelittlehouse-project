@@ -9,14 +9,14 @@ Status: as-is (verified 2026-12-12)
 
 ## Roles
 
-| Role          | Access                                                                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-065-2, S-065-14 (`403` on `POST .../transcribe` and `GET /api/cron/asr-sweep`; reads resolved transcripts in player/quiz when unlocked)              |
-| teacher-owner | see S-065-1, S-065-3, S-065-4, S-065-5, S-065-6, S-065-7, S-065-8, S-065-9, S-065-10, S-065-13, S-065-14                                                   |
-| co-teacher    | see S-065-1, S-065-3, S-065-4, S-065-5, S-065-6, S-065-14 (`canManageAsset` allows `transcribe` on course-scoped `AUDIO` assets)                           |
-| admin         | see S-065-1, S-065-3, S-065-4, S-065-5, S-065-6, S-065-7, S-065-8, S-065-9, S-065-10, S-065-13, S-065-14 (`canManageAsset` bypasses team/ownership checks) |
-| teacher       | see S-065-3 (`404` on unowned `AUDIO` assets outside their teaching team)                                                                                  |
-| anonymous     | see S-065-2, S-065-11, S-065-12 (`401` on `GET /api/cron/asr-sweep` when bearer missing/invalid; `401` unpinned on `POST .../transcribe`)                  |
+| Role          | Access                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-065-2, S-065-11, S-065-14 (`403` on `POST .../transcribe`; `401` on `GET /api/cron/asr-sweep` without bearer; reads resolved transcripts in player/quiz when unlocked) |
+| teacher-owner | see S-065-1, S-065-3, S-065-4, S-065-5, S-065-6, S-065-7, S-065-8, S-065-9, S-065-10, S-065-13, S-065-14, S-065-15                                                           |
+| co-teacher    | see S-065-1, S-065-4, S-065-5, S-065-6, S-065-14 (`canManageAsset` allows `transcribe` on course-scoped `AUDIO` assets)                                                      |
+| admin         | see S-065-1, S-065-4, S-065-5, S-065-6, S-065-7, S-065-8, S-065-9, S-065-10, S-065-13, S-065-14, S-065-15 (`canManageAsset` bypasses team/ownership checks)                  |
+| teacher       | see S-065-3 (`404` on unowned `AUDIO` assets outside their teaching team)                                                                                                    |
+| anonymous     | see S-065-2, S-065-8, S-065-9, S-065-11, S-065-12, S-065-15 (`401` on `GET /api/cron/asr-sweep` when bearer missing/invalid; `401` unpinned on `POST .../transcribe`)        |
 
 ## Rules
 
@@ -25,6 +25,7 @@ Status: as-is (verified 2026-12-12)
   - decision: D-395
   - endpoint: POST /api/media/assets/{id}/transcribe
   - code: src/app/api/media/assets/[id]/transcribe/route.ts#POST
+  - code: src/lib/auth.ts#isCourseTeacher
   - test: src/app/api/media/assets/[id]/transcribe/route.test.ts › POST /api/media/assets/[id]/transcribe — bốn vai › chủ khoá ⇒ 202 và job được khởi động
   - test: src/app/api/media/assets/[id]/transcribe/route.test.ts › POST transcribe — cổng chặn › đóng dấu PENDING + mốc thời gian TRƯỚC khi trả về
 - **BR-065-2:** `assertDailyBudget` sums `durationSec` of assets whose `transcriptRequestedAt >= 00:00 UTC` against `ASR_DAILY_SECONDS_GLOBAL` (`7200s`) and `ASR_DAILY_SECONDS_OWNER` (`3600s`, skipped when `ownerId = null`). Re-transcribing an asset on the same UTC day overwrites `transcriptRequestedAt`, and null `durationSec` contributes `0`.
@@ -34,7 +35,7 @@ Status: as-is (verified 2026-12-12)
   - test: src/lib/asr.test.ts › assertDailyBudget › vượt trần TOÀN HỆ THỐNG ⇒ ASR_DAILY_LIMIT
   - test: src/lib/asr.test.ts › assertDailyBudget › vượt trần MỘT CHỦ SỞ HỮU ⇒ ASR_OWNER_LIMIT
   - test: src/lib/asr.test.ts › assertDailyBudget › đếm từ 00:00 UTC của ngày chứa `now`
-- **BR-065-3:** `runTranscription(assetId)` never throws: it marks `RUNNING`, calls `transcribeObject(providerKey)` (reading R2 bytes up to `ASR_MAX_BYTES = 100 MB`, base64-encoding for Cloudflare Workers AI `@cf/openai/whisper-large-v3-turbo` without forcing `language`, and building WebVTT from `segments[]` via `buildVtt`), and writes `transcript` (`null` if empty), `transcriptVtt`, `transcriptSource = "asr"`, `transcriptStatus = "DONE"`, `transcriptError = null`, plus `durationSec` when model duration `> 0`. Failures write `transcriptStatus = "FAILED"` and `transcriptError` (i18n code or `"ASR_UNKNOWN"`).
+- **BR-065-3:** `runTranscription(assetId)` never throws: it marks `RUNNING`, calls `transcribeObject(providerKey)` (reading R2 bytes up to `ASR_MAX_BYTES = 100 MB` and sending the full base64-encoded audio to Cloudflare Workers AI `@cf/openai/whisper-large-v3-turbo`, global region per `docs/legal-compliance.md` §2.3, without forcing `language`, and building WebVTT from `segments[]` via `buildVtt`), and writes `transcript` (`null` if empty), `transcriptVtt`, `transcriptSource = "asr"`, `transcriptStatus = "DONE"`, `transcriptError = null`, plus `durationSec` when model duration `> 0`. Failures write `transcriptStatus = "FAILED"` and `transcriptError` (i18n code or `"ASR_UNKNOWN"`).
   Evidence:
   - decision: D-395
   - code: src/lib/asr-run.ts#runTranscription
@@ -49,7 +50,7 @@ Status: as-is (verified 2026-12-12)
   - code: src/app/api/cron/asr-sweep/route.ts#GET
   - test: src/app/api/cron/asr-sweep/route.test.ts › GET /api/cron/asr-sweep › chỉ nhặt PENDING/RUNNING đã quá hạn, và bỏ qua tệp trong thùng rác
   - test: src/app/api/cron/asr-sweep/route.test.ts › GET /api/cron/asr-sweep › giới hạn số job mỗi lượt quét
-- **BR-065-5:** Learner transcript resolution uses `loadAssetTranscripts` + `resolveTranscript(usageOverride, assetTranscript)` (non-blank per-usage `Lesson.audioTranscript` or `Question.data.audioTranscript` overrides `MediaAsset.transcript`). `AUDIO` lessons gate via `lessonLock.locked` (`get-course-player.ts`, `GET /api/lessons/{id}`) and render in `LessonSideRail`; quiz prompts gate via `canSeeTranscript({ reveal: resolveReveal(q.data), submitted, isOwnerOrAdmin })` (defaulting to `"after_submit"` fail-closed) and render in `QuizQuestionItem` (`AudioTranscriptBlock`). `MediaAsset.transcriptSource` and `MediaAsset.transcriptVtt` are not read on learner surfaces.
+- **BR-065-5:** Learner transcript resolution uses `loadAssetTranscripts` + `resolveTranscript(usageOverride, assetTranscript)` (non-blank per-usage `Lesson.audioTranscript` or `Question.data.audioTranscript` overrides `MediaAsset.transcript`). `AUDIO` lessons gate via `lessonLock.locked` (`get-course-player.ts`, `GET /api/lessons/{id}`) and render in `LessonSideRail`; quiz prompts gate via `canSeeTranscript({ reveal: resolveReveal(q.data), submitted, isOwnerOrAdmin })` (defaulting to `"after_submit"` fail-closed) and render in `QuizQuestionItem` (`AudioTranscriptBlock`). `MediaAsset.transcriptSource` is not read on learner surfaces, and `MediaAsset.transcriptVtt` is written by `runTranscription`, copied by `replace`, and returned by no endpoint (`GET /api/media/assets/{id}` omits it).
   Evidence:
   - decision: D-251
   - code: src/lib/audio-transcript.ts#resolveTranscript
@@ -72,6 +73,7 @@ Evidence:
 
 - decision: D-395
 - code: src/app/api/media/assets/[id]/transcribe/route.ts#POST
+- code: src/lib/auth.ts#isCourseTeacher
 - test: src/app/api/media/assets/[id]/transcribe/route.test.ts › POST /api/media/assets/[id]/transcribe — bốn vai › chủ khoá ⇒ 202 và job được khởi động
 - test: src/app/api/media/assets/[id]/transcribe/route.test.ts › POST /api/media/assets/[id]/transcribe — bốn vai › trợ giảng ACCEPTED ⇒ 202
 - test: src/app/api/media/assets/[id]/transcribe/route.test.ts › POST /api/media/assets/[id]/transcribe — bốn vai › admin ⇒ 202 mà không cần thuộc đội
@@ -154,7 +156,7 @@ Evidence:
 
 ### S-065-8 Background runTranscription persists transcript, VTT, durationSec, and source "asr"
 
-Role: teacher-owner, admin
+Role: teacher-owner, admin, anonymous
 Given `runTranscription(assetId)` executing after `POST .../transcribe`
 When `transcribeObject` succeeds with segments and `durationSec > 0`
 Then `MediaAsset` updates to `transcriptStatus = "DONE"`, `transcriptSource = "asr"`, `transcriptVtt` from `buildVtt`, `transcript` (or `null` if blank), and `durationSec`
@@ -167,7 +169,7 @@ Evidence:
 
 ### S-065-9 Background runTranscription handles errors and missing/replaced assets safely
 
-Role: teacher-owner, admin
+Role: teacher-owner, admin, anonymous
 Given `runTranscription(assetId)` encountering a `DomainError` (`ASR_NOT_CONFIGURED`, `ASR_OBJECT_MISSING`, `ASR_FILE_TOO_LARGE`, `ASR_UPSTREAM`), an unexpected error, or a deleted/bitless asset
 When it catches or short-circuits
 Then missing/bitless assets exit silently without writing `FAILED`, `DomainError` writes its i18n code to `transcriptError` (`FAILED`), unknown errors write `"ASR_UNKNOWN"`, and `runTranscription` never rejects
@@ -194,7 +196,7 @@ Evidence:
 
 ### S-065-11 ASR sweep cron rejects unauthorized callers (401)
 
-Role: anonymous
+Role: anonymous, student
 Given `CRON_SECRET` unset or a missing/invalid `Authorization: Bearer` header
 When calling `GET /api/cron/asr-sweep`
 Then `isCronAuthorized` fails and the route returns `401` `"Unauthorized"`
@@ -228,6 +230,8 @@ Evidence:
 
 - decision: D-403
 - code: src/app/teach/multimedia/MediaManager.tsx#MediaManager
+- test: src/app/teach/multimedia/MediaManager.asr.test.tsx › MediaManager — transcript tự động (D-394) › xong thì nạp lại nội dung transcript vào ô soạn
+- test: src/app/teach/multimedia/MediaManager.asr.test.tsx › MediaManager — transcript tự động (D-394) › đã có transcript ⇒ hỏi xác nhận, rồi gọi lại kèm ?overwrite=1
 - test: src/app/teach/multimedia/MediaManager.asr.test.tsx › MediaManager — Lưu không làm mất dấu nguồn transcript (D-397) › chỉ đổi tên ⇒ PATCH KHÔNG mang trường transcript
 
 ### S-065-14 Learners view resolved transcripts in LessonSideRail and QuizQuestionItem
@@ -246,6 +250,18 @@ Evidence:
 - test: src/lib/audio-transcript-server.test.ts › loadAssetTranscripts › maps each url to its asset transcript
 - test: src/lib/audio-transcript.test.ts › canSeeTranscript › shows an always-transcript before submitting
 
+### S-065-15 ASR race conditions on replace, manual PATCH, and 15-minute sweep
+
+Role: teacher-owner, admin, anonymous
+Given an `AUDIO` asset with `transcriptStatus` in `["PENDING", "RUNNING"]`
+When `replace` swaps `B` into `A`, a teacher sends `PATCH /api/media/assets/{id}` with a manual `transcript`, or `15` minutes elapse without refreshing `transcriptRequestedAt`
+Then `replace` clears `A.transcriptStatus` while an in-flight `runTranscription(A.id)` can still overwrite `A` with the old audio's transcript, `runTranscription` overwrites the manual `PATCH` (`transcriptSource = "asr"` with no status guard), and `asr-sweep` re-runs a slow job still in `RUNNING`
+Evidence:
+
+- code: src/lib/asr-run.ts#runTranscription
+- code: src/app/api/media/assets/[id]/replace/route.ts#POST
+- code: src/app/api/cron/asr-sweep/route.ts#GET
+
 ## Endpoints
 
 | Method & Path                          | Purpose                                                          |
@@ -258,10 +274,13 @@ Evidence:
 - **teacher-owner / teacher / admin:** `/teach/multimedia` (`MediaManager`) detail drawer — Transcript field (`PATCH`), Transcribe button, overwrite confirmation dialog, ASR hint/error `ModernAlert` (`#asr-error`), and polling loop.
   Evidence:
   - code: src/app/teach/multimedia/MediaManager.tsx#MediaManager
-- **student / teacher-owner / co-teacher / admin:** `LessonSideRail` (`transcript` tab on `AUDIO` lessons) and `QuizQuestionItem` (`AudioTranscriptBlock` on quiz audio prompts).
+- **student / teacher-owner / co-teacher / admin:** `LessonSideRail` (`transcript` tab on `AUDIO` lessons, mounted in `LessonPane`) and `QuizQuestionItem` (`AudioTranscriptBlock` on quiz audio prompts, mounted in `QuizRunner` and `VideoLessonPlayer`).
   Evidence:
   - code: src/app/courses/components/LessonSideRail.tsx#LessonSideRail
+  - code: src/app/courses/components/LessonPane.tsx#LessonPane
   - code: src/app/courses/components/QuizQuestionItem.tsx#QuizQuestionItem
+  - code: src/app/courses/components/QuizRunner.tsx#QuizRunner
+  - code: src/app/courses/components/VideoLessonPlayer.tsx#VideoLessonPlayer
 
 ## Data
 
@@ -270,8 +289,9 @@ Evidence:
 
 ## Open questions
 
-- **OQ-065-1:** `loadAssetTranscripts` and the learner transcript UI (`LessonSideRail`, `QuizQuestionItem`) do not read or display `MediaAsset.transcriptSource`, so AI-generated (`"asr"`) transcripts are shown to learners without an automatic-generation label — contradicting `.agents/skills/legal-compliance/SKILL.md` (`Luật AI 134/2025 (§3.4)`, `R-22`: "Shows content an AI model produced (transcript, suggestion, grading) → Label it as automatic (R-22)").
+- **OQ-065-1:** `loadAssetTranscripts`, `LessonSideRail`, `QuizQuestionItem`, and `MediaManager` do not read or display `MediaAsset.transcriptSource`, so AI-generated (`"asr"`) transcripts are shown without an automatic-generation label — contradicting `.agents/skills/legal-compliance/SKILL.md` (`"Shows content an AI model produced (transcript, suggestion, grading)"` | `"Label it as automatic (R-22)."`), tracked in `docs/legal-compliance.md` §6 (`R-22`).
   Evidence:
   - code: src/lib/audio-transcript-server.ts#loadAssetTranscripts
   - code: src/app/courses/components/LessonSideRail.tsx#LessonSideRail
   - code: src/app/courses/components/QuizQuestionItem.tsx#QuizQuestionItem
+  - code: src/app/teach/multimedia/MediaManager.tsx#MediaManager

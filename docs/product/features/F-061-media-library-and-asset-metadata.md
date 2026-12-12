@@ -15,21 +15,23 @@ Status: as-is (verified 2026-12-12)
 | teacher-owner | see S-061-1, S-061-3, S-061-4, S-061-5, S-061-6, S-061-7, S-061-8, S-061-9, S-061-11, S-061-12, S-061-13, S-061-15                                                   |
 | co-teacher    | see S-061-1, S-061-10, S-061-15 (list API scopes by `ownerId`, so co-teachers do not see owner assets in `/teach/multimedia`, but `canManageAsset` allows ID access) |
 | admin         | see S-061-1, S-061-3, S-061-4, S-061-5, S-061-6, S-061-7, S-061-8, S-061-9, S-061-11, S-061-12, S-061-13, S-061-15 (unscoped list & full usage visibility, `D-196`)  |
-| teacher       | see S-061-1, S-061-7, S-061-10, S-061-15 (own assets only; `404` on another teacher's asset outside their teaching team)                                             |
+| teacher       | see S-061-1, S-061-7, S-061-10 (own assets only; `404` on another teacher's asset outside their teaching team)                                                       |
 | anonymous     | see S-061-2 (`401` unpinned on `/api/media/assets*`; `notFound()` on `/teach/multimedia`)                                                                            |
 
 ## Rules
 
-- **BR-061-1:** `GET /api/media/assets` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`), scopes `where` and `facets.courses` by `ownerId = user.id` unless `user.role === "admin"` (`D-196`), filters `deletedAt` (`null` by default, `{ not: null }` when `trashed=1`), parses `kind`/`courseId` CSV, `status`, `q`, `from`/`to` (invalid dates ignored rather than `400`/`500`), and `page` (clamped `>= 1`, `PAGE_SIZE = 24`), and derives `url` (`bunnyHlsUrl`) and `thumbnailUrl` (`bunnySignedThumbUrl`) at request time for `VIDEO` assets (`D-194`).
+- **BR-061-1:** `GET /api/media/assets` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`), scopes `where` and `facets.courses` by `ownerId = user.id` unless `user.role === "admin"` (`D-196`), filters `deletedAt` (`null` by default, `{ not: null }` when `trashed=1`), parses `kind`/`courseId` CSV, `status`, `q`, `from`/`to` (invalid dates ignored rather than `400`/`500`), and `page` (clamped `>= 1`, `PAGE_SIZE = 24`), and returns the **unsigned** `bunnyHlsUrl` ("canonical, storable form") for `url` and a signed `bunnySignedThumbUrl` (`D-194`) for `thumbnailUrl` on `VIDEO` assets.
   Evidence:
   - decision: D-194
   - decision: D-196
   - endpoint: GET /api/media/assets
   - code: src/app/api/media/assets/route.ts#GET
+  - code: src/utils/bunny-stream.ts#bunnyHlsUrl
+  - code: src/utils/bunny-stream.ts#bunnySignedThumbUrl
   - test: src/app/api/media/assets/route.test.ts › GET /api/media/assets › scopes a teacher to their own assets and attaches usage counts
   - test: src/app/api/media/assets/route.test.ts › GET /api/media/assets › lets an admin see every asset (no owner filter)
   - test: src/app/api/media/assets/route.test.ts › GET /api/media/assets › derives url/thumbnail/usedCount per asset kind and bunny linkage
-- **BR-061-2:** `countUsage` and `usedMediaKeys` evaluate live usage across `Lesson.bunnyVideoId`, `Lesson.audioUrl`, `Question.mediaUrl`, `QuestionOption.mediaUrl`, `BankQuestion.mediaUrl`, `BankQuestionOption.mediaUrl`, `Course.coverImage`, `Course.bgImage`, `User.image`, `DiscussionMessage.imageUrl`, and `MediaBodyRef` (`mediaUsageKey` normalization). When `unusedOnly=1`, `GET /api/media/assets` checks `bodyIndexComplete` (`Lesson.bodyIndexedAt` and `BankQuestion.indexedAt` non-null in scope); if incomplete, it returns `0` rows with `indexIncomplete: true` rather than falsely marking unindexed assets as unused.
+- **BR-061-2:** `countUsage` and `usedMediaKeys` evaluate live usage per kind: `VIDEO` counts **only** `Lesson.bunnyVideoId` (never `Question.mediaUrl` or `MediaBodyRef`, see `F-013` / `F-015`); `AUDIO` counts `Lesson.audioUrl`, `Question.mediaUrl`, `QuestionOption.mediaUrl`, `BankQuestion.mediaUrl`, `BankQuestionOption.mediaUrl`, and `MediaBodyRef`; `IMAGE` counts `Question.mediaUrl`, `QuestionOption.mediaUrl`, `BankQuestion.mediaUrl`, `BankQuestionOption.mediaUrl`, `Course.coverImage`, `Course.bgImage`, `User.image`, `DiscussionMessage.imageUrl`, and `MediaBodyRef` (`mediaUsageKey` normalization). Storage quota (`usedBytesForOwner`, see `F-055`) shares the same `media_assets` + `lesson_attachments` truth. When `unusedOnly=1`, `GET /api/media/assets` checks `bodyIndexComplete` (`Lesson.bodyIndexedAt` and `BankQuestion.indexedAt` non-null in scope); if incomplete, it returns `0` rows with `indexIncomplete: true` rather than falsely marking unindexed assets as unused.
   Evidence:
   - endpoint: GET /api/media/assets
   - code: src/lib/media-usage.ts#countUsage
@@ -47,6 +49,7 @@ Status: as-is (verified 2026-12-12)
   - code: src/app/api/media/assets/[id]/route.ts#GET
   - code: src/app/api/media/assets/[id]/route.ts#PATCH
   - code: src/lib/media-assets.ts#canManageAsset
+  - code: src/lib/auth.ts#isCourseTeacher
   - code: src/lib/media-usage.ts#findUsage
   - test: src/app/api/media/assets/[id]/route.test.ts › quyền theo ĐỘI dạy (co-teacher) › GET: trợ giảng ACCEPTED đọc được tệp của chủ khoá
   - test: src/app/api/media/assets/[id]/route.test.ts › DELETE — chặn ảnh đang dùng (pha B) › GET truyền viewer của chính người gọi, không phải viewer hệ thống
@@ -58,7 +61,7 @@ Status: as-is (verified 2026-12-12)
   - code: src/app/api/media/assets/[id]/route.ts#PATCH
   - test: src/app/api/media/assets/[id]/route.test.ts › PATCH /api/media/assets/[id] — transcript (D-251) › saves a transcript and stamps the source as manual
   - test: src/app/api/media/assets/[id]/route.test.ts › PATCH /api/media/assets/[id] — transcript (D-251) › leaves the transcript untouched by a name-only patch
-- **BR-061-5:** `syncBodyMediaRefs` (`src/lib/media-body-refs.ts`) is the single writer for `MediaBodyRef` (`BODY`, `QUIZ`, `BANK` anchors) and performs late binding (`assetId = null` when no `MediaAsset` matches `usageKey` yet, linked later by `createMediaAsset`). `MediaBodyRef.lesson` and `MediaBodyRef.bankQuestion` use `onDelete: Cascade`, while `MediaBodyRef.asset` and `MediaAsset.course` / `owner` / `uploadedBy` use `onDelete: SetNull`.
+- **BR-061-5:** `syncBodyMediaRefs` (`src/lib/media-body-refs.ts`) is the single writer for `MediaBodyRef` (`BODY`, `QUIZ`, `BANK` anchors) and performs late binding (`assetId = null` when no `MediaAsset` matches `usageKey` yet, linked later by `createMediaAsset`). `MediaBodyRef.lesson` and `MediaBodyRef.bankQuestion` use `onDelete: Cascade`, while `MediaBodyRef.asset` and `MediaAsset.course` / `owner` / `uploadedBy` use `onDelete: SetNull` (so deleting a `Course`, see `F-021`, clears `MediaAsset.courseId` and revokes co-teacher `canManageAsset` access).
   Evidence:
   - code: src/lib/media-body-refs.ts#syncBodyMediaRefs
   - code: src/lib/media-assets.ts#createMediaAsset
@@ -121,16 +124,17 @@ Evidence:
 - test: src/app/api/media/assets/route.test.ts › GET /api/media/assets › unusedOnly › ảnh: cầu chì ĐÃ ĐÓNG ⇒ lọc bằng index + 8 cột SQL (pha C mở khoá bộ lọc này)
 - test: src/app/api/media/assets/route.test.ts › GET /api/media/assets › unusedOnly › ảnh: cầu chì CÒN MỞ ⇒ 0 dòng KÈM ghi chú, KHÔNG phải một danh sách sai
 
-### S-061-5 Video assets derive playable HLS and signed thumbnail URLs on list
+### S-061-5 Video assets derive unsigned HLS URL and signed thumbnail URL on list
 
 Role: teacher-owner, admin
 Given `VIDEO` assets in `GET /api/media/assets` with `bunnyVideoId` set
 When the route serializes the response
-Then `url` is derived via `bunnyHlsUrl` and `thumbnailUrl` via `bunnySignedThumbUrl` at request time without storing either URL in the database
+Then `url` is derived via the unsigned `bunnyHlsUrl` and `thumbnailUrl` via `bunnySignedThumbUrl` (`D-194`) at request time without storing either URL in the database
 Evidence:
 
 - decision: D-194
 - code: src/app/api/media/assets/route.ts#GET
+- code: src/utils/bunny-stream.ts#bunnyHlsUrl
 - test: src/app/api/media/assets/route.test.ts › GET /api/media/assets › derives url/thumbnail/usedCount per asset kind and bunny linkage
 
 ### S-061-6 Asset detail returns metadata and viewer-gated usage refs
@@ -177,7 +181,7 @@ Evidence:
 Role: teacher-owner, admin
 Given an asset managed by the caller
 When calling `PATCH /api/media/assets/{id}` with blank `name`, `name > 300`, `description > 2000`, or `transcript > 20000`
-Then `patchSchema.parse` throws `ZodError` and `handleApiError` returns `400` with `fields` i18n keys (`errors.field.mediaNameRequired`, `errors.field.transcriptTooLong`), whereas malformed JSON from `req.json()` returns `500` (unpinned by test)
+Then `patchSchema.parse` throws `ZodError` and `handleApiError` returns `400` with `fields` i18n keys (`errors.field.mediaNameRequired`, `errors.field.transcriptTooLong`; the cited test asserts only status `400`, leaving key content unpinned), whitespace-only `name` passes (`min(1)` without `.trim()`), and malformed JSON from `req.json()` returns `500` (unpinned by test)
 Evidence:
 
 - code: src/app/api/media/assets/[id]/route.ts#PATCH
@@ -194,6 +198,7 @@ Evidence:
 
 - decision: D-395
 - code: src/lib/media-assets.ts#canManageAsset
+- code: src/lib/auth.ts#isCourseTeacher
 - test: src/app/api/media/assets/[id]/route.test.ts › quyền theo ĐỘI dạy (co-teacher) › GET: trợ giảng ACCEPTED đọc được tệp của chủ khoá
 - test: src/app/api/media/assets/[id]/route.test.ts › quyền theo ĐỘI dạy (co-teacher) › GET: tệp không thuộc khoá nào thì không có đội để hỏi ⇒ 404, và không hỏi
 - test: src/app/api/media/assets/[id]/route.test.ts › quyền theo ĐỘI dạy (co-teacher) › PATCH: trợ giảng sửa được transcript
@@ -255,12 +260,13 @@ Evidence:
 Role: teacher-owner, co-teacher, admin
 Given a teacher or co-teacher editing a course quiz in `QuizEditor`
 When opening `MediaSourceDialog` for a question or option `VIDEO`/`AUDIO` slot
-Then `QuizEditor` mounts `<MediaSourceDialog>` without a `courseId` prop, so any upload initiated there resolves size/resolution/storage caps on the actor's tier and `ownerId = actor.id` instead of the course owner (`D-219`)
+Then `QuizEditor` mounts `<MediaSourceDialog>` without a `courseId` prop (`MediaSourceDialog` sends `courseId: null`), so any upload initiated there resolves size/resolution/storage caps on the actor's tier and `ownerId = actor.id` instead of the course owner
 Evidence:
 
-- decision: D-219
 - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
 - code: src/components/Media/MediaSourceDialog.tsx#MediaSourceDialog
+- test: src/components/Media/MediaSourceDialog.test.tsx › MediaSourceDialog — default courseId › sends courseId: null for a video upload when no courseId prop is given
+- test: src/components/Media/MediaSourceDialog.test.tsx › MediaSourceDialog — default courseId › sends courseId: null for an audio upload when no courseId prop is given
 
 ## Endpoints
 
@@ -276,7 +282,7 @@ Evidence:
   Evidence:
   - code: src/app/teach/multimedia/page.tsx#TeachMultimediaPage
   - code: src/app/teach/multimedia/MediaManager.tsx#MediaManager
-- **teacher-owner / co-teacher / admin:** `MediaSourceDialog` (`video`/`audio` upload, URL, and `MediaLibraryPicker` tabs) mounted in `LessonEditor` (with `courseId={lesson.courseId}`), `QuizEditor` (without `courseId`), and `MediaManager` (replace flow).
+- **teacher-owner / co-teacher / admin:** `MediaSourceDialog` (`video`/`audio` upload, URL, and `MediaLibraryPicker` tabs) mounted in `LessonEditor` (with `courseId={lesson.courseId}`), `QuizEditor` (without `courseId`), and `MediaManager` (replace flow, with `courseId={selected.courseId ?? undefined}`). (`src/components/Media/AudioSourceDialog.tsx` has no non-test mount site.)
   Evidence:
   - code: src/components/Media/MediaSourceDialog.tsx#MediaSourceDialog
   - code: src/app/teach/components/LessonEditor.tsx#LessonEditor
@@ -302,11 +308,12 @@ Evidence:
 
 ## Open questions
 
-- **OQ-061-1:** `QuizEditor` mounts `MediaSourceDialog` without `courseId`, causing course-quiz audio/video uploads to resolve tier caps and storage quota on the actor instead of the course owner, contradicting `D-219` ("Any authoring gate the server resolves on the course-OWNER's tier...").
+- **OQ-061-1:** `QuizEditor` deliberately mounts `MediaSourceDialog` without `courseId` (`QuizEditor.tsx` comment notes it resolves on the actor's tier), and `POST /api/media/upload-image` always passes `courseId: null` (`"Known gap"`), so co-teachers' quiz audio/video and lesson/cover images are owned by and charged to the co-teacher rather than the course owner — contradicting `D-203` ("course-owner tier for authoring capabilities (a course's plan decides what it may contain)").
   Evidence:
-  - decision: D-219
+  - decision: D-203
   - code: src/app/teach/components/QuizEditor.tsx#QuizEditor
-- **OQ-061-2:** `GET /api/media/assets` scopes non-admin callers to `ownerId = user.id`, excluding course-scoped assets owned by the course owner even though `canManageAsset` (`D-395`) grants `ACCEPTED` co-teachers `GET`/`PATCH`/`DELETE`/`complete`/`transcribe` access to them by ID.
+  - code: src/app/api/media/upload-image/route.ts#POST
+- **OQ-061-2:** `GET /api/media/assets` scopes non-admin callers to `ownerId = user.id`, so a co-teacher's own course uploads (which `resolveOwnerId` assigns to `course.ownerId`) vanish from their `/teach/multimedia` library and `MediaLibraryPicker` even though `canManageAsset` grants ID access. Open product decision per `D-395` open risk (iv): `"nới phạm vi danh sách là quyết định sản phẩm riêng, KHÔNG tự làm"`.
   Evidence:
   - decision: D-395
   - code: src/app/api/media/assets/route.ts#GET

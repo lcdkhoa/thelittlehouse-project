@@ -9,14 +9,14 @@ Status: as-is (verified 2026-12-12)
 
 ## Roles
 
-| Role          | Access                                                                                                                                                          |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-064-2, S-064-9 (`403` on `DELETE`/`restore` and `/api/cron/media-purge`; `/teach/multimedia` guarded by `notFound()`)                                     |
-| teacher-owner | see S-064-1, S-064-3, S-064-4, S-064-7, S-064-8, S-064-13 (trash unused, permanent-delete trashed, restore own assets; `409` on in-use)                         |
-| co-teacher    | see S-064-6, S-064-8 (`canManageAsset` allows trashing unused course assets; `restore` returns `404` because it checks `ownerId`)                               |
-| admin         | see S-064-1, S-064-3, S-064-4, S-064-5, S-064-7, S-064-8, S-064-13 (`?force=1` bypasses `IN_USE`, audited; can restore/purge any asset)                         |
-| teacher       | see S-064-6, S-064-8 (`404` on unowned assets; `401`/`403` on cron)                                                                                             |
-| anonymous     | see S-064-2, S-064-9, S-064-10, S-064-11, S-064-12 (`401` on `GET /api/cron/media-purge` when bearer missing/invalid; `401` unpinned on `DELETE` and `restore`) |
+| Role          | Access                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-064-2, S-064-9 (`403` on `DELETE`/`restore`; `401` on `/api/cron/media-purge` without bearer; `/teach/multimedia` guarded by `notFound()`)                          |
+| teacher-owner | see S-064-1, S-064-3, S-064-4, S-064-7, S-064-8, S-064-13, S-064-14, S-064-15 (trash unused, permanent-delete trashed, restore own assets; `409` on in-use)               |
+| co-teacher    | see S-064-6, S-064-8, S-064-14 (`canManageAsset` allows trashing and `?permanent=1` deleting unused/trashed course assets; `restore` returns `404`)                       |
+| admin         | see S-064-1, S-064-3, S-064-4, S-064-5, S-064-7, S-064-8, S-064-13, S-064-14, S-064-15 (`?force=1` bypasses `IN_USE`, audited; can restore/purge any asset)               |
+| teacher       | see S-064-6, S-064-8, S-064-9 (`404` on unowned assets; `401` on cron without bearer)                                                                                     |
+| anonymous     | see S-064-2, S-064-9, S-064-10, S-064-11, S-064-12, S-064-15 (`401` on `GET /api/cron/media-purge` when bearer missing/invalid; `401` unpinned on `DELETE` and `restore`) |
 
 ## Rules
 
@@ -25,6 +25,7 @@ Status: as-is (verified 2026-12-12)
   - decision: D-351
   - endpoint: DELETE /api/media/assets/{id}
   - code: src/app/api/media/assets/[id]/route.ts#DELETE
+  - code: src/lib/auth.ts#isCourseTeacher
   - test: src/app/api/media/assets/[id]/route.test.ts › DELETE /api/media/assets/[id] › mặc định chỉ bỏ vào thùng rác, KHÔNG gọi provider cleanup
   - test: src/app/api/media/assets/[id]/route.test.ts › DELETE /api/media/assets/[id] › blocks a teacher with 409 when the asset is in use
   - test: src/app/api/media/assets/[id]/route.test.ts › DELETE /api/media/assets/[id] › admin ?force=1 vượt được 409 nhưng vẫn CHỈ vào thùng rác, không xoá ref
@@ -33,6 +34,7 @@ Status: as-is (verified 2026-12-12)
   - decision: D-351
   - endpoint: DELETE /api/media/assets/{id}
   - code: src/app/api/media/assets/[id]/route.ts#DELETE
+  - code: src/lib/auth.ts#isCourseTeacher
   - code: src/lib/media-trash.ts#purgeAsset
   - code: src/lib/media-trash.ts#deleteProviderBits
   - test: src/app/api/media/assets/[id]/route.test.ts › DELETE /api/media/assets/[id] › ?permanent=1 trên row ĐÃ ở thùng rác ⇒ purge thật
@@ -43,14 +45,15 @@ Status: as-is (verified 2026-12-12)
   - code: src/app/api/media/assets/[id]/restore/route.ts#POST
   - test: src/app/api/media/assets/[id]/restore/route.test.ts › POST /api/media/assets/[id]/restore › xoá cả deletedAt, deletedById và purgeWarnedAt
   - test: src/app/api/media/assets/[id]/restore/route.test.ts › POST /api/media/assets/[id]/restore › giáo viên khác (kể cả co-teacher ACCEPTED) ⇒ 404, không lộ sự tồn tại
-- **BR-064-4:** `GET /api/cron/media-purge` requires `isCronAuthorized(req)` (`401` when `CRON_SECRET` is missing or bearer fails) and runs inside `withCronRun("media-purge", ...)`. Skipping `ownerId: null` orphans, it (1) warns up to `50` assets at `deletedAt <= now - 5d` (`TRASH_WARN_DAYS`) with one grouped `createTransactionalNotification` per owner and stamps `purgeWarnedAt = now` on all `toWarn` rows (even if a notification call fails), (2) purges up to `50` assets at `deletedAt <= now - 7d` (`TRASH_RETENTION_DAYS`) and `purgeWarnedAt <= now - 24h`, continuing on per-asset errors, and (3) sends a loss notification to `ownerId` whenever `refs.length || hiddenCount > 0`.
+- **BR-064-4:** `GET /api/cron/media-purge` requires `isCronAuthorized(req)` (`401` when `CRON_SECRET` is missing or bearer fails) and runs inside `withCronRun("media-purge", ...)` (which logs `CronRun` with no overlap lock against concurrent runs). Skipping `ownerId: null` orphans, it (1) warns up to `50` assets at `deletedAt <= now - 5d` (`TRASH_WARN_DAYS`) with one grouped `createTransactionalNotification` per owner and stamps `purgeWarnedAt = now` on all `toWarn` rows (even if a notification call fails), (2) purges up to `50` assets at `deletedAt <= now - 7d` (`TRASH_RETENTION_DAYS`) and `purgeWarnedAt <= now - 24h`, continuing on per-asset errors, and (3) sends a loss notification to `ownerId` whenever `refs.length || hiddenCount > 0`. (Related neighbours: `F-005` owner transfer restores trashed in-use video/audio and moves `ownerId`; `F-021` course delete sets `MediaAsset.courseId = null`; `F-022` lesson cleanup; `F-031` / `F-047` `#111`.)
   Evidence:
   - endpoint: GET /api/cron/media-purge
   - code: src/app/api/cron/media-purge/route.ts#GET
+  - code: src/lib/cron/with-cron-run.ts#withCronRun
   - code: src/lib/media-trash.ts#TRASH_RETENTION_DAYS
   - test: src/app/api/cron/media-purge/route.test.ts › GET /api/cron/media-purge › cảnh báo ở ngày thứ 5 và stamp purgeWarnedAt để không gửi lại mỗi ngày
   - test: src/app/api/cron/media-purge/route.test.ts › GET /api/cron/media-purge › KHÔNG purge row chưa được cảnh báo, và KHÔNG purge row vừa cảnh báo < 24h
-- **BR-064-5:** `trashedBytesForOwner` sums `sizeBytes` of trashed non-`FAILED` assets so trashed files continue counting toward `usedBytesForOwner` (`storage_max_mb`). `findTrashedImageUrls` (`src/lib/trashed-media.ts`) extracts `contentImage` URLs via `collectImageUrls` and returns those whose `MediaAsset` has `deletedAt != null`.
+- **BR-064-5:** `trashedBytesForOwner` sums `sizeBytes` of trashed non-`FAILED` assets so trashed files continue counting toward `usedBytesForOwner` (`storage_max_mb`, see `F-055`). `findTrashedImageUrls` (`src/lib/trashed-media.ts`) extracts `contentImage` URLs via `collectImageUrls` and returns those whose `MediaAsset` has `deletedAt != null` so the player hides trashed images without mutating lesson docs (see `F-023`, `D-351`).
   Evidence:
   - code: src/lib/media-trash.ts#trashedBytesForOwner
   - code: src/lib/trashed-media.ts#findTrashedImageUrls
@@ -129,6 +132,7 @@ Then the `ACCEPTED` co-teacher trashes it (`200`), whereas the non-team `teacher
 Evidence:
 
 - code: src/app/api/media/assets/[id]/route.ts#DELETE
+- code: src/lib/auth.ts#isCourseTeacher
 - test: src/app/api/media/assets/[id]/route.test.ts › quyền theo ĐỘI dạy (co-teacher) › DELETE: trợ giảng bỏ được tệp chưa dùng vào thùng rác
 - test: src/app/api/media/assets/[id]/route.test.ts › DELETE /api/media/assets/[id] › refuses another teacher's asset with 404
 
@@ -162,7 +166,7 @@ Evidence:
 
 ### S-064-9 Media purge cron rejects missing or invalid CRON_SECRET (401)
 
-Role: anonymous, student
+Role: anonymous, student, teacher
 Given `CRON_SECRET` unset or an incorrect/missing `Authorization: Bearer` header
 When calling `GET /api/cron/media-purge`
 Then `isCronAuthorized` fails and the route returns `401` `"Unauthorized"`
@@ -213,14 +217,41 @@ Evidence:
 ### S-064-13 MediaManager Trash tab surfaces daysLeft, trashedBytes, restore, and permanent delete
 
 Role: teacher-owner, admin
-Given `MediaManager` switched to the `"trash"` tab on `/teach/multimedia`
-When viewing or selecting trashed rows
-Then `MediaManager` displays `trashedBytes` and server-computed `daysLeft`, disables/skips bulk-trash for in-use items (unless `isAdmin` passes `?force=1`), and exposes `restore` and `?permanent=1` actions
+Given `MediaManager` on `/teach/multimedia`
+When viewing the Active tab (bulk-trash skips in-use files unless `isAdmin` passes `?force=1`) or switching to the `"trash"` tab (`?trashed=1`)
+Then `MediaManager` displays `trashedBytes` and server-computed `daysLeft`, and exposes `restore` (`POST .../restore`) and `?permanent=1` (`DELETE ?permanent=1`) actions
 Evidence:
 
 - code: src/app/teach/multimedia/MediaManager.tsx#MediaManager
 - code: src/lib/media-trash.ts#daysLeftBeforePurge
-- test: src/lib/media-trash.test.ts › daysLeftBeforePurge › trả 2 ở ngày thứ 5
+- test: src/app/teach/multimedia/MediaManager.test.tsx › MediaManager — thùng rác › tab Thùng rác gọi ?trashed=1 và hiện số ngày còn lại
+- test: src/app/teach/multimedia/MediaManager.test.tsx › MediaManager — thùng rác › Khôi phục gọi POST /restore rồi tải lại danh sách
+- test: src/app/teach/multimedia/MediaManager.test.tsx › MediaManager — thùng rác › Xoá vĩnh viễn gọi DELETE ?permanent=1 sau khi xác nhận
+- test: src/app/teach/multimedia/MediaManager.test.tsx › an admin force-deletes an in-use file with the ?force=1 flag
+
+### S-064-14 Co-teacher can permanently delete an owner's trashed course asset; restore after purge returns 404
+
+Role: co-teacher, teacher-owner, admin
+Given a trashed course-scoped asset (`courseId != null`)
+When an `ACCEPTED` co-teacher calls `DELETE /api/media/assets/{id}` with `?permanent=1`, or anyone calls `POST /api/media/assets/{id}/restore` after the row is purged
+Then `canManageAsset` lets the co-teacher permanently delete the owner's asset (irreversible), and `restore` after purge returns `404` `"Asset not found"`
+Evidence:
+
+- code: src/app/api/media/assets/[id]/route.ts#DELETE
+- code: src/app/api/media/assets/[id]/restore/route.ts#POST
+- code: src/lib/auth.ts#isCourseTeacher
+
+### S-064-15 purgeAsset deletes DB row before provider bits; withCronRun has no overlap lock
+
+Role: teacher-owner, admin, anonymous
+Given `purgeAsset` running during `?permanent=1` or `GET /api/cron/media-purge`
+When `prisma.mediaAsset.delete` commits and `deleteProviderBits` fails, or two `media-purge` cron requests overlap
+Then provider errors leave a permanent remote orphan with no DB handle (`media-trash.ts`), and `withCronRun` provides no concurrency lock between overlapping cron runs
+Evidence:
+
+- code: src/lib/media-trash.ts#purgeAsset
+- code: src/lib/cron/with-cron-run.ts#withCronRun
+- test: src/lib/media-trash.test.ts › purgeAsset › provider lỗi thì row vẫn bị xoá (best-effort như route hiện tại)
 
 ## Endpoints
 
@@ -235,7 +266,10 @@ Evidence:
 - **teacher-owner / teacher / admin:** `/teach/multimedia` (`MediaManager`) — Active/Trash tabs, `trashedBytes` display, `daysLeft` column, single/bulk trash, restore, and permanent delete confirm dialogs.
   Evidence:
   - code: src/app/teach/multimedia/MediaManager.tsx#MediaManager
-- **student / anonymous:** None — `/teach/multimedia` calls `notFound()` and APIs return `403`/`401`.
+- **student / anonymous:** Trashed images in lesson bodies are hidden in the course player via the `trashedMedia` sidecar (`findTrashedImageUrls`, see `F-023`, `D-351`); `/teach/multimedia` calls `notFound()` and APIs return `403`/`401`.
+  Evidence:
+  - decision: D-351
+  - code: src/lib/trashed-media.ts#findTrashedImageUrls
 
 ## Data
 
@@ -247,8 +281,14 @@ Evidence:
 
 ## Open questions
 
-- **OQ-064-1:** `GET /api/cron/media-purge` sends hard-coded Vietnamese notification titles/bodies (`"Thùng rác media sắp được dọn"`, `"Một tệp vừa bị xoá vĩnh viễn còn đang được dùng"`) and marks `purgeWarnedAt = now` on all `toWarn` assets even if `createTransactionalNotification` threw for an owner; additionally, `POST /api/media/assets/{id}/restore` restricts access to `asset.ownerId === user.id || user.role === "admin"` rather than `canManageAsset` (`D-395`).
+- **OQ-064-1:** Two open discrepancies in trash/purge: (i) `GET /api/cron/media-purge` stamps `purgeWarnedAt = now` on all `toWarn` assets even when `createTransactionalNotification` throws for an owner, allowing purge 24h+ later with no warning — contradicting `D-351` notes (`"chỉ purge khi đã cảnh báo >= 24h"`); (ii) `POST /api/media/assets/{id}/restore` restricts access to `asset.ownerId === user.id || user.role === "admin"`, contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`) and creating an asymmetry where a co-teacher can trash and permanently delete (`?permanent=1`) an owner's course asset but cannot restore it.
   Evidence:
+  - decision: D-351
   - decision: D-395
   - code: src/app/api/cron/media-purge/route.ts#GET
   - code: src/app/api/media/assets/[id]/restore/route.ts#POST
+- **OQ-064-2:** `PATCH /api/lessons/{id}` and `DELETE /api/lessons/{id}` (see `F-022`) call `deleteBunnyVideo` immediately when no other `Lesson` references the video, leaving the `MediaAsset` row `READY` pointing at a deleted Bunny video and still counting toward `storage_max_mb` quota — contradicting `D-351` (`"Thùng rác 7 ngày cho media, thay cho xoá thẳng"`).
+  Evidence:
+  - decision: D-351
+  - code: src/app/api/lessons/[id]/route.ts#PATCH
+  - code: src/app/api/lessons/[id]/route.ts#DELETE
