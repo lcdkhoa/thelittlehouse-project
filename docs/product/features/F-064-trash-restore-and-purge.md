@@ -13,7 +13,7 @@ Status: as-is (verified 2026-12-12)
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | student       | see S-064-2, S-064-9 (`403` on `DELETE`/`restore`; `401` on `/api/cron/media-purge` without bearer; `/teach/multimedia` guarded by `notFound()`)                          |
 | teacher-owner | see S-064-1, S-064-3, S-064-4, S-064-7, S-064-8, S-064-13, S-064-14, S-064-15 (trash unused, permanent-delete trashed, restore own assets; `409` on in-use)               |
-| co-teacher    | see S-064-6, S-064-8, S-064-14 (`canManageAsset` allows trashing and `?permanent=1` deleting unused/trashed course assets; `restore` returns `404`)                       |
+| co-teacher    | see S-064-6, S-064-8, S-064-14, S-064-15 (`canManageAsset` allows trashing and `?permanent=1` deleting unused/trashed course assets; `restore` returns `404`)             |
 | admin         | see S-064-1, S-064-3, S-064-4, S-064-5, S-064-7, S-064-8, S-064-13, S-064-14, S-064-15 (`?force=1` bypasses `IN_USE`, audited; can restore/purge any asset)               |
 | teacher       | see S-064-6, S-064-8, S-064-9 (`404` on unowned assets; `401` on cron without bearer)                                                                                     |
 | anonymous     | see S-064-2, S-064-9, S-064-10, S-064-11, S-064-12, S-064-15 (`401` on `GET /api/cron/media-purge` when bearer missing/invalid; `401` unpinned on `DELETE` and `restore`) |
@@ -243,7 +243,7 @@ Evidence:
 
 ### S-064-15 purgeAsset deletes DB row before provider bits; withCronRun has no overlap lock
 
-Role: teacher-owner, admin, anonymous
+Role: teacher-owner, co-teacher, admin, anonymous
 Given `purgeAsset` running during `?permanent=1` or `GET /api/cron/media-purge`
 When `prisma.mediaAsset.delete` commits and `deleteProviderBits` fails, or two `media-purge` cron requests overlap
 Then provider errors leave a permanent remote orphan with no DB handle (`media-trash.ts`), and `withCronRun` provides no concurrency lock between overlapping cron runs
@@ -281,13 +281,15 @@ Evidence:
 
 ## Open questions
 
-- **OQ-064-1:** Two open discrepancies in trash/purge: (i) `GET /api/cron/media-purge` stamps `purgeWarnedAt = now` on all `toWarn` assets even when `createTransactionalNotification` throws for an owner, allowing purge 24h+ later with no warning — contradicting `D-351` notes (`"chỉ purge khi đã cảnh báo >= 24h"`); (ii) `POST /api/media/assets/{id}/restore` restricts access to `asset.ownerId === user.id || user.role === "admin"`, contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`) and creating an asymmetry where a co-teacher can trash and permanently delete (`?permanent=1`) an owner's course asset but cannot restore it.
+- **OQ-064-1:** `GET /api/cron/media-purge` stamps `purgeWarnedAt = now` on all `toWarn` assets even when `createTransactionalNotification` throws for an owner, allowing purge 24h+ later with no warning — contradicting `D-351` notes (`"chỉ purge khi đã cảnh báo >= 24h"`).
   Evidence:
   - decision: D-351
-  - decision: D-395
   - code: src/app/api/cron/media-purge/route.ts#GET
+- **OQ-064-2:** `POST /api/media/assets/{id}/restore` restricts access to `asset.ownerId === user.id || user.role === "admin"`, contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`) and creating an asymmetry where a co-teacher can trash and permanently delete (`?permanent=1`) an owner's course asset but cannot restore it.
+  Evidence:
+  - decision: D-395
   - code: src/app/api/media/assets/[id]/restore/route.ts#POST
-- **OQ-064-2:** `PATCH /api/lessons/{id}` and `DELETE /api/lessons/{id}` (see `F-022`) call `deleteBunnyVideo` immediately when no other `Lesson` references the video, leaving the `MediaAsset` row `READY` pointing at a deleted Bunny video and still counting toward `storage_max_mb` quota — contradicting `D-351` (`"Thùng rác 7 ngày cho media, thay cho xoá thẳng"`).
+- **OQ-064-3:** `PATCH /api/lessons/{id}` and `DELETE /api/lessons/{id}` (see `F-022`) call `deleteBunnyVideo` immediately when no other `Lesson` references the video, leaving the `MediaAsset` row `READY` pointing at a deleted Bunny video and still counting toward `storage_max_mb` quota — contradicting `D-351` (`"Thùng rác 7 ngày cho media, thay cho xoá thẳng"`).
   Evidence:
   - decision: D-351
   - code: src/app/api/lessons/[id]/route.ts#PATCH

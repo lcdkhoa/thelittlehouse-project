@@ -40,14 +40,14 @@ Teachers and admins upload video directly to Bunny Stream via `POST /api/media/v
   - code: src/lib/media-assets.ts#completeMediaAsset
   - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › returns finished + durationSec from Bunny length for the course's teacher
   - test: src/app/api/media/video/[id]/status/route.test.ts › GET /api/media/video/[id]/status › allows an upload in flight, which no lesson references yet
-- **BR-063-3:** Bunny playback and thumbnails use directory-scoped SHA-256 tokens (`token = base64url(sha256(key + dir + expires + "token_path=" + dir))`, `12h` TTL) minted per request by `bunnySignedHlsUrl` and `bunnySignedThumbUrl` when `BUNNY_STREAM_TOKEN_AUTH_KEY` is configured (`D-194`). Signed URLs are never persisted; `Lesson.bunnyVideoId` and `MediaAsset.bunnyVideoId` are the durable identifiers (`bunnySignedHlsUrl` is called only in `getCoursePlayerData` and `LessonEditorPage`, see `F-010`, `F-023`, `F-025`).
+- **BR-063-3:** Bunny playback and thumbnails use directory-scoped SHA-256 tokens (`token = base64url(sha256(key + dir + expires + "token_path=" + dir))`, `12h` TTL) minted per request by `bunnySignedHlsUrl` and `bunnySignedThumbUrl` when `BUNNY_STREAM_TOKEN_AUTH_KEY` is configured (`D-194`). Signed URLs are never persisted; `Lesson.bunnyVideoId` and `MediaAsset.bunnyVideoId` are the durable identifiers (`bunnySignedHlsUrl` is called only in `getCoursePlayerData` and `LessonEditorPage`, see `F-010`, `F-023`, `F-025` where backup omits `bunnyVideoId`).
   Evidence:
   - decision: D-194
   - code: src/utils/bunny-stream.ts#bunnySignedHlsUrl
   - code: src/utils/bunny-stream.ts#bunnySignedThumbUrl
   - test: src/utils/bunny-stream.test.ts › bunnySignedHlsUrl › signs a DIRECTORY-scoped token: base64url(sha256(key + dir + expires + token_path=dir))
   - test: src/utils/bunny-stream.test.ts › bunnySignedThumbUrl › appends the same directory token when token auth is on
-- **BR-063-4:** `GET /api/media/video-duration` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `enforceRateLimit(user.id, { name: "video-duration", limit: 30, windowSec: 60 })` (`429`) → `url` query check (`400` `"Missing url"`). It forwards pasted YouTube URLs to Google Data API v3 (`YTB_API_KEY`, ISO-8601 duration) and Vimeo URLs to keyless oEmbed, returning `{ seconds: null }` when keys are absent, upstream fails, or the URL is another provider.
+- **BR-063-4:** `GET /api/media/video-duration` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `enforceRateLimit(user.id, { name: "video-duration", limit: 30, windowSec: 60 })` (`429`) → `url` query check (`400` `"Missing url"`). It sends the extracted YouTube video id (with `YTB_API_KEY`) to Google Data API v3 (`ISO-8601` duration) and the full Vimeo URL to keyless oEmbed, returning `{ seconds: null }` when keys are absent, upstream fails, or the URL is another provider.
   Evidence:
   - endpoint: GET /api/media/video-duration
   - code: src/app/api/media/video-duration/route.ts#GET
@@ -233,7 +233,7 @@ Evidence:
 Role: teacher-owner, co-teacher, admin, student
 Given a Bunny video uploaded or picked in `QuizEditor` (see `F-013`, `F-015`)
 When `QuizEditor` stores `MediaSourceDialog`'s `url` (the unsigned `hlsUrl`) in `Question.mediaUrl`
-Then `bunnySignedHlsUrl` is never called for quiz playback (only `getCoursePlayerData` and `LessonEditorPage` mint signed URLs), so quiz videos fail when Bunny token auth is enabled, and `countUsage`/`findUsage` (which count `VIDEO` only via `Lesson.bunnyVideoId`) allow the asset to be trashed without `409`, purged without loss notification, skipped by `replace`, and deleted by lesson cleanup
+Then `bunnySignedHlsUrl` is never called for quiz playback (only `getCoursePlayerData` and `LessonEditorPage` mint signed URLs), so quiz videos fail when Bunny token auth is enabled, and `countUsage`/`findUsage` (which count `VIDEO` only via `Lesson.bunnyVideoId`) allow the asset to be trashed without `409`, purged without loss notification, skipped by `replace`, and lesson cleanup deletes it even while a quiz still uses it
 Evidence:
 
 - decision: D-194

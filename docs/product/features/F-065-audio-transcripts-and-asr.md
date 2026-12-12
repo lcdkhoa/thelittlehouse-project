@@ -13,7 +13,7 @@ Status: as-is (verified 2026-12-12)
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | student       | see S-065-2, S-065-11, S-065-14 (`403` on `POST .../transcribe`; `401` on `GET /api/cron/asr-sweep` without bearer; reads resolved transcripts in player/quiz when unlocked) |
 | teacher-owner | see S-065-1, S-065-3, S-065-4, S-065-5, S-065-6, S-065-7, S-065-8, S-065-9, S-065-10, S-065-13, S-065-14, S-065-15                                                           |
-| co-teacher    | see S-065-1, S-065-4, S-065-5, S-065-6, S-065-14 (`canManageAsset` allows `transcribe` on course-scoped `AUDIO` assets)                                                      |
+| co-teacher    | see S-065-1, S-065-4, S-065-5, S-065-6, S-065-14, S-065-15 (`canManageAsset` allows `transcribe` and `PATCH` on course-scoped `AUDIO` assets)                                |
 | admin         | see S-065-1, S-065-4, S-065-5, S-065-6, S-065-7, S-065-8, S-065-9, S-065-10, S-065-13, S-065-14, S-065-15 (`canManageAsset` bypasses team/ownership checks)                  |
 | teacher       | see S-065-3 (`404` on unowned `AUDIO` assets outside their teaching team)                                                                                                    |
 | anonymous     | see S-065-2, S-065-8, S-065-9, S-065-11, S-065-12, S-065-15 (`401` on `GET /api/cron/asr-sweep` when bearer missing/invalid; `401` unpinned on `POST .../transcribe`)        |
@@ -252,10 +252,10 @@ Evidence:
 
 ### S-065-15 ASR race conditions on replace, manual PATCH, and 15-minute sweep
 
-Role: teacher-owner, admin, anonymous
+Role: teacher-owner, co-teacher, admin, anonymous
 Given an `AUDIO` asset with `transcriptStatus` in `["PENDING", "RUNNING"]`
-When `replace` swaps `B` into `A`, a teacher sends `PATCH /api/media/assets/{id}` with a manual `transcript`, or `15` minutes elapse without refreshing `transcriptRequestedAt`
-Then `replace` clears `A.transcriptStatus` while an in-flight `runTranscription(A.id)` can still overwrite `A` with the old audio's transcript, `runTranscription` overwrites the manual `PATCH` (`transcriptSource = "asr"` with no status guard), and `asr-sweep` re-runs a slow job still in `RUNNING`
+When `replace` swaps `B` into `A`, a teacher or `ACCEPTED` co-teacher sends `PATCH /api/media/assets/{id}` with a manual `transcript`, or `15` minutes elapse without refreshing `transcriptRequestedAt`
+Then `replace` sets `A.transcriptStatus` to `B`'s (null for a fresh upload) while an in-flight `runTranscription(A.id)` can still overwrite `A` with the old audio's transcript, `runTranscription` overwrites the manual `PATCH` (`transcriptSource = "asr"` with no status guard), and `asr-sweep` re-runs a slow job still in `RUNNING`
 Evidence:
 
 - code: src/lib/asr-run.ts#runTranscription

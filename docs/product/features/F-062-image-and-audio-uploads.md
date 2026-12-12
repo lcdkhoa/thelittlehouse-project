@@ -233,14 +233,12 @@ Evidence:
 Role: teacher-owner, admin
 Given an active `VIDEO` or `AUDIO` asset `A`
 When calling `POST /api/media/assets/{id}/replace` with `{ newAssetId: A.id }`
-Then inside the transaction `delete(B)` deletes `A`, `update(A)` throws `P2025`, `handleApiError` returns `404` `"Resource not found"`, and the transaction rolls back (`D-395`: `"Thay tệp bằng CHÍNH NÓ ném P2025 và transaction cuộn ngược"`); the mock dedupe tests (`A và B trùng bunnyVideoId…`, `bits không đổi gì…`) are hollow because `@unique` prevents two distinct rows from sharing `bunnyVideoId` or `url`
+Then inside the transaction `delete(B)` deletes `A`, `update(A)` throws `P2025`, `handleApiError` returns `404` `"Resource not found"`, and the transaction rolls back (`D-395`: `"Thay tệp bằng CHÍNH NÓ ném P2025 và transaction cuộn ngược"` — no test pins self-replace); the mock dedupe tests (`A và B trùng bunnyVideoId…`, `bits không đổi gì…`) are hollow because `@unique` prevents two distinct rows from sharing `bunnyVideoId` or `url`
 Evidence:
 
 - decision: D-395
 - code: src/app/api/media/assets/[id]/replace/route.ts#POST
 - code: src/lib/api-helpers.ts#handleApiError
-- test: src/app/api/media/assets/[id]/replace/route.test.ts › POST /api/media/assets/[id]/replace › A và B trùng bunnyVideoId ⇒ row lưu trữ KHÔNG mang lại handle đó (cột @unique)
-- test: src/app/api/media/assets/[id]/replace/route.test.ts › POST /api/media/assets/[id]/replace › bits không đổi gì ⇒ KHÔNG tạo row lưu trữ (không rác vô nghĩa trong thùng rác)
 
 ### S-062-14 MediaUploadDialog supports single and bulk uploads with pre-compression and quota check
 
@@ -284,9 +282,12 @@ Evidence:
 
 ## Open questions
 
-- **OQ-062-1:** Two open discrepancies in `POST /api/media/assets/{id}/replace`: (i) ownership checks `asset.ownerId === user.id || user.role === "admin"`, rejecting `ACCEPTED` co-teachers with `404` — contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`); (ii) swapping `A.url` → `B.url` leaves `MediaAsset.usageKey` and `MediaBodyRef` on the old URL (contradicting the `usageKey = mediaUsageKey(url)` invariant in `prisma/schema.prisma` / `media-assets.ts`), while `syncBodyMediaRefs` binds by stored `usageKey` and R2 body embeds are never re-pointed and break when the archive row is purged. (Related issues: `#72` `OQ-031-1` unsanitised `public_id` sibling in `upload-image`; `#111` `OQ-047-2` admin user delete leaving remote objects, see `F-047`.)
+- **OQ-062-1:** `POST /api/media/assets/{id}/replace` restricts ownership to `asset.ownerId === user.id || user.role === "admin"`, rejecting `ACCEPTED` co-teachers with `404` — contradicting `D-395` (`"(2) trợ giảng bị 404 với tệp của chủ khoá vì cả ba handler so asset.ownerId !== user.id trong khi createMediaAsset gán ownerId = chủ khoá — nay đi qua canManageAsset"`).
   Evidence:
   - decision: D-395
+  - code: src/app/api/media/assets/[id]/replace/route.ts#POST
+- **OQ-062-2:** Swapping `A.url` → `B.url` in `POST /api/media/assets/{id}/replace` leaves `MediaAsset.usageKey` and `MediaBodyRef` on the old URL — contradicting the `usageKey = mediaUsageKey(url)` invariant in `prisma/schema.prisma` (`"Khoá chuẩn hoá (mediaUsageKey) để join với MediaBodyRef"`) and `createMediaAsset`, while `syncBodyMediaRefs` binds by stored `usageKey` and R2 body embeds are never re-pointed and break when the archive row is purged.
+  Evidence:
   - code: src/app/api/media/assets/[id]/replace/route.ts#POST
   - code: src/lib/media-assets.ts#createMediaAsset
   - code: src/lib/media-body-refs.ts#syncBodyMediaRefs
