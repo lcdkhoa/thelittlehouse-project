@@ -1,0 +1,243 @@
+# F-047 Admin User Directory, Edit & Delete
+
+Domain: Identity & auth
+Status: as-is (verified 2026-12-12)
+
+## Summary
+
+Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guarded by `requireAdminPage`, using `buildUsersWhere`, `UsersToolbar`, and `UsersTable`) and inspect/edit/delete individual accounts on `/admin/users/[id]` (`AdminUserDetailPage` mounting `UserActionsPanel`). By default, the directory excludes demo accounts (`isDemo: false`) unless `?filter=demoOnly` is selected (`D-343`). `PATCH /api/admin/users/{id}` updates `name` and/or `email` via `auth.api.adminUpdateUser` (keeping `emailVerified` untouched per `D-474`, and deliberately excluding `tier`, which belongs to `PATCH /api/admin/users/{id}/tier` in domain 8) and logs `user.update` in `AdminAuditLog`. `DELETE /api/admin/users/{id}` blocks self-deletion with `400` (allowing deletion of another admin), delegates to `auth.api.removeUser`, and logs `user.delete` in `AdminAuditLog`; Postgres `onDelete: Cascade` removes owned courses/enrollments/progress/certificates while leaving `ClassMembership` (no FK) and setting `Course.ownerId` / `CourseEditLog` actor FKs to `null`, without cleaning R2/Cloudinary/Bunny objects (`R-07`).
+
+## Roles
+
+| Role          | Access                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| student       | see S-047-4, S-047-8 (403 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`) |
+| teacher-owner | not applicable — course ownership grants no admin user-directory access; see teacher                  |
+| co-teacher    | not applicable — co-teacher status grants no admin user-directory access; see teacher                 |
+| admin         | see S-047-1, S-047-2, S-047-3, S-047-5, S-047-6, S-047-7, S-047-9, S-047-10, S-047-11, S-047-12       |
+| teacher       | see S-047-4, S-047-8 (403 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`) |
+| anonymous     | see S-047-4, S-047-8 (401 on `PATCH`/`DELETE /api/admin/users/{id}`; redirected from `/admin/users*`) |
+
+## Rules
+
+- **BR-047-1:** `AdminUsersPage` (`/admin/users`) calls `requireAdminPage()`, parses `q`, `role`, `status`, `tier`, `filter`, `page`, `pageSize`, computes `overSeatIds = await listOverSeatOwnerIds()` before pagination when `isOverSeatsFilter(filter)` is true, builds `where` via `buildUsersWhere` (which sets `isDemo: demoOnly` so demo accounts are hidden by default, treats `tier: "free"` as `tier IN (...) OR tier IS NULL`, treats `status: "active"` as `banned = false OR banned IS NULL`, ignores unknown closed-set values, and combines `q` + `status` + `tier` under `AND`), and passes paginated rows to `UsersTable`.
+  Evidence:
+  - decision: D-301
+  - decision: D-311
+  - decision: D-343
+  - code: src/app/admin/users/page.tsx#AdminUsersPage
+  - code: src/app/admin/users/build-where.ts#buildUsersWhere
+  - test: src/app/admin/users/build-where.test.ts › buildUsersWhere › lọc 'free' phải bắt cả tier NULL
+  - test: src/app/admin/users/build-where.test.ts › buildUsersWhere — demoOnly › excludes demo accounts by default (demoOnly: false)
+- **BR-047-2:** `PATCH /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `adminUpdateUserSchema.parse` (`400`, accepting only optional `name` 1..120 and lowercased `email`; unknown keys including `tier` are stripped, because paid tiers require `tierExpiresAt` via `PATCH /api/admin/users/{id}/tier` in domain 8, `D-184`; note the stale `name / email / tier` comment in `route.ts`) → `prisma.user.findUnique` (`404`) → `auth.api.adminUpdateUser({ body: { userId: id, data } })` (which does not reset `emailVerified`, `D-474`) → `logAdminAction` (`action: "user.update"`, `resource: "user"`, `targetLabel: target.email`, `detail: { changed: data }`). Duplicate email (`P2002` / Better Auth conflict) maps to `409`.
+  Evidence:
+  - decision: D-184
+  - decision: D-474
+  - endpoint: PATCH /api/admin/users/{id}
+  - code: src/app/api/admin/users/[id]/route.ts#PATCH
+  - code: src/lib/validation.ts#adminUpdateUserSchema
+  - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › updates the target user and audits
+  - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 on an invalid email (zod)
+- **BR-047-3:** `PATCH /api/admin/users/{id}` has no self-edit or admin-on-admin guard: an admin can update their own or another admin's `name` and `email`.
+  Evidence:
+  - code: src/app/api/admin/users/[id]/route.ts#PATCH
+- **BR-047-4:** `DELETE /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `id === admin.id` check (`400` `"Cannot delete your own admin account"`, before row lookup) → `prisma.user.findUnique` (`404`) → `auth.api.removeUser({ body: { userId: id } })` → `logAdminAction` (`action: "user.delete"`, `resource: "user"`, `targetLabel: target.email`, `detail: { email, name }`). Deleting another `admin` is not blocked (`OQ-047-1`).
+  Evidence:
+  - endpoint: DELETE /api/admin/users/{id}
+  - code: src/app/api/admin/users/[id]/route.ts#DELETE
+  - test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › deletes the target user and audits
+  - test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › refuses self-deletion (400)
+- **BR-047-5:** Deleting a user cascades Postgres child tables configured with `onDelete: Cascade` (e.g. `Account`, `Session`, `LoginEvent`, `Enrollment`, `LessonProgress`, `QuizAttempt`, `Submission`, `Certificate`, `Notification`), sets `null` on `SetNull` relations (`Course.ownerId` per `docs/auth.md` §3, `CourseEditLog`, `Lesson.lastEditedById`), leaves `ClassMembership` and `AdminAuditLog` intact (`no FK` / plain string IDs), and does not delete R2, Cloudinary, or Bunny objects (`docs/legal-compliance.md` R-07).
+  Evidence:
+  - code: src/app/api/admin/users/[id]/route.ts#DELETE
+- **BR-047-6:** `AdminUserDetailPage` (`/admin/users/[id]`) enforces `requireAdminPage()`, returns `notFound()` when the user is missing, loads active sessions via `auth.api.listUserSessions`, loads the 25 latest `AdminAuditLog` rows where `targetId === id`, and renders `UserActionsPanel` with `isSelf={me?.id === user.id}`.
+  Evidence:
+  - decision: D-462
+  - code: src/app/admin/users/[id]/page.tsx#AdminUserDetailPage
+  - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+
+## Scenarios
+
+### S-047-1 Admin searches, filters, and paginates the user directory on /admin/users
+
+Role: admin
+Given an `admin` on `/admin/users` (`AdminUsersPage` + `UsersToolbar` + `UsersTable`)
+When the admin searches `q` or applies closed-set filters (`role`, `status`, `tier`, `filter=overSeats` / `demoOnly`)
+Then `UsersToolbar` pushes params to the URL, `buildUsersWhere` hides demo accounts by default (`isDemo: false` unless `demoOnly`), matches `tier: null` under `"free"`, ignores unknown filter tokens, and `UsersTable` preserves active filters in pagination links
+Evidence:
+
+- decision: D-301
+- decision: D-343
+- code: src/app/admin/users/page.tsx#AdminUsersPage
+- code: src/app/admin/users/UsersToolbar.tsx#UsersToolbar
+- code: src/app/admin/users/UsersTable.tsx#UsersTable
+- code: src/app/admin/users/build-where.ts#buildUsersWhere
+- test: src/app/admin/users/build-where.test.ts › buildUsersWhere — giá trị lạ trong URL › role lạ → không sinh khoá role
+- test: src/app/admin/users/UsersTable.test.tsx › UsersTable — paging keeps the active filters › carries query, role and status into the pager links
+
+### S-047-2 Admin updates a user's name and email via PATCH /api/admin/users/{id}
+
+Role: admin
+Given an `admin` on `/admin/users/[id]` (`UserActionsPanel`) or calling `PATCH /api/admin/users/{id}`
+When submitting valid `{ name, email }`
+Then `PATCH /api/admin/users/{id}` calls `auth.api.adminUpdateUser` (without resetting `emailVerified`), records `AdminAuditLog` (`action: "user.update"`), and returns `200 { id, name, email }`; if `tier` is included in the body, `adminUpdateUserSchema` strips it (tier grants belong to `PATCH /api/admin/users/{id}/tier` in domain 8)
+Evidence:
+
+- decision: D-184
+- decision: D-474
+- code: src/app/api/admin/users/[id]/route.ts#PATCH
+- code: src/lib/validation.ts#adminUpdateUserSchema
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+- test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › updates the target user and audits
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › saves profile edits via PATCH /api/admin/users/[id]
+
+### S-047-3 Invalid email, empty name, or duplicate email surfaces inline on UserActionsPanel
+
+Role: admin
+Given an `admin` editing profile fields in `UserActionsPanel` or calling `PATCH /api/admin/users/{id}`
+When `name` is empty (`400`), `email` is invalid (`400`), or `email` collides (`409`)
+Then `UserActionsPanel` paints the offending field inline (keeping Save enabled and preserving profile field errors when other panel actions run)
+Evidence:
+
+- decision: D-317
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+- code: src/lib/validation.ts#adminUpdateUserSchema
+- test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 on an invalid email (zod)
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › profile field errors (tier 1) › routes a duplicate-email 409 onto the email box
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › profile field errors (tier 1) › keeps the profile field error when an unrelated action runs
+
+### S-047-4 Non-admin or unauthenticated caller receives 403/401 on PATCH /api/admin/users/{id}
+
+Role: anonymous, student, teacher
+Given a non-admin or unauthenticated caller requesting `PATCH /api/admin/users/{id}` (even with an unknown `id`)
+When `requireAdmin(req)` runs before row lookup
+Then the route returns `401` (anonymous) or `403` (`student`/`teacher`) without querying or updating `User`
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#PATCH
+- test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › maps a 403 from requireAdmin
+
+### S-047-5 Unknown target user id returns 404 on PATCH and DELETE /api/admin/users/{id}
+
+Role: admin
+Given an `admin` calling `PATCH /api/admin/users/{id}` or `DELETE /api/admin/users/{id}` with a non-existent `id` (not equal to `admin.id`)
+When `prisma.user.findUnique` returns `null`
+Then the route returns `404` without calling Better Auth or logging an audit entry
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#PATCH
+- code: src/app/api/admin/users/[id]/route.ts#DELETE
+- test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 404 when the target is missing
+- test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › returns 404 when the target is missing
+
+### S-047-6 Admin deletes another user account via DELETE /api/admin/users/{id}
+
+Role: admin
+Given an `admin` on `/admin/users/[id]` (`UserActionsPanel`, danger zone, `!isSelf`)
+When the admin confirms deletion in the dialog
+Then `DELETE /api/admin/users/{id}` calls `auth.api.removeUser`, logs `AdminAuditLog` (`action: "user.delete"`), returns `200 { id, deleted: true }`, and `UserActionsPanel` redirects to `/admin/users`
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#DELETE
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+- test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › deletes the target user and audits
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › deletes the user after confirming
+
+### S-047-7 Admin cannot delete their own account (400; UI button disabled)
+
+Role: admin
+Given an `admin` viewing their own detail page (`isSelf: true`) or calling `DELETE /api/admin/users/{id}` with `id === admin.id`
+When `DELETE` runs or `UserActionsPanel` renders
+Then `UserActionsPanel` disables the Delete button, and direct API calls return `400` (`"Cannot delete your own admin account"`) before row lookup
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#DELETE
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+- test: src/app/api/admin/users/[id]/route.test.ts › DELETE /api/admin/users/[id] › refuses self-deletion (400)
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › shows a self chip and disables self-affecting actions when isSelf
+
+### S-047-8 Non-admin or unauthenticated caller receives 403/401 on DELETE /api/admin/users/{id}
+
+Role: anonymous, student, teacher
+Given a non-admin or unauthenticated caller requesting `DELETE /api/admin/users/{id}`
+When `requireAdmin(req)` runs first
+Then the route returns `401` (anonymous) or `403` (`student`/`teacher`)
+Evidence:
+
+- code: src/app/api/admin/users/[id]/route.ts#DELETE
+
+### S-047-9 AdminUsersPage and UsersTable show status, role, tier, and Demo chips
+
+Role: admin
+Given `UsersTable` on `/admin/users`
+When rendering active, unverified, banned, and demo rows
+Then `UsersTable` renders `success` / `warning` / `error` status chips, a `Demo` chip when `isDemo` is true, tier labels with expiry dates (defaulting missing tier to Free), and navigates to `/admin/users/{id}` on row click
+Evidence:
+
+- code: src/app/admin/users/UsersTable.tsx#UsersTable
+- test: src/app/admin/users/UsersTable.test.tsx › UsersTable — status › applies status chip tones (success for active, warning for unverified, error for banned)
+- test: src/app/admin/users/UsersTable.test.tsx › UsersTable — demo badge › shows a Demo chip for a demo account
+- test: src/app/admin/users/UsersTable.test.tsx › UsersTable — rows › opens a user's detail page when their row is clicked
+
+### S-047-10 UsersToolbar preserves search query across filter changes and clears chips
+
+Role: admin
+Given `UsersToolbar` on `/admin/users`
+When the admin enters a search query, applies `ModernFilter` options, or removes an `ActiveFilterChips` chip
+Then `UsersToolbar` trims `q`, updates URL search params (resetting to page 1), and clears filters on Reset
+Evidence:
+
+- code: src/app/admin/users/UsersToolbar.tsx#UsersToolbar
+- test: src/app/admin/users/UsersToolbar.test.tsx › UsersToolbar — ModernFilter › giữ nguyên từ khoá tìm kiếm khi đổi filter
+- test: src/app/admin/users/UsersToolbar.test.tsx › UsersToolbar — ActiveFilterChips › filter chip removes role filter
+
+### S-047-11 AdminUserDetailPage renders 404 for unknown user id and supports URL ?tab= deep-links
+
+Role: admin
+Given an `admin` visiting `/admin/users/[id]`
+When `id` does not exist or `id` exists with `?tab=plan|devices|audit`
+Then `AdminUserDetailPage` calls `notFound()` for a missing `id`, and for an existing `id` `UserActionsPanel` opens the matching tab (falling back to `profile` for unknown values) and updates URL query params on tab switch
+Evidence:
+
+- code: src/app/admin/users/[id]/page.tsx#AdminUserDetailPage
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › template B layout and tab handling (5c-1) › opens the devices tab when ?tab=devices is in searchParams
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › template B layout and tab handling (5c-1) › falls back to the profile tab when ?tab= carries an unknown value
+
+### S-047-12 Unwrapped Better Auth admin directory/delete endpoints bypass app rules
+
+Role: admin
+Given Better Auth's `/api/auth/admin/list-users`, `/api/auth/admin/get-user`, `/api/auth/admin/update-user`, and `/api/auth/admin/remove-user`
+When called directly by an admin
+Then `/admin/update-user` and `/admin/remove-user` bypass `AdminAuditLog` and `adminUpdateUserSchema` (see F-049 BR-049-6)
+Evidence:
+
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#removeUser
+- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
+
+## Endpoints
+
+| Method & Path                | Purpose                                                       |
+| ---------------------------- | ------------------------------------------------------------- |
+| PATCH /api/admin/users/{id}  | Update user `name` and/or `email` (`tier` stripped; domain 8) |
+| DELETE /api/admin/users/{id} | Delete another user account (`id === admin.id` returns 400)   |
+
+## UI surfaces
+
+- **admin:** `/admin/users` (`AdminUsersPage` inside `AdminShell`, mounting `CreateDemoAccountsButton`, `UsersToolbar`, and `UsersTable` backed by `useAdminUserActions`) and `/admin/users/[id]` (`AdminUserDetailPage` mounting `UserActionsPanel` with `Profile` tab and `Danger zone` delete action, disabled when `isSelf`).
+  Evidence:
+  - code: src/app/admin/users/page.tsx#AdminUsersPage
+  - code: src/app/admin/users/UsersToolbar.tsx#UsersToolbar
+  - code: src/app/admin/users/UsersTable.tsx#UsersTable
+  - code: src/app/admin/users/useAdminUserActions.ts#useAdminUserActions
+  - code: src/app/admin/users/[id]/page.tsx#AdminUserDetailPage
+  - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+
+## Data
+
+- `User` (`id`, `name`, `email`, `emailVerified`, `role`, `tier`, `tierStartedAt`, `tierExpiresAt`, `bonusSeats`, `bonusSeatsExpiresAt`, `banned`, `banReason`, `isDemo`, `createdAt`)
+- `AdminAuditLog` (written here for `user.update` and `user.delete`; owned by Platform ops)
+
+## Open questions
+
+- **OQ-047-1:** `DELETE /api/admin/users/{id}` blocks self-deletion (`400`) but allows an admin to delete another `admin` account, unlike `PATCH /api/admin/users/{id}/role` which guards against demoting the last admin (`docs/auth.md` §3).

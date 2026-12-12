@@ -1,0 +1,158 @@
+# F-050 Demo Accounts
+
+Domain: Identity & auth
+Status: as-is (verified 2026-12-12)
+
+## Summary
+
+Admins batch-create demo/marketing accounts (`teacher` or `student`, 1..50 per batch, capped at 99 per role) on `/admin/users` via `CreateDemoAccountsButton` and `CreateDemoAccountsDialog` (`POST /api/admin/demo-accounts`, `D-343`, `D-470`). Accounts are generated sequentially (`giaovien01@ngoinhanho.com.vn` / `hocsinh01@ngoinhanho.com.vn`) with random 12-character `base64url` passwords returned once in the response and never stored in `AdminAuditLog`. Demo accounts are created with `isDemo: true`, `emailVerified: true`, and (for `teacher`) an initial 14-day `ultra` tier (`tierExpiresAt = now + 14 days`), then excluded from the default `/admin/users` listing (`isDemo: false`) unless `?filter=demoOnly` is active (F-047). Per `D-470`, demo accounts are never auto-banned after 14 days; instead, the first non-impersonated login (`demoFirstLoginAt: null`) starts/re-anchors the 14-day `ultra` clock for demo teachers (F-040 BR-040-5) and `POST /api/admin/users/{id}/set-password` skips forced password change (F-048 BR-048-5, F-041 BR-041-4).
+
+## Roles
+
+| Role          | Access                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------- |
+| student       | see S-050-4 (403 on `POST /api/admin/demo-accounts`)                                   |
+| teacher-owner | not applicable — course ownership grants no demo-account creation access; see teacher  |
+| co-teacher    | not applicable — co-teacher status grants no demo-account creation access; see teacher |
+| admin         | see S-050-1, S-050-2, S-050-3, S-050-5, S-050-6                                        |
+| teacher       | see S-050-4 (403 on `POST /api/admin/demo-accounts`)                                   |
+| anonymous     | see S-050-4 (401 on `POST /api/admin/demo-accounts`)                                   |
+
+## Rules
+
+- **BR-050-1:** `POST /api/admin/demo-accounts` runs `requireAdmin(req)` (`401`/`403`) → `adminCreateDemoAccountsSchema.parse` (`role: "teacher" | "student"`, `count: 1..50` integer) → scans existing `User.email` matching `${prefix}*@ngoinhanho.com.vn` and computes sequential numbers via `nextDemoNumbers` (continuing from the highest existing number for that role, padded to 2 digits). If the batch would exceed `DEMO_ACCOUNT_MAX_PER_ROLE` (`99`), it returns `400` without creating any user.
+  Evidence:
+  - decision: D-343
+  - endpoint: POST /api/admin/demo-accounts
+  - code: src/app/api/admin/demo-accounts/route.ts#POST
+  - code: src/lib/demo-accounts.ts#nextDemoNumbers
+  - code: src/lib/validation.ts#adminCreateDemoAccountsSchema
+  - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › continues numbering after existing demo accounts for the same role
+  - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › rejects a batch that would push past the 99-account cap
+- **BR-050-2:** Each demo account is created via `auth.api.createUser` with `isDemo: true`, `emailVerified: true`, a 12-char `generateDemoPassword()` password, and (when `role === "teacher"`) `tier: "ultra"` + `tierExpiresAt = now + 14 days` (`DEMO_TIER_DAYS`). One `AdminAuditLog` row (`action: "user.create_demo_batch"`, `detail: { role, count, emails }`) is written for the batch with no passwords logged; plaintext passwords are returned once in `{ accounts: [{ email, password, name }] }`.
+  Evidence:
+  - decision: D-343
+  - decision: D-470
+  - code: src/app/api/admin/demo-accounts/route.ts#POST
+  - code: src/lib/demo-accounts.ts#generateDemoPassword
+  - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › grants ultra tier with a 14-day expiry for teacher accounts, no tier for student
+  - test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › audits the batch once, without leaking any password
+- **BR-050-3:** On a demo user's first non-impersonated session creation (`demoFirstLoginAt: null`), `databaseHooks.session.create.after` stamps `demoFirstLoginAt` and calls `demoTeacherTierPatch` (granting/re-anchoring 14-day `ultra` for demo teachers, F-040 BR-040-5 / S-040-10). Demo accounts are never auto-banned when 14 days expire (`D-470`, reversing `D-343` auto-lock); the `subscriptions` cron downgrades them to `free` with no grace period (`D-472`).
+  Evidence:
+  - decision: D-470
+  - decision: D-472
+  - code: src/lib/demo-accounts.ts#demoTeacherTierPatch
+  - code: src/lib/auth-server.ts#auth
+  - test: src/lib/demo-accounts.test.ts › demoTeacherTierPatch › grants a fresh Ultra from first real login when effective tier is free (rule 2)
+  - test: src/lib/demo-accounts.test.ts › demoTeacherTierPatch › re-anchors an active Ultra whose expiry is before now+14d (rule 3)
+- **BR-050-4:** `CreateDemoAccountsButton` (mounted in `AdminUsersPage` `actions` prop; `UsersToolbar` sets `showDemoButton={false}`) opens `CreateDemoAccountsDialog`, which validates `count` in `1..50` client-side, displays the one-time credential table with a Copy All action, and resets results on close.
+  Evidence:
+  - decision: D-343
+  - code: src/app/admin/users/page.tsx#AdminUsersPage
+  - code: src/app/admin/users/UsersToolbar.tsx#CreateDemoAccountsButton
+  - code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+  - test: src/app/admin/users/CreateDemoAccountsDialog.test.tsx › CreateDemoAccountsDialog › submits role + count, then shows the one-time credential table
+
+## Scenarios
+
+### S-050-1 Admin batch-creates demo teacher or student accounts
+
+Role: admin
+Given an `admin` on `/admin/users` opening `CreateDemoAccountsDialog` via `CreateDemoAccountsButton`
+When selecting `role` (`"teacher"` or `"student"`) and `count` (`1..50`) and clicking Create
+Then `POST /api/admin/demo-accounts` creates sequential `giaovien<NN>@ngoinhanho.com.vn` (with 14-day `ultra`) or `hocsinh<NN>@ngoinhanho.com.vn` (default `free`) accounts with `isDemo: true` and `emailVerified: true`, writes one `user.create_demo_batch` audit row without passwords, and `CreateDemoAccountsDialog` displays the one-time email/password table
+Evidence:
+
+- decision: D-343
+- decision: D-470
+- code: src/app/api/admin/demo-accounts/route.ts#POST
+- code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+- test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › creates the requested number of teacher accounts starting at 01
+- test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › grants ultra tier with a 14-day expiry for teacher accounts, no tier for student
+- test: src/app/admin/users/CreateDemoAccountsDialog.test.tsx › CreateDemoAccountsDialog › submits role + count, then shows the one-time credential table
+
+### S-050-2 Sequential numbering continues from existing demo accounts per role
+
+Role: admin
+Given existing demo accounts (e.g. `giaovien01`..`05` and `hocsinh01`..`10`)
+When an admin creates 3 more `teacher` demo accounts
+Then `nextDemoNumbers` ignores `hocsinh*` and non-demo emails and generates `giaovien06`, `giaovien07`, `giaovien08`
+Evidence:
+
+- code: src/lib/demo-accounts.ts#nextDemoNumbers
+- test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › continues numbering after existing demo accounts for the same role
+- test: src/lib/demo-accounts.test.ts › nextDemoNumbers › continues after the highest existing number, ignoring the other role
+
+### S-050-3 Batch exceeding count 50 or the 99-account-per-role cap returns 400
+
+Role: admin
+Given `CreateDemoAccountsDialog` or `POST /api/admin/demo-accounts`
+When `count > 50` (client or zod `400`) or `existingMax + count > 99` (`400`)
+Then `CreateDemoAccountsDialog` blocks invalid counts before calling the API, and `POST /api/admin/demo-accounts` returns `400` without creating any accounts
+Evidence:
+
+- code: src/app/api/admin/demo-accounts/route.ts#POST
+- code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+- test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › rejects count above 50 (validation)
+- test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › rejects a batch that would push past the 99-account cap
+- test: src/app/admin/users/CreateDemoAccountsDialog.test.tsx › CreateDemoAccountsDialog › rejects a count outside 1-50 without calling the API
+
+### S-050-4 Non-admin or unauthenticated caller receives 403/401 on POST /api/admin/demo-accounts
+
+Role: anonymous, student, teacher
+Given a non-admin or unauthenticated caller requesting `POST /api/admin/demo-accounts`
+When `requireAdmin(req)` runs first
+Then the route returns `401` (anonymous) or `403` (`student`/`teacher`)
+Evidence:
+
+- code: src/app/api/admin/demo-accounts/route.ts#POST
+- test: src/app/api/admin/demo-accounts/route.test.ts › POST /api/admin/demo-accounts › rejects a non-admin caller (403)
+
+### S-050-5 First real login of a demo teacher starts/re-anchors the 14-day Ultra clock
+
+Role: admin
+Given a demo `teacher` (`isDemo: true`, `demoFirstLoginAt: null`) signing in with their own session (not impersonated)
+When `databaseHooks.session.create.after` runs `demoTeacherTierPatch`
+Then `demoFirstLoginAt` is stamped once and `tier` is set/re-anchored to `ultra` for 14 days (unless the user already holds a longer active paid plan or perpetual `ultra`), as specified in F-040 S-040-10
+Evidence:
+
+- decision: D-470
+- code: src/lib/demo-accounts.ts#demoTeacherTierPatch
+- code: src/lib/auth-server.ts#auth
+- test: src/lib/demo-accounts.test.ts › demoTeacherTierPatch › re-anchors an active Ultra whose expiry is before now+14d (rule 3)
+- test: src/lib/demo-accounts.test.ts › demoTeacherTierPatch › keeps an active Ultra that already expires after now+14d (rule 4)
+
+### S-050-6 Closing CreateDemoAccountsDialog clears results without re-submitting
+
+Role: admin
+Given `CreateDemoAccountsDialog` showing created credentials
+When the admin closes the dialog
+Then `results` and form errors are reset and no extra API call is made
+Evidence:
+
+- code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+- test: src/app/admin/users/CreateDemoAccountsDialog.test.tsx › CreateDemoAccountsDialog › closing after results does not call the API again
+
+## Endpoints
+
+| Method & Path                 | Purpose                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| POST /api/admin/demo-accounts | Batch-create up to 50 demo `teacher` or `student` accounts (max 99/role) |
+
+## UI surfaces
+
+- **admin:** `/admin/users` (`AdminUsersPage` mounts `CreateDemoAccountsButton`, which opens `CreateDemoAccountsDialog`; `UsersToolbar` passes `showDemoButton={false}`). `UsersTable` shows a `Demo` chip when `?filter=demoOnly` is active, and `UserActionsPanel` shows a `Demo` chip with no auto-lock line (`D-470`).
+  Evidence:
+  - code: src/app/admin/users/page.tsx#AdminUsersPage
+  - code: src/app/admin/users/UsersToolbar.tsx#CreateDemoAccountsButton
+  - code: src/app/admin/users/CreateDemoAccountsDialog.tsx#CreateDemoAccountsDialog
+  - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+
+## Data
+
+- `User` (`isDemo`, `demoFirstLoginAt`, `role`, `emailVerified`, `tier`, `tierStartedAt`, `tierExpiresAt`)
+- `AdminAuditLog` (written here for `user.create_demo_batch`; owned by Platform ops)
+
+## Open questions
+
+None.
