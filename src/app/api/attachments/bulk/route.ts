@@ -9,7 +9,7 @@ import { deleteAttachmentObject } from "@/utils/attachment-content";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({
+const bulkAttachmentsBodySchema = z.object({
   // Trần 200: đủ cho mọi khoá thật, mà vẫn chặn một request quét cả bảng.
   ids: z.array(z.string().min(1)).min(1).max(200),
   action: z.enum(["delete", "move"]),
@@ -31,7 +31,7 @@ const bodySchema = z.object({
 //      mình với tệp khoá người khác chỉ bị kiểm quyền một lần.
 export async function POST(req: NextRequest) {
   try {
-    const { ids, action, lessonId } = bodySchema.parse(await req.json());
+    const { ids, action, lessonId } = bulkAttachmentsBodySchema.parse(await req.json());
 
     const scopeRows = await prisma.lessonAttachment.findMany({
       where: { id: { in: ids } },

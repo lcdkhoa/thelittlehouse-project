@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-const bodySchema = z.object({ sessionToken: z.string().min(1, "sessionToken is required") });
+const revokeSessionBodySchema = z.object({
+  sessionToken: z.string().min(1, "sessionToken is required"),
+});
 
 // ─── POST /api/admin/users/[id]/sessions/revoke ───────────────────────────────
 // Revoke one of a user's sessions (sign them out on that device). Admin-only.
@@ -19,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
-    const { sessionToken } = bodySchema.parse(await req.json());
+    const { sessionToken } = revokeSessionBodySchema.parse(await req.json());
 
     const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
     if (!target) return jsonError(404, "User not found");

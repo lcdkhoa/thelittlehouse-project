@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 // Messages are i18n KEYS (D-317): the client resolves them under the matching
 // box, and raw zod English would degrade to "Invalid data." there.
-const patchSchema = z.object({
+const mediaAssetPatchSchema = z.object({
   name: z
     .string()
     .min(1, "errors.field.mediaNameRequired")
@@ -117,7 +117,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return jsonError(404, "Asset not found");
     }
 
-    const patch = patchSchema.parse(await req.json());
+    const patch = mediaAssetPatchSchema.parse(await req.json());
     const updated = await prisma.mediaAsset.update({
       where: { id },
       data: {
