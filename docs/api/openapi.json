@@ -1219,6 +1219,43 @@
         ],
         "type": "object"
       },
+      "bankOrChildOptionSchema": {
+        "properties": {
+          "isCorrect": {
+            "default": false,
+            "type": "boolean"
+          },
+          "mediaKind": {
+            "enum": [
+              "IMAGE",
+              "VIDEO",
+              "AUDIO",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mediaUrl": {
+            "format": "uri",
+            "maxLength": 2048,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "isCorrect"
+        ],
+        "type": "object"
+      },
       "bankQuestionCreateSchema": {
         "properties": {
           "data": {
@@ -1251,7 +1288,7 @@
           "options": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/quizOptionSchema"
+              "$ref": "#/components/schemas/bankOrChildOptionSchema"
             },
             "type": "array"
           },
@@ -1300,72 +1337,12 @@
       },
       "bankQuestionUpdateSchema": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/questionDataSchema"
-          },
           "explanation": {
             "minLength": 1,
-            "type": "string"
-          },
-          "mediaKind": {
-            "enum": [
-              "IMAGE",
-              "VIDEO",
-              "AUDIO",
-              null
-            ],
             "type": [
               "string",
               "null"
             ]
-          },
-          "mediaUrl": {
-            "format": "uri",
-            "maxLength": 2048,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "options": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/quizOptionSchema"
-            },
-            "type": "array"
-          },
-          "points": {
-            "default": 1,
-            "exclusiveMinimum": 0,
-            "type": "integer"
-          },
-          "prompt": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "tags": {
-            "default": [],
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 20,
-            "type": "array"
-          },
-          "type": {
-            "default": "SINGLE_CHOICE",
-            "enum": [
-              "SINGLE_CHOICE",
-              "MULTIPLE_CHOICE",
-              "TRUE_FALSE",
-              "FILL_BLANK",
-              "MATCHING",
-              "CHART",
-              "CLASSIFICATION",
-              "ORDERING",
-              "GROUP"
-            ],
-            "type": "string"
           }
         },
         "type": "object"
@@ -3123,7 +3100,7 @@
           "options": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/quizOptionSchema"
+              "$ref": "#/components/schemas/bankOrChildOptionSchema"
             },
             "type": "array"
           },
@@ -4230,8 +4207,50 @@
         ],
         "type": "object"
       },
+      "quizOptionBaseSchema": {
+        "properties": {
+          "isCorrect": {
+            "default": false,
+            "type": "boolean"
+          },
+          "mediaKind": {
+            "enum": [
+              "IMAGE",
+              "VIDEO",
+              "AUDIO",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mediaUrl": {
+            "format": "uri",
+            "maxLength": 2048,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "isCorrect"
+        ],
+        "type": "object"
+      },
       "quizOptionSchema": {
         "properties": {
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
           "isCorrect": {
             "default": false,
             "type": "boolean"
@@ -4280,6 +4299,11 @@
             "$ref": "#/components/schemas/questionDataSchema"
           },
           "explanation": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
             "minLength": 1,
             "type": "string"
           },
@@ -13389,7 +13413,7 @@
         "x-lh-checks": [
           {
             "name": "withCronRun",
-            "unconditional": false
+            "unconditional": true
           }
         ],
         "x-lh-gates": [
@@ -15251,7 +15275,7 @@
     },
     "/lessons/{id}/quiz/import-docx": {
       "post": {
-        "description": "Auth: required. Gates: withFeature, requirePermission. Checks: getLessonContext.",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: getLessonContext.",
         "operationId": "post-lessons-{id}-quiz-import-docx",
         "parameters": [
           {
@@ -15290,7 +15314,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "Gated by withFeature: the plan check runs first; errors funnel to handleApiError.",
+        "summary": "tier (D-489), with admin bypass.",
         "tags": [
           "Lessons"
         ],
@@ -15303,10 +15327,6 @@
         ],
         "x-lh-gates": [
           {
-            "name": "withFeature",
-            "unconditional": true
-          },
-          {
             "action": "update",
             "name": "requirePermission",
             "resource": "quiz",
@@ -15314,13 +15334,17 @@
               "courseId"
             ],
             "unconditional": true
+          },
+          {
+            "name": "requireFeatureForTier",
+            "unconditional": true
           }
         ]
       }
     },
     "/lessons/{id}/quiz/import-json": {
       "post": {
-        "description": "Auth: required. Gates: withFeature, requirePermission. Checks: getLessonContext.",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: getLessonContext.",
         "operationId": "post-lessons-{id}-quiz-import-json",
         "parameters": [
           {
@@ -15359,7 +15383,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": ".docx import, except JSON carries one media attachment per question.",
+        "summary": "(D-489), with admin bypass.",
         "tags": [
           "Lessons"
         ],
@@ -15372,16 +15396,16 @@
         ],
         "x-lh-gates": [
           {
-            "name": "withFeature",
-            "unconditional": true
-          },
-          {
             "action": "update",
             "name": "requirePermission",
             "resource": "quiz",
             "scope": [
               "courseId"
             ],
+            "unconditional": true
+          },
+          {
+            "name": "requireFeatureForTier",
             "unconditional": true
           }
         ]
@@ -18634,7 +18658,7 @@
         ]
       },
       "patch": {
-        "description": "Auth: required. Gates: requirePermission. Checks: none.",
+        "description": "Auth: required. Gates: requirePermission, requireFeatureForTier. Checks: none.",
         "operationId": "patch-sessions-{id}",
         "parameters": [
           {
@@ -18682,7 +18706,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "Update a live session. Owner/co-teacher.",
+        "summary": "on the course owner's tier, admin bypasses (D-487, D-491).",
         "tags": [
           "Sessions"
         ],
@@ -18696,6 +18720,10 @@
             "scope": [
               "courseId"
             ],
+            "unconditional": true
+          },
+          {
+            "name": "requireFeatureForTier",
             "unconditional": true
           }
         ]

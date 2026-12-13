@@ -61,9 +61,40 @@ function hasPromiseReturnType(
   );
 }
 
+function bodyReturnsAsyncCall(
+  body: ts.ConciseBody,
+  isAsyncCallee: (name: string) => boolean,
+): boolean {
+  function isAsyncCallExpr(expr: ts.Expression): boolean {
+    const { expr: unwrapped } = unwrapDirectExpr(expr);
+    return (
+      ts.isCallExpression(unwrapped) &&
+      ts.isIdentifier(unwrapped.expression) &&
+      isAsyncCallee(unwrapped.expression.text)
+    );
+  }
+
+  if (!ts.isBlock(body)) {
+    return isAsyncCallExpr(body);
+  }
+
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found || isNestedFunctionBoundary(node)) return;
+    if (ts.isReturnStatement(node) && node.expression && isAsyncCallExpr(node.expression)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(body);
+  return found;
+}
+
 function collectLocalHelpers(
   sf: ts.SourceFile,
   handlerNames: Set<string>,
+  importedCatalog: Map<string, GuardEntry>,
 ): Map<string, LocalHelper> {
   const helpers = new Map<string, LocalHelper>();
 
@@ -85,6 +116,23 @@ function collectLocalHelpers(
             isAsync: hasAsyncModifier(decl.initializer) || hasPromiseReturnType(decl.initializer),
           });
         }
+      }
+    }
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const helper of helpers.values()) {
+      if (helper.isAsync) continue;
+      const returnsAsync = bodyReturnsAsyncCall(helper.body, (name) => {
+        const entry = importedCatalog.get(name);
+        if (entry?.async) return true;
+        return Boolean(helpers.get(name)?.isAsync);
+      });
+      if (returnsAsync) {
+        helper.isAsync = true;
+        changed = true;
       }
     }
   }
@@ -154,9 +202,14 @@ function buildGuardCall(
   return call;
 }
 
-function unwrapDirectExpr(expr: ts.Expression): { expr: ts.Expression; awaited: boolean } {
+function unwrapDirectExpr(expr: ts.Expression): {
+  expr: ts.Expression;
+  awaited: boolean;
+  unary: boolean;
+} {
   let cur = expr;
   let awaited = false;
+  let unary = false;
   while (true) {
     if (ts.isParenthesizedExpression(cur)) {
       cur = cur.expression;
@@ -164,24 +217,134 @@ function unwrapDirectExpr(expr: ts.Expression): { expr: ts.Expression; awaited: 
       awaited = true;
       cur = cur.expression;
     } else if (ts.isPrefixUnaryExpression(cur)) {
+      unary = true;
+      awaited = false;
       cur = cur.operand;
     } else {
       break;
     }
   }
-  return { expr: cur, awaited };
+  return { expr: cur, awaited, unary };
 }
 
-function isErrorReturnCall(expr: ts.Expression): boolean {
+function hasErrorStatusArg(args: readonly ts.Expression[] | undefined): boolean {
+  const init = args?.[1];
+  if (!init || !ts.isObjectLiteralExpression(init)) return false;
+  let lastStatusIdx = -1;
+  let lastStatusCode: number | undefined;
+  for (let i = 0; i < init.properties.length; i++) {
+    const prop = init.properties[i];
+    if (ts.isSpreadAssignment(prop)) {
+      if (lastStatusIdx !== -1) {
+        lastStatusCode = undefined;
+      }
+      continue;
+    }
+    if (!ts.isPropertyAssignment(prop)) {
+      if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === "status") {
+        lastStatusIdx = i;
+        lastStatusCode = undefined;
+      }
+      continue;
+    }
+    if (ts.isComputedPropertyName(prop.name)) {
+      return false;
+    }
+    if (
+      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
+      prop.name.text === "status"
+    ) {
+      lastStatusIdx = i;
+      lastStatusCode = ts.isNumericLiteral(prop.initializer)
+        ? Number(prop.initializer.text)
+        : undefined;
+    }
+  }
+  return lastStatusCode !== undefined && lastStatusCode >= 400 && lastStatusCode <= 599;
+}
+
+function isLiteralValue(expr: ts.Expression): boolean {
+  if (
+    ts.isStringLiteral(expr) ||
+    ts.isNoSubstitutionTemplateLiteral(expr) ||
+    ts.isNumericLiteral(expr) ||
+    expr.kind === ts.SyntaxKind.TrueKeyword ||
+    expr.kind === ts.SyntaxKind.FalseKeyword ||
+    expr.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(expr) && expr.text === "undefined")
+  ) {
+    return true;
+  }
+  if (ts.isObjectLiteralExpression(expr)) {
+    return expr.properties.every(
+      (p) =>
+        ts.isPropertyAssignment(p) &&
+        !ts.isComputedPropertyName(p.name) &&
+        isLiteralValue(p.initializer),
+    );
+  }
+  return false;
+}
+
+function isStaticErrorBodyArg(arg: ts.Expression | undefined): boolean {
+  if (!arg) return true;
+  if (
+    arg.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(arg) && arg.text === "undefined") ||
+    ts.isStringLiteral(arg) ||
+    ts.isNoSubstitutionTemplateLiteral(arg)
+  ) {
+    return true;
+  }
+  if (ts.isObjectLiteralExpression(arg)) {
+    return arg.properties.every(
+      (p) =>
+        ts.isPropertyAssignment(p) &&
+        !ts.isComputedPropertyName(p.name) &&
+        isLiteralValue(p.initializer),
+    );
+  }
+  return false;
+}
+
+function isErrorReturnExpr(expr: ts.Expression, allowedErrorVar?: string): boolean {
   let cur = expr;
   while (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
     cur = cur.expression;
   }
-  return (
-    ts.isCallExpression(cur) &&
-    ts.isIdentifier(cur.expression) &&
-    (cur.expression.text === "handleApiError" || cur.expression.text === "jsonError")
-  );
+  if (allowedErrorVar && ts.isIdentifier(cur) && cur.text === allowedErrorVar) {
+    return true;
+  }
+  if (ts.isNewExpression(cur) && ts.isIdentifier(cur.expression)) {
+    const ctor = cur.expression.text;
+    if (
+      (ctor === "NextResponse" || ctor === "Response") &&
+      isStaticErrorBodyArg(cur.arguments?.[0]) &&
+      hasErrorStatusArg(cur.arguments)
+    ) {
+      return true;
+    }
+  }
+  if (ts.isCallExpression(cur)) {
+    if (
+      ts.isIdentifier(cur.expression) &&
+      (cur.expression.text === "handleApiError" || cur.expression.text === "jsonError")
+    ) {
+      return true;
+    }
+    if (
+      ts.isPropertyAccessExpression(cur.expression) &&
+      ts.isIdentifier(cur.expression.expression) &&
+      (cur.expression.expression.text === "NextResponse" ||
+        cur.expression.expression.text === "Response") &&
+      cur.expression.name.text === "json" &&
+      isStaticErrorBodyArg(cur.arguments[0]) &&
+      hasErrorStatusArg(cur.arguments)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function isNestedFunctionBoundary(node: ts.Node): boolean {
@@ -193,26 +356,30 @@ function isNestedFunctionBoundary(node: ts.Node): boolean {
   );
 }
 
-function stmtAlwaysExitsError(stmt: ts.Statement): boolean {
+function stmtAlwaysExitsError(stmt: ts.Statement, allowedErrorVar?: string): boolean {
   if (ts.isThrowStatement(stmt)) return true;
   if (ts.isReturnStatement(stmt)) {
-    return Boolean(stmt.expression && isErrorReturnCall(stmt.expression));
+    return Boolean(stmt.expression && isErrorReturnExpr(stmt.expression, allowedErrorVar));
   }
   if (ts.isBlock(stmt)) {
-    return stmt.statements.some((s) => stmtAlwaysExitsError(s));
+    for (const s of stmt.statements) {
+      if (containsNonErrorReturn(s, allowedErrorVar)) return false;
+      if (stmtAlwaysExitsError(s, allowedErrorVar)) return true;
+    }
+    return false;
   }
   if (ts.isIfStatement(stmt)) {
     return Boolean(
       stmt.elseStatement &&
-      stmtAlwaysExitsError(stmt.thenStatement) &&
-      stmtAlwaysExitsError(stmt.elseStatement),
+      stmtAlwaysExitsError(stmt.thenStatement, allowedErrorVar) &&
+      stmtAlwaysExitsError(stmt.elseStatement, allowedErrorVar),
     );
   }
   if (ts.isTryStatement(stmt)) {
     return Boolean(
-      (stmtAlwaysExitsError(stmt.tryBlock) &&
-        (!stmt.catchClause || stmtAlwaysExitsError(stmt.catchClause.block))) ||
-      (stmt.finallyBlock && stmtAlwaysExitsError(stmt.finallyBlock)),
+      (stmtAlwaysExitsError(stmt.tryBlock, allowedErrorVar) &&
+        (!stmt.catchClause || stmtAlwaysExitsError(stmt.catchClause.block, allowedErrorVar))) ||
+      (stmt.finallyBlock && stmtAlwaysExitsError(stmt.finallyBlock, allowedErrorVar)),
     );
   }
   return false;
@@ -223,12 +390,12 @@ function catchHandlesOrThrows(catchClause: ts.CatchClause | undefined): boolean 
   return stmtAlwaysExitsError(catchClause.block);
 }
 
-function containsNonErrorReturn(root: ts.Node): boolean {
+function containsNonErrorReturn(root: ts.Node, allowedErrorVar?: string): boolean {
   let found = false;
   function walk(node: ts.Node): void {
     if (found || isNestedFunctionBoundary(node)) return;
     if (ts.isReturnStatement(node)) {
-      if (!node.expression || !isErrorReturnCall(node.expression)) {
+      if (!node.expression || !isErrorReturnExpr(node.expression, allowedErrorVar)) {
         found = true;
         return;
       }
@@ -239,27 +406,119 @@ function containsNonErrorReturn(root: ts.Node): boolean {
   return found;
 }
 
-function thenExitKind(stmt: ts.Statement): "throw" | "return" | "none" {
-  if (ts.isThrowStatement(stmt)) return "throw";
-  if (ts.isReturnStatement(stmt)) return "return";
-  if (ts.isBlock(stmt)) {
-    if (stmt.statements.some((s) => ts.isThrowStatement(s))) return "throw";
-    if (stmt.statements.some((s) => ts.isReturnStatement(s))) return "return";
+function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
+  return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
+}
+
+function targetAssignsVar(target: ts.Node, varName: string): boolean {
+  if (ts.isIdentifier(target)) return target.text === varName;
+  if (ts.isParenthesizedExpression(target)) return targetAssignsVar(target.expression, varName);
+  if (ts.isArrayLiteralExpression(target)) {
+    return target.elements.some((el) => targetAssignsVar(el, varName));
   }
-  return "none";
+  if (ts.isObjectLiteralExpression(target)) {
+    return target.properties.some((prop) => {
+      if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text === varName;
+      if (ts.isPropertyAssignment(prop)) return targetAssignsVar(prop.initializer, varName);
+      if (ts.isSpreadAssignment(prop)) return targetAssignsVar(prop.expression, varName);
+      return false;
+    });
+  }
+  if (ts.isSpreadElement(target)) return targetAssignsVar(target.expression, varName);
+  if (ts.isBinaryExpression(target) && target.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    return targetAssignsVar(target.left, varName);
+  }
+  return false;
+}
+
+function bindingHasVar(name: ts.BindingName, varName: string): boolean {
+  if (ts.isIdentifier(name)) return name.text === varName;
+  return name.elements.some((el) =>
+    ts.isBindingElement(el) ? bindingHasVar(el.name, varName) : false,
+  );
+}
+
+function reassignsVar(root: ts.Node, varName: string): boolean {
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found) return;
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+      node.name?.text === varName
+    ) {
+      found = true;
+      return;
+    }
+    if (isNestedFunctionBoundary(node)) return;
+    if (
+      ts.isBinaryExpression(node) &&
+      isAssignmentOperator(node.operatorToken.kind) &&
+      targetAssignsVar(node.left, varName)
+    ) {
+      found = true;
+      return;
+    }
+    if (
+      (ts.isForOfStatement(node) || ts.isForInStatement(node)) &&
+      !ts.isVariableDeclarationList(node.initializer) &&
+      targetAssignsVar(node.initializer, varName)
+    ) {
+      found = true;
+      return;
+    }
+    if (ts.isVariableDeclaration(node) && bindingHasVar(node.name, varName)) {
+      found = true;
+      return;
+    }
+    if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken ||
+        node.operator === ts.SyntaxKind.MinusMinusToken) &&
+      ts.isIdentifier(node.operand) &&
+      node.operand.text === varName
+    ) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(root);
+  return found;
+}
+
+function containsAnyReturn(root: ts.Node): boolean {
+  let found = false;
+  function walk(node: ts.Node): void {
+    if (found || isNestedFunctionBoundary(node)) return;
+    if (ts.isReturnStatement(node)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+  walk(root);
+  return found;
 }
 
 function varIsCheckedAndExited(varName: string, followingStmts: readonly ts.Statement[]): boolean {
-  for (const s of followingStmts) {
-    if (
-      ts.isIfStatement(s) &&
-      ts.isIdentifier(s.expression) &&
-      s.expression.text === varName &&
-      thenExitKind(s.thenStatement) !== "none"
-    ) {
-      return true;
+  const next = followingStmts[0];
+  if (!next) return false;
+  if (ts.isReturnStatement(next) && next.expression) {
+    let cur = next.expression;
+    while (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) {
+      cur = cur.expression;
     }
-    if (containsNonErrorReturn(s)) break;
+    return ts.isIdentifier(cur) && cur.text === varName;
+  }
+  if (
+    ts.isIfStatement(next) &&
+    ts.isIdentifier(next.expression) &&
+    next.expression.text === varName
+  ) {
+    return (
+      !reassignsVar(next.thenStatement, varName) &&
+      stmtAlwaysExitsError(next.thenStatement, varName)
+    );
   }
   return false;
 }
@@ -332,24 +591,25 @@ function scanBody(
     returned = false,
     resultCheckedAndExited = false,
   ): void {
-    const { expr: unwrapped, awaited } = unwrapDirectExpr(expr);
+    const { expr: unwrapped, awaited, unary } = unwrapDirectExpr(expr);
     if (ts.isCallExpression(unwrapped)) {
       let effectiveUnconditional = allowUnconditional;
+      const resultFlows = !unary && (returned || resultCheckedAndExited);
       if (ts.isIdentifier(unwrapped.expression)) {
         const name = unwrapped.expression.text;
         const entry = importedCatalog.get(name);
         if (entry && entry.kind === "gate") {
-          const asyncOk = !entry.async || awaited || returned;
+          const asyncOk = !entry.async || awaited || (returned && !unary);
           const boolOk = entry.returns !== "boolean" || booleanGateExits;
-          const respOk = entry.returns !== "response" || (returned && canPropagateReturnExit);
+          const respOk = entry.returns !== "response" || (resultFlows && canPropagateReturnExit);
           effectiveUnconditional = allowUnconditional && asyncOk && boolOk && respOk;
         } else if (localHelpers.has(name)) {
           const helper = localHelpers.get(name)!;
-          const asyncOk = !helper.isAsync || awaited || returned;
+          const asyncOk = !helper.isAsync || awaited || (returned && !unary);
           effectiveUnconditional = allowUnconditional && asyncOk;
         }
       }
-      recordCall(unwrapped, effectiveUnconditional, returned || resultCheckedAndExited);
+      recordCall(unwrapped, effectiveUnconditional, resultFlows);
       visitConditional(unwrapped.expression);
       for (const arg of unwrapped.arguments) {
         visitConditional(arg);
@@ -375,10 +635,10 @@ function scanBody(
         if (stmt.catchClause) visitConditional(stmt.catchClause);
         if (stmt.finallyBlock) visitConditional(stmt.finallyBlock);
       } else if (ts.isIfStatement(stmt)) {
-        const exitKind = thenExitKind(stmt.thenStatement);
         const boolGateExits =
           isNegatedExpr(stmt.expression) &&
-          (exitKind === "throw" || (exitKind === "return" && canPropagateReturnExit));
+          stmtAlwaysExitsError(stmt.thenStatement) &&
+          (canPropagateReturnExit || !containsAnyReturn(stmt.thenStatement));
         visitDirectExpr(stmt.expression, canBeUnconditional, boolGateExits);
         visitConditional(stmt.thenStatement);
         if (stmt.elseStatement) visitConditional(stmt.elseStatement);
@@ -391,7 +651,9 @@ function scanBody(
         for (const decl of stmt.declarationList.declarations) {
           if (decl.initializer) {
             const checked =
-              ts.isIdentifier(decl.name) && varIsCheckedAndExited(decl.name.text, following);
+              stmt.declarationList.declarations.length === 1 &&
+              ts.isIdentifier(decl.name) &&
+              varIsCheckedAndExited(decl.name.text, following);
             visitDirectExpr(decl.initializer, canBeUnconditional, false, false, checked);
           }
         }
@@ -408,7 +670,7 @@ function scanBody(
   if (ts.isBlock(body)) {
     visitBlock(body, parentUnconditional);
   } else {
-    visitDirectExpr(body, parentUnconditional);
+    visitDirectExpr(body, parentUnconditional, false, true);
   }
 }
 
@@ -496,7 +758,7 @@ export function scanRouteSource(
   const importedCatalog = collectImportedCatalog(sf, catalog);
   const catalogByName = new Map(catalog.map((e) => [e.name, e]));
   const handlerNames = new Set<string>(handlers.map((h) => h.method));
-  const localHelpers = collectLocalHelpers(sf, handlerNames);
+  const localHelpers = collectLocalHelpers(sf, handlerNames, importedCatalog);
 
   const handlerBodies = new Map<string, { wrapperCall?: GuardCall; body?: ts.ConciseBody }>();
 

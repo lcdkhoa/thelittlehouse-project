@@ -225,7 +225,7 @@
 | GET | `/api/cron/health-check` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/media-purge` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/notifications-cleanup` | required | isCronAuthorized | withCronRun |
-| GET | `/api/cron/subscriptions` | required | isCronAuthorized | withCronRun (if) |
+| GET | `/api/cron/subscriptions` | required | isCronAuthorized | withCronRun |
 | GET | `/api/cron/unverified-accounts` | required | isCronAuthorized | withCronRun |
 
 ## /api/csp-report
@@ -280,8 +280,8 @@
 | DELETE | `/api/lessons/{id}/quiz` | required | requirePermission(update quiz; courseId) | getLessonContext |
 | POST | `/api/lessons/{id}/quiz/audio-play` | required | requireAuth | getLessonGate · assertLearner (if) · enforceRateLimit (if) |
 | POST | `/api/lessons/{id}/quiz/check` | required | requireAuth | getLessonGate |
-| POST | `/api/lessons/{id}/quiz/import-docx` | required | withFeature · requirePermission(update quiz; courseId) | getLessonContext |
-| POST | `/api/lessons/{id}/quiz/import-json` | required | withFeature · requirePermission(update quiz; courseId) | getLessonContext |
+| POST | `/api/lessons/{id}/quiz/import-docx` | required | requirePermission(update quiz; courseId) · requireFeatureForTier | getLessonContext |
+| POST | `/api/lessons/{id}/quiz/import-json` | required | requirePermission(update quiz; courseId) · requireFeatureForTier | getLessonContext |
 | POST | `/api/lessons/{id}/quiz/start` | required | requireAuth | getLessonGate · assertLearner (if) |
 | POST | `/api/lessons/{id}/quiz/submit` | required | requireAuth | getLessonGate · assertLearner (if) |
 | POST | `/api/lessons/{id}/reminders` | required | requireAuth · requirePermission(update submission; courseId) | — |
@@ -380,7 +380,7 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| PATCH | `/api/sessions/{id}` | required | requirePermission(update course; courseId) | — |
+| PATCH | `/api/sessions/{id}` | required | requirePermission(update course; courseId) · requireFeatureForTier | — |
 | DELETE | `/api/sessions/{id}` | required | requirePermission(delete course; courseId) | — |
 
 ## /api/submissions

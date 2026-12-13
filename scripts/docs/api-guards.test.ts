@@ -77,6 +77,14 @@ describe("GUARD_CATALOG", () => {
     }
   });
 
+  it("gates declare returns", () => {
+    for (const entry of GUARD_CATALOG) {
+      if (entry.kind === "gate") {
+        expect(entry.returns !== undefined, `Gate "${entry.name}" must declare returns`).toBe(true);
+      }
+    }
+  });
+
   it("names are unique", () => {
     const seen = new Set<string>();
     for (const entry of GUARD_CATALOG) {
