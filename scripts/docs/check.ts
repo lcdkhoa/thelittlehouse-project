@@ -19,7 +19,7 @@ export function parsePorcelainZ(output: string): PorcelainEntry[] {
     const code = field.slice(0, 2);
     const filePath = field.slice(3);
     entries.push({ code, path: filePath });
-    if (code[0] === "R" || code[0] === "C") {
+    if (code[0] === "R" || code[0] === "C" || code[1] === "R" || code[1] === "C") {
       // Rename/copy emits the source path as the next NUL-separated field; consume and ignore it.
       i++;
     }
@@ -27,12 +27,14 @@ export function parsePorcelainZ(output: string): PorcelainEntry[] {
   return entries;
 }
 
-export type DriftKind = "modified" | "deleted" | "untracked" | "other";
+export type DriftKind = "modified" | "deleted" | "untracked" | "hand-maintained" | "other";
 
 export interface DriftEntry {
   path: string;
   kind: DriftKind;
 }
+
+const HAND_MAINTAINED_FILES = new Set(["docs/api/README.md", "docs/api/viewer.html"]);
 
 export function findDrift(
   entries: PorcelainEntry[],
@@ -41,16 +43,23 @@ export function findDrift(
   const drift: DriftEntry[] = [];
   for (const entry of entries) {
     const { code, path: filePath } = entry;
+    let kind: DriftKind | null = null;
     if (code === "??") {
-      drift.push({ path: filePath, kind: "untracked" });
+      kind = "untracked";
     } else if (code[0] === "D" || code[1] === "D") {
-      drift.push({ path: filePath, kind: "deleted" });
+      kind = "deleted";
     } else if (code[0] === "M" || code[1] === "M") {
       if (contentDiffers(filePath)) {
-        drift.push({ path: filePath, kind: "modified" });
+        kind = "modified";
       }
     } else {
-      drift.push({ path: filePath, kind: "other" });
+      kind = "other";
+    }
+    if (kind !== null) {
+      drift.push({
+        path: filePath,
+        kind: HAND_MAINTAINED_FILES.has(filePath) ? "hand-maintained" : kind,
+      });
     }
   }
   drift.sort((a, b) => a.path.localeCompare(b.path));
@@ -83,10 +92,11 @@ export function runDocsCheck(deps: DocsCheckDeps): 0 | 1 | 2 {
     return 2;
   }
 
+  let entries: PorcelainEntry[];
   let drift: DriftEntry[];
   try {
     const rawStatus = deps.gitStatus();
-    const entries = parsePorcelainZ(rawStatus);
+    entries = parsePorcelainZ(rawStatus);
     drift = findDrift(entries, deps.contentDiffers);
   } catch (err) {
     deps.error(`docs:check failed during git check: ${formatError(err)}`);
@@ -106,7 +116,16 @@ export function runDocsCheck(deps: DocsCheckDeps): 0 | 1 | 2 {
     for (const d of drift) {
       deps.error(`  - [${d.kind}] ${d.path}`);
     }
-    deps.error("Fix: run `npm run docs:api` and commit the result.");
+    const hasHandMaintained = drift.some((d) => d.kind === "hand-maintained");
+    const hasGenerated = drift.some((d) => d.kind !== "hand-maintained");
+    if (hasHandMaintained) {
+      deps.error(
+        "hand-maintained file differs from HEAD — commit or revert it (not generator drift)",
+      );
+    }
+    if (hasGenerated) {
+      deps.error("Fix: run `npm run docs:api` and commit the result.");
+    }
   }
 
   if (specResult.issues.length > 0) {
@@ -130,10 +149,41 @@ export function runDocsCheck(deps: DocsCheckDeps): 0 | 1 | 2 {
   }
 
   deps.log("docs/api is up to date");
+  const crlfOnlyCount = entries.filter(
+    (e) =>
+      e.code !== "??" &&
+      e.code[0] !== "D" &&
+      e.code[1] !== "D" &&
+      (e.code[0] === "M" || e.code[1] === "M"),
+  ).length;
+  if (crlfOnlyCount > 0) {
+    deps.log(
+      `${crlfOnlyCount} file(s) differ only in line endings; \`git checkout -- docs/api\` is safe.`,
+    );
+  }
   deps.log(
     `All specs OK (${specResult.filesChecked} files, ${specResult.scenarios} scenarios, ${specResult.evidenceLines} evidence lines)`,
   );
   return 0;
+}
+
+export const GIT_STATUS_ARGS: readonly string[] = [
+  "status",
+  "--porcelain=v1",
+  "-z",
+  "--untracked-files=all",
+  "--",
+  "docs/api",
+];
+
+export function gitDiffArgs(filePath: string): string[] {
+  return ["diff", "HEAD", "--ignore-cr-at-eol", "--quiet", "--", filePath];
+}
+
+export function diffExitMeansChanged(status: unknown): boolean {
+  if (status === 0) return false;
+  if (status === 1) return true;
+  throw new Error(`git diff exited with unexpected status: ${String(status)}`);
 }
 
 function isMainModule(): boolean {
@@ -150,24 +200,18 @@ function main(): void {
         outDir: path.join(repoRoot, "docs", "api"),
         runOpenApiGen: runOpenApiGenCli,
       }),
-    gitStatus: () =>
-      execFileSync(
-        "git",
-        ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "docs/api"],
-        { cwd: repoRoot, encoding: "utf8" },
-      ),
+    gitStatus: () => execFileSync("git", [...GIT_STATUS_ARGS], { cwd: repoRoot, encoding: "utf8" }),
     contentDiffers: (filePath: string) => {
       try {
-        execFileSync("git", ["diff", "HEAD", "--ignore-cr-at-eol", "--quiet", "--", filePath], {
+        execFileSync("git", gitDiffArgs(filePath), {
           cwd: repoRoot,
           stdio: "ignore",
         });
-        return false;
+        return diffExitMeansChanged(0);
       } catch (err) {
-        if (typeof err === "object" && err !== null && "status" in err && err.status === 1) {
-          return true;
-        }
-        throw err;
+        const status =
+          typeof err === "object" && err !== null && "status" in err ? err.status : undefined;
+        return diffExitMeansChanged(status);
       }
     },
     specCheck: () => checkAllWithStats(repoRoot),

@@ -10,12 +10,16 @@ on:
     paths:
       - "src/**"
       - "prisma/schema.prisma"
-      - "scripts/docs/**"
+      - "scripts/**"
       - "docs/api/**"
       - "docs/product/**"
+      - "docs/changelogs.html"
       - "GLOSSARY.md"
+      - "openapi-gen.config.json"
+      - "tsconfig.json"
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/docs-check.yml"
   workflow_dispatch:
 
 concurrency:

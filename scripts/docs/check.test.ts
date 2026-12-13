@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { findDrift, parsePorcelainZ, runDocsCheck, type DocsCheckDeps } from "./check";
+import {
+  diffExitMeansChanged,
+  findDrift,
+  GIT_STATUS_ARGS,
+  gitDiffArgs,
+  parsePorcelainZ,
+  runDocsCheck,
+  type DocsCheckDeps,
+} from "./check";
 
 describe("parsePorcelainZ", () => {
   it("returns [] for empty input", () => {
@@ -19,6 +27,16 @@ describe("parsePorcelainZ", () => {
     expect(parsePorcelainZ(raw)).toEqual([
       { code: "R ", path: "docs/api/b.md" },
       { code: " D", path: "docs/api/c.md" },
+    ]);
+  });
+
+  it("consumes the extra source path field when the second column is R or C", () => {
+    const raw =
+      " R docs/api/b.md\0docs/api/a.md\0 C docs/api/d.md\0docs/api/c.md\0 D docs/api/e.md\0";
+    expect(parsePorcelainZ(raw)).toEqual([
+      { code: " R", path: "docs/api/b.md" },
+      { code: " C", path: "docs/api/d.md" },
+      { code: " D", path: "docs/api/e.md" },
     ]);
   });
 });
@@ -89,6 +107,20 @@ describe("findDrift", () => {
       () => true,
     );
     expect(result.map((d) => d.path)).toEqual(["docs/api/a.md", "docs/api/m.md", "docs/api/z.md"]);
+  });
+
+  it("marks drifted docs/api/README.md and docs/api/viewer.html as hand-maintained", () => {
+    const result = findDrift(
+      [
+        { code: " M", path: "docs/api/README.md" },
+        { code: "??", path: "docs/api/viewer.html" },
+      ],
+      () => true,
+    );
+    expect(result).toEqual([
+      { path: "docs/api/README.md", kind: "hand-maintained" },
+      { path: "docs/api/viewer.html", kind: "hand-maintained" },
+    ]);
   });
 });
 
@@ -243,5 +275,98 @@ describe("runDocsCheck", () => {
     runDocsCheck(deps);
 
     expect(order).toEqual(["generate", "gitStatus"]);
+  });
+
+  it("returns 2 and prints the error when specCheck throws", () => {
+    const errors: string[] = [];
+    const deps = makeDeps({
+      specCheck: () => {
+        throw new Error("spec exploded");
+      },
+      error: (msg) => errors.push(msg),
+    });
+
+    const code = runDocsCheck(deps);
+
+    expect(code).toBe(2);
+    expect(errors.join("\n")).toContain("spec exploded");
+  });
+
+  it("prints hand-maintained notice without docs:api hint when only hand-maintained files drift", () => {
+    const errors: string[] = [];
+    const deps = makeDeps({
+      gitStatus: () => " M docs/api/README.md\0",
+      contentDiffers: () => true,
+      error: (msg) => errors.push(msg),
+    });
+
+    const code = runDocsCheck(deps);
+
+    expect(code).toBe(1);
+    const joined = errors.join("\n");
+    expect(joined).toContain("docs/api/README.md");
+    expect(joined).toContain("hand-maintained");
+    expect(joined).toContain(
+      "hand-maintained file differs from HEAD — commit or revert it (not generator drift)",
+    );
+    expect(joined).not.toContain("npm run docs:api");
+  });
+
+  it("prints both hand-maintained notice and docs:api hint when both drift", () => {
+    const errors: string[] = [];
+    const deps = makeDeps({
+      gitStatus: () => " M docs/api/README.md\0 M docs/api/gaps.md\0",
+      contentDiffers: () => true,
+      error: (msg) => errors.push(msg),
+    });
+
+    const code = runDocsCheck(deps);
+
+    expect(code).toBe(1);
+    const joined = errors.join("\n");
+    expect(joined).toContain(
+      "hand-maintained file differs from HEAD — commit or revert it (not generator drift)",
+    );
+    expect(joined).toContain("npm run docs:api");
+  });
+
+  it("logs CRLF-only line-ending count on a clean run when M entries had no content diff", () => {
+    const logs: string[] = [];
+    const deps = makeDeps({
+      gitStatus: () => " M docs/api/gaps.md\0 M docs/api/openapi.json\0",
+      contentDiffers: () => false,
+      log: (msg) => logs.push(msg),
+    });
+
+    const code = runDocsCheck(deps);
+
+    expect(code).toBe(0);
+    expect(logs.join("\n")).toContain(
+      "2 file(s) differ only in line endings; `git checkout -- docs/api` is safe.",
+    );
+  });
+});
+
+describe("git wiring helpers", () => {
+  it("GIT_STATUS_ARGS pins porcelain flags and ends with -- docs/api", () => {
+    expect(GIT_STATUS_ARGS).toContain("-z");
+    expect(GIT_STATUS_ARGS).toContain("--untracked-files=all");
+    expect(GIT_STATUS_ARGS).toContain("--porcelain=v1");
+    expect(GIT_STATUS_ARGS.slice(-2)).toEqual(["--", "docs/api"]);
+  });
+
+  it("gitDiffArgs pins HEAD, --ignore-cr-at-eol, --quiet and ends with -- <path>", () => {
+    const args = gitDiffArgs("x");
+    expect(args).toContain("HEAD");
+    expect(args).toContain("--ignore-cr-at-eol");
+    expect(args).toContain("--quiet");
+    expect(args.slice(-2)).toEqual(["--", "x"]);
+  });
+
+  it("diffExitMeansChanged handles 0, 1, 128, and undefined", () => {
+    expect(diffExitMeansChanged(0)).toBe(false);
+    expect(diffExitMeansChanged(1)).toBe(true);
+    expect(() => diffExitMeansChanged(128)).toThrow();
+    expect(() => diffExitMeansChanged(undefined)).toThrow();
   });
 });
