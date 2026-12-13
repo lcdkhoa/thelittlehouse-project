@@ -4935,6 +4935,15 @@
     notes: "Spec OQs closed: OQ-007-1, OQ-009-2 (#40), OQ-017-2 (folded into #40), OQ-020-1 (#54); `docs:specs:check` green. Docs-only, no code, no migration. Left as is: the seeded `gradebook_export` feature name still reads “Xuất sổ điểm ra CSV” although the UI exports `.xlsx` — user-visible text in the DB, change it with a seed/plan edit if the owner wants. A student gradebook view stays unbuilt; reopen as a feature request if wanted.",
     tags: ["Docs"],
   },
+  {
+    id: "D-493",
+    date: "2026-12-13",
+    decision:
+      "**Tầng A tài liệu BE/FE XONG: 70 feature spec as-is phủ toàn bộ 10 miền ERD.** `docs/product/features/F-001…F-070` (886 kịch bản Given/When/Then, 6263 dòng bằng chứng `code:`/`test:` mà `npm run docs:specs:check` kiểm máy móc) + `GLOSSARY.md`. Mọi model trong `scripts/docs/erd-domains.ts` (66/66) có chỗ ở mục `## Data` của ít nhất một spec, mọi handler trong `docs/api/permission-matrix.json` (224/224) có dòng ở `## Endpoints`. Thứ tự đã làm: thử Classes (D-483, PR #38) → Learner progress #41 → Assessment #47/#55 → Catalog & content #65/#71 → Communication #81 → Certificates #96 → Identity & auth #105/#117 → Commercial #122/#128 → Media #138 → Platform ops #142; vá checker #118. Mâu thuẫn code ↔ quyết định thành OQ, mỗi OQ một GitHub issue (83 issue có nhãn `OQ-` trong tiêu đề). Tiếp theo: nit scanner #30, rồi tầng C (CI chặn lệch: `docs:api` + `docs:specs:check` + `git diff --exit-code docs/api`).",
+    notes:
+      "Quy trình mỗi miền: controller viết brief → agy (Gemini 4 Hydrogen Medium) viết spec → controller soát `agy-trace`, đếm `### S-` mỗi file, chạy lại cổng → reviewer opus/high độc lập 4 vai, tối đa 3 vòng → mở issue cho OQ → PR, owner merge. Bài học lặp lại ở gần như MỌI miền: (1) bản sửa vòng 1 tự sinh nhận định sai mới ⇒ vòng 2 luôn soi riêng phần mới; (2) OQ sai gốc là lỗi phổ biến nhất — trích câu không thuộc quyết định được nêu, cắt cụt câu trích (D-462 miễn trang `\"use client\"`), gọi rủi ro mở đã ghi nhận là mâu thuẫn, gộp nhiều mâu thuẫn vào một OQ; (3) test mock một phản hồi route thật không bao giờ trả là \"xanh rỗng\" và từng che bug thật (#124); (4) checker chỉ chứng minh bằng chứng TỒN TẠI, không chứng minh nó ĐÚNG — review phải mở code; (5) `prettier --write` đổi `*.log*` trong tên test được trích thành `_.log_` ⇒ checker không khớp test nào. Bug thật lộ ra khi viết spec được ghi thành issue/ứng viên lỗi trong thân PR (vd. #116 tài khoản demo giáo viên tạo thành student — xác nhận trên dữ liệu production, #124 `/order` không bao giờ hiện chiết khấu, #133 video Bunny trong quiz không ký). KHÔNG làm: không sửa code trong các PR tài liệu; checker chưa bắt heading `   ### S-` thụt lề (nợ cũ).",
+    tags: ["Docs"],
+  },
   ];
 
   // <</DECISIONS>>
