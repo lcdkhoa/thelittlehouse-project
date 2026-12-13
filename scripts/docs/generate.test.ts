@@ -195,4 +195,40 @@ describe("generateAll", () => {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }
   });
+
+  it("throws before runOpenApiGen when two files under schemaDir declare the same zod schema name", () => {
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "lh-docs-collide-"));
+    try {
+      fs.mkdirSync(path.join(tmpBase, "prisma"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpBase, "prisma/schema.prisma"),
+        "model User { id String @id }\n",
+      );
+      fs.writeFileSync(
+        path.join(tmpBase, "openapi-gen.config.json"),
+        JSON.stringify({ schemaDir: ["src/lib", "src/app/api"] }),
+      );
+      fs.mkdirSync(path.join(tmpBase, "src/lib"), { recursive: true });
+      fs.writeFileSync(path.join(tmpBase, "src/lib/a.ts"), "const bodySchema = z.object({});\n");
+      fs.mkdirSync(path.join(tmpBase, "src/app/api/x"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpBase, "src/app/api/x/route.ts"),
+        "const bodySchema = z.object({ n: z.number() });\n",
+      );
+
+      let called = false;
+      expect(() =>
+        generateAll({
+          repoRoot: tmpBase,
+          outDir: path.join(tmpBase, "out"),
+          runOpenApiGen: () => {
+            called = true;
+          },
+        }),
+      ).toThrow(/bodySchema: src\/app\/api\/x\/route\.ts, src\/lib\/a\.ts/);
+      expect(called).toBe(false);
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+  });
 });
