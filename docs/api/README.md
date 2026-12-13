@@ -21,6 +21,7 @@ Generated from source code only by `npm run docs:api`.
 ## Commands
 
 - Regenerate all artifacts: `npm run docs:api` (`docs/api/erd/` is generator-owned — the generator deletes any file there that it did not write in the current run; `README.md` and `viewer.html` are preserved).
+- Check for drift and spec errors: `npm run docs:check` (regenerates `docs/api`, checks for content drift ignoring CRLF and runs `docs:specs:check`; exits `0` when clean, `1` on drift or spec issues, `2` on generator/git failure; fix: run `npm run docs:api` and commit the result).
 - View `openapi.json` locally: `npm run docs:api:view` (binds `127.0.0.1:4010`; **local only — never deploy or expose on production**, as it maps the entire API surface)
 
 ## Reading the `Auth` column
