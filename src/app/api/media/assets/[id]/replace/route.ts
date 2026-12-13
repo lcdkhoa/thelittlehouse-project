@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ newAssetId: z.string().min(1) });
+const replaceAssetBodySchema = z.object({ newAssetId: z.string().min(1) });
 
 const ASSET_SELECT = {
   id: true,
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
-    const { newAssetId } = bodySchema.parse(await req.json());
+    const { newAssetId } = replaceAssetBodySchema.parse(await req.json());
 
     const [a, b] = await Promise.all([
       prisma.mediaAsset.findUnique({ where: { id }, select: ASSET_SELECT }),

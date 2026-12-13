@@ -53,7 +53,7 @@ Status: as-is (verified 2026-12-12)
   - code: src/lib/media-usage.ts#findUsage
   - test: src/app/api/media/assets/[id]/route.test.ts › quyền theo ĐỘI dạy (co-teacher) › GET: trợ giảng ACCEPTED đọc được tệp của chủ khoá
   - test: src/app/api/media/assets/[id]/route.test.ts › DELETE — chặn ảnh đang dùng (pha B) › GET truyền viewer của chính người gọi, không phải viewer hệ thống
-- **BR-061-4:** `PATCH /api/media/assets/{id}` parses `req.json()` (malformed JSON returns `500` via `handleApiError`) against `patchSchema` (`name` `1..300`, `description` `<= 2000 | null`, `transcript` `<= 20000 | null`). Omitting `transcript` leaves `transcript` and `transcriptSource` untouched; sending non-blank `transcript` stamps `transcriptSource = "manual"`, while `null` or whitespace-only clears both `transcript` and `transcriptSource` (`D-251`, `D-403`).
+- **BR-061-4:** `PATCH /api/media/assets/{id}` parses `req.json()` (malformed JSON returns `500` via `handleApiError`) against `mediaAssetPatchSchema` (`name` `1..300`, `description` `<= 2000 | null`, `transcript` `<= 20000 | null`). Omitting `transcript` leaves `transcript` and `transcriptSource` untouched; sending non-blank `transcript` stamps `transcriptSource = "manual"`, while `null` or whitespace-only clears both `transcript` and `transcriptSource` (`D-251`, `D-403`).
   Evidence:
   - decision: D-251
   - decision: D-403
@@ -181,7 +181,7 @@ Evidence:
 Role: teacher-owner, admin
 Given an asset managed by the caller
 When calling `PATCH /api/media/assets/{id}` with blank `name`, `name > 300`, `description > 2000`, or `transcript > 20000`
-Then `patchSchema.parse` throws `ZodError` and `handleApiError` returns `400` with `fields` i18n keys (`errors.field.mediaNameRequired`, `errors.field.transcriptTooLong`; the cited test asserts only status `400`, leaving key content unpinned), whitespace-only `name` passes (`min(1)` without `.trim()`), and malformed JSON from `req.json()` returns `500` (unpinned by test)
+Then `mediaAssetPatchSchema.parse` throws `ZodError` and `handleApiError` returns `400` with `fields` i18n keys (`errors.field.mediaNameRequired`, `errors.field.transcriptTooLong`; the cited test asserts only status `400`, leaving key content unpinned), whitespace-only `name` passes (`min(1)` without `.trim()`), and malformed JSON from `req.json()` returns `500` (unpinned by test)
 Evidence:
 
 - code: src/app/api/media/assets/[id]/route.ts#PATCH

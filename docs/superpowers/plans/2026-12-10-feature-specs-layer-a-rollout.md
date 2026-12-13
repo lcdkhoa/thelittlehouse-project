@@ -6,7 +6,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-10-feature-specs-layer-a-pilot-design.md` (pilot, approved and merged as PR #38, D-483). The owner approved the template on 2026-12-10.
 
-> **Status (2026-12-13): complete.** All ten domains merged (last: PR #142). 70 specs, 886 scenarios; 66/66 ERD models and 224/224 matrix handlers covered. Milestone: D-493. Next: scanner nits #30, then layer C (CI drift gate).
+> **Status (2026-12-13): complete.** All ten domains merged (last: PR #142). 70 specs, 886 scenarios; 66/66 ERD models and 224/224 matrix handlers covered. Milestone: D-493. Scanner nits #30 done (PR #145); layer C done (D-494).
 
 ## Domain order
 

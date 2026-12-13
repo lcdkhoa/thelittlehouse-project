@@ -65,6 +65,7 @@ này là lời dặn, không phải cơ chế chặn ⇒ controller soát lại 
 - Tự chạy lại các cổng và **đột biến** cho từng test mới (test phải đỏ được).
 - Thay đổi chỉ khác khoảng trắng / xuống dòng ở file ngoài phạm vi ⇒ hoàn tác.
 - Cổng đỏ ⇒ gửi lỗi lại (`--conversation <id>`); controller không sửa tay.
+- Controller tự chạy lại `npm run docs:check` trước khi mở PR (khi nhánh đụng route API, guard, `prisma/schema.prisma`, `scripts/docs/` hoặc `docs/product/`).
 
 ## 5. Review trước merge
 

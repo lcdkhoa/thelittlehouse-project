@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 // Cả ba trường đều tuỳ chọn, nhưng phải có ÍT NHẤT một — xem kiểm tra dưới.
 // `lessonId: null` là giá trị có nghĩa (chuyển lên cấp khoá), nên không được
 // dùng `?? undefined` ở đâu trong đường xử lý này.
-const patchSchema = z.object({
+const attachmentPatchSchema = z.object({
   name: z
     .string()
     .trim()
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!scope) return jsonError(404, "Attachment not found");
     const perm = await requirePermission(req, "update", "lesson", { courseId: scope.courseId });
 
-    const body = patchSchema.parse(await req.json());
+    const body = attachmentPatchSchema.parse(await req.json());
 
     // Phân biệt "không gửi" với "gửi null": lessonId === null là chuyển lên cấp
     // khoá, còn vắng mặt là không đụng tới phạm vi.

@@ -252,7 +252,10 @@ Merge (D-478).** `ci.yml` runs `checks` + 4 parallel vitest shards, plus a `cove
 job that merges the shards and runs the ratchet without blocking (D-479), **only on `push: master`**
 (after Merge) and on manual `workflow_dispatch` — no PR, no `deploy/**` runs, and docs/`*.md`-only
 pushes are skipped (D-484, Actions quota). A PR is therefore not checked by CI: run the gates locally
-(or dispatch CI on the branch) before asking the owner to merge.
+(or dispatch CI on the branch) before asking the owner to merge. `docs-check.yml` runs
+`npm run docs:check` on push to `master` (paths include `docs/**`, unlike `ci.yml`) and only
+alarms; run it locally before a PR that touches API routes, gates, the schema, `scripts/docs/` or
+`docs/product/` (D-494).
 
 ## Conventions
 

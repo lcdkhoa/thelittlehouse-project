@@ -1,0 +1,50 @@
+name: Docs drift
+
+on:
+  # D-494 (2026-12-13): tách riêng khỏi `ci.yml` vì `ci.yml` dùng `paths-ignore: docs/**`
+  # còn feature spec tầng A nằm ở `docs/product/**`. Không dùng trigger `pull_request`
+  # (D-484, tiết kiệm quota Actions) và không gắn vào `deploy-oracle.yml` để lệch tài liệu
+  # không chặn hotfix khẩn.
+  push:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "prisma/schema.prisma"
+      - "scripts/**"
+      - "docs/api/**"
+      - "docs/product/**"
+      - "docs/changelogs.html"
+      - "GLOSSARY.md"
+      - "openapi-gen.config.json"
+      - "tsconfig.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/docs-check.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-check:
+    runs-on: ubuntu-latest
+    # Đặt ở mức JOB chứ không riêng bước test: postinstall = "prisma generate"
+    # chạy ngay trong `npm ci`, mà prisma.config.ts:18 dùng `env("DIRECT_URL")`
+    # — thiếu biến là PrismaConfigEnvError, hỏng ngay bước cài. Giá trị giả,
+    # KHÔNG dùng DB thật trong CI.
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      # postinstall = "prisma generate" nên bước này cũng sinh luôn Prisma Client.
+      - run: npm ci
+
+      - run: npm run docs:check

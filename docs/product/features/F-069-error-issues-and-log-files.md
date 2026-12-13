@@ -120,7 +120,7 @@ Evidence:
 
 Role: admin
 Given an authenticated `admin` sending `PATCH /api/admin/health/errors/{fp}` with `{ status: "RESOLVED" | "IGNORED" | "OPEN" }`
-When `patchSchema.parse` succeeds
+When `errorIssuePatchSchema.parse` succeeds
 Then `prisma.errorIssue.upsert` stores `status`, `updatedById`, and `resolvedAt`/`resolvedVersion` (populated for `RESOLVED`, `null` for `IGNORED`/`OPEN`), and `logAdminAction` records `error_issue.resolved|ignored|open`
 Evidence:
 
@@ -134,7 +134,7 @@ Evidence:
 
 Role: admin
 Given an authenticated `admin` calling `PATCH /api/admin/health/errors/{fp}`
-When `body.status` fails `patchSchema` (`400`) or `await req.json()` throws `SyntaxError` on malformed JSON
+When `body.status` fails `errorIssuePatchSchema` (`400`) or `await req.json()` throws `SyntaxError` on malformed JSON
 Then invalid `status` returns `400`, whereas malformed JSON falls through to `handleApiError` and returns `500` (`errors.generic`)
 Evidence:
 
@@ -275,7 +275,7 @@ Evidence:
 
 Role: admin
 Given an authenticated `admin` sending `PATCH /api/admin/health/errors/{fp}` with a valid 16-hex-char `fp` that does not exist in `error.log`
-When `patchSchema.parse` succeeds
+When `errorIssuePatchSchema.parse` succeeds
 Then `prisma.errorIssue.upsert` creates an `ErrorIssue` row in the database without checking `error.log` (contrasting `GET`, which returns `404`), leaving an orphan row with no purge job
 Evidence:
 

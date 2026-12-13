@@ -525,6 +525,28 @@
         ],
         "type": "object"
       },
+      "attachmentPatchSchema": {
+        "properties": {
+          "lessonId": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sortOrder": {
+            "maximum": 9999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "attachmentSchema": {
         "properties": {
           "key": {
@@ -551,6 +573,36 @@
           "name",
           "size",
           "mime"
+        ],
+        "type": "object"
+      },
+      "attachmentUploadUrlBodySchema": {
+        "properties": {
+          "contentType": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "fileName": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lessonId": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "size"
         ],
         "type": "object"
       },
@@ -586,6 +638,44 @@
           "after_submit"
         ],
         "type": "string"
+      },
+      "audioUploadUrlBodySchema": {
+        "properties": {
+          "contentType": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "courseId": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationSec": {
+            "exclusiveMinimum": 0,
+            "maximum": 86400,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fileName": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "size": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "size"
+        ],
+        "type": "object"
       },
       "awayEventSchema": {
         "properties": {
@@ -1377,15 +1467,35 @@
         },
         "type": "array"
       },
-      "bodySchema": {
+      "bulkAttachmentsBodySchema": {
         "properties": {
-          "sessionToken": {
-            "minLength": 1,
+          "action": {
+            "enum": [
+              "delete",
+              "move"
+            ],
             "type": "string"
+          },
+          "ids": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "lessonId": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "sessionToken"
+          "ids",
+          "action"
         ],
         "type": "object"
       },
@@ -2335,6 +2445,37 @@
       "courseUpdateSchema": {
         "type": "object"
       },
+      "createVideoBodySchema": {
+        "properties": {
+          "courseId": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "sourceHeight": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "size",
+          "sourceHeight"
+        ],
+        "type": "object"
+      },
       "discountBase": {
         "properties": {
           "code": {
@@ -2784,6 +2925,22 @@
         },
         "required": [
           "planKey"
+        ],
+        "type": "object"
+      },
+      "errorIssuePatchSchema": {
+        "properties": {
+          "status": {
+            "enum": [
+              "RESOLVED",
+              "IGNORED",
+              "OPEN"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -3459,6 +3616,30 @@
         },
         "type": "object"
       },
+      "mediaAssetPatchSchema": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "transcript": {
+            "maxLength": 20000,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "moduleCreateSchema": {
         "properties": {
           "availableFrom": {
@@ -3805,22 +3986,6 @@
           "type": "object"
         },
         "type": "array"
-      },
-      "patchSchema": {
-        "properties": {
-          "status": {
-            "enum": [
-              "RESOLVED",
-              "IGNORED",
-              "OPEN"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
       },
       "planCreateSchema": {
         "properties": {
@@ -4517,6 +4682,30 @@
           "name",
           "mime",
           "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "replaceAssetBodySchema": {
+        "properties": {
+          "newAssetId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "newAssetId"
+        ],
+        "type": "object"
+      },
+      "revokeSessionBodySchema": {
+        "properties": {
+          "sessionToken": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionToken"
         ],
         "type": "object"
       },
@@ -6442,7 +6631,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/patchSchema"
+                "$ref": "#/components/schemas/errorIssuePatchSchema"
               }
             }
           }
@@ -7568,7 +7757,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/bodySchema"
+                "$ref": "#/components/schemas/revokeSessionBodySchema"
               }
             }
           }
@@ -7795,7 +7984,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/bodySchema"
+                "$ref": "#/components/schemas/bulkAttachmentsBodySchema"
               }
             }
           }
@@ -7925,7 +8114,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/patchSchema"
+                "$ref": "#/components/schemas/attachmentPatchSchema"
               }
             }
           }
@@ -10358,7 +10547,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/bodySchema"
+                "$ref": "#/components/schemas/attachmentUploadUrlBodySchema"
               }
             }
           }
@@ -16258,7 +16447,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/patchSchema"
+                "$ref": "#/components/schemas/mediaAssetPatchSchema"
               }
             }
           }
@@ -16377,7 +16566,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/bodySchema"
+                "$ref": "#/components/schemas/replaceAssetBodySchema"
               }
             }
           }
@@ -16549,7 +16738,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/bodySchema"
+                "$ref": "#/components/schemas/audioUploadUrlBodySchema"
               }
             }
           }
@@ -16717,7 +16906,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/bodySchema"
+                "$ref": "#/components/schemas/createVideoBodySchema"
               }
             }
           }

@@ -13,7 +13,7 @@ import { bunnyHlsUrl, createBunnyVideo, signTusUpload } from "@/utils/bunny-stre
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({
+const createVideoBodySchema = z.object({
   title: z.string().trim().min(1).max(300),
   size: z.number().int().positive(),
   // Source video height in pixels, probed client-side (0 if unknown).
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
 
-    const { title, size, sourceHeight, courseId } = bodySchema.parse(await req.json());
+    const { title, size, sourceHeight, courseId } = createVideoBodySchema.parse(await req.json());
 
     let capMb: number;
     // Tallest source height this plan may upload. Derived from the resolved
