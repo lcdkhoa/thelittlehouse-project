@@ -1,6 +1,6 @@
 # Tài liệu tham chiếu BE — tầng C (cổng chặn lệch)
 
-- Ngày: 2026-12-13 · Trạng thái: **chờ owner duyệt** · Decision Log dự kiến: D-494
+- Ngày: 2026-12-13 · Trạng thái: **owner duyệt 2026-12-13** (hướng A) · Decision Log dự kiến: D-494
 - Bối cảnh: tầng B (D-482) sinh `docs/api` từ code; tầng A (D-483 → D-493) viết 71 feature spec có
   dòng chứng cứ trỏ vào code. Spec tầng B, G5: tầng C chỉ cần "sinh lại rồi `git diff --exit-code`".
 - Skill implementer phải nạp: không skill chủ đề nào (chỉ đụng script, workflow, tài liệu).
