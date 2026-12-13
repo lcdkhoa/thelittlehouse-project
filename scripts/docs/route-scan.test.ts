@@ -1328,6 +1328,79 @@ describe("scanRouteSource", () => {
   });
 });
 
+describe("error-body restrictions (#144 F1)", () => {
+  const wrap = (earlyReturn: string) => `
+    import { requireAuth } from "@/lib/auth";
+    export async function GET(req: Request, q: boolean) {
+      ${earlyReturn}
+      await requireAuth(req);
+      return jsonOk({ s: 1 });
+    }
+  `;
+
+  it("rejects dynamic body in new Response / new NextResponse and accepts static string", () => {
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap("if (q) return new Response(await loadSecrets(), { status: 404 });"),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("conditional");
+
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap("if (q) return new NextResponse(await loadSecrets(), { status: 404 });"),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("conditional");
+
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap('if (q) return new Response("Unauthorized", { status: 401 });'),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("required");
+  });
+
+  it("rejects dynamic value in object-literal error body and accepts static literal", () => {
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap("if (q) return NextResponse.json({ error: secret }, { status: 400 });"),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("conditional");
+
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap('if (q) return NextResponse.json({ error: "bad" }, { status: 400 });'),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("required");
+  });
+
+  it("rejects dynamic value in nested object-literal error body and accepts static nested literal", () => {
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap("if (q) return NextResponse.json({ error: { detail: secret } }, { status: 400 });"),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("conditional");
+
+    expect(
+      scanRouteSource(
+        "src/app/api/x/route.ts",
+        wrap('if (q) return NextResponse.json({ error: { code: "x", n: 1 } }, { status: 400 });'),
+        TEST_CATALOG,
+      )[0].auth,
+    ).toBe("required");
+  });
+});
+
 describe("buildMatrix (real repo)", () => {
   it("produces one row per route handler", () => {
     const root = process.cwd();
