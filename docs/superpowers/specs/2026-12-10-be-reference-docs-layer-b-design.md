@@ -238,3 +238,5 @@ nhóm path trong ma trận.
 Kết quả `gaps.md` thành issue (route chưa rõ guard ⇒ ưu tiên bảo mật). Tầng A dùng
 `permission-matrix.json` + ERD làm khung cho feature spec. Tầng C thêm job CI chạy `docs:api` rồi
 `git diff --exit-code docs/api`.
+
+Tầng C: xong, xem D-494 và `docs/superpowers/specs/2026-12-13-be-reference-docs-layer-c-design.md`.
