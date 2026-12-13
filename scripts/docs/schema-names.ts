@@ -32,12 +32,11 @@ export function findZodNameCollisions(
     const sf = ts.createSourceFile(file.path, file.source, ts.ScriptTarget.Latest, true);
     for (const stmt of sf.statements) {
       if (!ts.isVariableStatement(stmt)) continue;
-      const isConstOrLet =
-        (stmt.declarationList.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let)) !== 0;
-      if (!isConstOrLet) continue;
       for (const decl of stmt.declarationList.declarations) {
         if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
-        if (leftmostIdentifier(decl.initializer) !== "z") continue;
+        const isZod = leftmostIdentifier(decl.initializer) === "z";
+        const isSchemaNamed = decl.name.text.endsWith("Schema");
+        if (!isZod && !isSchemaNamed) continue;
         let set = byName.get(decl.name.text);
         if (!set) {
           set = new Set();
@@ -75,14 +74,25 @@ function walkSortedTsFiles(dir: string, repoRoot: string, out: string[]): void {
 
 export function assertNoZodNameCollisions(repoRoot: string): void {
   const configPath = path.join(repoRoot, "openapi-gen.config.json");
-  if (!fs.existsSync(configPath)) return;
-  const config = JSON.parse(fs.readFileSync(configPath, "utf8")) as { schemaDir?: string[] };
-  const schemaDirs = config.schemaDir ?? [];
+  if (!fs.existsSync(configPath)) {
+    throw new Error(`Missing openapi-gen.config.json at ${configPath}`);
+  }
+  const config = JSON.parse(fs.readFileSync(configPath, "utf8")) as {
+    schemaDir?: string | string[];
+  };
+  const schemaDirs = Array.isArray(config.schemaDir)
+    ? config.schemaDir
+    : typeof config.schemaDir === "string"
+      ? [config.schemaDir]
+      : [];
   const relPaths: string[] = [];
   for (const dir of schemaDirs) {
     walkSortedTsFiles(path.join(repoRoot, dir), repoRoot, relPaths);
   }
   const uniquePaths = [...new Set(relPaths)].sort((a, b) => a.localeCompare(b));
+  if (uniquePaths.length === 0) {
+    throw new Error(`Zero .ts/.tsx files scanned under schemaDir (${schemaDirs.join(", ")})`);
+  }
   const files = uniquePaths.map((rel) => ({
     path: rel,
     source: fs.readFileSync(path.join(repoRoot, rel), "utf8"),

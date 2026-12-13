@@ -180,10 +180,17 @@ export function gitDiffArgs(filePath: string): string[] {
   return ["diff", "HEAD", "--ignore-cr-at-eol", "--quiet", "--", filePath];
 }
 
-export function diffExitMeansChanged(status: unknown): boolean {
+export function diffExitMeansChanged(err: unknown): boolean {
+  const status =
+    typeof err === "object" && err !== null && "status" in err
+      ? (err as { status: unknown }).status
+      : undefined;
   if (status === 0) return false;
   if (status === 1) return true;
-  throw new Error(`git diff exited with unexpected status: ${String(status)}`);
+  if (typeof status === "number") {
+    throw new Error(`git diff exited with unexpected status: ${status}`);
+  }
+  throw err;
 }
 
 function isMainModule(): boolean {
@@ -207,11 +214,9 @@ function main(): void {
           cwd: repoRoot,
           stdio: "ignore",
         });
-        return diffExitMeansChanged(0);
+        return false;
       } catch (err) {
-        const status =
-          typeof err === "object" && err !== null && "status" in err ? err.status : undefined;
-        return diffExitMeansChanged(status);
+        return diffExitMeansChanged(err);
       }
     },
     specCheck: () => checkAllWithStats(repoRoot),

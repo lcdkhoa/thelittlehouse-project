@@ -363,10 +363,17 @@ describe("git wiring helpers", () => {
     expect(args.slice(-2)).toEqual(["--", "x"]);
   });
 
-  it("diffExitMeansChanged handles 0, 1, 128, and undefined", () => {
-    expect(diffExitMeansChanged(0)).toBe(false);
-    expect(diffExitMeansChanged(1)).toBe(true);
-    expect(() => diffExitMeansChanged(128)).toThrow();
-    expect(() => diffExitMeansChanged(undefined)).toThrow();
+  it("diffExitMeansChanged handles status 0, 1, 128, and rethrows original error when status is not a number", () => {
+    expect(diffExitMeansChanged({ status: 0 })).toBe(false);
+    expect(diffExitMeansChanged({ status: 1 })).toBe(true);
+    expect(() => diffExitMeansChanged({ status: 128 })).toThrow(/128/);
+    const enoent = { code: "ENOENT", message: "spawn git ENOENT" };
+    let caught: unknown;
+    try {
+      diffExitMeansChanged(enoent);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBe(enoent);
   });
 });
