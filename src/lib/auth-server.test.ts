@@ -1829,3 +1829,79 @@ describe("databaseHooks.session.create.before — temp password check (D-474)", 
     });
   });
 });
+
+describe("DISABLED_AUTH_PATHS (#114, #100, #109)", () => {
+  const EXPECTED_DISABLED_PATHS = [
+    "/admin/ban-user",
+    "/admin/create-user",
+    "/admin/get-user",
+    "/admin/has-permission",
+    "/admin/list-user-sessions",
+    "/admin/list-users",
+    "/admin/remove-user",
+    "/admin/revoke-user-session",
+    "/admin/revoke-user-sessions",
+    "/admin/set-role",
+    "/admin/set-user-password",
+    "/admin/unban-user",
+    "/admin/update-user",
+    "/change-password",
+    "/update-user",
+  ] as const;
+
+  async function buildRealAuthHandler() {
+    vi.resetModules();
+    const { betterAuth: realBetterAuth } =
+      await vi.importActual<typeof import("better-auth")>("better-auth");
+    const mod = await import("./auth-server");
+    const opts = capturedOptions.current;
+    const realAuth = realBetterAuth({
+      ...opts,
+      secret: opts.secret ?? "test-secret-for-real-handler-0123456789abcdef",
+    });
+    const baseURL = (opts.baseURL as string) ?? "http://localhost:3000";
+    return {
+      realAuth,
+      baseURL,
+      DISABLED_AUTH_PATHS: (mod as Record<string, unknown>).DISABLED_AUTH_PATHS,
+    };
+  }
+
+  function postAuth(baseURL: string, path: string) {
+    return new Request(`${baseURL}/api/auth${path}`, {
+      method: "POST",
+      body: "{}",
+      headers: {
+        "content-type": "application/json",
+        origin: baseURL,
+      },
+    });
+  }
+
+  it.each(EXPECTED_DISABLED_PATHS)("returns 404 for disabled path %s", async (path) => {
+    const { realAuth, baseURL } = await buildRealAuthHandler();
+    const res = await realAuth.handler(postAuth(baseURL, path));
+    expect(res.status).toBe(404);
+  });
+
+  it("keeps /admin/impersonate-user and /admin/stop-impersonating enabled (!== 404)", async () => {
+    const { realAuth, baseURL } = await buildRealAuthHandler();
+    const resImpersonate = await realAuth.handler(postAuth(baseURL, "/admin/impersonate-user"));
+    const resStop = await realAuth.handler(postAuth(baseURL, "/admin/stop-impersonating"));
+    expect(resImpersonate.status).not.toBe(404);
+    expect(resStop.status).not.toBe(404);
+  });
+
+  it("keeps /sign-in/email enabled (!== 404)", async () => {
+    const { realAuth, baseURL } = await buildRealAuthHandler();
+    const res = await realAuth.handler(postAuth(baseURL, "/sign-in/email"));
+    expect(res.status).not.toBe(404);
+  });
+
+  it("pins DISABLED_AUTH_PATHS to 15 unique paths", async () => {
+    const { DISABLED_AUTH_PATHS } = await buildRealAuthHandler();
+    expect(DISABLED_AUTH_PATHS).toEqual(EXPECTED_DISABLED_PATHS);
+    expect(DISABLED_AUTH_PATHS).toHaveLength(15);
+    expect(new Set(DISABLED_AUTH_PATHS as readonly string[]).size).toBe(15);
+  });
+});

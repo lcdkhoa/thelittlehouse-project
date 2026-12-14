@@ -81,7 +81,10 @@ Capability matrix (enforced server-side). "Owner" and "co-teacher" are positions
 - **Admin-only user management (D-42).** `requirePermission`'s `can()` is action-only and grants teachers write,
   so it can't express "admin-only". User-management routes (`/api/admin/*`) use **`requireAdmin(req)`** instead
   (throws `AuthError(403)` unless `role === "admin"`); the Better Auth admin endpoints they call via `auth.api.*`
-  re-check the admin role from forwarded headers (defense in depth). Every action is recorded in `AdminAuditLog`
+  re-check the admin role from forwarded headers (defense in depth). Raw Better Auth `/api/auth/admin/*`
+  (except `/admin/impersonate-user` and `/admin/stop-impersonating`), `/api/auth/change-password`, and
+  `/api/auth/update-user` endpoints are disabled over HTTP (`DISABLED_AUTH_PATHS` in `src/lib/auth-server.ts`,
+  D-495); all such actions go through our audited routes. Every action is recorded in `AdminAuditLog`
   (`src/lib/admin-audit.ts`). Guardrails: no self role-change/ban, no demoting the last admin, no impersonating an admin.
   - **Password resets vs. admin-issued temporary passwords (D-474):** the admin can trigger
     `auth.api.requestPasswordReset` (reuses the email adapter), **or** issue a 7-day temporary
