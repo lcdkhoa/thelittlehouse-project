@@ -144,6 +144,7 @@ export const en: Messages = {
       broadcastTitleRequired: "Enter a title for the broadcast.",
       broadcastBodyRequired: "Enter the broadcast message.",
       emailInvalid: "Enter a valid email address.",
+      emailTooLong: "Email must be 254 characters or fewer.",
       nameTooLong: "Name must be 120 characters or fewer.",
       seatsRange: "Seats must be between 0 and 10000.",
       daysRange: "Days must be between 1 and 3650.",
@@ -207,6 +208,7 @@ export const en: Messages = {
       TEMP_PASSWORD_EXPIRED:
         "Your temporary password has expired. Please contact an administrator for a new one.",
       CANNOT_SET_ADMIN_PASSWORD: "Cannot issue a temporary password for an administrator account.",
+      CANNOT_CHANGE_ADMIN_EMAIL: "Cannot change the email of another administrator account.",
       PASSWORD_UNCHANGED: "New password must be different from your current password.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
