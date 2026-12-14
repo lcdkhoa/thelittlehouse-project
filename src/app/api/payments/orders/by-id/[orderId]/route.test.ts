@@ -79,15 +79,20 @@ describe("GET /api/payments/orders/by-id/[orderId]", () => {
     expect(res.status).toBe(200);
   });
 
-  it("returns 403 for a non-owner non-admin", async () => {
+  it("returns 404 for a non-owner non-admin with body byte-identical to a missing order", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u2", role: "teacher" } as never);
     prismaMock.order.findUnique.mockResolvedValue(order);
+    const foreignRes = await GET(makeReq(), params("o1"));
+    const foreignText = await foreignRes.text();
 
-    const res = await GET(makeReq(), params("o1"));
-    const body = await res.json();
+    prismaMock.order.findUnique.mockResolvedValue(null);
+    const missingRes = await GET(makeReq(), params("missing"));
+    const missingText = await missingRes.text();
 
-    expect(res.status).toBe(403);
-    expect(body.success).toBe(false);
+    expect(foreignRes.status).toBe(404);
+    expect(missingRes.status).toBe(404);
+    expect(foreignText).toBe(missingText);
+    expect(JSON.parse(foreignText)).toEqual({ success: false, error: "Order not found" });
   });
 
   it("returns 404 when the order does not exist", async () => {
