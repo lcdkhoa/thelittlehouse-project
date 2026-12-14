@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { getCourseViewAccess } from "@/lib/course-access";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
 import { courseSettingSchema } from "@/lib/validation";
@@ -12,11 +13,15 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── GET /api/courses/[id]/settings ───────────────────────────────────────────
 // The current user's personal viewing settings for this course (defaults if
-// none saved yet). Personal prefs — any signed-in user reads/writes their own.
+// none saved yet). Requires content-view access to the course.
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
+    const access = await getCourseViewAccess(courseId, user);
+    if (!access || !access.canView) return jsonError(404, "Course not found");
+    if (!access.canViewContent) return jsonError(403, "You do not have access to this course");
+
     const row = await prisma.courseSetting.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
     });
@@ -32,12 +37,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
-
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { id: true, ownerId: true },
-    });
-    if (!course) return jsonError(404, "Course not found");
+    const access = await getCourseViewAccess(courseId, user);
+    if (!access || !access.canView) return jsonError(404, "Course not found");
+    if (!access.canViewContent) return jsonError(403, "You do not have access to this course");
 
     const data = courseSettingSchema.parse(await req.json());
 
@@ -50,9 +52,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // they didn't touch. An existing row is just patched. Owners seed from system
     // defaults (they don't inherit from themselves).
     const ownerRow =
-      course.ownerId && course.ownerId !== user.id
+      access.ownerId && access.ownerId !== user.id
         ? await prisma.courseSetting.findUnique({
-            where: { userId_courseId: { userId: course.ownerId, courseId } },
+            where: { userId_courseId: { userId: access.ownerId, courseId } },
           })
         : null;
     const seed = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));

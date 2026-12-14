@@ -983,6 +983,24 @@ describe("checkoutSchema / downgradeSchema", () => {
   it("downgrade needs a planKey", () => {
     expect(ok(downgradeSchema, { planKey: "free" })).toBe(true);
   });
+  it("checkout, discountValidatePreview, and downgrade bound planKey to [a-z0-9_]{1,64}", () => {
+    const badKeys = ["", "A", "pre mium", "x".repeat(65), "../free"];
+    const goodKeys = ["free", "premium", "plan_2"];
+    for (const planKey of badKeys) {
+      expect(ok(checkoutSchema, { planKey, interval: "MONTH", provider: "VIETQR" })).toBe(false);
+      expect(ok(discountValidatePreviewSchema, { code: "X", planKey, interval: "MONTH" })).toBe(
+        false,
+      );
+      expect(ok(downgradeSchema, { planKey })).toBe(false);
+    }
+    for (const planKey of goodKeys) {
+      expect(ok(checkoutSchema, { planKey, interval: "MONTH", provider: "VIETQR" })).toBe(true);
+      expect(ok(discountValidatePreviewSchema, { code: "X", planKey, interval: "MONTH" })).toBe(
+        true,
+      );
+      expect(ok(downgradeSchema, { planKey })).toBe(true);
+    }
+  });
 });
 
 describe("discount schemas + cross-field rules", () => {
@@ -1104,9 +1122,10 @@ describe("admin query + user schemas", () => {
 });
 
 describe("plan / feature admin schemas", () => {
-  it("plan key must be lowercase/underscore", () => {
+  it("plan key must be lowercase/underscore and at most 64 chars", () => {
     expect(ok(planCreateSchema, { key: "premium_plan", name: "P", rank: 1 })).toBe(true);
     expect(ok(planCreateSchema, { key: "Premium!", name: "P", rank: 1 })).toBe(false);
+    expect(ok(planCreateSchema, { key: "x".repeat(65), name: "P", rank: 1 })).toBe(false);
   });
   it("feature validates valueType enum", () => {
     expect(ok(featureCreateSchema, { key: "f_x", name: "F", valueType: "number" })).toBe(true);

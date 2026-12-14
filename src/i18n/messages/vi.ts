@@ -155,6 +155,7 @@ export const vi = {
       issuerTooLong: "Nội dung này không được vượt quá 120 ký tự.",
       revokeReasonLength: "Lý do thu hồi cần 3–1000 ký tự.",
       imageTooLarge: "Ảnh phải từ 4 MB trở xuống. Hãy thu nhỏ ảnh rồi thử lại.",
+      discussionImageInvalid: "Ảnh này không được tải lên ở đây. Hãy đính kèm lại.",
       mediaNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
       mediaDescriptionTooLong: "Mô tả không được vượt quá 2000 ký tự.",
       transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",
@@ -233,6 +234,14 @@ export const vi = {
       downgradeFailed: "Hạ cấp gói dịch vụ thất bại.",
       downgradeInGrace:
         "Gói của bạn đang trong 7 ngày ân hạn nên không đổi sang gói thấp hơn bằng số ngày còn lại được. Hãy mua gói mới.",
+      downgradeInvalidPlan: "Gói này không còn để chuyển xuống. Hãy chọn gói khác.",
+    },
+    plan: {
+      keyImmutable: "Không đổi được mã gói sau khi tạo.",
+      inUse: "Gói vẫn còn người dùng hoặc đơn hàng nên không xoá được.",
+      freeUndeletable: "Không xoá được gói miễn phí.",
+      freeAlwaysActive: "Gói miễn phí luôn phải bật.",
+      deactivateFirst: "Hãy tắt gói trước khi xoá.",
     },
   },
   auth: {
@@ -1160,6 +1169,7 @@ export const vi = {
         user_delete: "Xóa người dùng",
         user_login_warning: "Gửi cảnh báo đăng nhập",
         user_seats: "Cấp thêm ghế học sinh",
+        user_set_password: "Đặt mật khẩu tạm",
         user_tier: "Đổi gói đăng ký",
         user_unban: "Mở khoá người dùng",
         user_update: "Cập nhật người dùng",
@@ -5093,7 +5103,7 @@ export const vi = {
     },
     draft: {
       heading: "Khoá học chưa được xuất bản",
-      body: "Giáo viên chưa xuất bản khoá học này, nên chưa ghi danh được. Hãy quay lại sau hoặc hỏi giáo viên.",
+      body: "Chủ khoá học chưa xuất bản khoá này. Hãy quay lại sau hoặc hỏi chủ khoá học.",
     },
     backToCourses: "Danh sách khoá học",
   },

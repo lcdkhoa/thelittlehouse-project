@@ -21,6 +21,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
+import ModernField from "@/components/ModernField";
 import { ArrowIcon, ChatIcon, ImageIcon, SendIcon, TrashIcon, XIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -44,7 +45,7 @@ interface Message {
   fields?: Record<string, string | number> | null;
 }
 
-function useDiscussionImageAttachment() {
+function useDiscussionImageAttachment(lessonId: string) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -58,6 +59,7 @@ function useDiscussionImageAttachment() {
     setUploading(true);
     try {
       const fd = new FormData();
+      fd.append("lessonId", lessonId);
       fd.append("file", file);
       const res = await fetch("/api/discussion/upload-image", { method: "POST", body: fd });
       const json = await res.json();
@@ -127,9 +129,13 @@ function DiscussionImageAttachButton({
 function DiscussionImagePreview({
   imageUrl,
   onRemove,
+  removeRef,
+  describedBy,
 }: {
   imageUrl: string;
   onRemove: () => void;
+  removeRef?: React.RefObject<HTMLButtonElement | null>;
+  describedBy?: string;
 }) {
   return (
     <Box sx={{ position: "relative", width: "fit-content" }}>
@@ -140,7 +146,9 @@ function DiscussionImagePreview({
         sx={{ maxHeight: 120, maxWidth: 220, borderRadius: 1, display: "block" }}
       />
       <IconButton
+        ref={removeRef}
         size="small"
+        aria-describedby={describedBy}
         onClick={onRemove}
         sx={{
           position: "absolute",
@@ -163,12 +171,14 @@ function DiscussionImagePreview({
  * only when the submit succeeds (onSubmit resolves true).
  */
 const Composer = memo(function Composer({
+  lessonId,
   placeholder,
   busy,
   onSubmit,
   minRows,
   size,
 }: {
+  lessonId: string;
   placeholder: string;
   busy: boolean;
   onSubmit: (text: string, imageUrl: string | null) => Promise<boolean>;
@@ -178,7 +188,7 @@ const Composer = memo(function Composer({
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const { imageUrl, setImageUrl, uploading, fileRef, pickImage, removeImage } =
-    useDiscussionImageAttachment();
+    useDiscussionImageAttachment(lessonId);
   // LOCAL to this composer on purpose (D-347/D5): the thread's `busy` is shared by
   // the root composer, every open reply composer and the delete confirm, so keying
   // the spinner off it would spin Send buttons nobody clicked.
@@ -254,10 +264,12 @@ const MESSAGE_BUBBLE_SX = {
 } as const;
 
 const StructuredComposer = memo(function StructuredComposer({
+  lessonId,
   fields,
   busy,
   onSubmit,
 }: {
+  lessonId: string;
   fields: DiscussionField[];
   busy: boolean;
   onSubmit: (
@@ -269,7 +281,8 @@ const StructuredComposer = memo(function StructuredComposer({
   const [values, setValues] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { imageUrl, setImageUrl, uploading, fileRef, pickImage, removeImage } =
-    useDiscussionImageAttachment();
+    useDiscussionImageAttachment(lessonId);
+  const removeImageRef = useRef<HTMLButtonElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
@@ -283,7 +296,10 @@ const StructuredComposer = memo(function StructuredComposer({
       } else if (res.fieldId) {
         setFieldErrors({ [res.fieldId]: res.error ?? t("errors.validation") });
         requestAnimationFrame(() => {
-          const el = document.getElementById(`discussion-input-${res.fieldId}`);
+          const el =
+            res.fieldId === "imageUrl"
+              ? removeImageRef.current
+              : document.getElementById(`discussion-input-${res.fieldId}`);
           el?.focus?.();
           el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
         });
@@ -291,6 +307,26 @@ const StructuredComposer = memo(function StructuredComposer({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const clearImageError = () => {
+    if (fieldErrors.imageUrl) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.imageUrl;
+        return next;
+      });
+    }
+  };
+
+  const handlePickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    clearImageError();
+    await pickImage(e);
+  };
+
+  const handleRemoveImage = () => {
+    clearImageError();
+    removeImage();
   };
 
   const handleChange = (fieldId: string, val: string) => {
@@ -335,7 +371,7 @@ const StructuredComposer = memo(function StructuredComposer({
             fileRef={fileRef}
             uploading={uploading}
             disabled={busy || uploading || Boolean(imageUrl)}
-            onPick={pickImage}
+            onPick={handlePickImage}
           />
         </Stack>
 
@@ -349,7 +385,20 @@ const StructuredComposer = memo(function StructuredComposer({
         </ModernButton>
       </Stack>
 
-      {imageUrl ? <DiscussionImagePreview imageUrl={imageUrl} onRemove={removeImage} /> : null}
+      {imageUrl ? (
+        <ModernField
+          id="discussion-image"
+          error={Boolean(fieldErrors.imageUrl)}
+          helperText={fieldErrors.imageUrl}
+        >
+          <DiscussionImagePreview
+            imageUrl={imageUrl}
+            onRemove={handleRemoveImage}
+            removeRef={removeImageRef}
+            describedBy={fieldErrors.imageUrl ? "discussion-image-helper-text" : undefined}
+          />
+        </ModernField>
+      ) : null}
     </Stack>
   );
 });
@@ -360,6 +409,7 @@ const StructuredComposer = memo(function StructuredComposer({
  * subtree (and any open reply box) on each keystroke.
  */
 const MessageItem = memo(function MessageItem({
+  lessonId,
   m,
   fields,
   isReply,
@@ -372,6 +422,7 @@ const MessageItem = memo(function MessageItem({
   onReplySubmit,
   onOpenImage,
 }: {
+  lessonId: string;
   m: Message;
   fields: DiscussionField[];
   isReply?: boolean;
@@ -504,6 +555,7 @@ const MessageItem = memo(function MessageItem({
         {replyOpen ? (
           <Box sx={{ mt: 1 }}>
             <Composer
+              lessonId={lessonId}
               size="small"
               placeholder={t("courses.discussion.replyPlaceholder")}
               busy={busy}
@@ -749,9 +801,15 @@ export default function DiscussionThread({
 
       {isAuthenticated ? (
         showStructuredComposer ? (
-          <StructuredComposer fields={fields} busy={busy} onSubmit={handleStructuredPost} />
+          <StructuredComposer
+            lessonId={lessonId}
+            fields={fields}
+            busy={busy}
+            onSubmit={handleStructuredPost}
+          />
         ) : (
           <Composer
+            lessonId={lessonId}
             placeholder={t("courses.discussion.composePlaceholder")}
             busy={busy}
             onSubmit={handlePost}
@@ -772,6 +830,7 @@ export default function DiscussionThread({
           {topLevel.map((m) => (
             <Box key={m.id}>
               <MessageItem
+                lessonId={lessonId}
                 m={m}
                 fields={fields}
                 isAuthenticated={isAuthenticated}
@@ -786,6 +845,7 @@ export default function DiscussionThread({
               {repliesOf(m.id).map((r) => (
                 <MessageItem
                   key={r.id}
+                  lessonId={lessonId}
                   m={r}
                   fields={fields}
                   isReply

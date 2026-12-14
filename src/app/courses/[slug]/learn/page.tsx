@@ -73,19 +73,20 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     const access = await getCourseViewAccess(shared.courseId, user);
     const alreadyIn = Boolean(access?.isOwnerOrAdmin || access?.canViewContent);
     if (!alreadyIn) {
+      // Luật L3 (mọi người xem ngoài nhân sự, kể cả giáo viên — D-500, #70):
+      // khoá DRAFT thì không mở player hay ghi danh — `canViewContent` trả false
+      // cho DRAFT KỂ CẢ khi đã ghi danh (course-access.ts:78), và `getLessonGate`
+      // chặn mọi API bài học ở khoá DRAFT. Nói thẳng ra trước cả L1 và L2.
+      if (shared.visibility === "DRAFT") return <ShareLinkNotice kind="draft" />;
       if (canEnrollByRole(user)) {
-        // Luật L3: khoá DRAFT thì ghi danh cũng vô ích — `canViewContent` trả
-        // false cho DRAFT KỂ CẢ khi đã ghi danh (course-access.ts:78), nên cho
-        // ghi danh sẽ đẻ ra trạng thái đọc-được-nhưng-ghi-403. Nói thẳng ra.
-        if (shared.visibility === "DRAFT") return <ShareLinkNotice kind="draft" />;
         // Luật L1: người ghi danh ĐƯỢC thì phải ghi danh, không cho xem chay —
         // `getLessonGate` không biết tới token nên mọi API ghi sẽ 403 và học
         // xong mất sạch. Player KHÔNG được dựng ở nhánh này.
         return <ShareClaimGate courseId={shared.courseId} shareToken={shareToken!} />;
       }
-      // Luật L2: vai `teacher` không phải nhân sự KHÔNG ghi danh được
-      // (`assertLearner`), nên token cấp quyền XEM. Đúng bằng ngoại lệ "giáo viên
-      // được mời" đã có ở course-access.ts:80 — không sinh chênh lệch đọc/ghi mới.
+      // Luật L2 (D-391): vai `teacher` không phải nhân sự trên khoá PRIVATE
+      // KHÔNG ghi danh được (`assertLearner`), nên token cấp quyền XEM. Đúng
+      // bằng ngoại lệ "giáo viên được mời" ở course-access.ts:80.
       shareGranted = true;
     }
   }

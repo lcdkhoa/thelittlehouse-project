@@ -125,6 +125,7 @@ export default function UpgradeForm({
       case "INVALID_CODE":
         return t("upgrade.discount.invalid");
       case "errors.subscription.downgradeInGrace":
+      case "errors.subscription.downgradeInvalidPlan":
         return t(code);
       default:
         return code;

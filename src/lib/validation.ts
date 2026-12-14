@@ -1614,8 +1614,11 @@ export const notificationQuerySchema = z.object({
  */
 export const BILLING_INTERVALS = ["MONTH", "QUARTER", "YEAR"] as const;
 
+const planKeyRe = /^[a-z0-9_]+$/;
+const planKeyField = z.string().trim().min(1).max(64).regex(planKeyRe);
+
 export const checkoutSchema = z.object({
-  planKey: z.string(),
+  planKey: planKeyField,
   interval: z.enum(BILLING_INTERVALS),
   provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
   // Optional discount code (D-153) — server re-resolves and reprices; the
@@ -1730,12 +1733,12 @@ export const discountConsistencySchema = z
 
 export const discountValidatePreviewSchema = z.object({
   code: z.string().trim().min(1).max(64),
-  planKey: z.string(),
+  planKey: planKeyField,
   interval: z.enum(BILLING_INTERVALS),
 });
 
 export const downgradeSchema = z.object({
-  planKey: z.string(),
+  planKey: planKeyField,
 });
 
 export const adminOrderStatusSchema = z.object({
@@ -1743,7 +1746,8 @@ export const adminOrderStatusSchema = z.object({
 });
 
 // Bank-notification payload forwarded by the owner's phone app (D-134). Only
-// package_name/text drive matching; title/timestamp are kept for the audit trail.
+// package_name/text drive matching; only timestamp is kept for the audit trail
+// (title is still accepted, not stored — D-499 #126).
 export const vietqrWebhookSchema = z.object({
   package_name: z.string(),
   text: z.string().max(2000),
@@ -1866,8 +1870,6 @@ export const adminResetProgressSchema = z.object({
 });
 
 // ─── Subscription plans & features (admin console) ────────────────────────────
-const planKeyRe = /^[a-z0-9_]+$/;
-
 /**
  * One purchasable term of a plan, written to PlanPrice — the rows /pricing,
  * /upgrade and checkout all read (D-284; before that only MONTH was editable).
@@ -1884,7 +1886,7 @@ export const planPriceInputSchema = z.object({
 });
 
 export const planCreateSchema = z.object({
-  key: z.string().trim().regex(planKeyRe, "key: lowercase letters, digits, underscore"),
+  key: z.string().trim().max(64).regex(planKeyRe, "key: lowercase letters, digits, underscore"),
   name: z.string().trim().min(1, "name is required"),
   rank: z.number().int().min(0),
   description: z.string().trim().min(1).nullable().optional(),

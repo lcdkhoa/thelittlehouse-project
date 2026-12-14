@@ -64,5 +64,5 @@ The agent is not a lawyer. Every legal claim carries the register's confidence t
 ## Existing debt is not precedent
 
 - The privacy page still cites Nghị định 13/2023, which expired on 2026-01-01.
-- `Order.rawPayload.bankNotification` keeps the bank's balance message (R-12).
+- Orders have no retention limit yet (R-12, #112).
 - Access logs are kept 30 days (R-10).

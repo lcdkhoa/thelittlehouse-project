@@ -357,6 +357,28 @@ describe("PlansManager", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("shows the translated errors.plan.inUse message when DELETE returns 409", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ success: false, error: "errors.plan.inUse" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    const moreBtns = screen.getAllByRole("button", { name: /actions for.*|thao tác cho.*/i });
+    await u.click(moreBtns[0]);
+    await u.click(screen.getByRole("menuitem", { name: /delete|xoá/i }));
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(
+      await screen.findByText("This plan still has users or orders and cannot be deleted."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("errors.plan.inUse")).not.toBeInTheDocument();
+    expect(screen.queryByText("Delete failed")).not.toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it("falls back to the DELETE message for a 400 domain code it cannot translate", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,

@@ -2578,7 +2578,13 @@
           "unconditional": true
         }
       ],
-      "checks": []
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
     },
     {
       "file": "src/app/api/courses/[id]/settings/route.ts",
@@ -2595,7 +2601,13 @@
           "unconditional": true
         }
       ],
-      "checks": []
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
     },
     {
       "file": "src/app/api/courses/[id]/share/route.ts",
@@ -3091,7 +3103,18 @@
           "unconditional": true
         }
       ],
-      "checks": []
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
     },
     {
       "file": "src/app/api/discussion/[id]/route.ts",

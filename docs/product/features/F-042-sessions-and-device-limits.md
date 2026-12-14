@@ -1,22 +1,22 @@
 # F-042 Sessions & Device Limits
 
 Domain: Identity & auth
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
-Better Auth manages sessions with a 7-day `expiresIn` (604,800s), 24-hour `updateAge` (86,400s, sliding expiry on `/api/auth/get-session` when `expiresAt - expiresIn + updateAge <= now`), and `cookieCache.enabled: false`. When Upstash Redis `secondaryStorage` is configured and `storeSessionInDatabase` is unset, `internalAdapter.createSession` writes sessions **only** to Redis (`node_modules/better-auth/dist/db/internal-adapter.mjs:322-330`; Postgres is used only when `secondaryStorage` is absent), contradicting `docs/auth.md:16` ("DB sessions") (`OQ-042-2`). Any direct Prisma write to session-visible `User` fields must call `refreshUserSessionCache(userId)` (`src/lib/session-cache.ts`) after commit. On every session creation, `databaseHooks.session.create.after` enforces the per-tier `FEATURES.DEVICE_LIMIT` (`free` 1, `premium` 3, `ultra` 3 per `prisma/seed-content/plans.ts` and `D-269`) by listing active sessions and deleting the oldest beyond the limit — with no `admin` bypass (because `getLimitForTier` passes `isAdmin: false` and the hook ignores `role`, `OQ-042-1`), and running **before** the `impersonatedBy` check so admin impersonation can evict a free-tier user's real session while Better Auth's admin plugin hides impersonated sessions from `/api/auth/list-sessions`. Signed-in users view and revoke sessions on `/account/security` via `DevicesSection`. On the client, `SessionSentinel` redirects to `/login` when a session disappears mid-page.
+Better Auth manages sessions with a 7-day `expiresIn` (604,800s), 24-hour `updateAge` (86,400s, sliding expiry on `/api/auth/get-session` when `expiresAt - expiresIn + updateAge <= now`), and `cookieCache.enabled: false`. When Upstash Redis `secondaryStorage` is configured and `storeSessionInDatabase` is unset, `internalAdapter.createSession` writes sessions **only** to Redis (`node_modules/better-auth/dist/db/internal-adapter.mjs:322-330`; Postgres is used only when `secondaryStorage` is absent), contradicting `docs/auth.md:16` ("DB sessions") (`OQ-042-2`). Any direct Prisma write to session-visible `User` fields must call `refreshUserSessionCache(userId)` (`src/lib/session-cache.ts`) after commit. On every non-impersonated session creation, `databaseHooks.session.create.after` delegates to `sessionsToEvict` (`src/lib/device-limit.ts`), which enforces the per-tier `FEATURES.DEVICE_LIMIT` (`free` 1, `premium` 3, `ultra` 3 per `prisma/seed-content/plans.ts` and `D-269`) with `admin` exempt, a floor of `1` on non-finite or `< 1` limits, protection so `currentToken` is never evicted, and impersonation sessions (`impersonatedBy`) neither counted nor evicting (`D-500`, `#102`); Better Auth's admin plugin still hides impersonated sessions from `/api/auth/list-sessions`. Signed-in users view and revoke sessions on `/account/security` via `DevicesSection`. On the client, `SessionSentinel` redirects to `/login` when a session disappears mid-page.
 
 ## Roles
 
-| Role          | Access                                                                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-042-1, S-042-2, S-042-3, S-042-4, S-042-5, S-042-6, S-042-8, S-042-9, S-042-10, S-042-11, S-042-12, S-042-13                                                    |
-| teacher-owner | not applicable — course ownership does not alter personal sessions or device limits; see teacher                                                                      |
-| co-teacher    | not applicable — co-teacher status does not alter personal sessions or device limits; see teacher                                                                     |
-| admin         | see S-042-1, S-042-2, S-042-3, S-042-4, S-042-5, S-042-6, S-042-7, S-042-8, S-042-9, S-042-10, S-042-11, S-042-12, S-042-13 (`OQ-042-1`: no `device_limit` exemption) |
-| teacher       | see S-042-1, S-042-2, S-042-3, S-042-4, S-042-5, S-042-6, S-042-8, S-042-9, S-042-10, S-042-11, S-042-12, S-042-13                                                    |
-| anonymous     | not applicable — sessions require authentication; `src/proxy.ts` redirects `/account/security` to `/login`                                                            |
+| Role          | Access                                                                                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-042-1, S-042-2, S-042-3, S-042-4, S-042-5, S-042-6, S-042-8, S-042-9, S-042-10, S-042-11, S-042-12, S-042-13                                              |
+| teacher-owner | not applicable — course ownership does not alter personal sessions or device limits; see teacher                                                                |
+| co-teacher    | not applicable — co-teacher status does not alter personal sessions or device limits; see teacher                                                               |
+| admin         | see S-042-1, S-042-2, S-042-3, S-042-4, S-042-5, S-042-6, S-042-7, S-042-8, S-042-9, S-042-10, S-042-11, S-042-12, S-042-13 (exempt from device-limit eviction) |
+| teacher       | see S-042-1, S-042-2, S-042-3, S-042-4, S-042-5, S-042-6, S-042-8, S-042-9, S-042-10, S-042-11, S-042-12, S-042-13                                              |
+| anonymous     | not applicable — sessions require authentication; `src/proxy.ts` redirects `/account/security` to `/login`                                                      |
 
 ## Rules
 
@@ -34,17 +34,23 @@ Better Auth manages sessions with a 7-day `expiresIn` (604,800s), 24-hour `updat
   - test: src/lib/session-cache.test.ts › refreshUserSessionCache › no-ops when the user no longer exists
   - test: src/lib/session-cache.test.ts › refreshUserSessionCache › swallows errors from the lookup and logs instead of throwing
   - test: src/lib/session-cache.test.ts › refreshUserSessionCache › swallows errors from refreshUserSessions and logs instead of throwing
-- **BR-042-3:** `databaseHooks.session.create.after` resolves `tier = effectiveTier(user.tier, user.tierExpiresAt, now)` (falling back to `"free"` when the user is missing or expired), reads `limit = getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` (which passes `isAdmin: false` and returns `0` if the value is not a number — `src/lib/entitlements.ts#getLimitForTier`, `OQ-042-1`; seeded in `prisma/seed-content/plans.ts` as `free` 1 / `premium` 3 / `ultra` 3 per `D-269`), lists sessions via `internalAdapter.listSessions(session.userId)`, and if `sessions.length > limit`, sorts ascending by `createdAt` and deletes the oldest `sessions.length - limit` tokens via `internalAdapter.deleteSessions`; if `internalAdapter` is absent on `ctx`, it logs a warning and returns without throwing. Eviction runs **before** the `impersonatedBy` check.
+- **BR-042-3:** `databaseHooks.session.create.after` skips the device-limit block when `session.impersonatedBy` is set (`D-500`, `#102`); otherwise it resolves `tier = effectiveTier(user.tier, user.tierExpiresAt, now)` (falling back to `"free"` when the user is missing or expired), reads `limit = getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` (`src/lib/entitlements.ts#getLimitForTier`; seeded in `prisma/seed-content/plans.ts` as `free` 1 / `premium` 3 / `ultra` 3 per `D-269`), lists sessions via `internalAdapter.listSessions(session.userId)`, and computes `stale = sessionsToEvict(sessions, { limit, isAdmin: user?.role === "admin", currentToken: session.token })` (`src/lib/device-limit.ts`). `sessionsToEvict` returns `[]` when `isAdmin` is true, floors `effectiveLimit` to `1` when `limit` is non-finite or `< 1` (`Math.floor(limit)` otherwise), filters to real sessions (`!s.impersonatedBy`), sorts ascending by `createdAt`, and selects the oldest `real.length - effectiveLimit` unique tokens excluding `currentToken`; `internalAdapter.deleteSessions(stale)` runs only when `stale.length > 0`. If `internalAdapter` is absent on `ctx`, the hook logs a warning and returns without throwing.
   Evidence:
   - decision: D-99
   - decision: D-269
   - code: src/lib/auth-server.ts#auth
+  - code: src/lib/device-limit.ts#sessionsToEvict
   - code: src/lib/entitlements.ts#getLimitForTier
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › evicts the oldest sessions beyond the limit, exactly at the overflow count
+  - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › exempts admin from device-session eviction even when over the free limit
+  - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › treats limit 0 as 1 so only older sessions are deleted and the new token survives
+  - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › skips listSessions and deleteSessions when new session has impersonatedBy
+  - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does not count impersonation sessions during target user's real login
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › falls back to the free tier when the user cannot be found
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › resolves effectiveTier using tierExpiresAt (expired premium falls back to free)
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does not evict anything when session count is within the limit
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does nothing when the internal adapter is not reachable on the context
+  - test: src/lib/device-limit.test.ts › sessionsToEvict › keeps one session when limit is 0 and currentToken is not in the list
 - **BR-042-4:** `DevicesSection` (`/account/security`) calls `authClient.listSessions()` (`/api/auth/list-sessions`, which returns raw `ipAddress`, `userAgent`, and each session's `token` to the browser while Better Auth's admin plugin `hooks.after` filters out sessions with `impersonatedBy` at `node_modules/better-auth/dist/plugins/admin/admin.mjs:55-66`) and `authClient.revokeSession({ token })`, hides the Sign out button on the current session (`s.token === current?.session?.token`, showing a `"This device"` chip instead), masks IPs via `maskIp` (`a.b.x.x` for IPv4, `g0:g1:…` for IPv6), and formats `updatedAt` via `formatLastActive`.
   Evidence:
   - code: src/components/Auth/DevicesSection.tsx#DevicesSection
@@ -73,18 +79,23 @@ Evidence:
 - code: src/lib/auth-server.ts#auth
 - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › evicts the oldest sessions beyond the limit, exactly at the overflow count
 
-### S-042-2 Expired paid tier or missing user falls back to free-tier device limit (admin has no bypass)
+### S-042-2 Expired paid tier or missing user falls back to free-tier device limit; admin is exempt and limit floors at 1
 
 Role: student, teacher, admin
-Given a user with an expired `tierExpiresAt`, a missing `User` row, or `role === "admin"`
-When `session.create.after` resolves `device_limit`
-Then `effectiveTier` falls back to `"free"` (limit 1) when expired or missing, and `getLimitForTier` passes `isAdmin: false` so `admin` is evicted just like any other user (`OQ-042-1`); if a non-numeric value were resolved, `getLimitForTier` returns `0` and deletes every session including the new one
+Given a user with an expired `tierExpiresAt`, a missing `User` row, `role === "admin"`, or a non-numeric / `< 1` resolved `device_limit` (e.g., `0`, `NaN`, `-1`)
+When `session.create.after` delegates to `sessionsToEvict`
+Then `admin` returns `[]` with no eviction, expired or missing users fall back to `"free"` (limit 1), and non-finite or `< 1` limits floor at `1` while `currentToken` is never evicted even under clock skew (`D-500`, `#102`)
 Evidence:
 
 - code: src/lib/auth-server.ts#auth
+- code: src/lib/device-limit.ts#sessionsToEvict
 - code: src/lib/entitlements.ts#getLimitForTier
+- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › exempts admin from device-session eviction even when over the free limit
+- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › treats limit 0 as 1 so only older sessions are deleted and the new token survives
+- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › keeps the new token even when its createdAt is the oldest in listSessions (clock skew)
 - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › falls back to the free tier when the user cannot be found
 - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › resolves effectiveTier using tierExpiresAt (expired premium falls back to free)
+- test: src/lib/device-limit.test.ts › sessionsToEvict › keeps one session when limit is 0 and currentToken is not in the list
 
 ### S-042-3 User views active sessions on /account/security (raw IP and tokens in API, masked IP in UI)
 
@@ -144,16 +155,20 @@ Evidence:
 - test: src/lib/session-cache.test.ts › refreshUserSessionCache › swallows errors from the lookup and logs instead of throwing
 - test: src/lib/session-cache.test.ts › refreshUserSessionCache › swallows errors from refreshUserSessions and logs instead of throwing
 
-### S-042-7 Admin impersonation evicts user's real session and is hidden from /list-sessions
+### S-042-7 Admin impersonation skips device-limit eviction, does not count against target, and is hidden from /list-sessions
 
 Role: admin
-Given an `admin` impersonating a `free`-tier user with 1 active session
-When the impersonation session is created
-Then `databaseHooks.session.create.after` runs device-limit eviction **before** the `impersonatedBy` check (evicting the user's real session), and Better Auth's admin plugin `hooks.after` (`node_modules/better-auth/dist/plugins/admin/admin.mjs:55-66`) strips sessions with `impersonatedBy` from `/api/auth/list-sessions` so the user cannot see or revoke the impersonation session
+Given an `admin` impersonating a `free`-tier user with active sessions, or the target user later signing in while an impersonation session exists
+When the impersonation session is created (`impersonatedBy` is set) or the target user creates a real session
+Then `databaseHooks.session.create.after` skips `listSessions`/`deleteSessions` when `session.impersonatedBy` is set, `sessionsToEvict` ignores sessions with `impersonatedBy` during the target user's real logins, and Better Auth's admin plugin `hooks.after` (`node_modules/better-auth/dist/plugins/admin/admin.mjs:55-66`) strips sessions with `impersonatedBy` from `/api/auth/list-sessions` so the user cannot see or revoke the impersonation session (`D-500`, `#102`)
 Evidence:
 
 - code: src/lib/auth-server.ts#auth
+- code: src/lib/device-limit.ts#sessionsToEvict
 - code: node_modules/better-auth/dist/plugins/admin/admin.mjs#admin
+- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › skips listSessions and deleteSessions when new session has impersonatedBy
+- test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does not count impersonation sessions during target user's real login
+- test: src/lib/device-limit.test.ts › sessionsToEvict › never counts or returns impersonation sessions
 
 ### S-042-8 Sliding session expiry on /api/auth/get-session
 
@@ -241,10 +256,6 @@ None — session listing and revocation use Better Auth's `/api/auth/list-sessio
 
 ## Open questions
 
-- **OQ-042-1:** `databaseHooks.session.create.after` calls `getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` which passes `isAdmin: false` (`src/lib/entitlements.ts#getLimitForTier`), and the hook ignores `user.role` — so `admin` has no `device_limit` exemption, contradicting `AGENTS.md` ("`admin` role bypasses tier checks") and `.agents/skills/rbac/SKILL.md` ("Admin bypasses ownership and tier checks everywhere"). Additionally, `getLimitForTier` returns `0` if the resolved feature value is not a number, which would delete every session including the newly created one. Tracked in #102.
-  Evidence:
-  - code: src/lib/auth-server.ts#auth
-  - code: src/lib/entitlements.ts#getLimitForTier
 - **OQ-042-2:** `docs/auth.md:16` states "DB sessions; Upstash Redis as secondary storage", whereas with `secondaryStorage` configured and `storeSessionInDatabase` unset, Better Auth writes sessions (and `Verification` tokens) **only** to Redis (`node_modules/better-auth/dist/db/internal-adapter.mjs:322-330,781-796`), and nothing in `src/` queries `prisma.session` or `prisma.verification`. Tracked in #103.
   Evidence:
   - code: src/lib/auth-server.ts#auth

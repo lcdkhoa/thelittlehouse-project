@@ -266,6 +266,45 @@ describe("learn page — link chia sẻ khi đã đăng nhập (bug 2026-08-16)"
     );
   });
 
+  it("giáo viên KHÔNG phải nhân sự + token DRAFT ⇒ NOTICE:draft, không gọi getCoursePlayerData", async () => {
+    mockUser.mockResolvedValue(teacher as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "DRAFT" });
+    mockAccess.mockResolvedValue(access({ visibility: "DRAFT" }));
+
+    await renderPage("tok");
+
+    expect(screen.getByText("NOTICE:draft")).toBeInTheDocument();
+    expect(screen.queryByText("PLAYER")).toBeNull();
+    expect(mockLoader).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["chủ khoá", owner],
+    ["trợ giảng ACCEPTED", { id: "co-1", role: "teacher", email: "co@x.com" }],
+    ["admin", { id: "a-1", role: "admin", email: "a@x.com" }],
+  ])("%s cầm token DRAFT (alreadyIn) ⇒ vào player, không hiện notice", async (_label, viewer) => {
+    mockUser.mockResolvedValue(viewer as never);
+    mockShared.mockResolvedValue({ courseId: "c1", slug: "he-tieu-hoa", visibility: "DRAFT" });
+    mockAccess.mockResolvedValue(
+      access({ visibility: "DRAFT", isOwnerOrAdmin: true, canView: true, canViewContent: true }),
+    );
+    mockLoader.mockResolvedValue({
+      ...playerData(),
+      course: { ...playerData().course, visibility: "DRAFT" },
+      isOwnerOrAdmin: true,
+    } as never);
+
+    await renderPage("tok");
+
+    expect(screen.getByText("PLAYER")).toBeInTheDocument();
+    expect(screen.queryByText("NOTICE:draft")).toBeNull();
+    expect(mockLoader).toHaveBeenCalledWith(
+      "he-tieu-hoa",
+      expect.anything(),
+      expect.objectContaining({ shareGranted: false }),
+    );
+  });
+
   // Học viên ĐANG ghi danh một khoá bị chủ khoá gỡ về DRAFT: `canViewContent`
   // trả false cho DRAFT kể cả khi đã ghi danh, nên trước đây họ ăn 404 câm.
   it("khoá bị gỡ về DRAFT ⇒ học viên đã ghi danh cũng nhận trang giải thích, không 404", async () => {

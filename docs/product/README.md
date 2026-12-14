@@ -82,17 +82,17 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-018](./features/F-018-submissions-and-versions.md)                      | Submissions & Versions                                                 | Assessment        | 14        | 1              |
 | [F-019](./features/F-019-grading-and-feedback.md)                          | Grading & Feedback                                                     | Assessment        | 13        | 0              |
 | [F-020](./features/F-020-gradebook-teacher-review-and-exports.md)          | Gradebook, Teacher Review & Exports                                    | Assessment        | 11        | 0              |
-| [F-021](./features/F-021-course-lifecycle-and-settings.md)                 | Course Lifecycle & Settings                                            | Catalog & content | 9         | 1              |
+| [F-021](./features/F-021-course-lifecycle-and-settings.md)                 | Course Lifecycle & Settings                                            | Catalog & content | 9         | 0              |
 | [F-022](./features/F-022-course-structure.md)                              | Course Structure (Modules, Sections, Lessons)                          | Catalog & content | 11        | 0              |
-| [F-023](./features/F-023-lesson-content-and-attachments.md)                | Lesson Content & Attachments                                           | Catalog & content | 10        | 1              |
+| [F-023](./features/F-023-lesson-content-and-attachments.md)                | Lesson Content & Attachments                                           | Catalog & content | 10        | 0              |
 | [F-024](./features/F-024-course-edit-log.md)                               | Course Edit Log & Purge                                                | Catalog & content | 4         | 0              |
 | [F-025](./features/F-025-course-backup-and-restore.md)                     | Course Backup & Restore                                                | Catalog & content | 4         | 0              |
-| [F-026](./features/F-026-public-catalog-and-course-overview.md)            | Public Catalog & Course Overview                                       | Catalog & content | 9         | 2              |
+| [F-026](./features/F-026-public-catalog-and-course-overview.md)            | Public Catalog & Course Overview                                       | Catalog & content | 9         | 1              |
 | [F-027](./features/F-027-course-series.md)                                 | Course Series                                                          | Catalog & content | 4         | 0              |
 | [F-028](./features/F-028-favorites.md)                                     | Favorites                                                              | Catalog & content | 4         | 0              |
 | [F-029](./features/F-029-course-invites.md)                                | Course Invites                                                         | Catalog & content | 5         | 1              |
-| [F-030](./features/F-030-share-links.md)                                   | Share Links                                                            | Catalog & content | 6         | 2              |
-| [F-031](./features/F-031-lesson-discussions.md)                            | Lesson Discussions                                                     | Communication     | 12        | 2              |
+| [F-030](./features/F-030-share-links.md)                                   | Share Links                                                            | Catalog & content | 6         | 1              |
+| [F-031](./features/F-031-lesson-discussions.md)                            | Lesson Discussions                                                     | Communication     | 12        | 0              |
 | [F-032](./features/F-032-course-announcements.md)                          | Course Announcements                                                   | Communication     | 11        | 3              |
 | [F-033](./features/F-033-notification-inbox-and-realtime.md)               | Notification Inbox & Realtime                                          | Communication     | 16        | 3              |
 | [F-034](./features/F-034-notification-preferences.md)                      | Notification Preferences                                               | Communication     | 7         | 0              |
@@ -103,7 +103,7 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-039](./features/F-039-signup-and-email-verification.md)                 | Sign-up & Email Verification                                           | Identity & auth   | 23        | 1              |
 | [F-040](./features/F-040-signin-and-routing-after-auth.md)                 | Sign-in & Routing After Auth                                           | Identity & auth   | 20        | 0              |
 | [F-041](./features/F-041-passwords.md)                                     | Passwords (Change, Reset & Temp Password)                              | Identity & auth   | 19        | 0              |
-| [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 2              |
+| [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 1              |
 | [F-043](./features/F-043-device-link-qr-signin.md)                         | Device Link (QR Sign-In)                                               | Identity & auth   | 12        | 0              |
 | [F-044](./features/F-044-unverified-account-cleanup.md)                    | Unverified-Account Cleanup                                             | Identity & auth   | 5         | 0              |
 | [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 3              |
@@ -112,15 +112,15 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-048](./features/F-048-admin-account-controls.md)                        | Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords) | Identity & auth   | 23        | 0              |
 | [F-049](./features/F-049-impersonation-and-better-auth-admin-endpoints.md) | Impersonation & Unwrapped Better Auth Admin Endpoints                  | Identity & auth   | 15        | 1              |
 | [F-050](./features/F-050-demo-accounts.md)                                 | Demo Accounts                                                          | Identity & auth   | 10        | 1              |
-| [F-051](./features/F-051-plans-and-prices.md)                              | Plans & Prices                                                         | Commercial        | 24        | 1              |
+| [F-051](./features/F-051-plans-and-prices.md)                              | Plans & Prices                                                         | Commercial        | 24        | 0              |
 | [F-052](./features/F-052-features-and-plan-values.md)                      | Features & Plan Values                                                 | Commercial        | 21        | 2              |
 | [F-053](./features/F-053-effective-tier-and-gate-mechanism.md)             | Effective Tier & Gate Mechanism                                        | Commercial        | 19        | 0              |
 | [F-054](./features/F-054-subscription-lifecycle.md)                        | Subscription Lifecycle                                                 | Commercial        | 28        | 0              |
 | [F-055](./features/F-055-owner-usage-and-limits.md)                        | Owner Usage & Limits                                                   | Commercial        | 19        | 0              |
 | [F-056](./features/F-056-checkout-and-orders.md)                           | Checkout & Orders                                                      | Commercial        | 19        | 1              |
-| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 19        | 2              |
+| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 19        | 1              |
 | [F-058](./features/F-058-discounts.md)                                     | Discounts                                                              | Commercial        | 17        | 0              |
-| [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 13        | 1              |
+| [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 13        | 0              |
 | [F-060](./features/F-060-admin-orders-console.md)                          | Admin Orders Console                                                   | Commercial        | 15        | 0              |
 | [F-061](./features/F-061-media-library-and-asset-metadata.md)              | Media Library & Asset Metadata                                         | Media             | 15        | 2              |
 | [F-062](./features/F-062-image-and-audio-uploads.md)                       | Image & Audio Uploads                                                  | Media             | 14        | 2              |

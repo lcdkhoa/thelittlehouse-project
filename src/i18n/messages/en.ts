@@ -155,6 +155,7 @@ export const en: Messages = {
       issuerTooLong: "This must be 120 characters or fewer.",
       revokeReasonLength: "The revocation reason needs 3–1000 characters.",
       imageTooLarge: "Images must be 4 MB or smaller. Please shrink the image and try again.",
+      discussionImageInvalid: "This image was not uploaded here. Attach it again.",
       mediaNameRequired: "Enter a name for this file (300 characters or fewer).",
       mediaDescriptionTooLong: "Description must be 2000 characters or fewer.",
       transcriptTooLong: "The transcript is longer than the allowed limit.",
@@ -235,6 +236,15 @@ export const en: Messages = {
       downgradeFailed: "Downgrade failed.",
       downgradeInGrace:
         "Your plan is in its 7-day grace period, so it can't be switched to a cheaper plan using remaining days. Please buy a new plan instead.",
+      downgradeInvalidPlan:
+        "This plan is no longer available to switch to. Please pick another plan.",
+    },
+    plan: {
+      keyImmutable: "A plan key cannot be changed after the plan is created.",
+      inUse: "This plan still has users or orders and cannot be deleted.",
+      freeUndeletable: "The free plan cannot be deleted.",
+      freeAlwaysActive: "The free plan must stay on.",
+      deactivateFirst: "Turn the plan off before deleting it.",
     },
   },
   auth: {
@@ -1158,6 +1168,7 @@ export const en: Messages = {
         user_delete: "Delete user",
         user_login_warning: "Send sign-in warning",
         user_seats: "Grant extra student seats",
+        user_set_password: "Set temporary password",
         user_tier: "Change subscription",
         user_unban: "Unban user",
         user_update: "Update user",
@@ -5102,7 +5113,7 @@ export const en: Messages = {
     },
     draft: {
       heading: "This course isn't published yet",
-      body: "Your teacher hasn't published this course, so you can't enroll yet. Check back later or ask them.",
+      body: "The course owner hasn't published this course yet. Check back later or ask them.",
     },
     backToCourses: "All courses",
   },

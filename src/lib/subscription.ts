@@ -32,25 +32,29 @@ export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 type Db = typeof prisma | PrismaTx;
 
-/** Plan ranks + MONTH prices (VND) keyed by plan key. Free monthly = 0. */
+/** Plan ranks, active flags, and MONTH prices (VND) keyed by plan key. Free monthly = 0. */
 export async function getPlanContext(db: Db = prisma): Promise<{
   ranks: Record<string, number>;
   monthly: Record<string, number>;
+  active: Record<string, boolean>;
 }> {
   const plans = await db.plan.findMany({
     select: {
       key: true,
       rank: true,
+      isActive: true,
       prices: { where: { interval: "MONTH" }, select: { amount: true } },
     },
   });
   const ranks: Record<string, number> = {};
   const monthly: Record<string, number> = {};
+  const active: Record<string, boolean> = {};
   for (const p of plans) {
     ranks[p.key] = p.rank;
     monthly[p.key] = p.prices[0]?.amount ?? 0;
+    active[p.key] = p.isActive;
   }
-  return { ranks, monthly };
+  return { ranks, monthly, active };
 }
 
 /** Cancel same-user VIETQR PENDING orders whose plan ranks strictly below the granted tier. */
@@ -161,7 +165,7 @@ export async function downgradeByCredit(
       where: { id: userId },
       select: { id: true, tier: true, tierExpiresAt: true },
     });
-    const { ranks, monthly } = await getPlanContext(tx);
+    const { ranks, monthly, active } = await getPlanContext(tx);
     const now = new Date();
     const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
 
@@ -169,6 +173,12 @@ export async function downgradeByCredit(
     // Remaining days are 0 in grace; allowing credit downgrade would reset expiry to now and grant another 7-day grace loop.
     if (subscriptionPhase(user.tier, user.tierExpiresAt, now) === "grace") {
       throw new DomainError("errors.subscription.downgradeInGrace", 409);
+    }
+    if (
+      active[targetPlanKey] !== true ||
+      (targetPlanKey !== "free" && (monthly[targetPlanKey] ?? 0) <= 0)
+    ) {
+      throw new DomainError("errors.subscription.downgradeInvalidPlan");
     }
     if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0))
       throw new DomainError("DOWNGRADE_NOT_LOWER");

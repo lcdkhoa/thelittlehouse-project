@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-12-14T09:05:16.711Z",
+  "packedAt": "2026-12-14T13:22:45.151Z",
   "fileCount": 187,
-  "totalBytes": 893363,
-  "zipBytes": 489061,
-  "zipSha256": "c04bdda3cdf6bccd8cd776751a137060d87814f6dd31e1986551fbf4c2ea3446",
+  "totalBytes": 902470,
+  "zipBytes": 492539,
+  "zipSha256": "6a0098a8f2d373f43eda331a6a98e8df3d513087428191f58a98b68091857372",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 20558
+      "bytes": 20964
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -603,7 +603,7 @@
     },
     {
       "name": "security-triage-2026-12-14.md",
-      "bytes": 8235
+      "bytes": 16936
     },
     {
       "name": "server-only-and-dotenv-in-tsx-scripts.md",

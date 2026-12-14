@@ -1,7 +1,7 @@
 # F-057 Payment Providers & Fulfillment
 
 Domain: Commercial
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -28,7 +28,7 @@ Incoming payment confirmations arrive via `POST /api/payments/vietqr/webhook` (H
   - code: src/lib/validation.ts#vietqrWebhookSchema
   - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › returns 503 when the webhook secret is not configured
   - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › rejects an invalid signature with 401 and does not fulfill
-- **BR-057-2:** When `POST /api/payments/vietqr/webhook` matches a `PENDING` `VIETQR` order with exact `order.amount === amount`, it atomically claims `PENDING → PAID` (`updateMany`), merges `autoActivatedBy: "vietqr-webhook"` and `bankNotification: payload` (`OQ-057-2`) into `Order.rawPayload`, calls `applySubscriptionForOrder(order.id, tx)`, refreshes `refreshUserSessionCache(order.userId)`, logs `order.auto-activate` to `AdminAuditLog`, and sends `adminOrderAutoActivatedEmail` to `ADMIN_EMAIL` (best-effort). If a `CANCELED` `VIETQR` order receives a transfer, it logs a PII-free `warn` and sends `adminCanceledOrderPaymentEmail` (`D-472`) while returning `ORDER_NOT_PENDING`. All three admin order emails (`adminOrderNotificationEmail`, `adminOrderAutoActivatedEmail`, `adminCanceledOrderPaymentEmail`) format `interval === "MONTH" ? "Tháng" : "Năm"` (mislabeling `QUARTER` as `"Năm"`), use `NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"` and the default `BRAND` constant rather than `getRequestBrand()`, and `adminCanceledOrderPaymentEmail` always says `"bị thay bằng gói khác"` even on manual admin cancellation (no cancel reason stored); `adminOrderNotificationEmail` and `adminOrderAutoActivatedEmail` interpolate `order.planKey` (and `orderCode`) without `escapeHtml`, whereas `adminCanceledOrderPaymentEmail` escapes them.
+- **BR-057-2:** When `POST /api/payments/vietqr/webhook` matches a `PENDING` `VIETQR` order with exact `order.amount === amount`, it atomically claims `PENDING → PAID` (`updateMany`), merges `autoActivatedBy: "vietqr-webhook"` and minimal `bankNotification: { amount, orderCode, timestamp? }` (omitting `text`, `title`, and `package_name`; `D-499`, `#126`; historical rows stripped by migration `20261214120000_strip_vietqr_bank_text`) into `Order.rawPayload`, calls `applySubscriptionForOrder(order.id, tx)`, refreshes `refreshUserSessionCache(order.userId)`, logs `order.auto-activate` to `AdminAuditLog`, and sends `adminOrderAutoActivatedEmail` to `ADMIN_EMAIL` (best-effort). If a `CANCELED` `VIETQR` order receives a transfer, it logs a PII-free `warn` and sends `adminCanceledOrderPaymentEmail` (`D-472`) while returning `ORDER_NOT_PENDING`. All three admin order emails (`adminOrderNotificationEmail`, `adminOrderAutoActivatedEmail`, `adminCanceledOrderPaymentEmail`) format `interval === "MONTH" ? "Tháng" : "Năm"` (mislabeling `QUARTER` as `"Năm"`), use `NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"` and the default `BRAND` constant rather than `getRequestBrand()`, and `adminCanceledOrderPaymentEmail` always says `"bị thay bằng gói khác"` even on manual admin cancellation (no cancel reason stored); `adminOrderNotificationEmail` and `adminOrderAutoActivatedEmail` interpolate `order.planKey` (and `orderCode`) without `escapeHtml`, whereas `adminCanceledOrderPaymentEmail` escapes them.
   Evidence:
   - decision: D-122
   - decision: D-472
@@ -38,6 +38,8 @@ Incoming payment confirmations arrive via `POST /api/payments/vietqr/webhook` (H
   - code: src/lib/email/templates.ts#adminCanceledOrderPaymentEmail
   - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › activates a matching PENDING order and grants the tier
   - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › logs warn (without PII) and emails admin while keeping ORDER_NOT_PENDING when a canceled order receives payment
+  - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook — minimal rawPayload (D-499 #126) › stores only { amount, orderCode, timestamp } in bankNotification, strips bank text/balance, and keeps prevPayload
+  - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook — minimal rawPayload (D-499 #126) › omits timestamp from bankNotification when absent in the webhook body
 - **BR-057-3:** `GET`/`POST /api/payments/{provider}/ipn` accepts only `MOMO` and `VNPAY` (`400` otherwise, rejecting `VIETQR`), and immediately checks `isGatewayEnabled(provider)` **before** reading query/body params, logging, or touching the DB — returning plain `404 "Not found"` when disabled (`PAYMENT_GATEWAYS_ENABLED` unset by default; `D-497`, #125). When enabled, it still has no rate limit, no IP allowlist, no freshness check (moot while off; remaining debt for gateway onboarding — see `OQ-057-1`, #125), and does not check `Order.expiresAt`. Input parsing depends on the HTTP method (`GET` reads `req.nextUrl.searchParams`, `POST` reads JSON body → `400` on invalid JSON) for either provider, while only the response shape depends on `provider` (`VNPAY` returns `{ RspCode, Message }` JSON; `MOMO` returns HTTP status / `204`). Both verify signatures with `safeEqualHex` (`momoProvider.verifyIpn` HMAC-SHA256; `vnpayProvider.verifyIpn` HMAC-SHA512 over sorted non-empty params excluding `vnp_SecureHash`/`vnp_SecureHashType`, amount `/ 100`), check order existence, exact `amount` and `provider` match, idempotency (`status === "PAID" || appliedAt !== null`), and gateway failure (`!ipnResult.success` → `FAILED` via `updateMany({ where: { id, status: "PENDING" } })`) before atomically claiming `PENDING → PAID` + `applySubscriptionForOrder` + `refreshUserSessionCache`.
   Evidence:
   - decision: D-106
@@ -354,7 +356,3 @@ None — API only.
   - decision: D-455
   - code: src/app/api/payments/[provider]/ipn/route.ts#GET
   - code: src/app/api/payments/[provider]/ipn/route.ts#POST
-- **OQ-057-2:** `POST /api/payments/vietqr/webhook` persists the full `bankNotification` payload (including VCB account balance text) in `Order.rawPayload` with no retention limit, contradicting `legal-compliance` skill / `docs/legal-compliance.md` `R-12` (data minimization; retention half tracked in `#112`, owner deferred in `D-464`). Tracked in #126.
-  Evidence:
-  - decision: D-464
-  - code: src/app/api/payments/vietqr/webhook/route.ts#POST
