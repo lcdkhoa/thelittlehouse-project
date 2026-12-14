@@ -239,6 +239,10 @@ export const en: Messages = {
       downgradeInvalidPlan:
         "This plan is no longer available to switch to. Please pick another plan.",
     },
+    plan: {
+      keyImmutable: "A plan key cannot be changed after the plan is created.",
+      inUse: "This plan has users or orders and cannot be deleted. Turn it off to stop selling it.",
+    },
   },
   auth: {
     panel: {

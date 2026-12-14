@@ -27,9 +27,11 @@ vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 
 import { DELETE, PATCH } from "./route";
 import { AuthError, requireAdmin } from "@/lib/auth";
+import { logAdminAction } from "@/lib/admin-audit";
 import { invalidateEntitlements } from "@/lib/entitlements";
 
 const mockedRequireAdmin = vi.mocked(requireAdmin);
+const mockedAudit = vi.mocked(logAdminAction);
 const mockedInvalidate = vi.mocked(invalidateEntitlements);
 
 function makeReq(body?: unknown): NextRequest {
@@ -116,10 +118,43 @@ describe("PATCH /api/admin/plans/[id]", () => {
     const res = await PATCH(makeReq({ name: "x" }), params);
     expect(res.status).toBe(403);
   });
+
+  it("refuses with 409 errors.plan.keyImmutable when key changes and writes nothing", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "premium" });
+
+    const res = await PATCH(makeReq({ key: "premium_v2" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.plan.keyImmutable" });
+    expect(prismaMock.plan.update).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+    expect(mockedInvalidate).not.toHaveBeenCalled();
+  });
+
+  it("allows PATCH with the same key and isActive: false", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "premium" });
+    prismaMock.plan.update.mockResolvedValue({ id: "p1", key: "premium", isActive: false });
+
+    const res = await PATCH(makeReq({ key: "premium", isActive: false }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.isActive).toBe(false);
+    expect(prismaMock.plan.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "p1" },
+        data: expect.objectContaining({ key: "premium", isActive: false }),
+      }),
+    );
+  });
 });
 
 describe("DELETE /api/admin/plans/[id]", () => {
-  it("deletes the plan and invalidates entitlements", async () => {
+  it("deletes an unused plan and invalidates entitlements", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold" });
+    prismaMock.user.count.mockResolvedValue(0);
+    prismaMock.order.count.mockResolvedValue(0);
     prismaMock.plan.delete.mockResolvedValue({ id: "p1", key: "gold" });
 
     const res = await DELETE(makeReq(), params);
@@ -128,5 +163,55 @@ describe("DELETE /api/admin/plans/[id]", () => {
     expect(res.status).toBe(200);
     expect(body.data).toEqual({ id: "p1" });
     expect(mockedInvalidate).toHaveBeenCalledOnce();
+    expect(mockedAudit).toHaveBeenCalledOnce();
+  });
+
+  it("refuses with 409 errors.plan.inUse when deleting the free plan", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "free" });
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.plan.inUse" });
+    expect(prismaMock.plan.delete).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+    expect(mockedInvalidate).not.toHaveBeenCalled();
+  });
+
+  it("refuses with 409 errors.plan.inUse when at least 1 user is on the plan key", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold" });
+    prismaMock.user.count.mockResolvedValue(1);
+    prismaMock.order.count.mockResolvedValue(0);
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.plan.inUse" });
+    expect(prismaMock.plan.delete).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+    expect(mockedInvalidate).not.toHaveBeenCalled();
+  });
+
+  it("refuses with 409 errors.plan.inUse when 0 users and 1 order reference the plan key", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold" });
+    prismaMock.user.count.mockResolvedValue(0);
+    prismaMock.order.count.mockResolvedValue(1);
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.plan.inUse" });
+    expect(prismaMock.plan.delete).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+    expect(mockedInvalidate).not.toHaveBeenCalled();
+  });
+
+  it("maps a 403 from requireAdmin on DELETE", async () => {
+    mockedRequireAdmin.mockRejectedValue(new AuthError(403, "Forbidden"));
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(403);
   });
 });

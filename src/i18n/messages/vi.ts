@@ -236,6 +236,10 @@ export const vi = {
         "Gói của bạn đang trong 7 ngày ân hạn nên không đổi sang gói thấp hơn bằng số ngày còn lại được. Hãy mua gói mới.",
       downgradeInvalidPlan: "Gói này không còn để chuyển xuống. Hãy chọn gói khác.",
     },
+    plan: {
+      keyImmutable: "Không đổi được mã gói sau khi tạo.",
+      inUse: "Gói đang có người dùng hoặc đơn hàng, không xoá được. Hãy tắt gói để ngừng bán.",
+    },
   },
   auth: {
     // Bảng chữ cho panel trái (AuthShell split-panel). Mỗi trang auth một cặp
