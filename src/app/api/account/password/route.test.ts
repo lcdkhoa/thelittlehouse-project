@@ -104,7 +104,7 @@ describe("POST /api/account/password", () => {
   });
 
   it("returns 429 when rate-limited and skips Better Auth", async () => {
-    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(42));
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError());
     const res = await POST(makeReq({ currentPassword: "old", newPassword: "newpass123" }));
     expect(res.status).toBe(429);
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith("u1", {

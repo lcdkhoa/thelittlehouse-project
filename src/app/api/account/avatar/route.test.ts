@@ -98,7 +98,7 @@ describe("POST /api/account/avatar", () => {
   });
 
   it("returns 429 when rate-limited and skips Cloudinary upload and updateUser", async () => {
-    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(60));
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError());
     const res = await POST(makeReq(img()));
     expect(res.status).toBe(429);
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith("u1", {

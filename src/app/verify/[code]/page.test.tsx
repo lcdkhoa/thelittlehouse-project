@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe("VerifyPage (/verify/[code])", () => {
   it("renders rate-limited message without querying DB when enforceRateLimit throws RateLimitError", async () => {
-    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(45));
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError());
 
     const element = await VerifyPage({ params });
     render(element);

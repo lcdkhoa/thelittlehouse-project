@@ -146,14 +146,14 @@ describe("GET /api/device-link/[requestId]", () => {
   });
 
   it("returns 429 when rate-limited without calling getAuthContext or findUnique", async () => {
-    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(30));
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError());
 
     const res = await GET(makeReq({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" }), params);
 
     expect(res.status).toBe(429);
     expect(mocks.enforceRateLimit).toHaveBeenCalledWith("device-link-poll:203.0.113.9", {
       name: "device-link-poll",
-      limit: 120,
+      limit: 600,
       windowSec: 60,
     });
     expect(mockedGetAuthContext).not.toHaveBeenCalled();

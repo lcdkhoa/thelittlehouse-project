@@ -29,7 +29,7 @@ QR device link lets an unauthenticated desktop browser sign in by having an alre
   - test: src/app/api/device-link/route.test.ts › POST /api/device-link › enforces rate limit and purges expired requests
   - test: src/app/api/device-link/route.test.ts › POST /api/device-link › returns 429 when rate limit is exceeded
   - test: src/app/api/device-link/route.test.ts › POST /api/device-link — caller IP (D-455 F4) › stores ipAddress null and rate-limits under 'anonymous' when no IP header exists
-- **BR-043-2:** `GET /api/device-link/{requestId}` first enforces `enforceRateLimit("device-link-poll:" + clientIp(req), { name: "device-link-poll", limit: 120, windowSec: 60 })` (`429` before `getAuthContext` or DB lookup; `D-497`, #104), then resolves `getAuthContext(req)`, looks up `requestId` (`404` if missing for both anonymous and signed-in callers), computes `"EXPIRED"` when `status` is `"PENDING"` or `"APPROVED"` and `expiresAt < now`, and returns `{ status }` to anonymous callers or `{ status, userAgent, ipAddress, createdAt }` to any signed-in caller — never a `token`.
+- **BR-043-2:** `GET /api/device-link/{requestId}` first enforces `enforceRateLimit("device-link-poll:" + clientIp(req), { name: "device-link-poll", limit: 600, windowSec: 60 })` (`429` before `getAuthContext` or DB lookup; `D-497`, #104), then resolves `getAuthContext(req)`, looks up `requestId` (`404` if missing for both anonymous and signed-in callers), computes `"EXPIRED"` when `status` is `"PENDING"` or `"APPROVED"` and `expiresAt < now`, and returns `{ status }` to anonymous callers or `{ status, userAgent, ipAddress, createdAt }` to any signed-in caller — never a `token`.
   Evidence:
   - decision: D-486
   - endpoint: GET /api/device-link/{requestId}
