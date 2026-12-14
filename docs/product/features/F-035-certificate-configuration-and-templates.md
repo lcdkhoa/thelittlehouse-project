@@ -29,16 +29,43 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
   - test: src/lib/cert-config.test.ts › requireCertOwner › throws 403 when the course does not exist
   - test: src/lib/cert-config.test.ts › requireCertOwner › throws 403 when a non-owner, non-admin caller attempts access
   - test: src/lib/cert-config.test.ts › requireCertOwner › propagates the feature gate rejection
-- **BR-035-2:** `GET /api/courses/{id}/certificate` returns the `CourseCertConfig` row for `courseId` (or `null` when never configured); `PUT /api/courses/{id}/certificate` validates the body against `certConfigSchema` (`.partial()`, so `PUT {}` is valid and upserts a default row; 400 on invalid `language`, `mode`, `accentColor`, `issuerName`/`issuerTitle` > 120 chars, or out-of-range `anchors` `0..1`, while `templateId`, `logoKey`, `signatureKey`, `uploadKey`, and `anchors` have no `.max()` bounds and `logoKey`/`signatureKey`/`uploadKey` are not checked for a course-scoped prefix — see `OQ-035-3`), maps `anchors: null` to `Prisma.JsonNull`, upserts `CourseCertConfig`, and records an `UPDATE` `CourseEditLog` entry (`fields: ["certificate"]`).
+- **BR-035-2:** `GET /api/courses/{id}/certificate` returns the `CourseCertConfig` row for `courseId` (or `null` when never configured); `PUT /api/courses/{id}/certificate` validates the body against `certConfigSchema` (`.partial()`, so `PUT {}` is valid and upserts a default row; 400 on invalid `language`, `mode`, `accentColor`, `issuerName`/`issuerTitle` > 120 chars, out-of-range `anchors` `0..1`, `templateId` > 64 chars, or `logoKey`/`signatureKey`/`uploadKey` > 300 chars), then calls `assertCertKeysForCourse(courseId, cfg)` before any DB write: `logoKey`/`signatureKey` must start with `certs/branding/{courseId}/` and `uploadKey` with `certs/templates/{courseId}/`, with a single non-empty remainder segment containing no `/` or `..` (`null`/`undefined` pass; otherwise 400 `CERT_ASSET_KEY_INVALID` with the offending field — `D-496`, #84), maps `anchors: null` to `Prisma.JsonNull`, upserts `CourseCertConfig`, and records an `UPDATE` `CourseEditLog` entry (`fields: ["certificate"]`). Fetch-time defence for stored keys is in BR-035-5.
   Evidence:
   - decision: D-124
+  - decision: D-496
   - code: src/app/api/courses/[id]/certificate/route.ts#GET
   - code: src/app/api/courses/[id]/certificate/route.ts#PUT
   - code: src/lib/validation.ts#certConfigSchema
+  - code: src/lib/cert-config.ts#assertCertKeysForCourse
+  - code: src/utils/cert-storage.ts#isCourseCertAssetKey
+  - code: src/utils/cert-storage.ts#certAssetPrefix
   - test: src/app/api/courses/[id]/certificate/route.test.ts › GET /api/courses/[id]/certificate › returns the stored config
   - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › upserts the config
   - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › returns 400 on an invalid config (zod)
   - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › records UPDATE certificate edit log
+  - test: src/utils/cert-storage.test.ts › certAssetPrefix › builds the branding prefix
+  - test: src/utils/cert-storage.test.ts › certAssetPrefix › builds the template prefix
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › accepts an own-course branding key
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects the same key for another course
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects an issued certificate key
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects a template key checked as branding
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects traversal segments
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects a remainder containing .. without a slash
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects nested paths
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects the bare prefix
+  - test: src/utils/cert-storage.test.ts › isCourseCertAssetKey › rejects a prefix that only shares a string prefix with the course id
+  - test: src/lib/cert-config.test.ts › assertCertKeysForCourse › accepts own-course keys
+  - test: src/lib/cert-config.test.ts › assertCertKeysForCourse › accepts null and undefined keys
+  - test: src/lib/cert-config.test.ts › assertCertKeysForCourse › rejects a foreign logoKey
+  - test: src/lib/cert-config.test.ts › assertCertKeysForCourse › rejects a foreign signatureKey
+  - test: src/lib/cert-config.test.ts › assertCertKeysForCourse › rejects a foreign uploadKey
+  - test: src/lib/cert-config.test.ts › assertCertKeysForCourse › rejects a branding key in uploadKey
+  - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects a logoKey that belongs to another course
+  - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects an uploadKey outside the course's template prefix
+  - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › accepts own-course asset keys
+  - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › accepts all-null asset keys
+  - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects a key longer than 300 characters
+  - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › enforces the templateId length limit
 - **BR-035-3:** `POST /api/courses/{id}/certificate/upload` requires a `multipart/form-data` `file` (400 if missing) and `kind` (400 if not `"logo"`, `"signature"`, or `"template"`): `"logo"` and `"signature"` accept `image/png` up to 2 MB (`2 * 1024 * 1024` bytes, 400 otherwise) stored at `certs/branding/{courseId}/{kind}-{uuid}.png`; `"template"` accepts `image/png`, `image/jpeg`, or `application/pdf` up to 10 MB (`10 * 1024 * 1024` bytes, 400 otherwise) stored at `certs/templates/{courseId}/template-{uuid}.{ext}` (MIME checked from `file.type`, returning 400 rather than 413 on oversize).
   Evidence:
   - decision: D-124
@@ -59,14 +86,23 @@ Course owners (`Course.ownerId`) and `admin`s on an entitled plan (`FEATURES.COU
   - test: src/app/api/courses/[id]/certificate/template-url/route.test.ts › GET /api/courses/[id]/certificate/template-url › presigns a key inside the course's templates path
   - test: src/app/api/courses/[id]/certificate/template-url/route.test.ts › GET /api/courses/[id]/certificate/template-url › rejects a key outside the course path (400)
   - test: src/app/api/courses/[id]/certificate/template-url/route.test.ts › GET /api/courses/[id]/certificate/template-url › returns 404 when the asset is absent
-- **BR-035-5:** `POST /api/courses/{id}/certificate/preview` validates the submitted (possibly unsaved) body with `certConfigSchema` (400), fetches referenced R2 keys (`logoKey`, `signatureKey`, and `uploadKey` when `mode === "custom"`) without verifying a course-scoped key prefix (see `OQ-035-3`), treats missing/failed fetches as `null`, falls back `accentColor` to `(await getRequestBrand()).ramps.primary[600]`, and returns an inline `application/pdf` buffer with sample data (`LH-XXXX-XXXX`).
+- **BR-035-5:** `POST /api/courses/{id}/certificate/preview` validates the submitted (possibly unsaved) body with `certConfigSchema` (400; `templateId` ≤ 64, asset keys ≤ 300), calls `assertCertKeysForCourse(courseId, cfg)` right after parse and before any R2 fetch (400 `CERT_ASSET_KEY_INVALID` on a foreign or malformed key — `D-496`, #84), fetches referenced R2 keys (`logoKey`, `signatureKey`, and `uploadKey` when `mode === "custom"`) with `fetchAsset`, which returns `null` for a key outside the course prefix (asset omitted from the PDF, no presigned URL requested), treats missing/failed fetches as `null`, falls back `accentColor` to `(await getRequestBrand()).ramps.primary[600]`, and returns an inline `application/pdf` buffer with sample data (`LH-XXXX-XXXX`).
   Evidence:
   - decision: D-124
+  - decision: D-496
   - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
   - code: src/lib/cert-generator.ts#renderCertificate
+  - code: src/lib/cert-config.ts#assertCertKeysForCourse
+  - code: src/lib/cert-service.ts#fetchAsset
   - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › returns rendered PDF bytes inline
   - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › returns 400 on an invalid config (zod)
   - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › treats an asset as absent when the presigner returns no URL, or the fetch fails
+  - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects a logoKey that belongs to another course
+  - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects an uploadKey outside the course's template prefix
+  - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › accepts own-course asset keys
+  - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › accepts all-null asset keys
+  - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects a key longer than 300 characters
+  - test: src/lib/cert-service.test.ts › checkAndIssueCert — happy path › does not fetch a logo key that belongs to another course
 - **BR-035-6:** `renderCertificate` embeds local TTF fonts (`DancingScript-Bold`, `BeVietnamPro-Regular`, `BeVietnamPro-Bold`) and draws all text via `pdf-lib` (`page.drawText` — no HTML/SVG string interpolation of user-typed text); built-in mode selects `classic` (default/unknown fallback), `modern`, or `elegant`, while `pickNameFont` selects `DancingScript-Bold` when `language === "en"` and `BeVietnamPro-Bold` when `language === "vi"` (based on config `language`, not the recipient's name, so a Vietnamese name on an `"en"` certificate renders in `DancingScript-Bold` without full diacritics), and custom mode embeds page 1 of an uploaded PDF or PNG/JPG image and overlays anchors using `drawCustom`.
   Evidence:
   - decision: D-124
@@ -103,27 +139,42 @@ Evidence:
 Role: teacher-owner, admin
 Given an entitled `teacher-owner` or `admin` submitting a valid `certConfigSchema` payload (including `{}` via `.partial()`)
 When they call `PUT /api/courses/{id}/certificate`
-Then the server upserts `CourseCertConfig` (converting `anchors: null` to `Prisma.JsonNull`), records an `UPDATE` `CourseEditLog` with `fields: ["certificate"]`, and returns 200 with the saved row
+Then the server first runs `certConfigSchema.parse` and `assertCertKeysForCourse` (keys under the course prefixes, `templateId` ≤ 64, asset keys ≤ 300; otherwise 400 `CERT_ASSET_KEY_INVALID`), then upserts `CourseCertConfig` (converting `anchors: null` to `Prisma.JsonNull`), records an `UPDATE` `CourseEditLog` with `fields: ["certificate"]`, and returns 200 with the saved row (`D-496`, #84)
 Evidence:
 
 - code: src/app/api/courses/[id]/certificate/route.ts#PUT
 - code: src/lib/validation.ts#certConfigSchema
+- code: src/lib/cert-config.ts#assertCertKeysForCourse
 - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › upserts the config
 - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › records UPDATE certificate edit log
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › accepts own-course asset keys
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › accepts all-null asset keys
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects a logoKey that belongs to another course
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects an uploadKey outside the course's template prefix
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects a key longer than 300 characters
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › enforces the templateId length limit
 
 ### S-035-3 Invalid certificate configuration or preview payload is rejected with 400
 
 Role: teacher-owner, admin
 Given an entitled `teacher-owner` or `admin`
-When they send an invalid `language`, `mode`, `accentColor`, `issuerName`/`issuerTitle` (> 120 chars), or `anchors` payload to `PUT /api/courses/{id}/certificate` or `POST /api/courses/{id}/certificate/preview`
-Then `certConfigSchema.parse` rejects the request with 400 without writing to the database or rendering a PDF
+When they send an invalid `language`, `mode`, `accentColor`, `issuerName`/`issuerTitle` (> 120 chars), `anchors`, `templateId` (> 64 chars), or `logoKey`/`signatureKey`/`uploadKey` (> 300 chars or outside the course prefix) payload to `PUT /api/courses/{id}/certificate` or `POST /api/courses/{id}/certificate/preview`
+Then `certConfigSchema.parse` or `assertCertKeysForCourse` rejects the request with 400 without writing to the database, fetching R2 assets, or rendering a PDF (`D-496`, #84)
 Evidence:
 
 - code: src/app/api/courses/[id]/certificate/route.ts#PUT
 - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
 - code: src/lib/validation.ts#certConfigSchema
+- code: src/lib/cert-config.ts#assertCertKeysForCourse
 - test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › returns 400 on an invalid config (zod)
 - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › returns 400 on an invalid config (zod)
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects a logoKey that belongs to another course
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects an uploadKey outside the course's template prefix
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › rejects a key longer than 300 characters
+- test: src/app/api/courses/[id]/certificate/route.test.ts › PUT /api/courses/[id]/certificate › enforces the templateId length limit
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects a logoKey that belongs to another course
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects an uploadKey outside the course's template prefix
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects a key longer than 300 characters
 
 ### S-035-4 Entitled owner or admin uploads branding PNG or custom template
 
@@ -172,13 +223,21 @@ Evidence:
 Role: teacher-owner, admin
 Given an entitled `teacher-owner` or `admin` submitting a valid `certConfigSchema` body
 When they call `POST /api/courses/{id}/certificate/preview`
-Then the server renders a sample PDF (`LH-XXXX-XXXX`) using the submitted config (built-in or custom) and returns 200 `application/pdf` inline
+Then the server runs `assertCertKeysForCourse` after `certConfigSchema.parse` (400 `CERT_ASSET_KEY_INVALID` on foreign/oversized keys), renders a sample PDF (`LH-XXXX-XXXX`) using the submitted config (built-in or custom), omits any fetched asset whose key is outside the course prefix (no presigned URL requested), and returns 200 `application/pdf` inline (`D-496`, #84)
 Evidence:
 
 - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
 - code: src/lib/cert-generator.ts#renderCertificate
+- code: src/lib/cert-config.ts#assertCertKeysForCourse
+- code: src/lib/cert-service.ts#fetchAsset
 - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › returns rendered PDF bytes inline
 - test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › fetches logo/signature/upload assets for an English custom-mode preview
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › accepts own-course asset keys
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › accepts all-null asset keys
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects a logoKey that belongs to another course
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects an uploadKey outside the course's template prefix
+- test: src/app/api/courses/[id]/certificate/preview/route.test.ts › POST /api/courses/[id]/certificate/preview › rejects a key longer than 300 characters
+- test: src/lib/cert-service.test.ts › checkAndIssueCert — happy path › does not fetch a logo key that belongs to another course
 
 ### S-035-8 Non-owner, non-entitled owner, or missing course is rejected with 403
 
@@ -199,13 +258,14 @@ Evidence:
 Role: teacher-owner, admin
 Given `CertificateSettings` mounted inside `CourseEditor`'s certificate drawer (opened from `CourseActionMenu` when `isOwner` is true, where `isOwner` is `user?.role === "admin" || !course.ownerId || course.ownerId === user?.id`) and `useFeature(FEATURES.COURSE_CERTIFICATE).allowed` is `true`
 When the user toggles `enabled`, picks a built-in template or switches to `custom` mode to upload a template and position anchors in `CertAnchorEditor`, previews, and clicks save
-Then `CertificateSettings` uploads assets to `/upload`, renders the preview PDF in an `iframe` (revoking prior object URLs), and saves via `PUT /api/courses/{id}/certificate` with field-level `issuerName`/`issuerTitle` errors and form/toast error routing
+Then `CertificateSettings` uploads assets to `/upload`, renders the preview PDF in an `iframe` (revoking prior object URLs), and saves via `PUT /api/courses/{id}/certificate` with field-level `issuerName`/`issuerTitle` errors and form/toast error routing; the server enforces the key-ownership and length checks from BR-035-2/BR-035-5 (`D-496`, #84)
 Evidence:
 
 - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings
 - code: src/app/teach/components/CertAnchorEditor.tsx#CertAnchorEditor
 - code: src/app/teach/components/CourseEditor.tsx#CourseEditor
 - code: src/app/teach/components/CourseActionMenu.tsx#CourseActionMenu
+- decision: D-496
 - test: src/app/teach/components/CertificateSettings.test.tsx › CertificateSettings loaded state › switches to custom mode and shows the anchor editor once an upload exists
 - test: src/app/teach/components/CertificateSettings.test.tsx › CertificateSettings loaded state › saves configuration via PUT
 - test: src/app/teach/components/CertificateSettings.branches.test.tsx › CertificateSettings — preview › POSTs the config to the preview endpoint and renders the result
@@ -268,11 +328,6 @@ Evidence:
   - code: src/app/teach/components/CertificateSettings.tsx#CertificateSettings
   - code: src/lib/owner-transfer-core.ts#evaluateTransfer
   - decision: D-263
-- **OQ-035-3:** `certConfigSchema` accepts any non-empty string for `logoKey`, `signatureKey`, and `uploadKey` without `.max()` bounds or a course-prefix check, and `POST /api/courses/{id}/certificate/preview` (plus `checkAndIssueCert`) fetches those keys from the shared R2 bucket without checking `certs/branding/{courseId}/` or `certs/templates/{courseId}/`, allowing cross-course R2 key references (e.g. another course's `certs/issued/{id}.pdf` or student submission via `uploadType: "pdf"`), contradicting `.agents/skills/rbac/SKILL.md` "Rules for anything a user typed" rules 3 and 4. Tracked in #84.
-  Evidence:
-  - code: src/lib/validation.ts#certConfigSchema
-  - code: src/app/api/courses/[id]/certificate/preview/route.ts#POST
-  - code: src/lib/cert-service.ts#checkAndIssueCert
 - **OQ-035-4:** `getCertAssetUrl` catches `NoSuchKey` from `getSignedUrl`, but `getSignedUrl` signs locally with no network call, so the 404 branch in `GET /api/courses/{id}/certificate/template-url` is unreachable in production and a missing R2 object returns 200 with a broken presigned URL. Tracked in #85.
   Evidence:
   - code: src/utils/cert-storage.ts#getCertAssetUrl
