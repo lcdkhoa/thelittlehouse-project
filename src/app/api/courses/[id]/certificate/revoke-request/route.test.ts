@@ -117,6 +117,7 @@ describe("POST /api/courses/[id]/certificate/revoke-request", () => {
     mocks.enforceRateLimit.mockRejectedValue(new RateLimitError());
     const res = await POST(makeReq({ certificateId: "cert1", reason: "duplicate issue" }), params);
     expect(res.status).toBe(429);
+    expect(prismaMock.certificate.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.certRevocationRequest.create).not.toHaveBeenCalled();
     expect(mockedNotify).not.toHaveBeenCalled();
     expect(mockedEmail).not.toHaveBeenCalled();

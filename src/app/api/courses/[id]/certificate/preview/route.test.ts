@@ -234,6 +234,38 @@ describe("POST /api/courses/[id]/certificate/preview", () => {
     vi.unstubAllGlobals();
   });
 
+  it("validates custom template uploadKey with kind 'template' via real isCourseCertAssetKey", async () => {
+    const actualStorage =
+      await vi.importActual<typeof import("@/utils/cert-storage")>("@/utils/cert-storage");
+    mockedIsCourseCertAssetKey.mockImplementation(actualStorage.isCourseCertAssetKey);
+    mockedRender.mockResolvedValue(Buffer.from("%PDF"));
+    mockedAssetUrl.mockResolvedValue("https://r2/template" as never);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+      })),
+    );
+
+    const uploadKey = "certs/templates/c1/template-1.png";
+    const res = await POST(
+      makeReq({
+        ...config,
+        mode: "custom",
+        uploadKey,
+        uploadType: "image",
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedAssetUrl).toHaveBeenCalledWith(uploadKey);
+    const renderArg = mockedRender.mock.calls[0][0];
+    expect(renderArg.uploadBytes).toBeInstanceOf(Buffer);
+    vi.unstubAllGlobals();
+  });
+
   it("accepts all-null asset keys", async () => {
     mockedAssertCertKeys.mockImplementation(rejectForeignCertKeys);
     mockedRender.mockResolvedValue(Buffer.from("%PDF"));

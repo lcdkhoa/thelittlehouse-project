@@ -278,6 +278,35 @@ describe("checkAndIssueCert — happy path", () => {
     vi.unstubAllGlobals();
   });
 
+  it("validates custom template uploadKey with kind 'template' via real isCourseCertAssetKey", async () => {
+    arrangeHappyPath();
+    const actualStorage =
+      await vi.importActual<typeof import("@/utils/cert-storage")>("@/utils/cert-storage");
+    mockIsCourseCertAssetKey.mockImplementation(actualStorage.isCourseCertAssetKey);
+    const uploadKey = "certs/templates/c1/template-1.png";
+    prismaMock.courseCertConfig.findUnique.mockResolvedValue({
+      ...baseConfig,
+      mode: "custom",
+      uploadKey,
+      uploadType: "image",
+    });
+    mockGetCertAssetUrl.mockImplementation((key: string) => Promise.resolve(`https://r2/${key}`));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+      }),
+    );
+
+    await checkAndIssueCert("u1", "c1");
+
+    expect(mockGetCertAssetUrl).toHaveBeenCalledWith(uploadKey);
+    const [renderOpts] = mockRenderCertificate.mock.calls[0];
+    expect(renderOpts.uploadBytes).toBeInstanceOf(Buffer);
+    vi.unstubAllGlobals();
+  });
+
   it("does not fetch a logo key that belongs to another course", async () => {
     arrangeHappyPath();
     prismaMock.courseCertConfig.findUnique.mockResolvedValue({

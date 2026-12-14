@@ -21,7 +21,11 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("@/lib/cert-config", () => ({ requireCertOwner: vi.fn() }));
-vi.mock("@/utils/cert-storage", () => ({ getCertAssetUrl: vi.fn() }));
+vi.mock("@/utils/cert-storage", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/utils/cert-storage")>("@/utils/cert-storage");
+  return { ...actual, getCertAssetUrl: vi.fn() };
+});
 
 import { GET } from "./route";
 import { AuthError } from "@/lib/auth";
@@ -54,6 +58,18 @@ describe("GET /api/courses/[id]/certificate/template-url", () => {
 
   it("rejects a key outside the course path (400)", async () => {
     const res = await GET(makeReq("certs/templates/OTHER/tpl.png"), params);
+    expect(res.status).toBe(400);
+    expect(mockedUrl).not.toHaveBeenCalled();
+  });
+
+  it("rejects path traversal after the prefix (400)", async () => {
+    const res = await GET(makeReq("certs/templates/c1/../../certs/issued/x.pdf"), params);
+    expect(res.status).toBe(400);
+    expect(mockedUrl).not.toHaveBeenCalled();
+  });
+
+  it("rejects nested paths under the template prefix (400)", async () => {
+    const res = await GET(makeReq("certs/templates/c1/a/b.png"), params);
     expect(res.status).toBe(400);
     expect(mockedUrl).not.toHaveBeenCalled();
   });

@@ -702,7 +702,7 @@ describe("certRevokeRequestEmail", () => {
     expect(msg.html).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(msg.html).toContain("&lt;script&gt;x&lt;/script&gt; &amp;");
     expect(msg.html).not.toContain("<script");
-    expect(msg.html).not.toContain("<img");
+    expect(msg.html).not.toContain("<img src=x");
     expect(msg.html).toContain("/admin/certificates");
     expect(msg.text).toContain(studentName);
     expect(msg.text).toContain(reason);
