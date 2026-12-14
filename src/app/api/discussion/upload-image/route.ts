@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { discussionImageFolder } from "@/lib/discussion-image";
+import { discussionImageFolder, discussionImageName } from "@/lib/discussion-image";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -49,7 +48,7 @@ export async function POST(req: NextRequest) {
     const result = await cloudinary.uploader.upload(dataURI, {
       folder: discussionImageFolder(user.id),
       resource_type: "image",
-      public_id: `${Date.now()}-${randomUUID().slice(0, 8)}`,
+      public_id: discussionImageName(),
       overwrite: false,
     });
 

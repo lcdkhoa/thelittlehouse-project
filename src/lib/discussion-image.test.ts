@@ -10,6 +10,7 @@ import { reportError } from "@/lib/observability";
 import {
   destroyUnreferencedDiscussionImages,
   discussionImageFolder,
+  discussionImageName,
   discussionImagePublicId,
   isOwnDiscussionImage,
 } from "./discussion-image";
@@ -134,6 +135,33 @@ describe("isOwnDiscussionImage", () => {
       "https://res.cloudinary.com/demo/image/upload/discussion/user-1/1700000000000-abcd1234.png";
     expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
   });
+
+  it("returns true for a URL built with discussionImageFolder and discussionImageName (.heic)", () => {
+    const url = `https://res.cloudinary.com/demo/image/upload/v1/${discussionImageFolder("user-1")}/${discussionImageName()}.heic`;
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(true);
+  });
+
+  it("returns false when pathname has extra leading segments before cloud name", () => {
+    const url =
+      "https://res.cloudinary.com/othercloud/x/demo/image/upload/v1/discussion/user-1/1-abcdef12.png";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
+
+  it("escapes regex characters in CLOUDINARY_CLOUD_NAME", () => {
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "de.mo");
+    expect(
+      isOwnDiscussionImage(
+        "https://res.cloudinary.com/deXmo/image/upload/v1/discussion/user-1/1-abcdef12.png",
+        "user-1",
+      ),
+    ).toBe(false);
+    expect(
+      isOwnDiscussionImage(
+        "https://res.cloudinary.com/de.mo/image/upload/v1/discussion/user-1/1-abcdef12.png",
+        "user-1",
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("destroyUnreferencedDiscussionImages", () => {
@@ -150,10 +178,10 @@ describe("destroyUnreferencedDiscussionImages", () => {
     await destroyUnreferencedDiscussionImages([null, ownUrl, otherUrl, otherUrl]);
 
     expect(prismaMock.discussionMessage.count).toHaveBeenCalledWith({
-      where: { imageUrl: { contains: "/discussion/user-1/img" } },
+      where: { imageUrl: { contains: "/discussion/user-1/img", mode: "insensitive" } },
     });
     expect(prismaMock.discussionMessage.count).toHaveBeenCalledWith({
-      where: { imageUrl: { contains: "/discussion/user-1/img2" } },
+      where: { imageUrl: { contains: "/discussion/user-1/img2", mode: "insensitive" } },
     });
     expect(cloudinary.uploader.destroy).toHaveBeenCalledTimes(1);
     expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("discussion/user-1/img2", {
@@ -169,7 +197,9 @@ describe("destroyUnreferencedDiscussionImages", () => {
     await destroyUnreferencedDiscussionImages([legacyUrl]);
 
     expect(prismaMock.discussionMessage.count).toHaveBeenCalledWith({
-      where: { imageUrl: { contains: "/discussion/123-h%C3%ACnh-n%E1%BB%81n" } },
+      where: {
+        imageUrl: { contains: "/discussion/123-h%C3%ACnh-n%E1%BB%81n", mode: "insensitive" },
+      },
     });
     expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("discussion/123-hình-nền", {
       resource_type: "image",
@@ -229,5 +259,14 @@ describe("destroyUnreferencedDiscussionImages", () => {
     const [reportedErr, ctx] = vi.mocked(reportError).mock.calls[0];
     expect(reportedErr).toBe(err);
     expect(ctx.fields).toEqual({ publicId: "discussion/user-1/img" });
+  });
+
+  it("dedupes targets by decoded publicId across URL variants (u and u?x)", async () => {
+    prismaMock.discussionMessage.count.mockResolvedValue(0);
+
+    await destroyUnreferencedDiscussionImages([ownUrl, `${ownUrl}?x=1`]);
+
+    expect(prismaMock.discussionMessage.count).toHaveBeenCalledTimes(1);
+    expect(cloudinary.uploader.destroy).toHaveBeenCalledTimes(1);
   });
 });

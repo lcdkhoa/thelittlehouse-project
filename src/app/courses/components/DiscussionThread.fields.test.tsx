@@ -387,5 +387,77 @@ describe("DiscussionThread — structured fields (Task 9)", () => {
     expect(
       await screen.findByText("This image was not uploaded here. Attach it again."),
     ).toBeInTheDocument();
+
+    const removeBtn = document.querySelector("#discussion-image button") as HTMLButtonElement;
+    expect(removeBtn).not.toBeNull();
+    await waitFor(() => expect(removeBtn).toHaveFocus());
+    const describedBy = removeBtn.getAttribute("aria-describedby");
+    expect(describedBy).toBe("discussion-image-helper-text");
+    expect(document.getElementById(describedBy!)).toHaveTextContent(
+      "This image was not uploaded here. Attach it again.",
+    );
+
+    await user.click(removeBtn);
+    expect(
+      screen.queryByText("This image was not uploaded here. Attach it again."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("clears imageUrl field error when picking a new image", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/discussion/upload-image") {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              url: "https://res.cloudinary.com/demo/image/upload/v1/discussion/u1/1-abcd1234.png",
+            },
+          }),
+        };
+      }
+      if ((init?.method ?? "GET") === "POST") {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({
+            success: false,
+            error: "errors.field.discussionImageInvalid",
+            field: "imageUrl",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { messages: [], fields: DECLARED_FIELDS } }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderThread(thread());
+    await screen.findByLabelText("Tóm tắt");
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([1, 2, 3])], "pic.png", { type: "image/png" }),
+    );
+    await waitFor(() => expect(document.querySelector("#discussion-image button")).not.toBeNull());
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      await screen.findByText("This image was not uploaded here. Attach it again."),
+    ).toBeInTheDocument();
+
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([4, 5, 6])], "pic2.png", { type: "image/png" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText("This image was not uploaded here. Attach it again."),
+      ).not.toBeInTheDocument(),
+    );
   });
 });

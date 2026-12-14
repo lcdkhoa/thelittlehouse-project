@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { mediaUsageKey } from "@/lib/media-usage-key";
 import { reportError } from "@/lib/observability";
@@ -12,6 +13,10 @@ cloudinary.config({
 
 export function discussionImageFolder(userId: string): string {
   return `discussion/${userId}`;
+}
+
+export function discussionImageName(now = Date.now(), uuid = randomUUID()): string {
+  return `${now}-${uuid.slice(0, 8)}`;
 }
 
 export function discussionImagePublicId(url: string | null | undefined): string | null {
@@ -61,7 +66,7 @@ export function isOwnDiscussionImage(url: string, userId: string): boolean {
   if (parsed.search !== "" || parsed.hash !== "") return false;
 
   const pattern = new RegExp(
-    `^/${escapeRegExp(cloudName)}/image/upload/v\\d+/discussion/${escapeRegExp(userId)}/\\d+-[0-9a-f]{8}\\.(?:jpg|jpeg|png|webp|gif)$`,
+    `^/${escapeRegExp(cloudName)}/image/upload/v\\d+/discussion/${escapeRegExp(userId)}/\\d+-[0-9a-f]{8}\\.[a-z0-9]+$`,
   );
   return pattern.test(parsed.pathname);
 }
@@ -84,20 +89,20 @@ export async function destroyUnreferencedDiscussionImages(urls: (string | null)[
     ...new Set(urls.filter((u): u is string => typeof u === "string" && u.length > 0)),
   ];
 
-  const targets: { rawKey: string; publicId: string }[] = [];
+  const targetsByPublicId = new Map<string, string>();
   for (const url of uniqueUrls) {
     const rawKey = discussionImagePublicId(url);
     if (!rawKey) continue;
     const publicId = decodeSafeDiscussionKey(rawKey);
-    if (!publicId) continue;
-    targets.push({ rawKey, publicId });
+    if (!publicId || targetsByPublicId.has(publicId)) continue;
+    targetsByPublicId.set(publicId, rawKey);
   }
 
   await Promise.allSettled(
-    targets.map(async ({ rawKey, publicId }) => {
+    Array.from(targetsByPublicId.entries()).map(async ([publicId, rawKey]) => {
       try {
         const refs = await prisma.discussionMessage.count({
-          where: { imageUrl: { contains: `/${rawKey}` } },
+          where: { imageUrl: { contains: `/${rawKey}`, mode: "insensitive" } },
         });
         if (refs > 0) return;
         await cloudinary.uploader.destroy(publicId, { resource_type: "image" });

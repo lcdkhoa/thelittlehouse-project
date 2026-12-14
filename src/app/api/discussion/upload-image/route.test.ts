@@ -189,7 +189,7 @@ describe("POST /api/discussion/upload-image", () => {
     expect(options.public_id).not.toContain("/");
     expect(options.public_id).not.toContain("evil");
     expect(options.public_id).not.toContain("courses");
-    expect(options.public_id).toMatch(/^\d+-[0-9a-f-]+$/);
+    expect(options.public_id).toMatch(/^\d+-[0-9a-f]{8}$/);
   });
 
   it.each([

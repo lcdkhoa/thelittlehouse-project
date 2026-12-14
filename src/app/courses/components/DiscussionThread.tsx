@@ -21,6 +21,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
+import ModernField from "@/components/ModernField";
 import { ArrowIcon, ChatIcon, ImageIcon, SendIcon, TrashIcon, XIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -128,9 +129,13 @@ function DiscussionImageAttachButton({
 function DiscussionImagePreview({
   imageUrl,
   onRemove,
+  removeRef,
+  describedBy,
 }: {
   imageUrl: string;
   onRemove: () => void;
+  removeRef?: React.RefObject<HTMLButtonElement | null>;
+  describedBy?: string;
 }) {
   return (
     <Box sx={{ position: "relative", width: "fit-content" }}>
@@ -141,7 +146,9 @@ function DiscussionImagePreview({
         sx={{ maxHeight: 120, maxWidth: 220, borderRadius: 1, display: "block" }}
       />
       <IconButton
+        ref={removeRef}
         size="small"
+        aria-describedby={describedBy}
         onClick={onRemove}
         sx={{
           position: "absolute",
@@ -275,6 +282,7 @@ const StructuredComposer = memo(function StructuredComposer({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { imageUrl, setImageUrl, uploading, fileRef, pickImage, removeImage } =
     useDiscussionImageAttachment(lessonId);
+  const removeImageRef = useRef<HTMLButtonElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
@@ -288,11 +296,10 @@ const StructuredComposer = memo(function StructuredComposer({
       } else if (res.fieldId) {
         setFieldErrors({ [res.fieldId]: res.error ?? t("errors.validation") });
         requestAnimationFrame(() => {
-          const el = document.getElementById(
+          const el =
             res.fieldId === "imageUrl"
-              ? "discussion-image-error"
-              : `discussion-input-${res.fieldId}`,
-          );
+              ? removeImageRef.current
+              : document.getElementById(`discussion-input-${res.fieldId}`);
           el?.focus?.();
           el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
         });
@@ -359,12 +366,7 @@ const StructuredComposer = memo(function StructuredComposer({
         spacing={1}
         sx={{ alignItems: "center", justifyContent: "space-between" }}
       >
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: "center" }}
-          aria-describedby={fieldErrors.imageUrl ? "discussion-image-error" : undefined}
-        >
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <DiscussionImageAttachButton
             fileRef={fileRef}
             uploading={uploading}
@@ -384,12 +386,18 @@ const StructuredComposer = memo(function StructuredComposer({
       </Stack>
 
       {imageUrl ? (
-        <DiscussionImagePreview imageUrl={imageUrl} onRemove={handleRemoveImage} />
-      ) : null}
-      {fieldErrors.imageUrl ? (
-        <Typography id="discussion-image-error" role="alert" variant="caption" color="error">
-          {fieldErrors.imageUrl}
-        </Typography>
+        <ModernField
+          id="discussion-image"
+          error={Boolean(fieldErrors.imageUrl)}
+          helperText={fieldErrors.imageUrl}
+        >
+          <DiscussionImagePreview
+            imageUrl={imageUrl}
+            onRemove={handleRemoveImage}
+            removeRef={removeImageRef}
+            describedBy={fieldErrors.imageUrl ? "discussion-image-helper-text" : undefined}
+          />
+        </ModernField>
       ) : null}
     </Stack>
   );
