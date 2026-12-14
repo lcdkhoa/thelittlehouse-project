@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 /**
@@ -82,6 +82,11 @@ const dbMessage = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("GET /api/lessons/[id]/discussion", () => {
@@ -225,17 +230,15 @@ describe("POST /api/lessons/[id]/discussion", () => {
       lessonId: "l1",
       parentId: null,
     });
+    const ownImg = "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/x.png";
     prismaMock.discussionMessage.create.mockResolvedValue({
       ...dbMessage,
       id: "m2",
       parentId: "p1",
-      imageUrl: "https://cdn.example.com/x.png",
+      imageUrl: ownImg,
     });
 
-    const res = await POST(
-      makeReq({ body: "reply", parentId: "p1", imageUrl: "https://cdn.example.com/x.png" }),
-      params,
-    );
+    const res = await POST(makeReq({ body: "reply", parentId: "p1", imageUrl: ownImg }), params);
     const body = await res.json();
 
     expect(res.status).toBe(201);
@@ -244,7 +247,7 @@ describe("POST /api/lessons/[id]/discussion", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           parentId: "p1",
-          imageUrl: "https://cdn.example.com/x.png",
+          imageUrl: ownImg,
         }),
       }),
     );
@@ -397,6 +400,72 @@ describe("POST /api/lessons/[id]/discussion — bài có ô (§7)", () => {
 
     expect(res.status).toBe(400);
     expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["foreign Cloudinary URL", "https://res.cloudinary.com/demo/image/upload/v1/courses/c1/x.png"],
+    [
+      "another user's discussion image",
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-other/x.png",
+    ],
+    [
+      "legacy discussion image without user segment",
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/123-x.png",
+    ],
+    ["non-Cloudinary URL", "https://cdn.example.com/x.png"],
+  ])("rejects %s with 400 field imageUrl and does not create", async (_label, imageUrl) => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+
+    const res = await POST(makeReq({ body: "hi", parentId: "p1", imageUrl }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("imageUrl");
+    expect(prismaMock.discussionMessage.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects foreign imageUrl for admin as well", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-admin", role: "admin" } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+
+    const res = await POST(
+      makeReq({
+        body: "hi",
+        imageUrl: "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/x.png",
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.field).toBe("imageUrl");
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("allows own discussion image in structured post", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({
+      discussionFields: [{ id: "f1", label: "Tên", kind: "TEXT", required: true }],
+    });
+    const ownImg = "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/x.png";
+    prismaMock.discussionMessage.create.mockResolvedValue({
+      ...dbMessage,
+      body: "Tên: An",
+      imageUrl: ownImg,
+      fields: { f1: "An" },
+    });
+
+    const res = await POST(makeReq({ fields: { f1: "An" }, imageUrl: ownImg }), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.discussionMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ imageUrl: ownImg }),
+      }),
+    );
   });
 });
 

@@ -155,6 +155,7 @@ export const vi = {
       issuerTooLong: "Nội dung này không được vượt quá 120 ký tự.",
       revokeReasonLength: "Lý do thu hồi cần 3–1000 ký tự.",
       imageTooLarge: "Ảnh phải từ 4 MB trở xuống. Hãy thu nhỏ ảnh rồi thử lại.",
+      discussionImageInvalid: "Ảnh này không được tải lên ở đây. Hãy đính kèm lại.",
       mediaNameRequired: "Nhập tên cho tệp này (tối đa 300 ký tự).",
       mediaDescriptionTooLong: "Mô tả không được vượt quá 2000 ký tự.",
       transcriptTooLong: "Lời thoại quá dài so với giới hạn cho phép.",

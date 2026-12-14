@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { isOwnDiscussionImage } from "@/lib/discussion-image";
 import { DomainError } from "@/lib/domain-error";
 import {
   buildBodyFromFields,
@@ -84,6 +85,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const { body, imageUrl, parentId, fields } = discussionMessageSchema.parse(await req.json());
+    if (imageUrl && !isOwnDiscussionImage(imageUrl, user.id)) {
+      throw new DomainError("errors.field.discussionImageInvalid", 400, "imageUrl");
+    }
     // A reply must point at a top-level message in the same lesson.
     if (parentId) {
       const parent = await prisma.discussionMessage.findUnique({
