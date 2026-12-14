@@ -1,7 +1,7 @@
 # F-023 Lesson Content & Attachments
 
 Domain: Catalog & content
-Status: as-is (verified 2026-12-11)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -43,14 +43,15 @@ Reading-lesson bodies are stored as ProseMirror/Tiptap `doc` JSON in Cloudflare 
   - test: src/app/api/courses/[id]/attachments/upload-url/route.test.ts › POST /api/courses/[id]/attachments/upload-url › co-teacher ACCEPTED presign được, và dùng hạn mức của OWNER chứ không của mình
   - test: src/app/api/courses/[id]/attachments/route.test.ts › POST — kích cỡ lấy từ R2, không tin client (H3) › 413 khi tệp THẬT vượt hạn mức mỗi tệp dù client khai nhỏ — và xoá object mồ côi
   - test: src/app/api/courses/[id]/attachments/route.test.ts › POST /api/courses/[id]/attachments › ownerId luôn là chủ khoá, không phải co-teacher đang upload
-- **BR-023-4:** `GET /api/courses/{id}/attachments` requires `requireAuth(req)`, checks `getCourseViewAccess` (404 if missing, 403 if `!access.canViewContent`), filters by `?lessonId=` (`"course"` → `lessonId: null`), hides attachments belonging to locked lessons for non-staff viewers (`!access.isOwnerOrAdmin`) across the 3-tier lock (D-410), never returns `r2Key`, and when `?withStorage=1` includes `storage: { usedMb, limitMb }` computed on the course owner's tier (or `null` when `ownerId` is null) for any caller with `canViewContent`, including students.
+- **BR-023-4:** `GET /api/courses/{id}/attachments` requires `requireAuth(req)`, checks `getCourseViewAccess` (404 if missing, 403 if `!access.canViewContent`), filters by `?lessonId=` (`"course"` → `lessonId: null`), hides attachments belonging to locked lessons for non-staff viewers (`!access.isOwnerOrAdmin`) across the 3-tier lock (D-410), never returns `r2Key`, and includes `storage: { usedMb, limitMb }` computed on the course owner's tier (or `null` when `ownerId` is null) only when `?withStorage=1 && access.isOwnerOrAdmin` (owner, `ACCEPTED` co-teacher with `teacher` role, or `admin`); other callers (including students) receive no `storage` key and do not compute quota (`D-498`, `#64`).
   Evidence:
   - decision: D-331
   - decision: D-410
   - code: src/app/api/courses/[id]/attachments/route.ts#GET
   - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › KHÔNG bao giờ trả r2Key ra client
   - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › học sinh KHÔNG thấy tệp của bài trong module đang KHOÁ (M4)
-  - test: src/app/api/courses/[id]/attachments/route.test.ts › GET ?withStorage=1 (D-331) › có cờ thì trả dung lượng tính trên CHỦ KHOÁ, không phải người gọi
+  - test: src/app/api/courses/[id]/attachments/route.test.ts › GET ?withStorage=1 (D-331) › student with canViewContent and ?withStorage=1 gets attachments without storage key and does not compute quota
+  - test: src/app/api/courses/[id]/attachments/route.test.ts › GET ?withStorage=1 (D-331) › có cờ thì trả dung lượng tính trên CHỦ KHOÁ cho $label
 - **BR-023-5:** `PATCH /api/attachments/{id}` and `DELETE /api/attachments/{id}` look up `courseId` first, then call `requirePermission(req, ..., "lesson", { courseId })`. `PATCH` requires at least one of `name`, `sortOrder`, or `lessonId` (rejecting empty bodies with 400), verifies any string `lessonId` belongs to the same course, and logs `REORDER` on `COURSE` when `sortOrder`-only or `UPDATE` on `ATTACHMENT` otherwise. `DELETE` removes the R2 object best-effort before deleting the DB row so R2 failures never leave un-deletable quota-consuming rows (whereas cascading deletes from deleting a course, module, or lesson drop `LessonAttachment` rows in Postgres without calling `deleteAttachmentObject`, leaving R2 objects intact per D-329).
   Evidence:
   - decision: D-331
@@ -78,13 +79,14 @@ Reading-lesson bodies are stored as ProseMirror/Tiptap `doc` JSON in Cloudflare 
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given an authenticated user with `canView` / `canViewContent` access and an unlocked lesson (or `isOwnerOrAdmin` — `admin`, `teacher-owner`, or `ACCEPTED` `co-teacher` when active `viewer.role === "teacher"` — without `?simulate=1`)
 When they call `GET /api/lessons/{id}/content` or `GET /api/courses/{id}/attachments`
-Then `GET /content` returns `{ content, trashedMedia }` from R2 without mutating the doc, and `GET /attachments` returns DTOs without `r2Key` (filtering out locked-lesson attachments for non-staff)
+Then `GET /content` returns `{ content, trashedMedia }` from R2 without mutating the doc, and `GET /attachments` returns DTOs without `r2Key` (filtering out locked-lesson attachments for non-staff, and returning `storage` on `?withStorage=1` only when `access.isOwnerOrAdmin`; `D-498`, `#64`)
 Evidence:
 
 - code: src/lib/course-access.ts#getCourseViewAccess
 - test: src/app/api/lessons/[id]/content/route.test.ts › GET /api/lessons/[id]/content › returns the R2 block JSON when viewable + unlocked
 - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › học sinh có quyền xem nội dung thì lấy được danh sách
 - test: src/app/api/courses/[id]/attachments/route.test.ts › GET /api/courses/[id]/attachments › chủ khoá/admin/co-teacher (isOwnerOrAdmin) thấy MỌI tệp, không lọc theo khoá — và không truy vấn lock
+- test: src/app/api/courses/[id]/attachments/route.test.ts › GET ?withStorage=1 (D-331) › student with canViewContent and ?withStorage=1 gets attachments without storage key and does not compute quota
 
 ### S-023-2 Locked or non-viewable lesson body and attachments are withheld
 
@@ -235,7 +237,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-023-1:** `GET /api/courses/{id}/attachments` (with `withStorage=1`) returns the course owner's `storage: { usedMb, limitMb }` quota summary to any viewer with `canViewContent`, including students. No written RBAC rule explicitly restricts this quota figure, but exposing owner-level usage metrics to learners is a design gap relative to `.agents/skills/rbac/SKILL.md` and `D-331` (which only specifies computing the quota for the course owner). Tracked in #64.
-  Evidence:
-  - decision: D-331
-  - code: src/app/api/courses/[id]/attachments/route.ts#GET
+None.
