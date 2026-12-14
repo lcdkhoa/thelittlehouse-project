@@ -1601,6 +1601,7 @@
             "type": "string"
           },
           "logoKey": {
+            "maxLength": 300,
             "minLength": 1,
             "type": [
               "string",
@@ -1615,6 +1616,7 @@
             "type": "string"
           },
           "signatureKey": {
+            "maxLength": 300,
             "minLength": 1,
             "type": [
               "string",
@@ -1622,6 +1624,7 @@
             ]
           },
           "templateId": {
+            "maxLength": 64,
             "minLength": 1,
             "type": [
               "string",
@@ -1629,6 +1632,7 @@
             ]
           },
           "uploadKey": {
+            "maxLength": 300,
             "minLength": 1,
             "type": [
               "string",
@@ -11101,7 +11105,7 @@
     },
     "/courses/{id}/certificate/revoke-request": {
       "post": {
-        "description": "Auth: required. Gates: requireCertOwner. Checks: none.",
+        "description": "Auth: required. Gates: requireCertOwner. Checks: enforceRateLimit.",
         "operationId": "post-courses-{id}-certificate-revoke-request",
         "parameters": [
           {
@@ -11154,7 +11158,12 @@
           "Courses"
         ],
         "x-lh-auth": "required",
-        "x-lh-checks": [],
+        "x-lh-checks": [
+          {
+            "name": "enforceRateLimit",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": [
           {
             "name": "requireCertOwner",
