@@ -1831,23 +1831,27 @@ describe("databaseHooks.session.create.before — temp password check (D-474)", 
 });
 
 describe("DISABLED_AUTH_PATHS (#114, #100, #109)", () => {
-  const EXPECTED_DISABLED_PATHS = [
-    "/admin/ban-user",
-    "/admin/create-user",
-    "/admin/get-user",
-    "/admin/has-permission",
-    "/admin/list-user-sessions",
-    "/admin/list-users",
-    "/admin/remove-user",
-    "/admin/revoke-user-session",
-    "/admin/revoke-user-sessions",
-    "/admin/set-role",
-    "/admin/set-user-password",
-    "/admin/unban-user",
-    "/admin/update-user",
-    "/change-password",
-    "/update-user",
+  // Real HTTP methods from node_modules/better-auth/dist/plugins/admin/routes.mjs
+  // and dist/api/routes/update-user.mjs — using POST on a GET route would return
+  // 404 from method mismatch even without `disabledPaths`.
+  const EXPECTED_DISABLED_ENDPOINTS = [
+    ["/admin/ban-user", "POST"],
+    ["/admin/create-user", "POST"],
+    ["/admin/get-user", "GET"],
+    ["/admin/has-permission", "POST"],
+    ["/admin/list-user-sessions", "POST"],
+    ["/admin/list-users", "GET"],
+    ["/admin/remove-user", "POST"],
+    ["/admin/revoke-user-session", "POST"],
+    ["/admin/revoke-user-sessions", "POST"],
+    ["/admin/set-role", "POST"],
+    ["/admin/set-user-password", "POST"],
+    ["/admin/unban-user", "POST"],
+    ["/admin/update-user", "POST"],
+    ["/change-password", "POST"],
+    ["/update-user", "POST"],
   ] as const;
+  const EXPECTED_DISABLED_PATHS = EXPECTED_DISABLED_ENDPOINTS.map(([path]) => path);
 
   async function buildRealAuthHandler() {
     vi.resetModules();
@@ -1867,34 +1871,43 @@ describe("DISABLED_AUTH_PATHS (#114, #100, #109)", () => {
     };
   }
 
-  function postAuth(baseURL: string, path: string) {
+  function sendAuth(baseURL: string, path: string, method: "GET" | "POST" = "POST") {
     return new Request(`${baseURL}/api/auth${path}`, {
-      method: "POST",
-      body: "{}",
-      headers: {
-        "content-type": "application/json",
-        origin: baseURL,
-      },
+      method,
+      ...(method === "POST"
+        ? {
+            body: "{}",
+            headers: {
+              "content-type": "application/json",
+              origin: baseURL,
+            },
+          }
+        : {
+            headers: { origin: baseURL },
+          }),
     });
   }
 
-  it.each(EXPECTED_DISABLED_PATHS)("returns 404 for disabled path %s", async (path) => {
-    const { realAuth, baseURL } = await buildRealAuthHandler();
-    const res = await realAuth.handler(postAuth(baseURL, path));
-    expect(res.status).toBe(404);
-  });
+  it.each(EXPECTED_DISABLED_ENDPOINTS)(
+    "returns 404 for disabled path %s (%s)",
+    async (path, method) => {
+      const { realAuth, baseURL } = await buildRealAuthHandler();
+      const res = await realAuth.handler(sendAuth(baseURL, path, method));
+      expect(res.status).toBe(404);
+    },
+  );
 
   it("keeps /admin/impersonate-user and /admin/stop-impersonating enabled (!== 404)", async () => {
     const { realAuth, baseURL } = await buildRealAuthHandler();
-    const resImpersonate = await realAuth.handler(postAuth(baseURL, "/admin/impersonate-user"));
-    const resStop = await realAuth.handler(postAuth(baseURL, "/admin/stop-impersonating"));
+    const resImpersonate = await realAuth.handler(sendAuth(baseURL, "/admin/impersonate-user"));
+    const resStop = await realAuth.handler(sendAuth(baseURL, "/admin/stop-impersonating"));
     expect(resImpersonate.status).not.toBe(404);
     expect(resStop.status).not.toBe(404);
   });
 
   it("keeps /sign-in/email enabled (!== 404)", async () => {
     const { realAuth, baseURL } = await buildRealAuthHandler();
-    const res = await realAuth.handler(postAuth(baseURL, "/sign-in/email"));
+    const res = await realAuth.handler(sendAuth(baseURL, "/sign-in/email"));
     expect(res.status).not.toBe(404);
   });
 
