@@ -364,6 +364,28 @@ describe("proxy middleware", () => {
         }),
       );
     });
+
+    it("logs the last x-forwarded-for entry when cf-connecting-ip is absent", () => {
+      const consoleSpy = vi.spyOn(console, "log");
+      proxy(
+        makeReq({
+          path: "/",
+          headers: {
+            "x-forwarded-for": "6.6.6.6, 203.0.113.9",
+          },
+        }),
+      );
+      expect(consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify({
+          type: "visit",
+          method: "GET",
+          path: "/",
+          ip: "203.0.113.9",
+          ua: "",
+          geo: { country: "", region: "", city: "" },
+        }),
+      );
+    });
   });
 
   describe("script nonce + Report-Only CSP (D-457 H4)", () => {

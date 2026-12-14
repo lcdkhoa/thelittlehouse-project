@@ -1,6 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { resolveBrandIdFromHost } from "@/brands/registry";
+import { pickClientIp } from "@/lib/client-ip";
 import { buildScriptPolicy } from "@/lib/csp";
 import { createNonce } from "@/lib/csp-nonce";
 
@@ -135,10 +136,7 @@ export function proxy(request: NextRequest) {
 
   // Extract real client IP and Geo metadata from Cloudflare / proxy headers.
   const ip =
-    headers.get("cf-connecting-ip") ||
-    (request as unknown as { ip?: string }).ip ||
-    headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-    "unknown";
+    pickClientIp(headers.get("cf-connecting-ip"), headers.get("x-forwarded-for")) ?? "unknown";
 
   const userAgent = headers.get("user-agent") || "";
   const country = headers.get("cf-ipcountry") || headers.get("x-vercel-ip-country") || "";
