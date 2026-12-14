@@ -1746,7 +1746,8 @@ export const adminOrderStatusSchema = z.object({
 });
 
 // Bank-notification payload forwarded by the owner's phone app (D-134). Only
-// package_name/text drive matching; title/timestamp are kept for the audit trail.
+// package_name/text drive matching; only timestamp is kept for the audit trail
+// (title is still accepted, not stored — D-499 #126).
 export const vietqrWebhookSchema = z.object({
   package_name: z.string(),
   text: z.string().max(2000),
