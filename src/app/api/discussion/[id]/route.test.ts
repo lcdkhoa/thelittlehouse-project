@@ -201,6 +201,9 @@ describe("DELETE /api/discussion/[id]", () => {
       where: { OR: [{ id: "msg1" }, { parentId: "msg1" }] },
       select: { imageUrl: true },
     });
+    expect(prismaMock.discussionMessage.findMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMock.discussionMessage.delete.mock.invocationCallOrder[0],
+    );
     expect(mockedDestroy).toHaveBeenCalledWith([img]);
   });
 

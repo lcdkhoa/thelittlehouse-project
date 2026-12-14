@@ -96,6 +96,11 @@ describe("isOwnDiscussionImage", () => {
     const url = "https://res.cloudinary.com/demo/image/upload/v1/discussion/123-name.png";
     expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
   });
+
+  it("returns false for prefix-colliding userId discussion/user-12/x when userId is user-1", () => {
+    const url = "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-12/x.png";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
 });
 
 describe("destroyUnreferencedDiscussionImages", () => {

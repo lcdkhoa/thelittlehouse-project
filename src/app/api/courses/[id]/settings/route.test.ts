@@ -117,6 +117,20 @@ describe("GET /api/courses/[id]/settings", () => {
     expect(res.status).toBe(200);
     expect(body.data.fontScale).toBe(110);
   });
+
+  it("returns normalized defaults when no row is saved", async () => {
+    mockedRequireAuth.mockResolvedValueOnce({ id: "u-student", role: "student" } as never);
+    mockedGetAccess.mockResolvedValueOnce(viewAccess());
+    prismaMock.courseSetting.findUnique.mockResolvedValueOnce(null);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data).toMatchObject({ fontScale: 100, contentWidth: "comfortable" });
+    expect(body.data).not.toHaveProperty("bgType");
+  });
 });
 
 describe("PUT /api/courses/[id]/settings", () => {
@@ -243,5 +257,33 @@ describe("PUT /api/courses/[id]/settings", () => {
     const res = await PUT(makeReq({ fontScale: 120 }), params);
 
     expect(res.status).toBe(200);
+  });
+
+  it.each([
+    ["a learner", { id: "learner", role: "student" }, false],
+    ["the course owner", { id: "owner1", role: "teacher" }, true],
+    ["an admin", { id: "admin1", role: "admin" }, true],
+  ])("ignores a background sent by %s", async (_who, actor, isOwnerOrAdmin) => {
+    mockedRequireAuth.mockResolvedValueOnce(actor as never);
+    mockedGetAccess.mockResolvedValueOnce(viewAccess({ ownerId: "owner1", isOwnerOrAdmin }));
+    prismaMock.courseSetting.findUnique.mockResolvedValueOnce(null);
+    prismaMock.courseSetting.upsert.mockResolvedValueOnce({ fontScale: 110 });
+
+    const res = await PUT(makeReq({ bgType: "color", bgColor: "#fff", fontScale: 110 }), params);
+
+    expect(res.status).toBe(200);
+    const call = prismaMock.courseSetting.upsert.mock.calls[0][0];
+    expect(call.update).toEqual({ fontScale: 110 });
+    expect(call.create).not.toHaveProperty("bgType");
+  });
+
+  it("returns 400 on an out-of-range fontScale (zod validation)", async () => {
+    mockedRequireAuth.mockResolvedValueOnce({ id: "u-student", role: "student" } as never);
+    mockedGetAccess.mockResolvedValueOnce(viewAccess());
+
+    const res = await PUT(makeReq({ fontScale: 999 }), params);
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.courseSetting.upsert).not.toHaveBeenCalled();
   });
 });
