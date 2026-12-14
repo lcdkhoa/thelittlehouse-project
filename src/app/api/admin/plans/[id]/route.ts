@@ -17,13 +17,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const admin = await requireAdmin(req);
     const { prices, ...data } = planUpdateSchema.parse(await req.json());
-    if (data.key !== undefined) {
+    if (data.key !== undefined || data.isActive === false) {
       const existing = await prisma.plan.findUnique({
         where: { id },
         select: { key: true },
       });
-      if (existing && data.key !== existing.key) {
-        throw new DomainError("errors.plan.keyImmutable", 409);
+      if (existing) {
+        if (data.key !== undefined && data.key !== existing.key) {
+          throw new DomainError("errors.plan.keyImmutable", 409);
+        }
+        if (data.isActive === false && existing.key === "free") {
+          throw new DomainError("errors.plan.freeAlwaysActive", 409);
+        }
       }
     }
     const plan = await prisma.$transaction(async (tx) => {
@@ -54,11 +59,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const admin = await requireAdmin(req);
     const existing = await prisma.plan.findUnique({
       where: { id },
-      select: { key: true },
+      select: { key: true, isActive: true },
     });
     if (existing) {
       if (existing.key === "free") {
         throw new DomainError("errors.plan.inUse", 409);
+      }
+      if (existing.isActive === true) {
+        throw new DomainError("errors.plan.deactivateFirst", 409);
       }
       const [userCount, orderCount] = await Promise.all([
         prisma.user.count({ where: { tier: existing.key } }),

@@ -242,6 +242,8 @@ export const en: Messages = {
     plan: {
       keyImmutable: "A plan key cannot be changed after the plan is created.",
       inUse: "This plan has users or orders and cannot be deleted. Turn it off to stop selling it.",
+      freeAlwaysActive: "The free plan must stay on.",
+      deactivateFirst: "Turn the plan off before deleting it.",
     },
   },
   auth: {

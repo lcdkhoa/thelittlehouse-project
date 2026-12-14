@@ -148,11 +148,34 @@ describe("PATCH /api/admin/plans/[id]", () => {
       }),
     );
   });
+
+  it("refuses with 409 errors.plan.freeAlwaysActive when turning off the free plan", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "free" });
+
+    const res = await PATCH(makeReq({ isActive: false }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.plan.freeAlwaysActive" });
+    expect(prismaMock.plan.update).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+    expect(mockedInvalidate).not.toHaveBeenCalled();
+  });
+
+  it("allows PATCH on the free plan when updating non-isActive fields", async () => {
+    prismaMock.plan.update.mockResolvedValue({ id: "p1", key: "free", name: "X" });
+
+    const res = await PATCH(makeReq({ name: "X" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.name).toBe("X");
+  });
 });
 
 describe("DELETE /api/admin/plans/[id]", () => {
   it("deletes an unused plan and invalidates entitlements", async () => {
-    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold" });
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold", isActive: false });
     prismaMock.user.count.mockResolvedValue(0);
     prismaMock.order.count.mockResolvedValue(0);
     prismaMock.plan.delete.mockResolvedValue({ id: "p1", key: "gold" });
@@ -166,8 +189,23 @@ describe("DELETE /api/admin/plans/[id]", () => {
     expect(mockedAudit).toHaveBeenCalledOnce();
   });
 
+  it("refuses with 409 errors.plan.deactivateFirst when deleting an active plan", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold", isActive: true });
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toEqual({ success: false, error: "errors.plan.deactivateFirst" });
+    expect(prismaMock.user.count).not.toHaveBeenCalled();
+    expect(prismaMock.order.count).not.toHaveBeenCalled();
+    expect(prismaMock.plan.delete).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+    expect(mockedInvalidate).not.toHaveBeenCalled();
+  });
+
   it("refuses with 409 errors.plan.inUse when deleting the free plan", async () => {
-    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "free" });
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "free", isActive: true });
 
     const res = await DELETE(makeReq(), params);
     const body = await res.json();
@@ -180,7 +218,7 @@ describe("DELETE /api/admin/plans/[id]", () => {
   });
 
   it("refuses with 409 errors.plan.inUse when at least 1 user is on the plan key", async () => {
-    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold" });
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold", isActive: false });
     prismaMock.user.count.mockResolvedValue(1);
     prismaMock.order.count.mockResolvedValue(0);
 
@@ -195,7 +233,7 @@ describe("DELETE /api/admin/plans/[id]", () => {
   });
 
   it("refuses with 409 errors.plan.inUse when 0 users and 1 order reference the plan key", async () => {
-    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold" });
+    prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "gold", isActive: false });
     prismaMock.user.count.mockResolvedValue(0);
     prismaMock.order.count.mockResolvedValue(1);
 

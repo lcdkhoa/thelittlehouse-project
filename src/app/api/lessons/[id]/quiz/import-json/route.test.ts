@@ -74,17 +74,19 @@ beforeEach(() => {
   vi.clearAllMocks();
   invalidateEntitlements();
   vi.mocked(prisma.plan.findMany).mockResolvedValue([
-    { key: "free", name: "Free", rank: 0, features: [] },
+    { key: "free", name: "Free", rank: 0, isActive: true, features: [] },
     {
       key: "premium",
       name: "Premium",
       rank: 1,
+      isActive: true,
       features: [{ enabled: true, value: null, feature: { key: "quiz_import_docx" } }],
     },
     {
       key: "ultra",
       name: "Ultra",
       rank: 2,
+      isActive: true,
       features: [{ enabled: true, value: null, feature: { key: "quiz_import_docx" } }],
     },
   ] as never);
