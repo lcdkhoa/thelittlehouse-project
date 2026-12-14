@@ -161,6 +161,7 @@ export const vi = {
       tooManyFiles: "Vượt quá số tệp cho phép. Những tệp thừa đã không được tải lên.",
       assignmentEmpty: "Hãy nhập câu trả lời hoặc đính kèm ít nhất một tệp trước khi nộp.",
       passwordMin: "Mật khẩu mới cần ít nhất 8 ký tự.",
+      passwordMax: "Mật khẩu tối đa 128 ký tự",
       profilePhoneTooLong: "Số điện thoại không được vượt quá 20 ký tự.",
       profileGenderInvalid: "Chọn một giới tính trong danh sách.",
       profileDateInvalid: "Chọn một ngày hợp lệ.",

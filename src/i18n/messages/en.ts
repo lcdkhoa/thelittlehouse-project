@@ -161,6 +161,7 @@ export const en: Messages = {
       tooManyFiles: "That is more files than allowed. The extra ones were not uploaded.",
       assignmentEmpty: "Write an answer or attach at least one file before submitting.",
       passwordMin: "The new password needs at least 8 characters.",
+      passwordMax: "Password must be 128 characters or fewer",
       profilePhoneTooLong: "Phone number must be 20 characters or fewer.",
       profileGenderInvalid: "Pick one of the listed options.",
       profileDateInvalid: "Pick a valid date.",

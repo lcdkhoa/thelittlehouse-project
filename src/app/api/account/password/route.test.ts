@@ -80,6 +80,21 @@ describe("POST /api/account/password", () => {
     expect(mockedChange).not.toHaveBeenCalled();
   });
 
+  it("returns 400 with field errors when currentPassword or newPassword exceeds 128 chars", async () => {
+    const tooLong = "a".repeat(129);
+    const resNew = await POST(makeReq({ currentPassword: "old", newPassword: tooLong }));
+    const bodyNew = await resNew.json();
+    expect(resNew.status).toBe(400);
+    expect(bodyNew.fields?.newPassword).toBe("errors.field.passwordMax");
+    expect(mockedChange).not.toHaveBeenCalled();
+
+    const resCur = await POST(makeReq({ currentPassword: tooLong, newPassword: "newpass123" }));
+    const bodyCur = await resCur.json();
+    expect(resCur.status).toBe(400);
+    expect(bodyCur.fields?.currentPassword).toBe("errors.field.passwordMax");
+    expect(mockedChange).not.toHaveBeenCalled();
+  });
+
   it("maps a 401 from requireAuth without calling the rate limiter", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await POST(makeReq({ currentPassword: "o", newPassword: "newpass123" }));
