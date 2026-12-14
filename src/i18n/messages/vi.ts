@@ -709,6 +709,8 @@ export const vi = {
     revoked: "Đã bị thu hồi",
     notFound: "Không tìm thấy chứng chỉ",
     notFoundDesc: "Không tìm thấy chứng chỉ với mã chứng chỉ này.",
+    rateLimited: "Kiểm tra quá nhiều lần",
+    rateLimitedDesc: "Hãy đợi một phút rồi thử lại.",
     completed: "đã hoàn thành khoá học",
     issuedOn: "Cấp ngày",
     issuedBy: "Cấp bởi",

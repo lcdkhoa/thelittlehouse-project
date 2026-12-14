@@ -708,6 +708,8 @@ export const en: Messages = {
     revoked: "Revoked",
     notFound: "Certificate not found",
     notFoundDesc: "No certificate matches this code.",
+    rateLimited: "Too many checks",
+    rateLimitedDesc: "Wait a minute, then try again.",
     completed: "has completed the course",
     issuedOn: "Issued on",
     issuedBy: "Issued by",
