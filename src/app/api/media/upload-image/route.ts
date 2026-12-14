@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     const result = await cloudinary.uploader.upload(dataURI, {
       folder: "courses",
       resource_type: "image",
-      public_id: `${Date.now()}-${file.name.replace(/\.[^/.]+$/, "").replace(/\s+/g, "-")}`,
+      public_id: `${Date.now()}-${randomUUID().slice(0, 8)}`,
       overwrite: false,
     });
 
