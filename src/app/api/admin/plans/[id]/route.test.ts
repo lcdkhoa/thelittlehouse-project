@@ -181,11 +181,12 @@ describe("PATCH /api/admin/plans/[id]", () => {
       isActive: true,
     });
 
-    const res = await PATCH(makeReq({ name: "Free", isActive: true }), params);
+    const res = await PATCH(makeReq({ key: "free", name: "Free", isActive: true }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data.isActive).toBe(true);
+    expect(prismaMock.plan.findUnique).toHaveBeenCalledOnce();
     expect(prismaMock.plan.update).toHaveBeenCalledOnce();
   });
 });
