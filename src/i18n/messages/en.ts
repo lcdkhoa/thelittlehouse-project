@@ -5113,7 +5113,7 @@ export const en: Messages = {
     },
     draft: {
       heading: "This course isn't published yet",
-      body: "Your teacher hasn't published this course, so you can't enroll yet. Check back later or ask them.",
+      body: "The course owner hasn't published this course yet. Check back later or ask them.",
     },
     backToCourses: "All courses",
   },

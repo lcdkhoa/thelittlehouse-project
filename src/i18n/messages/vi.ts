@@ -5103,7 +5103,7 @@ export const vi = {
     },
     draft: {
       heading: "Khoá học chưa được xuất bản",
-      body: "Giáo viên chưa xuất bản khoá học này, nên chưa ghi danh được. Hãy quay lại sau hoặc hỏi giáo viên.",
+      body: "Người tạo khoá chưa xuất bản khoá học này. Hãy quay lại sau hoặc hỏi họ.",
     },
     backToCourses: "Danh sách khoá học",
   },
