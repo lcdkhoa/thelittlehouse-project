@@ -12611,7 +12611,7 @@
     },
     "/courses/{id}/settings": {
       "get": {
-        "description": "Auth: required. Gates: requireAuth. Checks: none.",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess.",
         "operationId": "get-courses-{id}-settings",
         "parameters": [
           {
@@ -12650,12 +12650,17 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "none saved yet). Personal prefs — any signed-in user reads/writes their own.",
+        "summary": "none saved yet). Requires content-view access to the course.",
         "tags": [
           "Courses"
         ],
         "x-lh-auth": "required",
-        "x-lh-checks": [],
+        "x-lh-checks": [
+          {
+            "name": "getCourseViewAccess",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": [
           {
             "name": "requireAuth",
@@ -12664,7 +12669,7 @@
         ]
       },
       "put": {
-        "description": "Auth: required. Gates: requireAuth. Checks: none.",
+        "description": "Auth: required. Gates: requireAuth. Checks: getCourseViewAccess.",
         "operationId": "put-courses-{id}-settings",
         "parameters": [
           {
@@ -12717,7 +12722,12 @@
           "Courses"
         ],
         "x-lh-auth": "required",
-        "x-lh-checks": [],
+        "x-lh-checks": [
+          {
+            "name": "getCourseViewAccess",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": [
           {
             "name": "requireAuth",
@@ -13889,7 +13899,7 @@
     },
     "/discussion/upload-image": {
       "post": {
-        "description": "Auth: required. Gates: requireAuth. Checks: none.",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit, getLessonGate.",
         "operationId": "post-discussion-upload-image",
         "parameters": [],
         "responses": {
@@ -13917,12 +13927,21 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "POST enforces lesson gating; this endpoint only requires auth.",
+        "summary": "2MB jpg/png/webp/gif image, rate-limited per user, under a server-built key.",
         "tags": [
           "Discussion"
         ],
         "x-lh-auth": "required",
-        "x-lh-checks": [],
+        "x-lh-checks": [
+          {
+            "name": "enforceRateLimit",
+            "unconditional": true
+          },
+          {
+            "name": "getLessonGate",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": [
           {
             "name": "requireAuth",
