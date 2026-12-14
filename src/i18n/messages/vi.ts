@@ -210,6 +210,7 @@ export const vi = {
       CANNOT_CHANGE_ADMIN_EMAIL: "Không thể đổi email của tài khoản quản trị khác.",
       CANNOT_RESET_ADMIN_PASSWORD:
         "Không thể gửi link đặt lại mật khẩu cho tài khoản quản trị khác.",
+      CERT_ASSET_KEY_INVALID: "Tệp này không thuộc chứng chỉ của khoá học. Hãy tải lên lại.",
       PASSWORD_UNCHANGED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:

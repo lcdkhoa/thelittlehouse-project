@@ -2051,7 +2051,13 @@
           "unconditional": true
         }
       ],
-      "checks": []
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
     },
     {
       "file": "src/app/api/courses/[id]/certificate/template-url/route.ts",

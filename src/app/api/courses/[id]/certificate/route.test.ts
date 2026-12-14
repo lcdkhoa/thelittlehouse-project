@@ -23,7 +23,10 @@ vi.mock("@/lib/auth", () => {
   return { AuthError };
 });
 
-vi.mock("@/lib/cert-config", () => ({ requireCertOwner: vi.fn() }));
+vi.mock("@/lib/cert-config", () => ({
+  requireCertOwner: vi.fn(),
+  assertCertKeysForCourse: vi.fn(),
+}));
 vi.mock("@/lib/course-edit-log", async (orig) => ({
   ...(await orig()),
   recordCourseEdit: vi.fn(),
@@ -31,10 +34,12 @@ vi.mock("@/lib/course-edit-log", async (orig) => ({
 
 import { GET, PUT } from "./route";
 import { AuthError } from "@/lib/auth";
-import { requireCertOwner } from "@/lib/cert-config";
+import { assertCertKeysForCourse, requireCertOwner } from "@/lib/cert-config";
 import { recordCourseEdit } from "@/lib/course-edit-log";
+import { DomainError } from "@/lib/domain-error";
 
 const mockedRequireOwner = vi.mocked(requireCertOwner);
+const mockedAssertCertKeys = vi.mocked(assertCertKeysForCourse);
 const mockedRecordCourseEdit = vi.mocked(recordCourseEdit);
 
 function makeReq(body?: unknown): NextRequest {
@@ -56,10 +61,31 @@ const validConfig = {
   uploadType: null,
 };
 
+function rejectForeignCertKeys(
+  courseId: string,
+  cfg: { logoKey?: string | null; signatureKey?: string | null; uploadKey?: string | null },
+): void {
+  const checks = [
+    ["logoKey", "branding"],
+    ["signatureKey", "branding"],
+    ["uploadKey", "template"],
+  ] as const;
+  for (const [field, kind] of checks) {
+    const key = cfg[field];
+    if (key == null) continue;
+    const prefix = `certs/${kind === "branding" ? "branding" : "templates"}/${courseId}/`;
+    if (!key.startsWith(prefix)) {
+      throw new DomainError("CERT_ASSET_KEY_INVALID", 400, field);
+    }
+  }
+}
+
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
   mockedRequireOwner.mockResolvedValue({ user: { id: "u-owner" } } as never);
+  mockedAssertCertKeys.mockReset();
+  mockedAssertCertKeys.mockImplementation(rejectForeignCertKeys);
 });
 
 describe("GET /api/courses/[id]/certificate", () => {
@@ -113,5 +139,70 @@ describe("PUT /api/courses/[id]/certificate", () => {
     });
     const labelFn = mockedRecordCourseEdit.mock.calls[0][0].targetLabel as () => Promise<unknown>;
     await expect(labelFn()).resolves.toBe("Khóa Cert");
+  });
+
+  it("rejects a logoKey that belongs to another course", async () => {
+    const res = await PUT(
+      makeReq({ ...validConfig, logoKey: "certs/branding/c2/logo-1.png" }),
+      params,
+    );
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(body).toMatchObject({
+      success: false,
+      error: "CERT_ASSET_KEY_INVALID",
+      field: "logoKey",
+    });
+    expect(prismaMock.courseCertConfig.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects an uploadKey outside the course's template prefix", async () => {
+    const res = await PUT(makeReq({ ...validConfig, uploadKey: "certs/issued/x.pdf" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(body).toMatchObject({
+      success: false,
+      error: "CERT_ASSET_KEY_INVALID",
+      field: "uploadKey",
+    });
+    expect(prismaMock.courseCertConfig.upsert).not.toHaveBeenCalled();
+  });
+
+  it("accepts own-course asset keys", async () => {
+    prismaMock.courseCertConfig.upsert.mockResolvedValue({ courseId: "c1", ...validConfig });
+    const res = await PUT(
+      makeReq({
+        ...validConfig,
+        logoKey: "certs/branding/c1/logo-1.png",
+        signatureKey: "certs/branding/c1/signature-1.png",
+        uploadKey: "certs/templates/c1/template-1.pdf",
+      }),
+      params,
+    );
+    expect(res.status).toBe(200);
+    expect(prismaMock.courseCertConfig.upsert).toHaveBeenCalled();
+  });
+
+  it("accepts all-null asset keys", async () => {
+    prismaMock.courseCertConfig.upsert.mockResolvedValue({ courseId: "c1", ...validConfig });
+    const res = await PUT(makeReq(validConfig), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("rejects a key longer than 300 characters", async () => {
+    const res = await PUT(makeReq({ ...validConfig, logoKey: "a".repeat(301) }), params);
+    expect(res.status).toBe(400);
+    expect(mockedAssertCertKeys).not.toHaveBeenCalled();
+    expect(prismaMock.courseCertConfig.upsert).not.toHaveBeenCalled();
+  });
+
+  it("enforces the templateId length limit", async () => {
+    const tooLong = await PUT(makeReq({ ...validConfig, templateId: "t".repeat(65) }), params);
+    expect(tooLong.status).toBe(400);
+    expect(prismaMock.courseCertConfig.upsert).not.toHaveBeenCalled();
+
+    prismaMock.courseCertConfig.upsert.mockResolvedValue({ courseId: "c1", ...validConfig });
+    const maxLength = await PUT(makeReq({ ...validConfig, templateId: "t".repeat(64) }), params);
+    expect(maxLength.status).toBe(200);
   });
 });

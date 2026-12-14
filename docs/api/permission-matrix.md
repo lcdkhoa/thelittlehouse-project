@@ -182,7 +182,7 @@
 | PUT | `/api/courses/{id}/certificate` | required | requireCertOwner | — |
 | GET | `/api/courses/{id}/certificate/issued` | required | requireCertOwner | — |
 | POST | `/api/courses/{id}/certificate/preview` | required | requireCertOwner | — |
-| POST | `/api/courses/{id}/certificate/revoke-request` | required | requireCertOwner | — |
+| POST | `/api/courses/{id}/certificate/revoke-request` | required | requireCertOwner | enforceRateLimit |
 | GET | `/api/courses/{id}/certificate/template-url` | required | requireCertOwner | — |
 | POST | `/api/courses/{id}/certificate/upload` | required | requireCertOwner | — |
 | GET | `/api/courses/{id}/classes` | required | requirePermission(update class; courseId) | — |

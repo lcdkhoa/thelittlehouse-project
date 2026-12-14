@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
-import { requireCertOwner } from "@/lib/cert-config";
+import { assertCertKeysForCourse, requireCertOwner } from "@/lib/cert-config";
 import { prisma } from "@/lib/prisma";
 import { recordCourseEdit } from "@/lib/course-edit-log";
 import { certConfigSchema } from "@/lib/validation";
@@ -31,7 +31,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const { user } = await requireCertOwner(req, courseId);
-    const { anchors, ...rest } = certConfigSchema.parse(await req.json());
+    const parsed = certConfigSchema.parse(await req.json());
+    assertCertKeysForCourse(courseId, parsed);
+    const { anchors, ...rest } = parsed;
     // Prisma requires Prisma.JsonNull (not JS null) to store SQL NULL in a Json
     // column; only include `anchors` when the client actually sent it.
     const payload = {

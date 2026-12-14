@@ -4,6 +4,8 @@ import { FEATURES } from "@/configs/features";
 import { AuthError, requireAuth, type AuthUser } from "./auth";
 import { requireFeature } from "./entitlements";
 import { prisma } from "./prisma";
+import { DomainError } from "@/lib/domain-error";
+import { isCourseCertAssetKey } from "@/utils/cert-storage";
 
 /**
  * Ensures the caller owns the course (or is admin) AND is entitled to the
@@ -28,4 +30,26 @@ export async function requireCertOwner(
   }
   await requireFeature(req, FEATURES.COURSE_CERTIFICATE);
   return { user, ownerId: course.ownerId };
+}
+
+export function assertCertKeysForCourse(
+  courseId: string,
+  cfg: {
+    logoKey?: string | null;
+    signatureKey?: string | null;
+    uploadKey?: string | null;
+  },
+): void {
+  const checks = [
+    { field: "logoKey", kind: "branding" },
+    { field: "signatureKey", kind: "branding" },
+    { field: "uploadKey", kind: "template" },
+  ] as const;
+  for (const { field, kind } of checks) {
+    const key = cfg[field];
+    if (key == null) continue;
+    if (!isCourseCertAssetKey(key, courseId, kind)) {
+      throw new DomainError("CERT_ASSET_KEY_INVALID", 400, field);
+    }
+  }
 }

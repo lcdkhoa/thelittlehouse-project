@@ -211,6 +211,8 @@ export const en: Messages = {
       CANNOT_CHANGE_ADMIN_EMAIL: "Cannot change the email of another administrator account.",
       CANNOT_RESET_ADMIN_PASSWORD:
         "Cannot send a password reset for another administrator account.",
+      CERT_ASSET_KEY_INVALID:
+        "This file does not belong to this course's certificate. Upload it again.",
       PASSWORD_UNCHANGED: "New password must be different from your current password.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
