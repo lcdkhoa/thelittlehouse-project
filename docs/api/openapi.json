@@ -1689,10 +1689,12 @@
       "changePasswordSchema": {
         "properties": {
           "currentPassword": {
+            "maxLength": 128,
             "minLength": 1,
             "type": "string"
           },
           "newPassword": {
+            "maxLength": 128,
             "minLength": 8,
             "type": "string"
           }
@@ -5088,13 +5090,16 @@
       "verifyEmailSchema": {
         "properties": {
           "next": {
+            "maxLength": 2048,
             "type": "string"
           },
           "password": {
+            "maxLength": 128,
             "minLength": 1,
             "type": "string"
           },
           "token": {
+            "maxLength": 4096,
             "minLength": 1,
             "type": "string"
           }
@@ -5174,7 +5179,7 @@
   "paths": {
     "/account/avatar": {
       "post": {
-        "description": "Auth: required. Gates: requireAuth. Checks: none.",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "post-account-avatar",
         "parameters": [],
         "responses": {
@@ -5207,7 +5212,12 @@
           "Account"
         ],
         "x-lh-auth": "required",
-        "x-lh-checks": [],
+        "x-lh-checks": [
+          {
+            "name": "enforceRateLimit",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": [
           {
             "name": "requireAuth",
@@ -5317,7 +5327,7 @@
     },
     "/account/password": {
       "post": {
-        "description": "Auth: required. Gates: requireAuth. Checks: none.",
+        "description": "Auth: required. Gates: requireAuth. Checks: enforceRateLimit.",
         "operationId": "post-account-password",
         "parameters": [],
         "requestBody": {
@@ -5359,7 +5369,12 @@
           "Account"
         ],
         "x-lh-auth": "required",
-        "x-lh-checks": [],
+        "x-lh-checks": [
+          {
+            "name": "enforceRateLimit",
+            "unconditional": true
+          }
+        ],
         "x-lh-gates": [
           {
             "name": "requireAuth",
@@ -13759,7 +13774,7 @@
     },
     "/device-link/{requestId}": {
       "get": {
-        "description": "Auth: public — QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).. Gates: none. Checks: getAuthContext.",
+        "description": "Auth: public — QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).. Gates: none. Checks: enforceRateLimit, getAuthContext.",
         "operationId": "get-device-link-{requestId}",
         "parameters": [
           {
@@ -13805,6 +13820,10 @@
         "x-lh-auth": "public",
         "x-lh-auth-note": "QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).",
         "x-lh-checks": [
+          {
+            "name": "enforceRateLimit",
+            "unconditional": true
+          },
           {
             "name": "getAuthContext",
             "unconditional": true
