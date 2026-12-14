@@ -56,6 +56,7 @@ The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`)
   - test: src/utils/get-course-overview.test.ts › getCourseOverviewData › grants access to an accepted co-teacher regardless of visibility
   - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › redirects to login without querying course when signed out and slug does not exist
   - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › redirects to login without querying course when signed out on PRIVATE/DRAFT course
+  - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › triggers notFound when signed in and course does not exist
 - **BR-026-5:** `getInstructorProfile` looks up `User` by `id` only (no username fallback), selects only `id`, `name`, `image`, `bio`, and `role` (never `email`), filters courses by `AND: [courseListWhere(viewer), { ownerId: profile.id }]`, and returns `null` (404) when the user does not exist or has role `"student"` with zero visible courses; `sitemap()` emits `/courses`, `/teaching`, `/learning`, and `${baseUrl}/courses/${slug}` for `visibility: "PUBLIC"` courses only.
   Evidence:
   - decision: D-147
