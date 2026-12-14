@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appBaseUrl, momoConfig, vnpayConfig } from "./config";
+import { appBaseUrl, isGatewayEnabled, momoConfig, vnpayConfig } from "./config";
 
 // `config.ts` derives values purely from process.env. We drive each branch by
 // stubbing env vars and asserting resolution / the "missing var" throws.
@@ -68,5 +68,33 @@ describe("momoConfig", () => {
     vi.stubEnv("MOMO_SECRET_KEY", "S");
     vi.stubEnv("MOMO_ENDPOINT", "");
     expect(() => momoConfig()).toThrow(/MOMO_ENDPOINT/);
+  });
+});
+
+describe("isGatewayEnabled", () => {
+  it("returns false for both MOMO and VNPAY when PAYMENT_GATEWAYS_ENABLED is unset or empty", () => {
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", undefined);
+    expect(isGatewayEnabled("MOMO")).toBe(false);
+    expect(isGatewayEnabled("VNPAY")).toBe(false);
+
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "   ");
+    expect(isGatewayEnabled("MOMO")).toBe(false);
+    expect(isGatewayEnabled("VNPAY")).toBe(false);
+  });
+
+  it("matches case-insensitively and trims whitespace", () => {
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "vnpay");
+    expect(isGatewayEnabled("VNPAY")).toBe(true);
+    expect(isGatewayEnabled("MOMO")).toBe(false);
+
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", " MOMO , VNPAY ");
+    expect(isGatewayEnabled("MOMO")).toBe(true);
+    expect(isGatewayEnabled("VNPAY")).toBe(true);
+  });
+
+  it("returns false for both gateways when only VIETQR is listed", () => {
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "VIETQR");
+    expect(isGatewayEnabled("MOMO")).toBe(false);
+    expect(isGatewayEnabled("VNPAY")).toBe(false);
   });
 });

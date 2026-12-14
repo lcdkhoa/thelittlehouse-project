@@ -218,6 +218,7 @@ export const vi = {
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
       SUBMIT_REQUIRED: "Hãy nộp bài trước khi đánh dấu hoàn thành.",
       QUIZ_PASS_REQUIRED: "Hãy làm đạt câu hỏi trong bài trước khi đánh dấu hoàn thành.",
+      PAYMENT_PROVIDER_DISABLED: "Phương thức thanh toán này chưa được hỗ trợ.",
       // Mã của Better Auth, ánh xạ ở `/api/account/password`.
       INVALID_PASSWORD: "Mật khẩu hiện tại không chính xác.",
       PASSWORD_TOO_SHORT: "Mật khẩu mới quá ngắn.",

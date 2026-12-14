@@ -220,6 +220,7 @@ export const en: Messages = {
         "Your teacher must admit you to a class before you can attach files.",
       SUBMIT_REQUIRED: "Submit your work before marking this lesson complete.",
       QUIZ_PASS_REQUIRED: "Pass the questions in this lesson before marking it complete.",
+      PAYMENT_PROVIDER_DISABLED: "This payment method is not available.",
       // Better Auth codes, mapped in `/api/account/password`.
       INVALID_PASSWORD: "Current password is incorrect.",
       PASSWORD_TOO_SHORT: "The new password is too short.",
