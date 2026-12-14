@@ -1,7 +1,7 @@
 # F-054 Subscription Lifecycle
 
 Domain: Commercial
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -20,7 +20,7 @@ Admins grant or reset a user's subscription tier via `PATCH /api/admin/users/{id
 
 ## Rules
 
-- **BR-054-1:** `PATCH /api/admin/users/{id}/tier` runs `requireAdmin(req)` (`401`/`403`) → `adminSetTierSchema.parse` (`400`; hard-coded to `tier: "free" | "premium" | "ultra"`, `months?: 1 | 3 | 6 | 12`, so admin-created plans from `F-051` cannot be granted here, `OQ-051-1`) → `prisma.user.findUnique` (`404`) → `grantTierByAdmin(id, tier, months)` (`400` `ADMIN_GRANT_MONTHS_REQUIRED` if `tier !== "free"` without `months`) → `logAdminAction` (`action: "user.tier"`, `resource: "user"`). There is no self-target or admin-on-admin block; an admin may target themself or another admin (whose admin-owned courses resolve requestless `*ForTier` helpers on the admin's own `User.tier`).
+- **BR-054-1:** `PATCH /api/admin/users/{id}/tier` runs `requireAdmin(req)` (`401`/`403`) → `adminSetTierSchema.parse` (`400`; hard-coded to `tier: "free" | "premium" | "ultra"`, `months?: 1 | 3 | 6 | 12`, so admin-created plans from `F-051` cannot be granted here — recorded debt, `D-499`) → `prisma.user.findUnique` (`404`) → `grantTierByAdmin(id, tier, months)` (`400` `ADMIN_GRANT_MONTHS_REQUIRED` if `tier !== "free"` without `months`) → `logAdminAction` (`action: "user.tier"`, `resource: "user"`). There is no self-target or admin-on-admin block; an admin may target themself or another admin (whose admin-owned courses resolve requestless `*ForTier` helpers on the admin's own `User.tier`).
   Evidence:
   - decision: D-184
   - endpoint: PATCH /api/admin/users/{id}/tier
@@ -485,4 +485,4 @@ Evidence:
 
 ## Open questions
 
-None (see F-051 for `adminSetTierSchema` hard-coded tiers, and `#114` / F-049 for the unwrapped `/api/auth/admin/update-user` perpetual-tier bypass).
+None (see `BR-054-1` for `adminSetTierSchema` hard-coded tiers, and `#114` / F-049 for the unwrapped `/api/auth/admin/update-user` perpetual-tier bypass).

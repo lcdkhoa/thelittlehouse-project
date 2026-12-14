@@ -112,15 +112,15 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-048](./features/F-048-admin-account-controls.md)                        | Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords) | Identity & auth   | 23        | 0              |
 | [F-049](./features/F-049-impersonation-and-better-auth-admin-endpoints.md) | Impersonation & Unwrapped Better Auth Admin Endpoints                  | Identity & auth   | 15        | 1              |
 | [F-050](./features/F-050-demo-accounts.md)                                 | Demo Accounts                                                          | Identity & auth   | 10        | 1              |
-| [F-051](./features/F-051-plans-and-prices.md)                              | Plans & Prices                                                         | Commercial        | 24        | 1              |
+| [F-051](./features/F-051-plans-and-prices.md)                              | Plans & Prices                                                         | Commercial        | 24        | 0              |
 | [F-052](./features/F-052-features-and-plan-values.md)                      | Features & Plan Values                                                 | Commercial        | 21        | 2              |
 | [F-053](./features/F-053-effective-tier-and-gate-mechanism.md)             | Effective Tier & Gate Mechanism                                        | Commercial        | 19        | 0              |
 | [F-054](./features/F-054-subscription-lifecycle.md)                        | Subscription Lifecycle                                                 | Commercial        | 28        | 0              |
 | [F-055](./features/F-055-owner-usage-and-limits.md)                        | Owner Usage & Limits                                                   | Commercial        | 19        | 0              |
 | [F-056](./features/F-056-checkout-and-orders.md)                           | Checkout & Orders                                                      | Commercial        | 19        | 1              |
-| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 19        | 2              |
+| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 19        | 1              |
 | [F-058](./features/F-058-discounts.md)                                     | Discounts                                                              | Commercial        | 17        | 0              |
-| [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 13        | 1              |
+| [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 13        | 0              |
 | [F-060](./features/F-060-admin-orders-console.md)                          | Admin Orders Console                                                   | Commercial        | 15        | 0              |
 | [F-061](./features/F-061-media-library-and-asset-metadata.md)              | Media Library & Asset Metadata                                         | Media             | 15        | 2              |
 | [F-062](./features/F-062-image-and-audio-uploads.md)                       | Image & Audio Uploads                                                  | Media             | 14        | 2              |
