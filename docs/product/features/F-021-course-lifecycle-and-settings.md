@@ -62,7 +62,7 @@ Teaching staff (`teacher` and `admin`) create courses via `POST /api/courses`, w
   - code: src/app/api/courses/[id]/route.ts#DELETE
   - test: src/app/api/courses/[id]/route.test.ts › DELETE /api/courses/[id] › deletes the course and its R2 lesson bodies
   - test: src/app/api/courses/[id]/route.test.ts › DELETE /api/courses/[id] › reports filesDeleted:false when an R2 delete throws
-- **BR-021-6:** `GET` and `PUT /api/courses/{id}/settings` call `requireAuth(req)` (401) and then `getCourseViewAccess(courseId, user)` before any `CourseSetting` query: `!access || !access.canView` returns 404 `"Course not found"`, and `!access.canViewContent` returns 403 `"You do not have access to this course"` (a non-team `teacher` on a share link, L2, gets 200 on PUBLIC or invited PRIVATE courses and 404 on DRAFT courses, never 403; `D-498`, `#64`). Permitted callers store per-user reading preferences (`fontScale` 80–160, `contentWidth`, `focusMode`, `hideWidgets`) in `CourseSetting` with no plan gates (`courseSettingSchema` strips course background fields); if `user.id !== access.ownerId`, a newly created row seeds `fontScale` and `contentWidth` from `access.ownerId`'s `CourseSetting` via `courseDefaultsFromOwner` while keeping `focusMode` and `hideWidgets` at system defaults.
+- **BR-021-6:** `GET` and `PUT /api/courses/{id}/settings` call `requireAuth(req)` (401) and then `getCourseViewAccess(courseId, user)` before any `CourseSetting` query: `!access || !access.canView` returns 404 `"Course not found"`, and `!access.canViewContent` returns 403 `"You do not have access to this course"` (a non-team `teacher` on a share link, L2 in `src/app/courses/[slug]/learn/page.tsx`, only reaches the L2 branch on DRAFT or uninvited PRIVATE courses — PUBLIC or invited PRIVATE viewers already have `canViewContent` — so L2 gets 404, never 403; `D-498`, `#64`). Permitted callers store per-user reading preferences (`fontScale` 80–160, `contentWidth`, `focusMode`, `hideWidgets`) in `CourseSetting` with no plan gates (`courseSettingSchema` strips course background fields); if `user.id !== access.ownerId`, a newly created row seeds `fontScale` and `contentWidth` from `access.ownerId`'s `CourseSetting` via `courseDefaultsFromOwner` while keeping `focusMode` and `hideWidgets` at system defaults.
   Evidence:
   - decision: D-278
   - code: src/app/api/courses/[id]/settings/route.ts#GET
@@ -167,7 +167,7 @@ Evidence:
 ### S-021-7 Permitted user reads and updates personal course reading settings
 
 Role: student, teacher-owner, co-teacher, admin, teacher
-Given an authenticated user whose `getCourseViewAccess` permits `canViewContent` (whereas unknown/`!canView` courses — including a non-team `teacher` on a `DRAFT` course — return 404, `!canViewContent` returns 403, and a non-team `teacher` on a `PUBLIC` or invited `PRIVATE` share link gets 200; `D-498`, `#64`)
+Given an authenticated user whose `getCourseViewAccess` permits `canViewContent` (whereas unknown/`!canView` courses — including L2 non-team `teacher` on a `DRAFT` or uninvited `PRIVATE` share link — return 404, and `!canViewContent` returns 403; `D-498`, `#64`)
 When they call `GET` or `PUT /api/courses/{id}/settings` with valid `courseSettingSchema` fields
 Then `GET` returns normalized settings (defaults if unsaved) and `PUT` upserts their `CourseSetting` row seeded from `access.ownerId` for non-owners (400 on invalid values, stripping any background fields)
 Evidence:
