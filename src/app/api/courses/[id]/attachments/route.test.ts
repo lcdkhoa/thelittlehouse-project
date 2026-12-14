@@ -313,7 +313,35 @@ describe("GET ?withStorage=1 (D-331)", () => {
     expect(usedBytesForOwner).not.toHaveBeenCalled();
   });
 
-  it("có cờ thì trả dung lượng tính trên CHỦ KHOÁ, không phải người gọi", async () => {
+  it("student with canViewContent and ?withStorage=1 gets attachments without storage key and does not compute quota", async () => {
+    asMock(getCurrentUser).mockResolvedValue({ id: "s1", role: "student", email: "s@x" });
+    asMock(getCourseViewAccess).mockResolvedValue({
+      isOwnerOrAdmin: false,
+      canViewContent: true,
+      ownerId: "owner-1",
+    });
+    const res = await GET(
+      new Request("http://x/api/courses/c1/attachments?withStorage=1") as never,
+      params,
+    );
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.data.attachments).toHaveLength(1);
+    expect("storage" in json.data).toBe(false);
+    expect(usedBytesForOwner).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: "owner", user: { id: "owner-1", role: "teacher", email: "o@x" } },
+    { label: "co-teacher", user: { id: "co-1", role: "teacher", email: "c@x" } },
+    { label: "admin", user: { id: "admin-1", role: "admin", email: "a@x" } },
+  ])("có cờ thì trả dung lượng tính trên CHỦ KHOÁ cho $label", async ({ user }) => {
+    asMock(getCurrentUser).mockResolvedValue(user);
+    asMock(getCourseViewAccess).mockResolvedValue({
+      isOwnerOrAdmin: true,
+      canViewContent: true,
+      ownerId: "owner-1",
+    });
     asMock(prisma.course.findUnique).mockResolvedValue({
       ownerId: "owner-1",
       owner: { tier: "premium", tierExpiresAt: null },
@@ -325,11 +353,17 @@ describe("GET ?withStorage=1 (D-331)", () => {
       params,
     );
     const json = await res.json();
+    expect(res.status).toBe(200);
     expect(usedBytesForOwner).toHaveBeenCalledWith("owner-1");
     expect(json.data.storage).toEqual({ usedMb: 50, limitMb: 200 });
   });
 
   it("khoá mồ côi (ownerId null) không làm sập route", async () => {
+    asMock(getCourseViewAccess).mockResolvedValue({
+      isOwnerOrAdmin: true,
+      canViewContent: true,
+      ownerId: null,
+    });
     asMock(prisma.course.findUnique).mockResolvedValue({ ownerId: null, owner: null });
     const res = await GET(
       new Request("http://x/api/courses/c1/attachments?withStorage=1") as never,
