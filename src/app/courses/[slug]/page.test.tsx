@@ -167,11 +167,10 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
   });
 
   describe("PRIVATE course with broken or missing share token", () => {
-    it("?share= HỎNG không phiên ⇒ như không token (redirect login nếu khoá tồn tại)", async () => {
+    it("?share= HỎNG không phiên ⇒ như không token (redirect login bất kể khoá tồn tại hay không)", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
       mockResolveSharedCourse.mockResolvedValue(null as never);
       mockGetCourseOverviewData.mockResolvedValue(null as never);
-      prismaMock.course.findUnique.mockResolvedValue({ id: "c1" } as never);
 
       await expect(
         CourseOverviewPage({
@@ -181,6 +180,7 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
       ).rejects.toThrow("NEXT_REDIRECT");
 
       expect(mockResolveSharedCourse).toHaveBeenCalledWith("math-9", "invalid-token");
+      expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
       expect(mockRedirect).toHaveBeenCalledWith("/login?next=%2Fcourses%2Fmath-9");
     });
 
@@ -201,15 +201,64 @@ describe("CourseOverviewPage — Guest access & Share (D-443)", () => {
       expect(mockNotFound).toHaveBeenCalled();
     });
 
-    it("triggers notFound when course does not exist", async () => {
+    it("redirects to login without querying course when signed out and slug does not exist", async () => {
       mockGetCurrentUser.mockResolvedValue(null as never);
       mockResolveSharedCourse.mockResolvedValue(null as never);
       mockGetCourseOverviewData.mockResolvedValue(null as never);
-      prismaMock.course.findUnique.mockResolvedValue(null as never);
 
       await expect(
         CourseOverviewPage({
           params: Promise.resolve({ slug: "nonexistent" }),
+          searchParams: Promise.resolve({}),
+        }),
+      ).rejects.toThrow("NEXT_REDIRECT");
+
+      expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
+      expect(mockRedirect).toHaveBeenCalledWith("/login?next=%2Fcourses%2Fnonexistent");
+      expect(mockNotFound).not.toHaveBeenCalled();
+    });
+
+    it("redirects to login without querying course when signed out on PRIVATE/DRAFT course", async () => {
+      mockGetCurrentUser.mockResolvedValue(null as never);
+      mockResolveSharedCourse.mockResolvedValue(null as never);
+      mockGetCourseOverviewData.mockResolvedValue(null as never);
+
+      await expect(
+        CourseOverviewPage({
+          params: Promise.resolve({ slug: "private-course" }),
+          searchParams: Promise.resolve({}),
+        }),
+      ).rejects.toThrow("NEXT_REDIRECT");
+
+      expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
+      expect(mockRedirect).toHaveBeenCalledWith("/login?next=%2Fcourses%2Fprivate-course");
+    });
+
+    it("triggers notFound when signed in and course does not exist", async () => {
+      const user = { id: "u1", role: "student" as const, name: "Learner" };
+      mockGetCurrentUser.mockResolvedValue(user as never);
+      mockResolveSharedCourse.mockResolvedValue(null as never);
+      mockGetCourseOverviewData.mockResolvedValue(null as never);
+
+      await expect(
+        CourseOverviewPage({
+          params: Promise.resolve({ slug: "nonexistent" }),
+          searchParams: Promise.resolve({}),
+        }),
+      ).rejects.toThrow("NEXT_NOT_FOUND");
+
+      expect(mockNotFound).toHaveBeenCalled();
+    });
+
+    it("triggers notFound when signed in and course is forbidden (PRIVATE/DRAFT)", async () => {
+      const user = { id: "u1", role: "student" as const, name: "Learner" };
+      mockGetCurrentUser.mockResolvedValue(user as never);
+      mockResolveSharedCourse.mockResolvedValue(null as never);
+      mockGetCourseOverviewData.mockResolvedValue(null as never);
+
+      await expect(
+        CourseOverviewPage({
+          params: Promise.resolve({ slug: "private-course" }),
           searchParams: Promise.resolve({}),
         }),
       ).rejects.toThrow("NEXT_NOT_FOUND");
