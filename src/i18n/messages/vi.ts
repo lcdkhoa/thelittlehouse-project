@@ -144,6 +144,7 @@ export const vi = {
       broadcastTitleRequired: "Nhập tiêu đề thông báo.",
       broadcastBodyRequired: "Nhập nội dung thông báo.",
       emailInvalid: "Nhập một địa chỉ email hợp lệ.",
+      emailTooLong: "Email không được vượt quá 254 ký tự.",
       nameTooLong: "Tên không được vượt quá 120 ký tự.",
       seatsRange: "Số ghế phải từ 0 đến 10000.",
       daysRange: "Số ngày phải từ 1 đến 3650.",
@@ -206,6 +207,9 @@ export const vi = {
         "Đã quá thời gian làm bài nên lượt này không được tính. Hãy liên hệ giáo viên nếu bạn gặp sự cố kỹ thuật.",
       TEMP_PASSWORD_EXPIRED: "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
       CANNOT_SET_ADMIN_PASSWORD: "Không thể cấp mật khẩu tạm cho tài khoản quản trị.",
+      CANNOT_CHANGE_ADMIN_EMAIL: "Không thể đổi email của tài khoản quản trị khác.",
+      CANNOT_RESET_ADMIN_PASSWORD:
+        "Không thể gửi link đặt lại mật khẩu cho tài khoản quản trị khác.",
       PASSWORD_UNCHANGED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:
@@ -1377,6 +1381,7 @@ export const vi = {
       password: "Mật khẩu",
       passwordHint:
         "Gửi liên kết qua email, hoặc cấp mật khẩu tạm khi người dùng không vào được hộp thư",
+      adminEmailLocked: "Không thể đổi email của tài khoản quản trị khác.",
       unverified: "Chưa xác minh",
       tabsAria: "Nhóm việc người dùng",
     },

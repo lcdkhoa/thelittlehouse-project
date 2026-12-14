@@ -1,11 +1,11 @@
 # F-049 Impersonation & Unwrapped Better Auth Admin Endpoints
 
 Domain: Identity & auth
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
-Better Auth's `admin()` plugin exposes `/api/auth/admin/impersonate-user` and `/api/auth/admin/stop-impersonating` directly through `/api/auth/[...all]` (`node_modules/better-auth/dist/plugins/admin/routes.mjs`). Admins start impersonation from `/admin/users/[id]` (`UserActionsPanel`, disabled for `isSelf` or `user.role === "admin"`, calling `authClient.admin.impersonateUser` and navigating to `/courses`), and stop via the global `ImpersonationBanner` (mounted in `Providers`, calling `authClient.admin.stopImpersonating` and navigating to `/admin/users`). Server-side `hooks.after` in `src/lib/auth-server.ts` calls `recordImpersonationAudit` (`src/lib/impersonation-audit.ts`, `D-466` / `R-13`) to write `impersonate.start` and `impersonate.stop` (`targetInferred: true`) into `AdminAuditLog`. `getAuthContext` and `getCurrentUser` expose `impersonatedBy`, force `forcePasswordChange: false`, course-tree/content writes log `impersonatorId` via `recordCourseEdit`, QR device-link approval blocks impersonated sessions (`403`), and `session.create.after` still runs device-limit eviction (F-042 S-042-7). Additionally, Better Auth's `admin()` plugin mounts 15 `/api/auth/admin/*` endpoints; any endpoint called directly bypasses our `/api/admin/users/*` wrappers' extra rules (`OQ-049-1`).
+Better Auth's `admin()` plugin exposes `/api/auth/admin/impersonate-user` and `/api/auth/admin/stop-impersonating` directly through `/api/auth/[...all]` (`node_modules/better-auth/dist/plugins/admin/routes.mjs`). Admins start impersonation from `/admin/users/[id]` (`UserActionsPanel`, disabled for `isSelf` or `user.role === "admin"`, calling `authClient.admin.impersonateUser` and navigating to `/courses`), and stop via the global `ImpersonationBanner` (mounted in `Providers`, calling `authClient.admin.stopImpersonating` and navigating to `/admin/users`). Server-side `hooks.after` in `src/lib/auth-server.ts` calls `recordImpersonationAudit` (`src/lib/impersonation-audit.ts`, `D-466` / `R-13`) to write `impersonate.start` and `impersonate.stop` (`targetInferred: true`) into `AdminAuditLog`. `getAuthContext` and `getCurrentUser` expose `impersonatedBy`, force `forcePasswordChange: false`, course-tree/content writes log `impersonatorId` via `recordCourseEdit`, QR device-link approval blocks impersonated sessions (`403`), and `session.create.after` still runs device-limit eviction (F-042 S-042-7). The other 13 `/api/auth/admin/*` endpoints mounted by `admin()` are disabled over HTTP via `DISABLED_AUTH_PATHS` (`404`, `D-495`, `#114`), while our audited `/api/admin/users/*` routes and RSCs continue to call `auth.api.*` in process.
 
 ## Roles
 
@@ -55,13 +55,12 @@ Better Auth's `admin()` plugin exposes `/api/auth/admin/impersonate-user` and `/
   - code: src/lib/course-edit-log.ts#recordCourseEdit
   - code: src/lib/course-edit-log.ts#listCourseEditLog
   - code: src/app/api/device-link/[requestId]/approve/route.ts#POST
-- **BR-049-6:** Better Auth's `admin()` plugin (`node_modules/better-auth/dist/plugins/admin/routes.mjs`) exposes 15 `/api/auth/admin/*` endpoints directly on `/api/auth/[...all]`: 3 truly unwrapped (`/admin/list-users`, `/admin/get-user`, `/admin/has-permission`), 10 wrapped by app routes/RSCs yet still directly reachable (`/admin/create-user` wrapped by `POST /api/admin/demo-accounts`; `/admin/list-user-sessions` wrapped by `AdminUserDetailPage`; plus `/admin/set-role`, `/admin/update-user`, `/admin/ban-user`, `/admin/unban-user`, `/admin/revoke-user-session`, `/admin/revoke-user-sessions`, `/admin/remove-user`, `/admin/set-user-password`), plus `/admin/impersonate-user` and `/admin/stop-impersonating`. Calling the wrapped mutation endpoints directly via `/api/auth/admin/*` bypasses `AdminAuditLog` (`docs/auth.md:84`) and route guardrails: `/admin/update-user` writes `ctx.body.data` raw with no `parseUserInput` (`routes.mjs:314-315`), allowing an admin to set a perpetual `tier` with no expiry (`D-184`), `isDemo`, `mustChangePassword`, `emailVerified`, or `role`; `/admin/set-role` has no self-change check (`routes.mjs:45-80`), allows `"admin"`, and has no last-admin guard; and `/admin/set-user-password` bypasses `CANNOT_SET_ADMIN_PASSWORD`, `mustChangePassword`, and session revocation (`OQ-049-1`).
+- **BR-049-6:** Better Auth's `admin()` plugin (`node_modules/better-auth/dist/plugins/admin/routes.mjs`) defines 15 `/api/auth/admin/*` endpoints, of which 13 (`/admin/ban-user`, `/admin/create-user`, `/admin/get-user`, `/admin/has-permission`, `/admin/list-user-sessions`, `/admin/list-users`, `/admin/remove-user`, `/admin/revoke-user-session`, `/admin/revoke-user-sessions`, `/admin/set-role`, `/admin/set-user-password`, `/admin/unban-user`, `/admin/update-user`) are disabled over HTTP via `DISABLED_AUTH_PATHS` (`404` in Better Auth's `onRequest` router, `D-495`, `#114`), leaving only `/admin/impersonate-user` and `/admin/stop-impersonating` reachable over HTTP. Our audited `/api/admin/users/*` routes and RSCs call `auth.api.*` in process, which does not pass through the HTTP router.
   Evidence:
-  - decision: D-184
-  - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setRole
-  - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
-  - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setUserPassword
+  - code: src/lib/auth-server.ts#DISABLED_AUTH_PATHS
   - code: src/lib/auth-server.ts#auth
+  - test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › pins DISABLED_AUTH_PATHS to 15 unique paths
+  - test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › keeps /admin/impersonate-user and /admin/stop-impersonating enabled (!== 404)
 
 ## Scenarios
 
@@ -168,18 +167,17 @@ Evidence:
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#impersonateUser
 - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#stopImpersonating
 
-### S-049-9 Direct Better Auth /api/auth/admin/* endpoints bypass app audit, schema bounds, and guardrails
+### S-049-9 Direct Better Auth /api/auth/admin/* non-impersonation endpoints return 404 over HTTP
 
 Role: admin
-Given an `admin` calling `/api/auth/admin/update-user`, `/set-role`, `/set-user-password`, `/ban-user`, or `/remove-user` directly
-When Better Auth handles the request
-Then `/admin/update-user` writes raw `ctx.body.data` without `parseUserInput` (allowing perpetual `tier` with no expiry per `D-184`, `isDemo`, `mustChangePassword`, `emailVerified`, and `role`), `/admin/set-role` allows self-change and `"admin"`, and all skip `AdminAuditLog` (`OQ-049-1`)
+Given the 13 non-impersonation `/admin/*` endpoints are in `DISABLED_AUTH_PATHS` (`src/lib/auth-server.ts`, `D-495`, `#114`)
+When an `admin` calls `/api/auth/admin/update-user`, `/set-role`, `/set-user-password`, `/ban-user`, `/remove-user`, or any of the other disabled admin endpoints over HTTP
+Then Better Auth's router `onRequest` returns `404`, forcing all mutations through our audited `/api/admin/users/*` routes
 Evidence:
 
-- decision: D-184
-- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
-- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setRole
-- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#setUserPassword
+- code: src/lib/auth-server.ts#DISABLED_AUTH_PATHS
+- code: src/lib/auth-server.ts#auth
+- test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › pins DISABLED_AUTH_PATHS to 15 unique paths
 
 ### S-049-10 Impersonating a banned user fails with 403 BANNED_USER
 
@@ -265,5 +263,4 @@ None — uses Better Auth's `/api/auth/admin/*` routes mounted via `/api/auth/[.
 
 ## Open questions
 
-- **OQ-049-1:** Better Auth's `admin()` plugin mounts `/api/auth/admin/set-role`, `/set-user-password`, `/ban-user`, `/unban-user`, `/remove-user`, `/update-user`, `/revoke-user-session`, `/revoke-user-sessions`, and `/create-user` directly on `/api/auth/[...all]`, bypassing `AdminAuditLog` (`docs/auth.md:84-85`), the self-change/last-admin/role-value checks on `/admin/set-role`, `CANNOT_SET_ADMIN_PASSWORD` + `mustChangePassword` on `/admin/set-user-password`, and `parseUserInput` on `/admin/update-user` (allowing a perpetual `tier` with no expiry, contradicting `D-184`). Tracked in #114.
 - **OQ-049-2:** `docs/auth.md:95-98` states that the UI records `impersonate.start` via `POST` to `/api/admin/audit`, whereas no `/api/admin/audit` route exists (`src/app/api/admin/` has only `audit-logs`) and impersonation is audited server-side in `hooks.after` (`src/lib/impersonation-audit.ts`). Tracked in #115.

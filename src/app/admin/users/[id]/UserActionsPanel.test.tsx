@@ -195,14 +195,17 @@ describe("UserActionsPanel", () => {
   it("revokes a session", async () => {
     const u = userEvent.setup();
     renderPanel({
-      sessions: [{ token: "tok-1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" }],
+      sessions: [{ id: "sess-1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" }],
     });
     await u.click(screen.getByRole("tab", { name: /devices/i }));
     await u.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledWith(
         "/api/admin/users/u1/sessions/revoke",
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ sessionId: "sess-1" }),
+        }),
       );
     });
   });
@@ -541,7 +544,7 @@ describe("UserActionsPanel", () => {
   it("shows a placeholder when a session has no user agent", async () => {
     const u = userEvent.setup();
     renderPanel({
-      sessions: [{ token: "tok-1", userAgent: null, createdAt: "2026-01-01T00:00:00.000Z" }],
+      sessions: [{ id: "tok-1", userAgent: null, createdAt: "2026-01-01T00:00:00.000Z" }],
     });
     await u.click(screen.getByRole("tab", { name: /devices/i }));
     expect(screen.getByText("—")).toBeInTheDocument();
@@ -677,8 +680,8 @@ describe("UserActionsPanel", () => {
       const release = hanging();
       renderPanel({
         sessions: [
-          { token: "s1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" },
-          { token: "s2", userAgent: "Firefox", createdAt: "2026-01-02T00:00:00.000Z" },
+          { id: "s1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" },
+          { id: "s2", userAgent: "Firefox", createdAt: "2026-01-02T00:00:00.000Z" },
         ],
       });
       await userEvent.click(screen.getByRole("tab", { name: /devices/i }));
@@ -697,7 +700,7 @@ describe("UserActionsPanel", () => {
       currentParams = new URLSearchParams("tab=devices");
       renderPanel({
         sessions: [
-          { token: "tok-devices", userAgent: "Firefox/120", createdAt: "2026-01-01T00:00:00.000Z" },
+          { id: "tok-devices", userAgent: "Firefox/120", createdAt: "2026-01-01T00:00:00.000Z" },
         ],
       });
       const devicesTab = screen.getByRole("tab", { name: /devices/i });
@@ -1249,5 +1252,55 @@ describe("UserActionsPanel", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/Cannot issue a temporary password for an administrator/i);
+  });
+
+  it("disables email field and password reset button for another admin", () => {
+    renderPanel({ user: user({ role: "admin" }), isSelf: false });
+
+    const emailField = screen.getByLabelText("Email");
+    expect(emailField).toBeDisabled();
+    expect(
+      screen.getByText("Another administrator's email cannot be changed."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send password reset" })).toBeDisabled();
+  });
+
+  it("keeps email field and password reset button enabled for self admin", () => {
+    renderPanel({ user: user({ role: "admin" }), isSelf: true });
+
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send password reset" })).toBeEnabled();
+  });
+
+  it("keeps email field and password reset button enabled for a teacher", () => {
+    renderPanel({ user: user({ role: "teacher" }), isSelf: false });
+
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send password reset" })).toBeEnabled();
+  });
+
+  it("keeps a teacher target's email field enabled while a revoke is pending", async () => {
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(Response.json({ success: true, data: {} }));
+          }),
+      ),
+    );
+    renderPanel({
+      user: user({ role: "teacher" }),
+      isSelf: false,
+      sessions: [{ id: "s1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" }],
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: /devices/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await userEvent.click(screen.getByRole("tab", { name: /profile/i }));
+
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    release();
   });
 });

@@ -1,11 +1,11 @@
 # F-041 Passwords (Change, Reset & Temporary Password Gate)
 
 Domain: Identity & auth
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
-Password management covers three flows: self-service change, email password reset, and the forced temporary-password gate. Signed-in users with a `"credential"` `Account` change their password on `/account/security` (`AccountSecurityPage` + `ChangePasswordSection`) via `POST /api/account/password`, which rejects `newPassword === currentPassword` (`400 PASSWORD_UNCHANGED`), delegates to `auth.api.changePassword({ revokeOtherSessions: true })` (minting a fresh unflagged session), maps Better Auth error codes to form fields, and clears `User.mustChangePassword` and `tempPasswordExpiresAt` with `refreshUserSessionCache`. However, `POST /api/account/password` has no `enforceRateLimit` (and in-process `auth.api.changePassword` bypasses Better Auth's router limiter), and Better Auth's direct `/api/auth/change-password` endpoint remains reachable without checking `PASSWORD_UNCHANGED` or clearing `mustChangePassword` (`OQ-041-1`, `OQ-041-2`). Password reset on `/forgot-password` (`ForgotPasswordPage`, Better Auth `/api/auth/request-password-reset` — note the custom `"/forget-password"` rule in `auth-server.ts` is dead because the actual endpoint path is `/request-password-reset`, so Better Auth's default 3/60s special rule applies — with a 3600s default `Verification` token TTL) and `/reset-password` (`ResetPasswordPage`, via `/api/auth/reset-password/:token` and `/api/auth/reset-password`) revokes all sessions (`revokeSessionsOnPasswordReset: true`), creates a `"credential"` `Account` if the user only had Google (`node_modules/better-auth/dist/utils/password.mjs:35-43`), and runs `onPasswordReset` to set `emailVerified = true` and clear `mustChangePassword`/`tempPasswordExpiresAt`. When an admin issues a 7-day temporary password (`POST /api/admin/users/{id}/set-password`, domain 7b), `databaseHooks.session.create.before` (`decideTempPasswordSession`) checks `mustChangePassword` and `tempPasswordExpiresAt` on `/sign-in/email` and `/verify-email` (skipping impersonation and `isDemo`), throwing `403 TEMP_PASSWORD_EXPIRED` if expired or flagging `Session.forcePasswordChange = true` so `AuthGuard` redirects to `/onboarding/password?next=…` (`OnboardingPasswordPage` + `ForcedPasswordForm`) until changed.
+Password management covers three flows: self-service change, email password reset, and the forced temporary-password gate. Signed-in users with a `"credential"` `Account` change their password on `/account/security` (`AccountSecurityPage` + `ChangePasswordSection`) via `POST /api/account/password`, which rejects `newPassword === currentPassword` (`400 PASSWORD_UNCHANGED`), delegates to `auth.api.changePassword({ revokeOtherSessions: true })` (minting a fresh unflagged session), maps Better Auth error codes to form fields, and clears `User.mustChangePassword` and `tempPasswordExpiresAt` with `refreshUserSessionCache`. Better Auth's direct `/api/auth/change-password` HTTP endpoint is disabled (`404` via `DISABLED_AUTH_PATHS`, `D-495`, `#100`); however, `POST /api/account/password` has no `enforceRateLimit` (and in-process `auth.api.changePassword` bypasses Better Auth's router limiter, `OQ-041-1`). Password reset on `/forgot-password` (`ForgotPasswordPage`, Better Auth `/api/auth/request-password-reset` — note the custom `"/forget-password"` rule in `auth-server.ts` is dead because the actual endpoint path is `/request-password-reset`, so Better Auth's default 3/60s special rule applies — with a 3600s default `Verification` token TTL) and `/reset-password` (`ResetPasswordPage`, via `/api/auth/reset-password/:token` and `/api/auth/reset-password`) revokes all sessions (`revokeSessionsOnPasswordReset: true`), creates a `"credential"` `Account` if the user only had Google (`node_modules/better-auth/dist/utils/password.mjs:35-43`), and runs `onPasswordReset` to set `emailVerified = true` and clear `mustChangePassword`/`tempPasswordExpiresAt`. When an admin issues a 7-day temporary password (`POST /api/admin/users/{id}/set-password`, domain 7b), `databaseHooks.session.create.before` (`decideTempPasswordSession`) checks `mustChangePassword` and `tempPasswordExpiresAt` on `/sign-in/email` and `/verify-email` (skipping impersonation and `isDemo`), throwing `403 TEMP_PASSWORD_EXPIRED` if expired or flagging `Session.forcePasswordChange = true` so `AuthGuard` redirects to `/onboarding/password?next=…` (`OnboardingPasswordPage` + `ForcedPasswordForm`) until changed.
 
 ## Roles
 
@@ -230,15 +230,17 @@ Evidence:
 
 - code: src/app/api/account/password/route.ts#POST
 
-### S-041-14 Direct Better Auth /api/auth/change-password bypasses PASSWORD_UNCHANGED and flag clearing
+### S-041-14 Direct Better Auth /api/auth/change-password is disabled over HTTP (404)
 
 Role: student, teacher, admin
-Given Better Auth's `/api/auth/change-password` endpoint is not in `disabledPaths`
-When a signed-in user calls `/api/auth/change-password` directly (`node_modules/better-auth/dist/api/routes/update-user.mjs:160-192`)
-Then Better Auth accepts `newPassword === currentPassword` and does not clear `User.mustChangePassword` or `tempPasswordExpiresAt` (`OQ-041-2`; no unit test pins this)
+Given `/change-password` is included in `DISABLED_AUTH_PATHS` (`src/lib/auth-server.ts`, `D-495`, `#100`)
+When a caller sends an HTTP request to `/api/auth/change-password` directly
+Then Better Auth's router `onRequest` returns `404` before reaching the endpoint, while in-process `auth.api.changePassword` calls from `POST /api/account/password` continue to work
 Evidence:
 
+- code: src/lib/auth-server.ts#DISABLED_AUTH_PATHS
 - code: src/lib/auth-server.ts#auth
+- test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › pins DISABLED_AUTH_PATHS to 15 unique paths
 
 ### S-041-15 Flagged session retains API access (including QR device-link approve)
 
@@ -331,10 +333,6 @@ Evidence:
 - **OQ-041-1:** `POST /api/account/password` has no `enforceRateLimit`, and its in-process `auth.api.changePassword` call skips Better Auth's router rate limiter (`node_modules/better-auth/dist/api/index.mjs:168-176`), contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 covers new abusable endpoints; this existing route allows unlimited `currentPassword` guessing with a stolen session cookie, after which `revokeOtherSessions: true` signs out the owner). Tracked in #99.
   Evidence:
   - code: src/app/api/account/password/route.ts#POST
-- **OQ-041-2:** Better Auth's direct `/api/auth/change-password` endpoint is still reachable (`disabledPaths` is unset in `src/lib/auth-server.ts`), and `node_modules/better-auth/dist/api/routes/update-user.mjs:161-177` neither rejects `newPassword === currentPassword` (`PASSWORD_UNCHANGED`) nor clears `User.mustChangePassword` / `tempPasswordExpiresAt`, contradicting `D-474`. Tracked in #100.
-  Evidence:
-  - decision: D-474
-  - code: src/lib/auth-server.ts#auth
 - **OQ-041-3:** `changePasswordSchema` in `src/lib/validation.ts` bounds `currentPassword` and `newPassword` only with `.min()`, with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)"). Tracked in #101.
   Evidence:
   - code: src/lib/validation.ts#changePasswordSchema

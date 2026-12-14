@@ -1836,7 +1836,12 @@ export const adminCreateDemoAccountsSchema = z.object({
 export const adminUpdateUserSchema = z
   .object({
     name: z.string().trim().min(1, "errors.field.required").max(120, "errors.field.nameTooLong"),
-    email: z.string().trim().toLowerCase().email("errors.field.emailInvalid"),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(254, "errors.field.emailTooLong")
+      .email("errors.field.emailInvalid"),
   })
   .partial();
 

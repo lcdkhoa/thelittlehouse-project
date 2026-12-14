@@ -83,6 +83,120 @@ describe("PATCH /api/admin/users/[id]", () => {
     const res = await PATCH(makeReq({ name: "x" }), params);
     expect(res.status).toBe(403);
   });
+
+  it("blocks changing another admin's email with 403 CANNOT_CHANGE_ADMIN_EMAIL", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "other-admin@x.com",
+      name: "Other Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({ email: "hijack@x.com" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("CANNOT_CHANGE_ADMIN_EMAIL");
+    expect(body.field).toBe("email");
+    expect(mockedUpdate).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+  });
+
+  it("allows renaming another admin when email is unchanged (case-insensitive)", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "Other-Admin@x.com",
+      name: "Other Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({ name: "Updated Name", email: "OTHER-ADMIN@X.COM" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toMatchObject({ id: "u-target", name: "Updated Name" });
+    expect(mockedUpdate).toHaveBeenCalledOnce();
+    expect(mockedAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "user.update" }));
+  });
+
+  it("allows an admin to change their own email", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "admin1",
+      email: "a@x.com",
+      name: "Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({ email: "new-self@x.com" }), {
+      params: Promise.resolve({ id: "admin1" }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(mockedUpdate).toHaveBeenCalledOnce();
+    expect(mockedAudit).toHaveBeenCalledOnce();
+  });
+
+  it("allows an admin to change a teacher or student email", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "teacher@x.com",
+      name: "Teacher",
+      tier: "free",
+      role: "teacher",
+    });
+
+    const res = await PATCH(makeReq({ email: "new-teacher@x.com" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("returns 400 when email exceeds 254 characters", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    const longLocal = "a".repeat(245);
+    const longEmail = `${longLocal}@example.com`; // 257 chars > 254
+    const res = await PATCH(makeReq({ email: longEmail }), params);
+    expect(res.status).toBe(400);
+    expect(mockedUpdate).not.toHaveBeenCalled();
+  });
+
+  it("allows another admin when email has surrounding whitespace matching stored email after trim+lowercase", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "other-admin@x.com",
+      name: "Other Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({ email: "  OTHER-ADMIN@x.com  " }), params);
+    expect(res.status).toBe(200);
+    expect(mockedUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("does not raise CANNOT_CHANGE_ADMIN_EMAIL when email is absent", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "other-admin@x.com",
+      name: "Other Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({}), params);
+    const body = await res.json();
+    expect(res.status).not.toBe(403);
+    expect(body.error).not.toBe("CANNOT_CHANGE_ADMIN_EMAIL");
+  });
 });
 
 describe("DELETE /api/admin/users/[id]", () => {

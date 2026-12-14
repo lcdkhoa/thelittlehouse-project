@@ -1,7 +1,7 @@
 # F-047 Admin User Directory, Edit & Delete
 
 Domain: Identity & auth
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -29,7 +29,7 @@ Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guard
   - code: src/app/admin/users/build-where.ts#buildUsersWhere
   - test: src/app/admin/users/build-where.test.ts › buildUsersWhere › lọc 'free' phải bắt cả tier NULL
   - test: src/app/admin/users/build-where.test.ts › buildUsersWhere — demoOnly › excludes demo accounts by default (demoOnly: false)
-- **BR-047-2:** `PATCH /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `adminUpdateUserSchema.parse` (`400`, accepting only optional `name` 1..120 and lowercased `email`; unknown keys including `tier` are stripped, because paid tiers require `tierExpiresAt` via `PATCH /api/admin/users/{id}/tier` in domain 8, `D-184`; note the stale `name / email / tier` comment in `route.ts`) → `prisma.user.findUnique` (`404`) → `auth.api.adminUpdateUser({ body: { userId: id, data } })` (which throws `400 NO_DATA_TO_UPDATE` when `data` is `{}` at `routes.mjs:258`, throws `400 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` on duplicate email at `routes.mjs:301-302` — mapped by `handleApiError` to `400` with no `field`, while `409 P2002` occurs only in a concurrent race — and does not reset `emailVerified`, `D-474`) → `logAdminAction` (`action: "user.update"`, `resource: "user"`, `targetLabel: target.email`, `detail: { changed: data }`).
+- **BR-047-2:** `PATCH /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `adminUpdateUserSchema.parse` (`400`, accepting only optional `name` 1..120 and lowercased `email` ≤ 254 chars; unknown keys including `tier` are stripped, because paid tiers require `tierExpiresAt` via `PATCH /api/admin/users/{id}/tier` in domain 8, `D-184`; note the stale `name / email / tier` comment in `route.ts`) → `prisma.user.findUnique` (`404`) → admin-on-admin email guard (`BR-047-3`) → `auth.api.adminUpdateUser({ body: { userId: id, data } })` (which throws `400 NO_DATA_TO_UPDATE` when `data` is `{}` at `routes.mjs:258`, throws `400 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` on duplicate email at `routes.mjs:301-302` — mapped by `handleApiError` to `400` with no `field`, while `409 P2002` occurs only in a concurrent race — and does not reset `emailVerified`, `D-474`) → `logAdminAction` (`action: "user.update"`, `resource: "user"`, `targetLabel: target.email`, `detail: { changed: data }`).
   Evidence:
   - decision: D-184
   - decision: D-474
@@ -40,9 +40,15 @@ Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guard
   - code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
   - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › updates the target user and audits
   - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 on an invalid email (zod)
-- **BR-047-3:** `PATCH /api/admin/users/{id}` has no self-edit or admin-on-admin guard: an admin can update their own or another admin's `name` and `email` (which, combined with `POST /api/admin/users/{id}/reset-password`, allows taking over another admin account; `OQ-047-1`).
+  - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › returns 400 when email exceeds 254 characters
+- **BR-047-3:** `PATCH /api/admin/users/{id}` blocks changing another admin's email (`D-495`, `#110`): when `target.role === "admin" && target.id !== admin.id && data.email !== undefined && data.email !== target.email.toLowerCase()`, it throws `DomainError("CANNOT_CHANGE_ADMIN_EMAIL", 403, "email")` before calling `adminUpdateUser` or auditing. Sending the same email (case-insensitive, as the profile form submits `name` + `email` together) and editing one's own email remain allowed. In `UserActionsPanel`, when `user.role === "admin" && !isSelf`, the email `ModernTextField` is disabled with `admin.detail.adminEmailLocked` helper text. (`POST /api/admin/users/{id}/reset-password` also blocks targeting another admin with `403 CANNOT_RESET_ADMIN_PASSWORD`, F-048 BR-048-4.)
   Evidence:
   - code: src/app/api/admin/users/[id]/route.ts#PATCH
+  - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+  - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › blocks changing another admin's email with 403 CANNOT_CHANGE_ADMIN_EMAIL
+  - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › allows renaming another admin when email is unchanged (case-insensitive)
+  - test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › allows an admin to change their own email
+  - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › disables email field and password reset button for another admin
 - **BR-047-4:** `DELETE /api/admin/users/{id}` runs `requireAdmin(req)` (`401`/`403`) → `id === admin.id` check (`400` `"Cannot delete your own admin account"`, before row lookup) → `prisma.user.findUnique` (`404`) → `auth.api.removeUser({ body: { userId: id } })` → `logAdminAction` (`action: "user.delete"`, `resource: "user"`, `targetLabel: target.email`, `detail: { email, name }`). Deleting another `admin` is allowed (`docs/auth.md:85` forbids only self role-change/ban, demoting the last admin, and impersonating an admin).
   Evidence:
   - endpoint: DELETE /api/admin/users/{id}
@@ -52,11 +58,13 @@ Admins browse and filter users on `/admin/users` (`AdminUsersPage`, an RSC guard
 - **BR-047-5:** Deleting a user cascades Postgres child tables configured with `onDelete: Cascade` (`Order` and `SubscriptionEvent` — deleting billing records, `OQ-047-3` — `BankQuestion`, `CommentTemplate`, `OwnerUsage`, `Account`, `Session`, `LoginEvent`, `Enrollment`, `LessonProgress`, `QuizAttempt`, `Submission`, `Certificate`, `Notification`), sets `null` on `SetNull` relations (`Course.ownerId` — leaving courses ownerless and admin-only on `ownerId`-scoped routes per `docs/auth.md` §3 — `DiscussionMessage.userId`, `CourseEditLog`, `Lesson.lastEditedById`), leaves `ClassMembership` and `AdminAuditLog` intact (`no FK` / plain string IDs), and does not delete R2, Cloudinary (including user avatars), or Bunny objects (`OQ-047-2`, `docs/legal-compliance.md` R-07).
   Evidence:
   - code: src/app/api/admin/users/[id]/route.ts#DELETE
-- **BR-047-6:** `AdminUserDetailPage` (`/admin/users/[id]`) enforces `requireAdminPage()`, returns `notFound()` when the user is missing, loads active sessions via `auth.api.listUserSessions` and serializes raw session `token`s into client props, loads the 25 latest `AdminAuditLog` rows where `targetId === id`, and renders `UserActionsPanel` with `isSelf={me?.id === user.id}`.
+- **BR-047-6:** `AdminUserDetailPage` (`/admin/users/[id]`) enforces `requireAdminPage()`, returns `notFound()` when the user is missing, loads active sessions via `auth.api.listUserSessions` and maps them through `toClientSessions` (`{ id, userAgent, createdAt }`, stripping `token`, `D-495`, `#113`), loads the 25 latest `AdminAuditLog` rows where `targetId === id`, and renders `UserActionsPanel` with `isSelf={me?.id === user.id}`.
   Evidence:
   - decision: D-462
   - code: src/app/admin/users/[id]/page.tsx#AdminUserDetailPage
+  - code: src/app/admin/users/[id]/client-sessions.ts#toClientSessions
   - code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+  - test: src/app/admin/users/[id]/client-sessions.test.ts › toClientSessions (#113) › strips token, ipAddress, userId and keeps only id, userAgent, createdAt
 
 ## Scenarios
 
@@ -206,16 +214,16 @@ Evidence:
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › template B layout and tab handling (5c-1) › opens the devices tab when ?tab=devices is in searchParams
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › template B layout and tab handling (5c-1) › falls back to the profile tab when ?tab= carries an unknown value
 
-### S-047-12 Unwrapped Better Auth admin directory/delete endpoints bypass app rules
+### S-047-12 Unwrapped Better Auth admin directory/delete endpoints return 404 over HTTP
 
 Role: admin
-Given Better Auth's `/api/auth/admin/list-users`, `/api/auth/admin/get-user`, `/api/auth/admin/update-user`, and `/api/auth/admin/remove-user`
-When called directly by an admin
-Then `/admin/update-user` and `/admin/remove-user` bypass `AdminAuditLog` and `adminUpdateUserSchema` (see F-049 BR-049-6)
+Given Better Auth's `/api/auth/admin/list-users`, `/api/auth/admin/get-user`, `/api/auth/admin/update-user`, and `/api/auth/admin/remove-user` are in `DISABLED_AUTH_PATHS` (`D-495`, `#114`)
+When called directly over HTTP by an admin
+Then Better Auth's router returns `404` (see F-049 BR-049-6)
 Evidence:
 
-- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#removeUser
-- code: node_modules/better-auth/dist/plugins/admin/routes.mjs#adminUpdateUser
+- code: src/lib/auth-server.ts#DISABLED_AUTH_PATHS
+- test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › pins DISABLED_AUTH_PATHS to 15 unique paths
 
 ### S-047-13 Empty or tier-only body to PATCH /api/admin/users/{id} returns 400 NO_DATA_TO_UPDATE
 
@@ -261,17 +269,20 @@ Evidence:
 
 - code: src/app/api/admin/users/[id]/route.ts#DELETE
 
-### S-047-17 Admin edits another admin's email, enabling takeover via reset-password
+### S-047-17 Admin cannot change another admin's email or trigger their password reset
 
 Role: admin
-Given admin A calling `PATCH /api/admin/users/{id}` to change admin B's `email` (keeping `emailVerified` per `D-474`)
-When admin A subsequently calls `POST /api/admin/users/{id}/reset-password`
-Then the password-reset link is sent to the address admin A set, allowing takeover of admin B (`OQ-047-1`)
+Given admin A viewing admin B (`target.role === "admin"`, `!isSelf`) on `UserActionsPanel` or calling `PATCH /api/admin/users/{id}` / `POST /api/admin/users/{id}/reset-password` (`D-495`, `#110`)
+When admin A attempts to change admin B's `email` or send a password reset link
+Then `UserActionsPanel` disables both controls, `PATCH` rejects with `403 CANNOT_CHANGE_ADMIN_EMAIL` (`field: "email"`, without calling `adminUpdateUser` or auditing), and `reset-password` rejects with `403 CANNOT_RESET_ADMIN_PASSWORD` (renaming admin B with the same email and editing own email remain allowed)
 Evidence:
 
-- decision: D-474
 - code: src/app/api/admin/users/[id]/route.ts#PATCH
 - code: src/app/api/admin/users/[id]/reset-password/route.ts#POST
+- code: src/app/admin/users/[id]/UserActionsPanel.tsx#UserActionsPanel
+- test: src/app/api/admin/users/[id]/route.test.ts › PATCH /api/admin/users/[id] › blocks changing another admin's email with 403 CANNOT_CHANGE_ADMIN_EMAIL
+- test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › blocks sending a reset link for another admin with 403 CANNOT_RESET_ADMIN_PASSWORD
+- test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › disables email field and password reset button for another admin
 
 ## Endpoints
 
@@ -298,6 +309,5 @@ Evidence:
 
 ## Open questions
 
-- **OQ-047-1:** Admin A can change admin B's `email` via `PATCH /api/admin/users/{id}` (which keeps `emailVerified` untouched per `D-474` 1b) and then call `POST /api/admin/users/{id}/reset-password` (which has no admin-target block), receiving the reset link at an address A controls and circumventing `D-474`(b) and the spirit of `docs/auth.md:85`. Tracked in #110.
 - **OQ-047-2:** Deleting a user via `DELETE /api/admin/users/{id}` does not clean up their Cloudinary avatar, R2 files, or Bunny videos, leaving `docs/legal-compliance.md` R-07 open (Luật 91/2025 Đ.13–15). Tracked in #111.
 - **OQ-047-3:** `docs/legal-compliance.md` R-12 calls for a retention period set by accounting/tax law; `Order` and `SubscriptionEvent` cascade on user delete (`prisma/schema.prisma`), so no minimum retention exists. Tracked in #112.
