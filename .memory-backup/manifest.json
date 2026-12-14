@@ -1,13 +1,13 @@
 {
-  "packedAt": "2026-12-09T03:05:51.137Z",
-  "fileCount": 184,
-  "totalBytes": 832026,
-  "zipBytes": 461901,
-  "zipSha256": "088bff2af72901a183ec7de8089b24aae257e4cc2c2ab0936450167f4f17d3db",
+  "packedAt": "2026-12-14T09:05:16.711Z",
+  "fileCount": 187,
+  "totalBytes": 893363,
+  "zipBytes": 489061,
+  "zipSha256": "c04bdda3cdf6bccd8cd776751a137060d87814f6dd31e1986551fbf4c2ea3446",
   "files": [
     {
       "name": "MEMORY.md",
-      "bytes": 18203
+      "bytes": 20558
     },
     {
       "name": "account-layout-redesign-d314.md",
@@ -183,7 +183,7 @@
     },
     {
       "name": "design-system-and-spec-docs-direction.md",
-      "bytes": 2378
+      "bytes": 39432
     },
     {
       "name": "design-system-v2-epic.md",
@@ -304,6 +304,10 @@
     {
       "name": "interactive-chart-question-epic.md",
       "bytes": 1509
+    },
+    {
+      "name": "issue-triage-2026-12-11.md",
+      "bytes": 11264
     },
     {
       "name": "json-quiz-import-epic.md",
@@ -491,7 +495,7 @@
     },
     {
       "name": "pr-workflow-rule-2026-12-08.md",
-      "bytes": 5935
+      "bytes": 7461
     },
     {
       "name": "pricing-analysis-2026-07-27.md",
@@ -598,6 +602,10 @@
       "bytes": 5441
     },
     {
+      "name": "security-triage-2026-12-14.md",
+      "bytes": 8235
+    },
+    {
       "name": "server-only-and-dotenv-in-tsx-scripts.md",
       "bytes": 1988
     },
@@ -620,6 +628,10 @@
     {
       "name": "signout-must-navigate.md",
       "bytes": 4014
+    },
+    {
+      "name": "stacked-pr-retarget-gotcha.md",
+      "bytes": 903
     },
     {
       "name": "sticky-needs-no-scrollport-ancestor.md",
