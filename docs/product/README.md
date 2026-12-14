@@ -87,11 +87,11 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-023](./features/F-023-lesson-content-and-attachments.md)                | Lesson Content & Attachments                                           | Catalog & content | 10        | 0              |
 | [F-024](./features/F-024-course-edit-log.md)                               | Course Edit Log & Purge                                                | Catalog & content | 4         | 0              |
 | [F-025](./features/F-025-course-backup-and-restore.md)                     | Course Backup & Restore                                                | Catalog & content | 4         | 0              |
-| [F-026](./features/F-026-public-catalog-and-course-overview.md)            | Public Catalog & Course Overview                                       | Catalog & content | 9         | 2              |
+| [F-026](./features/F-026-public-catalog-and-course-overview.md)            | Public Catalog & Course Overview                                       | Catalog & content | 9         | 1              |
 | [F-027](./features/F-027-course-series.md)                                 | Course Series                                                          | Catalog & content | 4         | 0              |
 | [F-028](./features/F-028-favorites.md)                                     | Favorites                                                              | Catalog & content | 4         | 0              |
 | [F-029](./features/F-029-course-invites.md)                                | Course Invites                                                         | Catalog & content | 5         | 1              |
-| [F-030](./features/F-030-share-links.md)                                   | Share Links                                                            | Catalog & content | 6         | 2              |
+| [F-030](./features/F-030-share-links.md)                                   | Share Links                                                            | Catalog & content | 6         | 1              |
 | [F-031](./features/F-031-lesson-discussions.md)                            | Lesson Discussions                                                     | Communication     | 12        | 0              |
 | [F-032](./features/F-032-course-announcements.md)                          | Course Announcements                                                   | Communication     | 11        | 3              |
 | [F-033](./features/F-033-notification-inbox-and-realtime.md)               | Notification Inbox & Realtime                                          | Communication     | 16        | 3              |
@@ -103,7 +103,7 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-039](./features/F-039-signup-and-email-verification.md)                 | Sign-up & Email Verification                                           | Identity & auth   | 23        | 1              |
 | [F-040](./features/F-040-signin-and-routing-after-auth.md)                 | Sign-in & Routing After Auth                                           | Identity & auth   | 20        | 0              |
 | [F-041](./features/F-041-passwords.md)                                     | Passwords (Change, Reset & Temp Password)                              | Identity & auth   | 19        | 0              |
-| [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 2              |
+| [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 1              |
 | [F-043](./features/F-043-device-link-qr-signin.md)                         | Device Link (QR Sign-In)                                               | Identity & auth   | 12        | 0              |
 | [F-044](./features/F-044-unverified-account-cleanup.md)                    | Unverified-Account Cleanup                                             | Identity & auth   | 5         | 0              |
 | [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 3              |
