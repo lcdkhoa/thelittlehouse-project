@@ -7,22 +7,41 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
  * Returns only status and device metadata — never returns a token or claims sessions (H1).
  */
 
+const mocks = vi.hoisted(() => ({ enforceRateLimit: vi.fn() }));
+
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
-vi.mock("@/lib/auth", () => ({ getAuthContext: vi.fn() }));
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, getAuthContext: vi.fn() };
+});
+vi.mock("@/lib/rate-limit", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
+  return { ...actual, enforceRateLimit: mocks.enforceRateLimit };
+});
 
 import { GET } from "./route";
 import { getAuthContext } from "@/lib/auth";
+import { RateLimitError } from "@/lib/rate-limit";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 
-function makeReq(): NextRequest {
-  return { headers: new Headers() } as unknown as NextRequest;
+function makeReq(headers?: Record<string, string>): NextRequest {
+  return { headers: new Headers(headers) } as unknown as NextRequest;
 }
 const params = { params: Promise.resolve({ requestId: "req-1" }) };
 
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  mocks.enforceRateLimit.mockResolvedValue(undefined);
   mockedGetAuthContext.mockResolvedValue({ user: null });
 });
 
@@ -124,5 +143,20 @@ describe("GET /api/device-link/[requestId]", () => {
     expect(body.data.ipAddress).toBe("1.2.3.4");
     expect(body.data).not.toHaveProperty("token");
     expect(prismaMock.deviceLoginRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 when rate-limited without calling getAuthContext or findUnique", async () => {
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(30));
+
+    const res = await GET(makeReq({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" }), params);
+
+    expect(res.status).toBe(429);
+    expect(mocks.enforceRateLimit).toHaveBeenCalledWith("device-link-poll:203.0.113.9", {
+      name: "device-link-poll",
+      limit: 120,
+      windowSec: 60,
+    });
+    expect(mockedGetAuthContext).not.toHaveBeenCalled();
+    expect(prismaMock.deviceLoginRequest.findUnique).not.toHaveBeenCalled();
   });
 });
