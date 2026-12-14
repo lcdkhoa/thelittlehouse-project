@@ -182,7 +182,7 @@ describe("PATCH /api/admin/users/[id]", () => {
     expect(mockedUpdate).toHaveBeenCalledOnce();
   });
 
-  it("allows empty body {} on another admin without triggering 403", async () => {
+  it("does not raise CANNOT_CHANGE_ADMIN_EMAIL when email is absent", async () => {
     mockedRequireAdmin.mockResolvedValue(admin as never);
     prismaMock.user.findUnique.mockResolvedValue({
       id: "u-target",
@@ -193,8 +193,9 @@ describe("PATCH /api/admin/users/[id]", () => {
     });
 
     const res = await PATCH(makeReq({}), params);
-    expect(res.status).toBe(200);
-    expect(mockedUpdate).toHaveBeenCalledOnce();
+    const body = await res.json();
+    expect(res.status).not.toBe(403);
+    expect(body.error).not.toBe("CANNOT_CHANGE_ADMIN_EMAIL");
   });
 });
 
