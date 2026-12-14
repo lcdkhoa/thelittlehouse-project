@@ -171,6 +171,23 @@ describe("PATCH /api/admin/plans/[id]", () => {
     expect(res.status).toBe(200);
     expect(body.data.name).toBe("X");
   });
+
+  it("allows PATCH on the free plan when sending isActive: true (as PlanFormDialog does)", async () => {
+    prismaMock.plan.findUnique.mockResolvedValue({ key: "free" });
+    prismaMock.plan.update.mockResolvedValue({
+      id: "p1",
+      key: "free",
+      name: "Free",
+      isActive: true,
+    });
+
+    const res = await PATCH(makeReq({ name: "Free", isActive: true }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.isActive).toBe(true);
+    expect(prismaMock.plan.update).toHaveBeenCalledOnce();
+  });
 });
 
 describe("DELETE /api/admin/plans/[id]", () => {
@@ -204,14 +221,14 @@ describe("DELETE /api/admin/plans/[id]", () => {
     expect(mockedInvalidate).not.toHaveBeenCalled();
   });
 
-  it("refuses with 409 errors.plan.inUse when deleting the free plan", async () => {
+  it("refuses with 409 errors.plan.freeUndeletable when deleting the free plan", async () => {
     prismaMock.plan.findUnique.mockResolvedValue({ id: "p1", key: "free", isActive: true });
 
     const res = await DELETE(makeReq(), params);
     const body = await res.json();
 
     expect(res.status).toBe(409);
-    expect(body).toEqual({ success: false, error: "errors.plan.inUse" });
+    expect(body).toEqual({ success: false, error: "errors.plan.freeUndeletable" });
     expect(prismaMock.plan.delete).not.toHaveBeenCalled();
     expect(mockedAudit).not.toHaveBeenCalled();
     expect(mockedInvalidate).not.toHaveBeenCalled();

@@ -372,9 +372,7 @@ describe("PlansManager", () => {
     await u.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     expect(
-      await screen.findByText(
-        "This plan has users or orders and cannot be deleted. Turn it off to stop selling it.",
-      ),
+      await screen.findByText("This plan still has users or orders and cannot be deleted."),
     ).toBeInTheDocument();
     expect(screen.queryByText("errors.plan.inUse")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete failed")).not.toBeInTheDocument();

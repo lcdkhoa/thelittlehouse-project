@@ -63,7 +63,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
     if (existing) {
       if (existing.key === "free") {
-        throw new DomainError("errors.plan.inUse", 409);
+        throw new DomainError("errors.plan.freeUndeletable", 409);
       }
       if (existing.isActive === true) {
         throw new DomainError("errors.plan.deactivateFirst", 409);

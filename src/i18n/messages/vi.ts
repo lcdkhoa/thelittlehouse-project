@@ -238,7 +238,8 @@ export const vi = {
     },
     plan: {
       keyImmutable: "Không đổi được mã gói sau khi tạo.",
-      inUse: "Gói đang có người dùng hoặc đơn hàng, không xoá được. Hãy tắt gói để ngừng bán.",
+      inUse: "Gói vẫn còn người dùng hoặc đơn hàng nên không xoá được.",
+      freeUndeletable: "Không xoá được gói miễn phí.",
       freeAlwaysActive: "Gói miễn phí luôn phải bật.",
       deactivateFirst: "Hãy tắt gói trước khi xoá.",
     },
