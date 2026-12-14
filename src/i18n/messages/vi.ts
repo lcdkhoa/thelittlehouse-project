@@ -208,6 +208,8 @@ export const vi = {
       TEMP_PASSWORD_EXPIRED: "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
       CANNOT_SET_ADMIN_PASSWORD: "Không thể cấp mật khẩu tạm cho tài khoản quản trị.",
       CANNOT_CHANGE_ADMIN_EMAIL: "Không thể đổi email của tài khoản quản trị khác.",
+      CANNOT_RESET_ADMIN_PASSWORD:
+        "Không thể gửi link đặt lại mật khẩu cho tài khoản quản trị khác.",
       PASSWORD_UNCHANGED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:

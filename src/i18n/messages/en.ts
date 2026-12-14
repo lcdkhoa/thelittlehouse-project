@@ -209,6 +209,8 @@ export const en: Messages = {
         "Your temporary password has expired. Please contact an administrator for a new one.",
       CANNOT_SET_ADMIN_PASSWORD: "Cannot issue a temporary password for an administrator account.",
       CANNOT_CHANGE_ADMIN_EMAIL: "Cannot change the email of another administrator account.",
+      CANNOT_RESET_ADMIN_PASSWORD:
+        "Cannot send a password reset for another administrator account.",
       PASSWORD_UNCHANGED: "New password must be different from your current password.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
