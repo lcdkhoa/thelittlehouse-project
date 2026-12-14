@@ -439,3 +439,75 @@ describe("POST /api/payments/vietqr/webhook — non-matching notifications log n
     expect(logged).not.toContain("NGUYENVAN");
   });
 });
+
+describe("POST /api/payments/vietqr/webhook — minimal rawPayload (D-499 #126)", () => {
+  it("stores only { amount, orderCode, timestamp } in bankNotification, strips bank text/balance, and keeps prevPayload", async () => {
+    prismaMock.order.findUnique.mockResolvedValue({
+      id: "o1",
+      orderCode: ORDER_CODE,
+      provider: "VIETQR",
+      status: "PENDING",
+      appliedAt: null,
+      amount: 100000,
+      rawPayload: { transferContent: ORDER_CODE, createdFrom: "checkout" },
+      userId: "u1",
+      user: { name: "Buyer", email: "b@x.com" },
+    });
+    prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(
+      makeReq({
+        package_name: "com.VCB",
+        text: `${creditText("100.000")} Số dư 87.654.321 VND`,
+        title: "VCB",
+        timestamp: 1734160000,
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const call = prismaMock.order.updateMany.mock.calls[0][0];
+    const rawPayload = call.data.rawPayload;
+    expect(rawPayload.transferContent).toBe(ORDER_CODE);
+    expect(rawPayload.createdFrom).toBe("checkout");
+    expect(rawPayload.autoActivatedBy).toBe("vietqr-webhook");
+    expect(rawPayload.bankNotification).toEqual({
+      amount: 100000,
+      orderCode: ORDER_CODE,
+      timestamp: 1734160000,
+    });
+    const serialized = JSON.stringify(rawPayload);
+    expect(serialized).not.toContain("87.654.321");
+    expect(serialized).not.toContain('"text"');
+    expect(serialized).not.toContain('"title"');
+    expect(serialized).not.toContain('"package_name"');
+  });
+
+  it("omits timestamp from bankNotification when absent in the webhook body", async () => {
+    prismaMock.order.findUnique.mockResolvedValue({
+      id: "o1",
+      orderCode: ORDER_CODE,
+      provider: "VIETQR",
+      status: "PENDING",
+      appliedAt: null,
+      amount: 100000,
+      rawPayload: null,
+      userId: "u1",
+      user: { name: "Buyer", email: "b@x.com" },
+    });
+    prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(
+      makeReq({
+        package_name: "com.VCB",
+        text: creditText("100.000"),
+        title: "VCB",
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const call = prismaMock.order.updateMany.mock.calls[0][0];
+    const bankNotification = call.data.rawPayload.bankNotification;
+    expect(bankNotification).toEqual({ amount: 100000, orderCode: ORDER_CODE });
+    expect("timestamp" in bankNotification).toBe(false);
+  });
+});

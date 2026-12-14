@@ -187,7 +187,11 @@ export async function POST(req: NextRequest) {
           rawPayload: {
             ...prevPayload,
             autoActivatedBy: "vietqr-webhook",
-            bankNotification: payload,
+            bankNotification: {
+              amount,
+              orderCode,
+              ...(payload.timestamp !== undefined ? { timestamp: payload.timestamp } : {}),
+            },
           },
         },
       });

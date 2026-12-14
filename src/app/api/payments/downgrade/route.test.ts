@@ -87,6 +87,17 @@ describe("POST /api/payments/downgrade", () => {
     expect(mockedDowngrade).not.toHaveBeenCalled();
   });
 
+  it("returns 400 when planKey exceeds 64 chars and does not call downgradeByCredit", async () => {
+    mockedRequireAuth.mockResolvedValue(user as never);
+
+    const res = await POST(makeReq({ planKey: "x".repeat(65) }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(mockedDowngrade).not.toHaveBeenCalled();
+  });
+
   it("maps an AuthError to 401 when unauthenticated", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
 

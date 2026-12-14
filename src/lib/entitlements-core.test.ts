@@ -154,6 +154,25 @@ describe("buildOwnerSnapshot", () => {
     expect(buildOwnerSnapshot(catalog, "free", "teacher").values.math).toBe(false);
     expect(buildOwnerSnapshot(catalog, "free", null).values.math).toBe(false);
   });
+
+  it("returns the retired owner plan's paid values for a co-teacher when the plan is in cells but not plans", () => {
+    const retiredCatalog: Catalog = {
+      ...catalog,
+      plans: catalog.plans.filter((p) => p.key !== "premium"),
+      cells: {
+        ...catalog.cells,
+        legacy_pro: {
+          math: { enabled: true, value: null },
+          retries: { enabled: true, value: "20" },
+          quality: { enabled: true, value: "1080p" },
+        },
+      },
+    };
+    const snap = buildOwnerSnapshot(retiredCatalog, "legacy_pro", "teacher");
+    expect(snap.values.math).toBe(true);
+    expect(snap.values.retries).toBe(20);
+    expect(snap.values.quality).toBe("1080p");
+  });
 });
 
 describe("FeatureError", () => {

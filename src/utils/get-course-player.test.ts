@@ -570,6 +570,7 @@ describe("getCoursePlayerData", () => {
           key: "ultra",
           name: "Ultra",
           rank: 3,
+          isActive: true,
           features: [{ enabled: true, value: null, feature: { key: "course_certificate" } }],
         },
       ] as unknown as Parameters<typeof prismaMock.plan.findMany.mockResolvedValue>[0]);

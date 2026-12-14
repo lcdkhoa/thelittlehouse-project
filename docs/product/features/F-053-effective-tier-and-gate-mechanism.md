@@ -1,11 +1,11 @@
 # F-053 Effective Tier & Gate Mechanism
 
 Domain: Commercial
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
-`effectiveTier` (`src/lib/subscription-core.ts`) resolves a user's active plan key from `User.tier` and `User.tierExpiresAt`: paid tiers remain effective while `now < tierExpiresAt` (`"active"`) and through the 7-day Vietnam-time grace period (`"grace"`, ending `23:59:59.999` on day `+7`), then fall back to `"free"` (`D-472`; see `OQ-051-1` if the underlying `Plan` is deactivated, deleted, or renamed). Server gates in `src/lib/entitlements.ts` and `withFeature` (`src/lib/with-feature.ts`) load a 60-second TTL-cached `Catalog` (`getCatalog`), resolve typed values (`resolveValue` / `hasFeature` in `src/lib/entitlements-core.ts`), and throw `FeatureError` (`403`, `code: "FEATURE_LOCKED"` via `handleApiError`). Authoring capabilities resolve on the course **owner's** tier via `requireFeatureForTier` / `requireWithinForTier` with opt-in `{ isAdmin }` (`D-487`), mirrored on `/teach` pages by `OwnerEntitlementProvider` + `buildOwnerSnapshot` (`D-219`), while actor-scoped gates use `requireFeature` / `requireWithin` and `EntitlementProvider` (`useFeature`, `useLimit`, `useFeatureValue`, `FeatureGate`, `ModernPremiumFeature`, `UpgradeModal`). Disable/clear paths stay ungated for `module_access_lock`, `quiz_proctoring`, and `customize_appearance` (`bgType: "none"`), with `course_certificate` as the known exception (`F-035 OQ-035-2` / `#83`).
+`effectiveTier` (`src/lib/subscription-core.ts`) resolves a user's active plan key from `User.tier` and `User.tierExpiresAt`: paid tiers remain effective while `now < tierExpiresAt` (`"active"`) and through the 7-day Vietnam-time grace period (`"grace"`, ending `23:59:59.999` on day `+7`), then fall back to `"free"` (`D-472`; retired plans with `isActive: false` keep serving existing subscribers until grace ends per `D-499`, `#119`). Server gates in `src/lib/entitlements.ts` and `withFeature` (`src/lib/with-feature.ts`) load a 60-second TTL-cached `Catalog` (`getCatalog`), resolve typed values (`resolveValue` / `hasFeature` in `src/lib/entitlements-core.ts`), and throw `FeatureError` (`403`, `code: "FEATURE_LOCKED"` via `handleApiError`). Authoring capabilities resolve on the course **owner's** tier via `requireFeatureForTier` / `requireWithinForTier` with opt-in `{ isAdmin }` (`D-487`), mirrored on `/teach` pages by `OwnerEntitlementProvider` + `buildOwnerSnapshot` (`D-219`), while actor-scoped gates use `requireFeature` / `requireWithin` and `EntitlementProvider` (`useFeature`, `useLimit`, `useFeatureValue`, `FeatureGate`, `ModernPremiumFeature`, `UpgradeModal`). Disable/clear paths stay ungated for `module_access_lock`, `quiz_proctoring`, and `customize_appearance` (`bgType: "none"`), with `course_certificate` as the known exception (`F-035 OQ-035-2` / `#83`).
 
 ## Roles
 
@@ -29,7 +29,7 @@ Status: as-is (verified 2026-12-12)
   - code: src/lib/subscription-core.ts#graceEndsAt
   - test: src/lib/subscription-core.test.ts › subscriptionPhase / effectiveTier — biên ân hạn › free / null tier ⇒ free; tier trả phí + expiresAt null ⇒ active
   - test: src/lib/subscription-core.test.ts › ân hạn cuối ngày giờ VN (D-472) › subscriptionPhase tại biên 23:59:59.999 và 00:00:00.000 giờ VN
-- **BR-053-2:** `getCatalog()` (`src/lib/entitlements.ts`) caches active `Plan`s, globally-enabled `Feature`s, and `PlanFeature` cells in memory for `60_000` ms (`TTL_MS`); admin writes call `invalidateEntitlements()` to drop the cache on the current instance. Unknown `planKey`s fall back to `"free"`, and unknown `featureKey`s fail closed to `false`.
+- **BR-053-2:** `getCatalog()` (`src/lib/entitlements.ts`) loads all `Plan`s (building `cells` for every plan so retired plans keep serving existing subscribers until expiry, while `catalog.plans` keeps only `isActive: true` plans for upsell and admin most-generous; `D-499`, `#119`), globally-enabled `Feature`s, and `PlanFeature` cells in memory for `60_000` ms (`TTL_MS`); admin writes call `invalidateEntitlements()` to drop the cache on the current instance. Unknown `planKey`s fall back to `"free"`, and unknown `featureKey`s fail closed to `false`.
   Evidence:
   - decision: D-99
   - code: src/lib/entitlements.ts#getCatalog
@@ -319,7 +319,7 @@ Evidence:
 ### S-053-19 getLimitForTier with an unknown plan key falls back to free
 
 Role: teacher-owner, teacher
-Given a `User.tier` holding an unknown or deleted plan key
+Given a `User.tier` holding an unknown plan key
 When `getLimitForTier("unknown_plan", key)` resolves via `cellFor`
 Then `cellFor` falls back to `"free"` and returns the free tier's limit (or `meta.default`)
 Evidence:
@@ -354,4 +354,4 @@ None — library and UI gate mechanism (gated routes belong to their respective 
 
 ## Open questions
 
-None (see F-051 for plan deactivation/deletion/rename dropping subscriber entitlements, and F-035 / `#83` for certificate disable).
+None (see F-035 / `#83` for certificate disable).

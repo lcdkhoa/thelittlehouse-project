@@ -236,6 +236,15 @@ export const en: Messages = {
       downgradeFailed: "Downgrade failed.",
       downgradeInGrace:
         "Your plan is in its 7-day grace period, so it can't be switched to a cheaper plan using remaining days. Please buy a new plan instead.",
+      downgradeInvalidPlan:
+        "This plan is no longer available to switch to. Please pick another plan.",
+    },
+    plan: {
+      keyImmutable: "A plan key cannot be changed after the plan is created.",
+      inUse: "This plan still has users or orders and cannot be deleted.",
+      freeUndeletable: "The free plan cannot be deleted.",
+      freeAlwaysActive: "The free plan must stay on.",
+      deactivateFirst: "Turn the plan off before deleting it.",
     },
   },
   auth: {

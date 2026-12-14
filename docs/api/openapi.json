@@ -1852,7 +1852,7 @@
             "type": "string"
           },
           "planKey": {
-            "type": "string"
+            "$ref": "#/components/schemas/planKeyField"
           },
           "provider": {
             "enum": [
@@ -2846,7 +2846,7 @@
             "type": "string"
           },
           "planKey": {
-            "type": "string"
+            "$ref": "#/components/schemas/planKeyField"
           }
         },
         "required": [
@@ -2927,7 +2927,7 @@
       "downgradeSchema": {
         "properties": {
           "planKey": {
-            "type": "string"
+            "$ref": "#/components/schemas/planKeyField"
           }
         },
         "required": [
@@ -4014,6 +4014,7 @@
             "type": "boolean"
           },
           "key": {
+            "maxLength": 64,
             "type": "string"
           },
           "name": {
@@ -4077,6 +4078,11 @@
         ],
         "type": "object"
       },
+      "planKeyField": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
       "planPriceInputSchema": {
         "properties": {
           "amount": {
@@ -4123,6 +4129,7 @@
             "type": "boolean"
           },
           "key": {
+            "maxLength": 64,
             "type": "string"
           },
           "name": {

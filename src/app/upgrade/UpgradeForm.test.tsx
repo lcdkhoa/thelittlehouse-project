@@ -511,6 +511,27 @@ describe("UpgradeForm — downgrade flow", () => {
     expect(screen.queryByText("errors.subscription.downgradeInGrace")).not.toBeInTheDocument();
   });
 
+  it("shows a localized message when downgrade returns 400 errors.subscription.downgradeInvalidPlan", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        { success: false, error: "errors.subscription.downgradeInvalidPlan" },
+        false,
+        400,
+      ),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...downgradeProps} />);
+    await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    await u.click(
+      screen
+        .getAllByRole("button", { name: /confirm downgrade/i })
+        .find((b) => dialog.contains(b))!,
+    );
+    expect(await screen.findByText(/no longer available to switch to/i)).toBeInTheDocument();
+    expect(screen.queryByText("errors.subscription.downgradeInvalidPlan")).not.toBeInTheDocument();
+  });
+
   it("falls back to a generic error message when the downgrade request throws a non-Error value", async () => {
     vi.mocked(fetch).mockRejectedValue("just a string rejection");
     const u = userEvent.setup();

@@ -234,6 +234,14 @@ export const vi = {
       downgradeFailed: "Hạ cấp gói dịch vụ thất bại.",
       downgradeInGrace:
         "Gói của bạn đang trong 7 ngày ân hạn nên không đổi sang gói thấp hơn bằng số ngày còn lại được. Hãy mua gói mới.",
+      downgradeInvalidPlan: "Gói này không còn để chuyển xuống. Hãy chọn gói khác.",
+    },
+    plan: {
+      keyImmutable: "Không đổi được mã gói sau khi tạo.",
+      inUse: "Gói vẫn còn người dùng hoặc đơn hàng nên không xoá được.",
+      freeUndeletable: "Không xoá được gói miễn phí.",
+      freeAlwaysActive: "Gói miễn phí luôn phải bật.",
+      deactivateFirst: "Hãy tắt gói trước khi xoá.",
     },
   },
   auth: {
