@@ -17,12 +17,27 @@ export function certFileKey(certId: string): string {
   return `certs/issued/${certId}.pdf`;
 }
 
+export function certAssetPrefix(courseId: string, kind: "branding" | "template"): string {
+  return kind === "branding" ? `certs/branding/${courseId}/` : `certs/templates/${courseId}/`;
+}
+
+export function isCourseCertAssetKey(
+  key: string,
+  courseId: string,
+  kind: "branding" | "template",
+): boolean {
+  const prefix = certAssetPrefix(courseId, kind);
+  if (!key.startsWith(prefix)) return false;
+  const rest = key.slice(prefix.length);
+  return rest.length > 0 && !rest.includes("/") && !rest.includes("..");
+}
+
 export function brandingKey(courseId: string, kind: "logo" | "signature", ext: string): string {
-  return `certs/branding/${courseId}/${kind}-${randomUUID()}.${ext}`;
+  return `${certAssetPrefix(courseId, "branding")}${kind}-${randomUUID()}.${ext}`;
 }
 
 export function templateKey(courseId: string, ext: string): string {
-  return `certs/templates/${courseId}/template-${randomUUID()}.${ext}`;
+  return `${certAssetPrefix(courseId, "template")}template-${randomUUID()}.${ext}`;
 }
 
 /** Upload an issued cert PDF; returns the object key stored on Certificate.fileKey. */

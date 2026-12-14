@@ -20,22 +20,31 @@ vi.mock("@/lib/auth", () => {
   return { AuthError };
 });
 
-vi.mock("@/lib/cert-config", () => ({ requireCertOwner: vi.fn() }));
+vi.mock("@/lib/cert-config", () => ({
+  requireCertOwner: vi.fn(),
+  assertCertKeysForCourse: vi.fn(),
+}));
 vi.mock("@/lib/cert-generator", () => ({ renderCertificate: vi.fn() }));
-vi.mock("@/utils/cert-storage", () => ({ getCertAssetUrl: vi.fn() }));
+vi.mock("@/utils/cert-storage", () => ({
+  getCertAssetUrl: vi.fn(),
+  isCourseCertAssetKey: vi.fn(),
+}));
 vi.mock("@/brands/server", () => ({
   getRequestBrand: vi.fn(async () => ({ ramps: { primary: { 600: "#123456" } } })),
 }));
 
 import { POST } from "./route";
 import { AuthError } from "@/lib/auth";
-import { requireCertOwner } from "@/lib/cert-config";
+import { assertCertKeysForCourse, requireCertOwner } from "@/lib/cert-config";
 import { renderCertificate } from "@/lib/cert-generator";
-import { getCertAssetUrl } from "@/utils/cert-storage";
+import { getCertAssetUrl, isCourseCertAssetKey } from "@/utils/cert-storage";
+import { DomainError } from "@/lib/domain-error";
 
 const mockedRequireOwner = vi.mocked(requireCertOwner);
+const mockedAssertCertKeys = vi.mocked(assertCertKeysForCourse);
 const mockedRender = vi.mocked(renderCertificate);
 const mockedAssetUrl = vi.mocked(getCertAssetUrl);
+const mockedIsCourseCertAssetKey = vi.mocked(isCourseCertAssetKey);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -56,9 +65,30 @@ const config = {
   uploadType: null,
 };
 
+function rejectForeignCertKeys(
+  courseId: string,
+  cfg: { logoKey?: string | null; signatureKey?: string | null; uploadKey?: string | null },
+): void {
+  const checks = [
+    ["logoKey", "branding"],
+    ["signatureKey", "branding"],
+    ["uploadKey", "template"],
+  ] as const;
+  for (const [field, kind] of checks) {
+    const key = cfg[field];
+    if (key == null) continue;
+    const prefix = `certs/${kind === "branding" ? "branding" : "templates"}/${courseId}/`;
+    if (!key.startsWith(prefix)) {
+      throw new DomainError("CERT_ASSET_KEY_INVALID", 400, field);
+    }
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockedRequireOwner.mockResolvedValue({ user: { id: "u-owner" } } as never);
+  mockedAssertCertKeys.mockReset();
+  mockedIsCourseCertAssetKey.mockReset().mockReturnValue(true);
 });
 
 describe("POST /api/courses/[id]/certificate/preview", () => {
@@ -144,5 +174,77 @@ describe("POST /api/courses/[id]/certificate/preview", () => {
     expect(renderArg.logoBytes).toBeNull();
     expect(renderArg.signatureBytes).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it("rejects a logoKey that belongs to another course", async () => {
+    mockedAssertCertKeys.mockImplementation(rejectForeignCertKeys);
+    const res = await POST(makeReq({ ...config, logoKey: "certs/branding/c2/logo-1.png" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(body).toMatchObject({
+      success: false,
+      error: "CERT_ASSET_KEY_INVALID",
+      field: "logoKey",
+    });
+    expect(mockedAssetUrl).not.toHaveBeenCalled();
+    expect(mockedRender).not.toHaveBeenCalled();
+  });
+
+  it("rejects an uploadKey outside the course's template prefix", async () => {
+    mockedAssertCertKeys.mockImplementation(rejectForeignCertKeys);
+    const res = await POST(
+      makeReq({ ...config, mode: "custom", uploadKey: "certs/issued/x.pdf" }),
+      params,
+    );
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(body).toMatchObject({
+      success: false,
+      error: "CERT_ASSET_KEY_INVALID",
+      field: "uploadKey",
+    });
+    expect(mockedAssetUrl).not.toHaveBeenCalled();
+  });
+
+  it("accepts own-course asset keys", async () => {
+    mockedAssertCertKeys.mockImplementation(rejectForeignCertKeys);
+    mockedRender.mockResolvedValue(Buffer.from("%PDF"));
+    mockedAssetUrl.mockResolvedValue("https://r2/asset" as never);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+      })),
+    );
+
+    const res = await POST(
+      makeReq({
+        ...config,
+        mode: "custom",
+        logoKey: "certs/branding/c1/logo-1.png",
+        signatureKey: "certs/branding/c1/signature-1.png",
+        uploadKey: "certs/templates/c1/template-1.pdf",
+        uploadType: "pdf",
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    vi.unstubAllGlobals();
+  });
+
+  it("accepts all-null asset keys", async () => {
+    mockedAssertCertKeys.mockImplementation(rejectForeignCertKeys);
+    mockedRender.mockResolvedValue(Buffer.from("%PDF"));
+    const res = await POST(makeReq(config), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("rejects a key longer than 300 characters", async () => {
+    const res = await POST(makeReq({ ...config, logoKey: "a".repeat(301) }), params);
+    expect(res.status).toBe(400);
+    expect(mockedAssertCertKeys).not.toHaveBeenCalled();
+    expect(mockedRender).not.toHaveBeenCalled();
   });
 });

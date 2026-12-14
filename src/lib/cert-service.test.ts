@@ -24,13 +24,15 @@ vi.mock("./class-roster", () => ({
 const { mockRenderCertificate } = vi.hoisted(() => ({ mockRenderCertificate: vi.fn() }));
 vi.mock("./cert-generator", () => ({ renderCertificate: mockRenderCertificate }));
 
-const { mockGetCertAssetUrl, mockUploadCertPdf } = vi.hoisted(() => ({
+const { mockGetCertAssetUrl, mockUploadCertPdf, mockIsCourseCertAssetKey } = vi.hoisted(() => ({
   mockGetCertAssetUrl: vi.fn(),
   mockUploadCertPdf: vi.fn(),
+  mockIsCourseCertAssetKey: vi.fn(),
 }));
 vi.mock("@/utils/cert-storage", () => ({
   getCertAssetUrl: mockGetCertAssetUrl,
   uploadCertPdf: mockUploadCertPdf,
+  isCourseCertAssetKey: mockIsCourseCertAssetKey,
 }));
 
 const { mockCreateTransactionalNotification } = vi.hoisted(() => ({
@@ -71,6 +73,7 @@ beforeEach(() => {
   mockHasFeatureForTier.mockReset().mockResolvedValue(true);
   mockRenderCertificate.mockReset().mockResolvedValue(Buffer.from("pdf-bytes"));
   mockGetCertAssetUrl.mockReset().mockResolvedValue(null);
+  mockIsCourseCertAssetKey.mockReset().mockReturnValue(true);
   mockUploadCertPdf.mockReset().mockResolvedValue("certs/issued/cert1.pdf");
   mockCreateTransactionalNotification.mockReset().mockResolvedValue(undefined);
   mockGenerateCertCode.mockReset().mockReturnValue("LH-AAAA-1111");
@@ -272,6 +275,37 @@ describe("checkAndIssueCert — happy path", () => {
     expect(renderOpts.logoBytes).toBeInstanceOf(Buffer);
     expect(renderOpts.signatureBytes).toBeInstanceOf(Buffer);
     expect(renderOpts.uploadBytes).toBeInstanceOf(Buffer);
+    vi.unstubAllGlobals();
+  });
+
+  it("does not fetch a logo key that belongs to another course", async () => {
+    arrangeHappyPath();
+    prismaMock.courseCertConfig.findUnique.mockResolvedValue({
+      ...baseConfig,
+      logoKey: "certs/branding/c2/logo-1.png",
+      signatureKey: "certs/branding/c1/signature-1.png",
+    });
+    mockIsCourseCertAssetKey.mockImplementation(
+      (key: string, courseId: string, kind: "branding" | "template") => {
+        const prefix = `certs/${kind === "branding" ? "branding" : "templates"}/${courseId}/`;
+        return key.startsWith(prefix);
+      },
+    );
+    mockGetCertAssetUrl.mockImplementation((key: string) => Promise.resolve(`https://r2/${key}`));
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await checkAndIssueCert("u1", "c1");
+
+    const [renderOpts] = mockRenderCertificate.mock.calls[0];
+    expect(renderOpts.logoBytes).toBeNull();
+    expect(renderOpts.signatureBytes).toBeInstanceOf(Buffer);
+    expect(mockGetCertAssetUrl).not.toHaveBeenCalledWith("certs/branding/c2/logo-1.png");
+    expect(mockGetCertAssetUrl).toHaveBeenCalledWith("certs/branding/c1/signature-1.png");
+    expect(prismaMock.certificate.create).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 

@@ -1952,14 +1952,14 @@ export const certConfigSchema = z
     enabled: z.boolean(),
     language: z.enum(CERT_LANGS),
     mode: z.enum(CERT_MODES),
-    templateId: z.string().trim().min(1).nullable(),
+    templateId: z.string().trim().min(1).max(64).nullable(),
     accentColor: hexColor.nullable(),
-    logoKey: z.string().trim().min(1).nullable(),
-    signatureKey: z.string().trim().min(1).nullable(),
+    logoKey: z.string().trim().min(1).max(300).nullable(),
+    signatureKey: z.string().trim().min(1).max(300).nullable(),
     issuerName: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
     issuerTitle: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
     // Phase B (accepted but unused until B ships):
-    uploadKey: z.string().trim().min(1).nullable(),
+    uploadKey: z.string().trim().min(1).max(300).nullable(),
     uploadType: z.enum(["image", "pdf"]).nullable(),
     anchors: z
       .array(

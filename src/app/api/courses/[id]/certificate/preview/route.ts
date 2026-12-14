@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-helpers";
-import { requireCertOwner } from "@/lib/cert-config";
+import { assertCertKeysForCourse, requireCertOwner } from "@/lib/cert-config";
 import { renderCertificate, type CertAnchor, type CertRenderData } from "@/lib/cert-generator";
-import { getCertAssetUrl } from "@/utils/cert-storage";
+import { getCertAssetUrl, isCourseCertAssetKey } from "@/utils/cert-storage";
 import { certConfigSchema } from "@/lib/validation";
 import { getRequestBrand } from "@/brands/server";
 
@@ -11,8 +11,13 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-async function fetchAsset(key: string | null | undefined): Promise<Buffer | null> {
+async function fetchAsset(
+  key: string | null | undefined,
+  courseId: string,
+  kind: "branding" | "template",
+): Promise<Buffer | null> {
   if (!key) return null;
+  if (!isCourseCertAssetKey(key, courseId, kind)) return null;
   const url = await getCertAssetUrl(key);
   if (!url) return null;
   const res = await fetch(url);
@@ -27,12 +32,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id: courseId } = await params;
     await requireCertOwner(req, courseId);
     const c = certConfigSchema.parse(await req.json());
+    assertCertKeysForCourse(courseId, c);
     const language = c.language === "en" ? "en" : "vi";
     const isCustom = c.mode === "custom";
     const [logoBytes, signatureBytes, uploadBytes] = await Promise.all([
-      fetchAsset(c.logoKey),
-      fetchAsset(c.signatureKey),
-      isCustom ? fetchAsset(c.uploadKey) : Promise.resolve(null),
+      fetchAsset(c.logoKey, courseId, "branding"),
+      fetchAsset(c.signatureKey, courseId, "branding"),
+      isCustom ? fetchAsset(c.uploadKey, courseId, "template") : Promise.resolve(null),
     ]);
     const data: CertRenderData = {
       studentName: language === "en" ? "Jane Doe" : "Nguyễn Văn A",
