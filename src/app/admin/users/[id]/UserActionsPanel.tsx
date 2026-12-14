@@ -207,7 +207,7 @@ export default function UserActionsPanel({
   isSelf,
 }: {
   user: PanelUser;
-  sessions: { token: string; userAgent: string | null; createdAt: string }[];
+  sessions: { id: string; userAgent: string | null; createdAt: string }[];
   audit: { id: string; action: string; actorEmail: string; createdAt: string }[];
   isSelf: boolean;
 }) {
@@ -421,10 +421,10 @@ export default function UserActionsPanel({
     }
   };
 
-  const revoke = (sessionToken: string) =>
+  const revoke = (sessionId: string) =>
     run(
-      `revoke:${sessionToken}`,
-      () => call(`/api/admin/users/${user.id}/sessions/revoke`, "POST", { sessionToken }),
+      `revoke:${sessionId}`,
+      () => call(`/api/admin/users/${user.id}/sessions/revoke`, "POST", { sessionId }),
       t("admin.detail.sessionRevoked"),
     );
 
@@ -1126,7 +1126,7 @@ export default function UserActionsPanel({
             ) : (
               <Stack spacing={1}>
                 {sessions.map((s) => (
-                  <Stack key={s.token} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                  <Stack key={s.id} direction="row" sx={{ alignItems: "center", gap: 1 }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="body2" noWrap>
                         {s.userAgent || "—"}
@@ -1139,9 +1139,9 @@ export default function UserActionsPanel({
                       size="small"
                       color="error"
                       disabled={busy}
-                      loading={busyAction === `revoke:${s.token}`}
+                      loading={busyAction === `revoke:${s.id}`}
                       startIcon={<LogOutIcon size={16} />}
-                      onClick={() => revoke(s.token)}
+                      onClick={() => revoke(s.id)}
                     >
                       {t("admin.detail.revoke")}
                     </Button>

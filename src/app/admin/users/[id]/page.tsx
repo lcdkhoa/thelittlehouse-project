@@ -54,11 +54,12 @@ export default async function AdminUserDetailPage({ params }: Params) {
   });
 
   // Active sessions via the admin plugin (storage-agnostic: DB or Redis).
-  let sessions: { token: string; userAgent: string | null; createdAt: string }[] = [];
+  // Never pass raw `token` to the client (#113); revoke resolves `id` server-side.
+  let sessions: { id: string; userAgent: string | null; createdAt: string }[] = [];
   try {
     const res = await auth.api.listUserSessions({ body: { userId: id }, headers: await headers() });
     sessions = (res.sessions ?? []).map((s) => ({
-      token: s.token,
+      id: s.id,
       userAgent: s.userAgent ?? null,
       createdAt: new Date(s.createdAt).toISOString(),
     }));
