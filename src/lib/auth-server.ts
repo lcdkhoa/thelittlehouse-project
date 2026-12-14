@@ -7,6 +7,7 @@ import { nextCookies } from "better-auth/next-js";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
 import { getLimitForTier } from "./entitlements";
+import { sessionsToEvict } from "./device-limit";
 import { FEATURES } from "@/configs/features";
 import { LEGAL_EFFECTIVE_DATE } from "@/components/Legal/content";
 import { effectiveTier } from "./subscription-core";
@@ -519,9 +520,13 @@ export const auth = betterAuth({
             ctx as unknown as {
               context?: {
                 internalAdapter?: {
-                  listSessions: (
-                    userId: string,
-                  ) => Promise<Array<{ token: string; createdAt: Date | string }>>;
+                  listSessions: (userId: string) => Promise<
+                    Array<{
+                      token: string;
+                      createdAt: Date | string;
+                      impersonatedBy?: string | null;
+                    }>
+                  >;
                   deleteSessions: (tokens: string[]) => Promise<unknown>;
                 };
               };
@@ -546,16 +551,21 @@ export const auth = betterAuth({
               demoFirstLoginAt: true,
             },
           });
-          const tier = user ? effectiveTier(user.tier, user.tierExpiresAt, new Date()) : "free";
-          const limit = await getLimitForTier(tier, FEATURES.DEVICE_LIMIT);
-
-          const sessions = await ia.listSessions(session.userId);
-          if (sessions.length > limit) {
-            const stale = [...sessions]
-              .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-              .slice(0, sessions.length - limit)
-              .map((s) => s.token);
-            await ia.deleteSessions(stale);
+          const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
+          // Better Auth internalAdapter.listSessions returns full session rows including
+          // impersonatedBy (node_modules/better-auth/dist/db/internal-adapter.mjs:225-258).
+          // Impersonated logins skip device-limit eviction and do not count against the target.
+          if (!impersonatedBy) {
+            const tier = user ? effectiveTier(user.tier, user.tierExpiresAt, new Date()) : "free";
+            const limit = await getLimitForTier(tier, FEATURES.DEVICE_LIMIT);
+            const stale = sessionsToEvict(await ia.listSessions(session.userId), {
+              limit,
+              isAdmin: user?.role === "admin",
+              currentToken: session.token,
+            });
+            if (stale.length > 0) {
+              await ia.deleteSessions(stale);
+            }
           }
 
           // Đồng hồ 14 ngày của giáo viên demo bắt đầu từ lần đăng nhập THẬT đầu
@@ -567,7 +577,6 @@ export const auth = betterAuth({
           // thành now + 14 ngày ở lần đăng nhập thật đầu tiên; khi hết hạn, cron
           // subscriptions (expireDueSubscriptions) hạ xuống free. Tài khoản demo
           // KHÔNG còn bị ban nữa (D-470).
-          const impersonatedBy = (session as { impersonatedBy?: string | null }).impersonatedBy;
           if (!impersonatedBy && user?.isDemo && !user.demoFirstLoginAt) {
             const now = new Date();
             const patch = demoTeacherTierPatch(user, now);
