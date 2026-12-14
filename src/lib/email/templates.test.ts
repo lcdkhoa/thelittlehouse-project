@@ -7,6 +7,7 @@ import {
   accountExistsEmail,
   adminOrderAutoActivatedEmail,
   adminOrderNotificationEmail,
+  certRevokeRequestEmail,
   errorBulletinEmail,
   healthIncidentEmail,
   loginWarningEmail,
@@ -682,4 +683,28 @@ describe("subscriptionExpiryEmail", () => {
       expect(combined).not.toContain("khuyến mãi");
     },
   );
+});
+
+describe("certRevokeRequestEmail", () => {
+  const studentName = "<img src=x onerror=alert(1)>";
+  const reason = '<script>x</script> & "q"';
+
+  it("escapes user-controlled values in the HTML body", () => {
+    const msg = certRevokeRequestEmail("admin@example.com", {
+      code: "CERT-1",
+      studentName,
+      reason,
+      appUrl: "https://example.com",
+    });
+
+    expect(msg.to).toBe("admin@example.com");
+    expect(msg.subject).toContain("CERT-1");
+    expect(msg.html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(msg.html).toContain("&lt;script&gt;x&lt;/script&gt; &amp;");
+    expect(msg.html).not.toContain("<script");
+    expect(msg.html).not.toContain("<img");
+    expect(msg.html).toContain("/admin/certificates");
+    expect(msg.text).toContain(studentName);
+    expect(msg.text).toContain(reason);
+  });
 });
