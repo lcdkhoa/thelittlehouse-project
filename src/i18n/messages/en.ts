@@ -1376,6 +1376,7 @@ export const en: Messages = {
       password: "Password",
       passwordHint:
         "Send a reset link by email, or issue a temporary password when they cannot access their mailbox",
+      adminEmailLocked: "Another administrator's email cannot be changed.",
       unverified: "Unverified",
       tabsAria: "User detail sections",
     },

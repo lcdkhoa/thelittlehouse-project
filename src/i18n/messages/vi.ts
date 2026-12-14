@@ -1381,6 +1381,7 @@ export const vi = {
       password: "Mật khẩu",
       passwordHint:
         "Gửi liên kết qua email, hoặc cấp mật khẩu tạm khi người dùng không vào được hộp thư",
+      adminEmailLocked: "Không thể đổi email của tài khoản quản trị khác.",
       unverified: "Chưa xác minh",
       tabsAria: "Nhóm việc người dùng",
     },

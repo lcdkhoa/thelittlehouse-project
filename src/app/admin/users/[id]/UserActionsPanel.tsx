@@ -665,22 +665,33 @@ export default function UserActionsPanel({
             </MarginRow>
 
             <MarginRow margin={t("admin.detail.email")}>
-              <ModernTextField
-                aria-label={t("admin.detail.email")}
-                size="small"
-                value={email}
-                {...profileErrors.fieldProps("email")}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setEmail(next);
-                  if (!profileErrors.fieldErrors.email) return;
-                  if (!EMAIL_RE.test(next.trim()))
-                    profileErrors.setFieldError("email", "errors.field.emailInvalid");
-                  else profileErrors.clearField("email");
-                }}
-                required
-                fullWidth
-              />
+              {(() => {
+                const emailFieldProps = profileErrors.fieldProps("email");
+                const isOtherAdmin = user.role === "admin" && !isSelf;
+                return (
+                  <ModernTextField
+                    aria-label={t("admin.detail.email")}
+                    size="small"
+                    value={email}
+                    disabled={busy || isOtherAdmin}
+                    {...emailFieldProps}
+                    helperText={
+                      emailFieldProps.helperText ??
+                      (isOtherAdmin ? t("admin.detail.adminEmailLocked") : undefined)
+                    }
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setEmail(next);
+                      if (!profileErrors.fieldErrors.email) return;
+                      if (!EMAIL_RE.test(next.trim()))
+                        profileErrors.setFieldError("email", "errors.field.emailInvalid");
+                      else profileErrors.clearField("email");
+                    }}
+                    required
+                    fullWidth
+                  />
+                );
+              })()}
             </MarginRow>
 
             <MarginRow margin="">
@@ -736,7 +747,7 @@ export default function UserActionsPanel({
                   <ModernButton
                     buttonVariant="secondary"
                     size="small"
-                    disabled={busy}
+                    disabled={busy || (!isSelf && user.role === "admin")}
                     loading={busyAction === "sendReset"}
                     startIcon={<LockIcon size={16} />}
                     onClick={sendReset}

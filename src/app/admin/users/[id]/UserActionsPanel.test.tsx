@@ -1250,4 +1250,29 @@ describe("UserActionsPanel", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/Cannot issue a temporary password for an administrator/i);
   });
+
+  it("disables email field and password reset button for another admin", () => {
+    renderPanel({ user: user({ role: "admin" }), isSelf: false });
+
+    const emailField = screen.getByLabelText("Email");
+    expect(emailField).toBeDisabled();
+    expect(
+      screen.getByText("Another administrator's email cannot be changed."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send password reset" })).toBeDisabled();
+  });
+
+  it("keeps email field and password reset button enabled for self admin", () => {
+    renderPanel({ user: user({ role: "admin" }), isSelf: true });
+
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send password reset" })).toBeEnabled();
+  });
+
+  it("keeps email field and password reset button enabled for a teacher", () => {
+    renderPanel({ user: user({ role: "teacher" }), isSelf: false });
+
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Send password reset" })).toBeEnabled();
+  });
 });
