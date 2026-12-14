@@ -865,6 +865,33 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
     expect(deleteSessions).not.toHaveBeenCalled();
   });
 
+  it("keeps the new token even when its createdAt is the oldest in listSessions (clock skew)", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "new-tok", createdAt: new Date("2026-01-01") },
+      { token: "old-1", createdAt: new Date("2026-01-02") },
+      { token: "old-2", createdAt: new Date("2026-01-03") },
+    ]);
+
+    await after({ userId: "u1", token: "new-tok" }, ctx);
+    expect(deleteSessions).toHaveBeenCalledTimes(1);
+    const deleted = deleteSessions.mock.calls[0][0] as string[];
+    expect(deleted).toEqual(["old-1"]);
+    expect(deleted).not.toContain("new-tok");
+  });
+
   it("falls back to the free tier when the user cannot be found", async () => {
     const options = await loadAuthOptions();
     const after = (

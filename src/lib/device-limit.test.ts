@@ -104,6 +104,16 @@ describe("sessionsToEvict", () => {
     expect(evicted).not.toContain("curr");
   });
 
+  it("keeps one session when limit is 0 and currentToken is not in the list", () => {
+    const sessions: LiveSession[] = [
+      { token: "a", createdAt: new Date(1000) },
+      { token: "b", createdAt: new Date(2000) },
+    ];
+    expect(sessionsToEvict(sessions, { limit: 0, isAdmin: false, currentToken: "c" })).toEqual([
+      "a",
+    ]);
+  });
+
   it("returns unique tokens without duplicates", () => {
     const sessions: LiveSession[] = [
       { token: "t-1", createdAt: new Date(1000) },
