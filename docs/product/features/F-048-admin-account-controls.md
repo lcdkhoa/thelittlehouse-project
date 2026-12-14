@@ -1,11 +1,11 @@
 # F-048 Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords)
 
 Domain: Identity & auth
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
-Admins manage account security and status on `/admin/users` (`UsersTable` row menu) and `/admin/users/[id]` (`UserActionsPanel`, `TempPasswordDialog`, `useAdminUserActions`) through nine endpoints. Banning (`POST/DELETE /api/admin/users/{id}/ban`) delegates to Better Auth (`banUser` revoking all sessions; `unbanUser` lifting the ban), blocking self-ban (`403`) while allowing banning another admin (`docs/auth.md:85`). Role updates (`PATCH /api/admin/users/{id}/role`) allow `"student" | "teacher"` only, blocking self-change (`403`) and carrying a practically unreachable last-admin guard. Session controls (`POST .../sessions/revoke` and `.../revoke-all`) revoke one token or all Redis sessions (blocking self on `revoke-all` with `403`, while `revoke` does not scope the token to `{id}`, `OQ-048-1`). Password controls either send a standard reset email (`POST .../reset-password`, F-041) or issue a 7-day temporary password (`POST .../set-password`, `D-474`, blocking `role === "admin"` with `403 CANNOT_SET_ADMIN_PASSWORD`, forcing password change + revoking sessions for real users, and skipping flags/revocation for demo users; the sign-in gate is in F-041). Security monitoring (`GET .../logins`, `POST .../login-warning`) exposes 30-day `LoginEvent` history and sends a 24h-throttled over-limit warning email + notification.
+Admins manage account security and status on `/admin/users` (`UsersTable` row menu) and `/admin/users/[id]` (`UserActionsPanel`, `TempPasswordDialog`, `useAdminUserActions`) through nine endpoints. Banning (`POST/DELETE /api/admin/users/{id}/ban`) delegates to Better Auth (`banUser` revoking all sessions; `unbanUser` lifting the ban), blocking self-ban (`403`) while allowing banning another admin (`docs/auth.md:85`). Role updates (`PATCH /api/admin/users/{id}/role`) allow `"student" | "teacher"` only, blocking self-change (`403`) and carrying a practically unreachable last-admin guard. Session controls (`POST .../sessions/revoke` and `.../revoke-all`) revoke one session by `sessionId` (verified against `{id}`'s `listUserSessions` list so foreign sessions return `404` without auditing, while `AdminUserDetailPage` strips `token` via `toClientSessions`, `D-495`, `#113`) or all Redis sessions (blocking self on `revoke-all` with `403`). Password controls either send a standard reset email (`POST .../reset-password`, F-041, blocking another admin with `403 CANNOT_RESET_ADMIN_PASSWORD` while allowing self, `D-495`, `#110`) or issue a 7-day temporary password (`POST .../set-password`, `D-474`, blocking `role === "admin"` with `403 CANNOT_SET_ADMIN_PASSWORD`, forcing password change + revoking sessions for real users, and skipping flags/revocation for demo users; the sign-in gate is in F-041). Security monitoring (`GET .../logins`, `POST .../login-warning`) exposes 30-day `LoginEvent` history and sends a 24h-throttled over-limit warning email + notification.
 
 ## Roles
 
@@ -36,20 +36,25 @@ Admins manage account security and status on `/admin/users` (`UsersTable` row me
   - code: src/lib/validation.ts#adminSetRoleSchema
   - test: src/app/api/admin/users/[id]/role/route.test.ts › PATCH /api/admin/users/[id]/role › refuses changing your own role (403)
   - test: src/app/api/admin/users/[id]/role/route.test.ts › PATCH /api/admin/users/[id]/role › refuses demoting the last admin (403)
-- **BR-048-3:** `POST /api/admin/users/{id}/sessions/revoke` runs `requireAdmin(req)` (`401`/`403`) → `revokeSessionBodySchema.parse` (`sessionToken` min 1) → `findUnique` (`404`) → `auth.api.revokeUserSession({ body: { sessionToken } })` → `logAdminAction("sessions.revoke")`, without verifying that `sessionToken` belongs to `{id}` and still logging `{id}` as `targetId` (`OQ-048-1`). `POST /api/admin/users/{id}/sessions/revoke-all` runs `requireAdmin` → `id === admin.id` (`403`) → `findUnique` (`404`) → `auth.api.revokeUserSessions({ body: { userId: id } })` → `logAdminAction("sessions.revoke_all")`. Sessions live in Redis (`F-042`).
+- **BR-048-3:** `POST /api/admin/users/{id}/sessions/revoke` runs `requireAdmin(req)` (`401`/`403`) → `revokeSessionBodySchema.parse` (`sessionId` min 1, max 200) → `findUnique` (`404`) → `auth.api.listUserSessions({ body: { userId: id } })` → finds `s.id === sessionId` (not found ⇒ `404` `"Session not found"`, no audit row) → `auth.api.revokeUserSession({ body: { sessionToken: found.token } })` → `logAdminAction("sessions.revoke", detail: { sessionId })` (`D-495`, `#113`). `AdminUserDetailPage` strips `token` before passing sessions to the client via `toClientSessions`. `POST /api/admin/users/{id}/sessions/revoke-all` runs `requireAdmin` → `id === admin.id` (`403`) → `findUnique` (`404`) → `auth.api.revokeUserSessions({ body: { userId: id } })` → `logAdminAction("sessions.revoke_all")`. Sessions live in Redis (`F-042`).
   Evidence:
   - endpoint: POST /api/admin/users/{id}/sessions/revoke
   - endpoint: POST /api/admin/users/{id}/sessions/revoke-all
   - code: src/app/api/admin/users/[id]/sessions/revoke/route.ts#POST
   - code: src/app/api/admin/users/[id]/sessions/revoke-all/route.ts#POST
-  - test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › revokes the given session
+  - code: src/app/admin/users/[id]/client-sessions.ts#toClientSessions
+  - test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › revokes the session matching sessionId for the target user and audits
+  - test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › returns 404 and revokes nothing when sessionId does not belong to {id}
+  - test: src/app/admin/users/[id]/client-sessions.test.ts › toClientSessions (#113) › strips token, ipAddress, userId and keeps only id, userAgent, createdAt
   - test: src/app/api/admin/users/[id]/sessions/revoke-all/route.test.ts › POST /api/admin/users/[id]/sessions/revoke-all › refuses to revoke own sessions (403 guard matching ban route)
-- **BR-048-4:** `POST /api/admin/users/{id}/reset-password` runs `requireAdmin(req)` (`401`/`403`) → `findUnique` (`404`) → `auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } })` (see F-041 BR-041-3) → `logAdminAction("password.reset")`. There is no self/admin-target block.
+- **BR-048-4:** `POST /api/admin/users/{id}/reset-password` runs `requireAdmin(req)` (`401`/`403`) → `findUnique` (`404`, selecting `email` and `role`) → blocks another admin (`target.role === "admin" && id !== admin.id` throws `DomainError("CANNOT_RESET_ADMIN_PASSWORD", 403)`, `D-495`, `#110`; own account and non-admin targets remain allowed) → `auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } })` (see F-041 BR-041-3) → `logAdminAction("password.reset")`. `UserActionsPanel` disables the Send password reset button when `user.role === "admin" && !isSelf`.
   Evidence:
   - decision: D-474
   - endpoint: POST /api/admin/users/{id}/reset-password
   - code: src/app/api/admin/users/[id]/reset-password/route.ts#POST
   - test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › requests a reset email for the target
+  - test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › blocks sending a reset link for another admin with 403 CANNOT_RESET_ADMIN_PASSWORD
+  - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › disables email field and password reset button for another admin
 - **BR-048-5:** `POST /api/admin/users/{id}/set-password` runs `requireAdmin(req)` (`401`/`403`) → `findUnique` (`404`) → if `target.role === "admin"` throws `DomainError("CANNOT_SET_ADMIN_PASSWORD", 403)` → generates 12-char `base64url` password (`generateDemoPassword`) → `auth.api.setUserPassword` (never touches `emailVerified`). If `!target.isDemo`, sets `mustChangePassword = true` and `tempPasswordExpiresAt = now + 7 days` (`tempPasswordExpiry`) and revokes all sessions via `auth.api.revokeUserSessions`; if `target.isDemo`, skips flags, expiry, and revocation. Logs `user.set_password` (`detail: { forcedChange, expiresAt, emailVerified }`, never logging the password) and returns `{ id, password, expiresAt }` once. Sign-in enforcement is in F-041 BR-041-4.
   Evidence:
   - decision: D-474
@@ -143,13 +148,13 @@ Evidence:
 
 Role: admin
 Given an `admin` on `UserActionsPanel` (`devices` tab) or calling `POST /api/admin/users/{id}/sessions/revoke`
-When submitting `{ sessionToken }`
-Then the route checks `requireAdmin`, verifies target user exists (`404` if missing), calls `auth.api.revokeUserSession`, logs `sessions.revoke`, and returns `200 { id, revoked: true }` (missing `sessionToken` returns `400`)
+When submitting `{ sessionId }`
+Then the route checks `requireAdmin`, validates `sessionId` (1..200 chars, `400` otherwise), verifies target user exists (`404` if missing), resolves `sessionId` against `auth.api.listUserSessions({ userId: id })`, calls `auth.api.revokeUserSession({ body: { sessionToken: found.token } })`, logs `sessions.revoke` with `detail: { sessionId }`, and returns `200 { id, revoked: true }` (`D-495`, `#113`)
 Evidence:
 
 - code: src/app/api/admin/users/[id]/sessions/revoke/route.ts#POST
-- test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › revokes the given session
-- test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › returns 400 when sessionToken is missing (zod)
+- test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › revokes the session matching sessionId for the target user and audits
+- test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › returns 400 when sessionId is missing or over 200 chars (zod)
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › revokes a session
 
 ### S-048-7 Admin revokes all sessions for another user (self blocked with 403)
@@ -166,16 +171,18 @@ Evidence:
 - test: src/app/api/admin/users/[id]/sessions/revoke-all/route.test.ts › POST /api/admin/users/[id]/sessions/revoke-all › refuses to revoke own sessions (403 guard matching ban route)
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › devices and sign-ins tab (Task 12) › disables sign out all devices when isSelf
 
-### S-048-8 Admin sends a password-reset email via POST /api/admin/users/{id}/reset-password
+### S-048-8 Admin sends a password-reset email via POST /api/admin/users/{id}/reset-password (blocked for another admin)
 
 Role: admin
 Given an `admin` in `UsersTable` or `UserActionsPanel`
-When clicking Send password reset
-Then `POST /api/admin/users/{id}/reset-password` calls `auth.api.requestPasswordReset` (F-041), logs `password.reset`, and returns `200 { id, sent: true }` (`404` when missing)
+When clicking Send password reset for self or a non-admin user, or targeting another `admin` (`!isSelf`)
+Then for self/non-admin `POST /api/admin/users/{id}/reset-password` calls `auth.api.requestPasswordReset` (F-041), logs `password.reset`, and returns `200 { id, sent: true }` (`404` when missing); for another `admin`, `UserActionsPanel` disables the button and the route rejects with `403 CANNOT_RESET_ADMIN_PASSWORD` (`D-495`, `#110`)
 Evidence:
 
 - code: src/app/api/admin/users/[id]/reset-password/route.ts#POST
 - test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › requests a reset email for the target
+- test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › blocks sending a reset link for another admin with 403 CANNOT_RESET_ADMIN_PASSWORD
+- test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › allows an admin to send a reset link for their own account
 - test: src/app/api/admin/users/[id]/reset-password/route.test.ts › POST /api/admin/users/[id]/reset-password › returns 404 when the target is missing
 - test: src/app/admin/users/[id]/UserActionsPanel.test.tsx › UserActionsPanel › sends a password reset email
 
@@ -341,15 +348,16 @@ Evidence:
 
 - code: src/app/api/admin/users/[id]/ban/route.ts#DELETE
 
-### S-048-22 Revoking a foreign sessionToken revokes that session while auditing target {id}
+### S-048-22 Revoking a foreign sessionId returns 404 without revoking or auditing
 
 Role: admin
-Given an `admin` calling `POST /api/admin/users/{id}/sessions/revoke` with a `sessionToken` belonging to another user
-When `auth.api.revokeUserSession` runs without a user-ownership check
-Then Better Auth revokes the foreign session and `logAdminAction("sessions.revoke")` records `{id}` as `targetId` (`OQ-048-1`)
+Given an `admin` calling `POST /api/admin/users/{id}/sessions/revoke` with a `sessionId` belonging to another user (absent from `listUserSessions({ userId: id })`)
+When the route checks `{id}`'s session list (`D-495`, `#113`)
+Then it returns `404` (`"Session not found"`) without calling `auth.api.revokeUserSession` or `logAdminAction`
 Evidence:
 
 - code: src/app/api/admin/users/[id]/sessions/revoke/route.ts#POST
+- test: src/app/api/admin/users/[id]/sessions/revoke/route.test.ts › POST /api/admin/users/[id]/sessions/revoke › returns 404 and revokes nothing when sessionId does not belong to {id}
 
 ### S-048-23 Active impersonation sessions appear in the devices tab
 
@@ -370,15 +378,15 @@ Evidence:
 | DELETE /api/admin/users/{id}/ban               | Lift user ban and audit                                                |
 | GET /api/admin/users/{id}/logins               | Read 24h device/IP stats and up to 200 `LoginEvent` rows (30 days)     |
 | POST /api/admin/users/{id}/login-warning       | Send over-limit login warning email + notification (24h cooldown)      |
-| POST /api/admin/users/{id}/reset-password      | Trigger Better Auth password-reset email and audit                     |
+| POST /api/admin/users/{id}/reset-password      | Trigger Better Auth password-reset email (self or non-admin) and audit |
 | POST /api/admin/users/{id}/set-password        | Issue 7-day temporary password (non-admin only) and audit              |
 | PATCH /api/admin/users/{id}/role               | Set `student` \| `teacher` role (no self-change, no last-admin demote) |
-| POST /api/admin/users/{id}/sessions/revoke     | Revoke one session token and audit                                     |
+| POST /api/admin/users/{id}/sessions/revoke     | Revoke one session by `sessionId` (verified against `{id}`) and audit  |
 | POST /api/admin/users/{id}/sessions/revoke-all | Revoke all target user sessions (no self-revoke) and audit             |
 
 ## UI surfaces
 
-- **admin:** `/admin/users` (`UsersTable` row menu: Save tier [domain 8], Send password reset [shown even for `isSelf`], Ban/Unban [hidden only for `isSelf`, shown for other admin targets]) and `/admin/users/[id]` (`UserActionsPanel`: role buttons disabled on `isSelf`/current role, Send password reset, Issue temporary password button hidden for `user.role === "admin"` opening `TempPasswordDialog`, `devices` tab showing active sessions + `LoginEvent` table + Send warning / Sign out all devices, `audit` tab showing latest 25 `AdminAuditLog` entries, and `Danger zone` Ban/Unban).
+- **admin:** `/admin/users` (`UsersTable` row menu: Save tier [domain 8], Send password reset [shown even for `isSelf`], Ban/Unban [hidden only for `isSelf`, shown for other admin targets]) and `/admin/users/[id]` (`UserActionsPanel`: role buttons disabled on `isSelf`/current role, Send password reset disabled when `user.role === "admin" && !isSelf`, Issue temporary password button hidden for `user.role === "admin"` opening `TempPasswordDialog`, `devices` tab showing active sessions + `LoginEvent` table + Send warning / Sign out all devices, `audit` tab showing latest 25 `AdminAuditLog` entries, and `Danger zone` Ban/Unban).
   Evidence:
   - code: src/app/admin/users/UsersTable.tsx#UsersTable
   - code: src/app/admin/users/useAdminUserActions.ts#useAdminUserActions
@@ -394,4 +402,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-048-1:** `POST /api/admin/users/{id}/sessions/revoke` passes `sessionToken` directly to `auth.api.revokeUserSession` without verifying that the token belongs to `{id}` (contradicting `.agents/skills/rbac/SKILL.md` rule 5: take the row id from the URL and the owner from the DB) and records `{id}` as `targetId` in `AdminAuditLog` even when revoking another user's session (contradicting `docs/auth.md:84`). Tracked in #113.
+None.

@@ -102,15 +102,15 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-038](./features/F-038-certificate-revocation.md)                        | Certificate Revocation                                                 | Certificates      | 13        | 3              |
 | [F-039](./features/F-039-signup-and-email-verification.md)                 | Sign-up & Email Verification                                           | Identity & auth   | 23        | 2              |
 | [F-040](./features/F-040-signin-and-routing-after-auth.md)                 | Sign-in & Routing After Auth                                           | Identity & auth   | 20        | 1              |
-| [F-041](./features/F-041-passwords.md)                                     | Passwords (Change, Reset & Temp Password)                              | Identity & auth   | 19        | 3              |
+| [F-041](./features/F-041-passwords.md)                                     | Passwords (Change, Reset & Temp Password)                              | Identity & auth   | 19        | 2              |
 | [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 2              |
 | [F-043](./features/F-043-device-link-qr-signin.md)                         | Device Link (QR Sign-In)                                               | Identity & auth   | 12        | 1              |
 | [F-044](./features/F-044-unverified-account-cleanup.md)                    | Unverified-Account Cleanup                                             | Identity & auth   | 5         | 0              |
-| [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 4              |
+| [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 3              |
 | [F-046](./features/F-046-role-choice-and-role-switch.md)                   | Role Choice & Role Switch                                              | Identity & auth   | 19        | 0              |
-| [F-047](./features/F-047-admin-user-directory-edit-and-delete.md)          | Admin User Directory, Edit & Delete                                    | Identity & auth   | 17        | 3              |
-| [F-048](./features/F-048-admin-account-controls.md)                        | Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords) | Identity & auth   | 23        | 1              |
-| [F-049](./features/F-049-impersonation-and-better-auth-admin-endpoints.md) | Impersonation & Unwrapped Better Auth Admin Endpoints                  | Identity & auth   | 15        | 2              |
+| [F-047](./features/F-047-admin-user-directory-edit-and-delete.md)          | Admin User Directory, Edit & Delete                                    | Identity & auth   | 17        | 2              |
+| [F-048](./features/F-048-admin-account-controls.md)                        | Admin Account Controls (Ban, Login Warning, Role, Sessions, Passwords) | Identity & auth   | 23        | 0              |
+| [F-049](./features/F-049-impersonation-and-better-auth-admin-endpoints.md) | Impersonation & Unwrapped Better Auth Admin Endpoints                  | Identity & auth   | 15        | 1              |
 | [F-050](./features/F-050-demo-accounts.md)                                 | Demo Accounts                                                          | Identity & auth   | 10        | 1              |
 | [F-051](./features/F-051-plans-and-prices.md)                              | Plans & Prices                                                         | Commercial        | 24        | 1              |
 | [F-052](./features/F-052-features-and-plan-values.md)                      | Features & Plan Values                                                 | Commercial        | 21        | 2              |

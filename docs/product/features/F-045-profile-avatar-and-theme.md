@@ -1,7 +1,7 @@
 # F-045 Profile, Avatar & Theme
 
 Domain: Identity & auth
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -73,11 +73,12 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   Evidence:
   - code: src/app/account/components/ProfileDetails.tsx#ProfileDetails
   - code: src/app/api/account/profile/route.ts#PATCH
-- **BR-045-9:** Better Auth's direct `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs:50-75`) accepts `name` and `image` plus `user.additionalFields` without `input: false` (`phone`, `dateOfBirth`, `gender`, `themePreset`, `patternIntensity` in `src/lib/auth-server.ts`); only `image` is validated (`assertHttpImage`), while `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` are unbounded (`OQ-045-5`), though `resolveSkinId` (`src/themes/registry.ts`) resolves unknown `themePreset` values fail-closed to the host brand skin.
+- **BR-045-9:** Better Auth's direct `/api/auth/update-user` HTTP endpoint is disabled (`404` via `DISABLED_AUTH_PATHS` in `src/lib/auth-server.ts`, `D-495`, `#109`); all profile and theme writes go through `PATCH /api/account/profile` and `PATCH /api/account/theme` (which validate via `updateProfileSchema` / `updateThemeSchema` before calling `auth.api.updateUser` in process), and `resolveSkinId` (`src/themes/registry.ts`) resolves any unknown `themePreset` fail-closed to the host brand skin.
   Evidence:
-  - code: node_modules/better-auth/dist/api/routes/update-user.mjs#updateUser
+  - code: src/lib/auth-server.ts#DISABLED_AUTH_PATHS
   - code: src/lib/auth-server.ts#auth
   - code: src/themes/registry.ts#resolveSkinId
+  - test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › pins DISABLED_AUTH_PATHS to 15 unique paths
 
 ## Scenarios
 
@@ -283,17 +284,18 @@ Evidence:
 - code: src/app/account/components/AccountNav.tsx#AccountNav
 - test: src/app/account/components/AccountNav.test.tsx › AccountNav › hides the billing tab for a white-label brand
 
-### S-045-16 Direct /api/auth/update-user accepts unbounded fields; unknown themePreset resolves fail-closed
+### S-045-16 Direct /api/auth/update-user is disabled over HTTP (404); unknown themePreset resolves fail-closed
 
 Role: student, teacher, admin
-Given a signed-in user calling `/api/auth/update-user` directly with unbounded `name`, `phone`, `gender`, `patternIntensity`, or an unknown `themePreset`
-When `updateUser` runs (`node_modules/better-auth/dist/api/routes/update-user.mjs:50-75`)
-Then Better Auth writes the unbounded values (`OQ-045-5`), while `resolveSkinId` (`src/themes/registry.ts`) falls back fail-closed to the host brand skin for any unknown `themePreset`
+Given `/update-user` is included in `DISABLED_AUTH_PATHS` (`src/lib/auth-server.ts`, `D-495`, `#109`)
+When a signed-in user sends an HTTP request to `/api/auth/update-user` directly
+Then Better Auth's router `onRequest` returns `404` before reaching `updateUser`, while `resolveSkinId` (`src/themes/registry.ts`) still falls back fail-closed to the host brand skin for any unknown `themePreset`
 Evidence:
 
-- code: node_modules/better-auth/dist/api/routes/update-user.mjs#updateUser
+- code: src/lib/auth-server.ts#DISABLED_AUTH_PATHS
 - code: src/lib/auth-server.ts#auth
 - code: src/themes/registry.ts#resolveSkinId
+- test: src/lib/auth-server.test.ts › DISABLED_AUTH_PATHS (#114, #100, #109) › pins DISABLED_AUTH_PATHS to 15 unique paths
 
 ### S-045-17 Avatar picker compresses uploads client-side and keeps the URL tab when showLibrary=false
 
@@ -348,4 +350,3 @@ Evidence:
 - **OQ-045-1:** `POST /api/account/avatar` (`src/app/api/account/avatar/route.ts`) header comment states a 5 MB limit while `MAX_SIZE_BYTES` enforces 1 MB (`1 * 1024 * 1024`), contradicting itself. Tracked in #106.
 - **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open as an already-tracked risk (Luật 91/2025 Đ.13–15; `terms` §14). Tracked in #107.
 - **OQ-045-4:** `POST /api/account/avatar` has no `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints. Tracked in #108.
-- **OQ-045-5:** `POST` to `/api/auth/update-user` (`node_modules/better-auth/dist/api/routes/update-user.mjs`) accepts unbounded `name`, `phone`, `gender`, `themePreset`, and `patternIntensity` (`src/lib/auth-server.ts` `user.additionalFields` omits `input: false` on these), bypassing `updateProfileSchema` / `updateThemeSchema` and contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string"). Tracked in #109.
