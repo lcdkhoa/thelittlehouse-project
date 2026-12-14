@@ -30,8 +30,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Setting a password or a scheduled-release window is a gated capability
     // (module_access_lock). Clearing/omitting the lock is always allowed.
     if (password || rest.availableFrom != null || rest.availableUntil != null) {
-      // Resolved on the course OWNER's tier, not the acting author's (D-203).
-      await requireFeatureForTier(course.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
+      // Resolved on the course OWNER's tier, not the acting author's (D-203);
+      // admin opts into bypassing module_access_lock (D-487).
+      await requireFeatureForTier(course.ownerTier, FEATURES.MODULE_ACCESS_LOCK, {
+        isAdmin: perm.user?.role === "admin",
+      });
     }
 
     const created = await prisma.module.create({

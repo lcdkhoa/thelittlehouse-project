@@ -24,10 +24,10 @@ import {
  * every learner's progress for unrelated, unchanged lessons.
  *
  * Quiz/Question/QuestionOption are upserted by the lesson's quiz (unique
- * lessonId) then delete-all + recreate questions underneath, mirroring
- * `PUT /api/lessons/[id]/quiz` exactly — nothing downstream depends on
- * Question/Option id stability (the live save route already churns them on
- * every edit).
+ * lessonId) then delete-all + recreate questions underneath. Restore keeps
+ * the pre-D-488 delete-and-recreate on purpose (a restore is a deliberate
+ * overwrite), whereas live `PUT /api/lessons/[id]/quiz` now diff-updates by
+ * id (D-488).
  *
  * Assignment is upserted by lessonId (never delete+recreate) because
  * `Submission.assignmentId` cascades — losing that row would delete a
@@ -248,9 +248,23 @@ export async function restoreCourseBackup(
             availableUntil: lesson.availableUntil ?? null,
           };
           if (state.lessonIds.has(lesson.id)) {
-            await tx.lesson.update({ where: { id: lesson.id }, data: lessonData });
+            await tx.lesson.update({
+              where: { id: lesson.id },
+              data: {
+                ...lessonData,
+                ...(lesson.discussionFields !== undefined
+                  ? { discussionFields: lesson.discussionFields ?? Prisma.JsonNull }
+                  : {}),
+              },
+            });
           } else {
-            await tx.lesson.create({ data: { id: lesson.id, ...lessonData } });
+            await tx.lesson.create({
+              data: {
+                id: lesson.id,
+                ...lessonData,
+                discussionFields: lesson.discussionFields ?? Prisma.JsonNull,
+              },
+            });
           }
 
           // Quiz: upsert by lessonId (preserves Quiz.id), then delete-all +

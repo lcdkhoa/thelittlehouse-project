@@ -18,6 +18,7 @@ describe("needsTest", () => {
     "src/i18n/messages/vi.ts",
     "src/styles/color.ts",
     "src/lib/quiz-grade-core.test.ts",
+    "src/components/X/X.stories.tsx",
     "docs/foo.md",
     "prisma/seed.ts",
   ])("exempts %s", (p) => {

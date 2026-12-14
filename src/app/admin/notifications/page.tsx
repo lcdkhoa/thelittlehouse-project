@@ -4,7 +4,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { requireAdminPage } from "@/lib/admin-page-guard";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import BroadcastForm from "./BroadcastForm";
 import BroadcastList from "./BroadcastList";
 
@@ -35,7 +35,10 @@ export default async function AdminNotificationsPage() {
   });
 
   return (
-    <AppPage title={t("admin.notifications.title")} description={t("admin.notifications.subtitle")}>
+    <ModernAppPage
+      title={t("admin.notifications.title")}
+      description={t("admin.notifications.subtitle")}
+    >
       <Box
         sx={{
           display: "grid",
@@ -55,6 +58,6 @@ export default async function AdminNotificationsPage() {
           }))}
         />
       </Box>
-    </AppPage>
+    </ModernAppPage>
   );
 }

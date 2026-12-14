@@ -60,3 +60,10 @@ next-env.d.ts
 
 # Tệp Excel xuất ra có dữ liệu học sinh thật (D-468) — không bao giờ commit
 *.xlsx
+
+# Storybook static build
+storybook-static/
+
+# API docs generation temp artifacts
+/.openapi-gen/
+/.docs-tmp/

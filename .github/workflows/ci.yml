@@ -1,14 +1,24 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [master]
+  # D-484 (owner 2026-12-10): Actions gần cạn quota tháng (1.808/2.000 phút) ⇒ CI
+  # CHỈ chạy khi push lên `master` (tức sau khi owner bấm Merge PR). Bỏ trigger
+  # `pull_request` (mỗi lần push nhánh PR là một lượt 4 shard) và `deploy/**`
+  # (cùng cây với master, chạy lại vô ích). Cần kiểm một nhánh trước khi merge ⇒
+  # Actions → CI → "Run workflow" chọn nhánh (workflow_dispatch).
   push:
-    # Từ 2026-12-08 (luật owner): mọi thay đổi đi qua Pull Request (owner bấm
-    # Merge), nên `pull_request` ở trên là cổng chính. `master` vẫn giữ làm
-    # cổng hậu-merge; `deploy/**` là nhánh môi trường, chạy lại cùng bộ cổng
-    # sau khi merge xuống.
-    branches: [master, "deploy/**"]
+    branches: [master]
+    # Thay đổi chỉ có tài liệu thì không đốt phút chạy test.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".memory-backup/**"
+  workflow_dispatch:
+
+# Hai lần merge liền nhau: huỷ lượt cũ, chỉ lượt mới nhất của cùng nhánh chạy.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -34,6 +44,9 @@ jobs:
       - run: npm run lint
 
       - run: npm run typecheck
+
+      # Bắt lỗi import/cấu hình Storybook mà vitest không thấy; không upload artifact vì repo private có quota 500 MB.
+      - run: npm run build-storybook
 
       # Khoá i18n mồ côi render ra CHÍNH CÁI KHOÁ cho người dùng (translate() fallback
       # về key — src/i18n/index.ts:44). `t("common.errors.generic")` sống được nhiều
@@ -93,7 +106,8 @@ jobs:
       # upload-artifact@v4 bỏ qua thư mục ẩn (dot-folder) như .vitest/blob/ trừ
       # khi bật include-hidden-files — thiếu cờ này là artifact rỗng, job coverage
       # không có gì để merge.
-      - uses: actions/upload-artifact@v4
+      # retention 1 ngày chỉ là lưới an toàn; job `coverage` xoá blob ngay sau khi tải (repo private, GitHub Free 500 MB).
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: blob-${{ matrix.shard }}
@@ -116,6 +130,10 @@ jobs:
     needs: test
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    # `actions: write` chỉ để xoá artifact blob của chính lượt chạy này.
+    permissions:
+      contents: read
+      actions: write
     # Đặt ở mức JOB chứ không riêng bước test: postinstall = "prisma generate"
     # chạy ngay trong `npm ci`, mà prisma.config.ts:18 dùng `env("DIRECT_URL")`
     # — thiếu biến là PrismaConfigEnvError, hỏng ngay bước cài. Giá trị giả,
@@ -133,11 +151,23 @@ jobs:
 
       - run: npm ci
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: blob-*
           path: .vitest/blob
           merge-multiple: true
+
+      - name: Delete shard blobs (storage)
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | startswith("blob-")) | .id' |
+          while read -r id; do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" && echo "deleted artifact $id"
+          done
 
       - name: Merge shard coverage
         continue-on-error: true

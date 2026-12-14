@@ -1,0 +1,5122 @@
+{
+  "x-generated": "npm run docs:api — do not edit",
+  "limit": "Static, handler-body level analysis. Helpers imported from other modules are not followed. This is an inventory, not proof of authorization.",
+  "betterAuth": "/api/auth/* — provided by Better Auth, see docs/auth.md",
+  "handlers": [
+    {
+      "file": "src/app/api/account/avatar/route.ts",
+      "path": "/api/account/avatar",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/account/certs/[courseId]/route.ts",
+      "path": "/api/account/certs/{courseId}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/account/courses/route.ts",
+      "path": "/api/account/courses",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/account/password/route.ts",
+      "path": "/api/account/password",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/account/profile/route.ts",
+      "path": "/api/account/profile",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/account/role/route.ts",
+      "path": "/api/account/role",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/account/role-stats/route.ts",
+      "path": "/api/account/role-stats",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/account/theme/route.ts",
+      "path": "/api/account/theme",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/account/verify-email/route.ts",
+      "path": "/api/account/verify-email",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "alternative",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ],
+      "authNote": "Email-verification token from the link plus the account password; rate-limited per IP and per email."
+    },
+    {
+      "file": "src/app/api/admin/audit-logs/route.ts",
+      "path": "/api/admin/audit-logs",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/certificates/[code]/revoke/route.ts",
+      "path": "/api/admin/certificates/{code}/revoke",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/courses/[id]/reset-progress/route.ts",
+      "path": "/api/admin/courses/{id}/reset-progress",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/demo-accounts/route.ts",
+      "path": "/api/admin/demo-accounts",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/discounts/route.ts",
+      "path": "/api/admin/discounts",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/discounts/route.ts",
+      "path": "/api/admin/discounts",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/discounts/[id]/route.ts",
+      "path": "/api/admin/discounts/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/discounts/[id]/route.ts",
+      "path": "/api/admin/discounts/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/discounts/[id]/route.ts",
+      "path": "/api/admin/discounts/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/features/route.ts",
+      "path": "/api/admin/features",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/features/route.ts",
+      "path": "/api/admin/features",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/features/[id]/route.ts",
+      "path": "/api/admin/features/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/features/[id]/route.ts",
+      "path": "/api/admin/features/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/health/check/route.ts",
+      "path": "/api/admin/health/check",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/health/errors/route.ts",
+      "path": "/api/admin/health/errors",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/health/errors/[fp]/route.ts",
+      "path": "/api/admin/health/errors/{fp}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/health/errors/[fp]/route.ts",
+      "path": "/api/admin/health/errors/{fp}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/health/logs/route.ts",
+      "path": "/api/admin/health/logs",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/orders/route.ts",
+      "path": "/api/admin/orders",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/orders/[orderCode]/status/route.ts",
+      "path": "/api/admin/orders/{orderCode}/status",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/plan-features/route.ts",
+      "path": "/api/admin/plan-features",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/plans/route.ts",
+      "path": "/api/admin/plans",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/plans/route.ts",
+      "path": "/api/admin/plans",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/plans/[id]/route.ts",
+      "path": "/api/admin/plans/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/plans/[id]/route.ts",
+      "path": "/api/admin/plans/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/route.ts",
+      "path": "/api/admin/users/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/route.ts",
+      "path": "/api/admin/users/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/ban/route.ts",
+      "path": "/api/admin/users/{id}/ban",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/ban/route.ts",
+      "path": "/api/admin/users/{id}/ban",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/login-warning/route.ts",
+      "path": "/api/admin/users/{id}/login-warning",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/logins/route.ts",
+      "path": "/api/admin/users/{id}/logins",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/reset-password/route.ts",
+      "path": "/api/admin/users/{id}/reset-password",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/role/route.ts",
+      "path": "/api/admin/users/{id}/role",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/seats/route.ts",
+      "path": "/api/admin/users/{id}/seats",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/sessions/revoke/route.ts",
+      "path": "/api/admin/users/{id}/sessions/revoke",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/sessions/revoke-all/route.ts",
+      "path": "/api/admin/users/{id}/sessions/revoke-all",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/set-password/route.ts",
+      "path": "/api/admin/users/{id}/set-password",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/admin/users/[id]/tier/route.ts",
+      "path": "/api/admin/users/{id}/tier",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/attachments/bulk/route.ts",
+      "path": "/api/attachments/bulk",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete|update",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/attachments/[id]/route.ts",
+      "path": "/api/attachments/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/attachments/[id]/route.ts",
+      "path": "/api/attachments/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/attachments/[id]/download/route.ts",
+      "path": "/api/attachments/{id}/download",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/bank/questions/route.ts",
+      "path": "/api/bank/questions",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/bank/questions/route.ts",
+      "path": "/api/bank/questions",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "bank_question",
+          "scope": [
+            "ownerId"
+          ]
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "requireWithin",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/bank/questions/import-docx/route.ts",
+      "path": "/api/bank/questions/import-docx",
+      "method": "POST",
+      "exportForm": "const",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "withFeature",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "bank_question",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "requireWithin",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/bank/questions/import-json/route.ts",
+      "path": "/api/bank/questions/import-json",
+      "method": "POST",
+      "exportForm": "const",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "withFeature",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "bank_question",
+          "scope": [
+            "ownerId"
+          ]
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "requireWithin",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/bank/questions/[id]/route.ts",
+      "path": "/api/bank/questions/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "bank_question",
+          "scope": [
+            "ownerId"
+          ]
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/bank/questions/[id]/route.ts",
+      "path": "/api/bank/questions/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "bank_question",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/class-invites/route.ts",
+      "path": "/api/class-invites",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/class-invites/[id]/route.ts",
+      "path": "/api/class-invites/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/class-invites/[id]/accept/route.ts",
+      "path": "/api/class-invites/{id}/accept",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/class-invites/[id]/decline/route.ts",
+      "path": "/api/class-invites/{id}/decline",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/classes/[id]/route.ts",
+      "path": "/api/classes/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/route.ts",
+      "path": "/api/classes/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/invites/route.ts",
+      "path": "/api/classes/{id}/invites",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/invites/route.ts",
+      "path": "/api/classes/{id}/invites",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/members/route.ts",
+      "path": "/api/classes/{id}/members",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/members/[userId]/route.ts",
+      "path": "/api/classes/{id}/members/{userId}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/reset-progress/route.ts",
+      "path": "/api/classes/{id}/reset-progress",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/schedule/route.ts",
+      "path": "/api/classes/{id}/schedule",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/schedule/shift/route.ts",
+      "path": "/api/classes/{id}/schedule/shift",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/schedule/[scope]/[targetId]/route.ts",
+      "path": "/api/classes/{id}/schedule/{scope}/{targetId}",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/student-codes/route.ts",
+      "path": "/api/classes/{id}/student-codes",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/classes/[id]/student-codes/route.ts",
+      "path": "/api/classes/{id}/student-codes",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "resolveClassCourse",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/comment-templates/route.ts",
+      "path": "/api/comment-templates",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/comment-templates/route.ts",
+      "path": "/api/comment-templates",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "comment_template",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/comment-templates/[id]/route.ts",
+      "path": "/api/comment-templates/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "comment_template",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/route.ts",
+      "path": "/api/courses",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "public",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [
+        {
+          "name": "getAuthContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ],
+      "authNote": "Public catalog list; rows filtered by courseListWhere(viewer)."
+    },
+    {
+      "file": "src/app/api/courses/route.ts",
+      "path": "/api/courses",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "course"
+        }
+      ],
+      "checks": [
+        {
+          "name": "requireWithin",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/route.ts",
+      "path": "/api/courses/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "public",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [
+        {
+          "name": "getAuthContext",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ],
+      "authNote": "Course overview; 404 unless getCourseViewAccess(...).canView."
+    },
+    {
+      "file": "src/app/api/courses/[id]/route.ts",
+      "path": "/api/courses/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": false,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "requireWithinForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/route.ts",
+      "path": "/api/courses/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "course",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/announcements/route.ts",
+      "path": "/api/courses/{id}/announcements",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/announcements/route.ts",
+      "path": "/api/courses/{id}/announcements",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/attachments/route.ts",
+      "path": "/api/courses/{id}/attachments",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLimitForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/attachments/route.ts",
+      "path": "/api/courses/{id}/attachments",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLimitForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/attachments/upload-url/route.ts",
+      "path": "/api/courses/{id}/attachments/upload-url",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLimitForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/audio-plays/route.ts",
+      "path": "/api/courses/{id}/audio-plays",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/backup/route.ts",
+      "path": "/api/courses/{id}/backup",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCourseBackupAccess",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/backup/restore/route.ts",
+      "path": "/api/courses/{id}/backup/restore",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCourseBackupAccess",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/backup/restore/preview/route.ts",
+      "path": "/api/courses/{id}/backup/restore/preview",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCourseBackupAccess",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/route.ts",
+      "path": "/api/courses/{id}/certificate",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/route.ts",
+      "path": "/api/courses/{id}/certificate",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/issued/route.ts",
+      "path": "/api/courses/{id}/certificate/issued",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/preview/route.ts",
+      "path": "/api/courses/{id}/certificate/preview",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/revoke-request/route.ts",
+      "path": "/api/courses/{id}/certificate/revoke-request",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/template-url/route.ts",
+      "path": "/api/courses/{id}/certificate/template-url",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/certificate/upload/route.ts",
+      "path": "/api/courses/{id}/certificate/upload",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireCertOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/classes/route.ts",
+      "path": "/api/courses/{id}/classes",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/classes/route.ts",
+      "path": "/api/courses/{id}/classes",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "class",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/edit-log/route.ts",
+      "path": "/api/courses/{id}/edit-log",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/enroll/route.ts",
+      "path": "/api/courses/{id}/enroll",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/enroll/route.ts",
+      "path": "/api/courses/{id}/enroll",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": false,
+          "action": "delete",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/favorite/route.ts",
+      "path": "/api/courses/{id}/favorite",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/favorite/route.ts",
+      "path": "/api/courses/{id}/favorite",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/gradebook/route.ts",
+      "path": "/api/courses/{id}/gradebook",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/gradebook/export/route.ts",
+      "path": "/api/courses/{id}/gradebook/export",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/invites/route.ts",
+      "path": "/api/courses/{id}/invites",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/invites/route.ts",
+      "path": "/api/courses/{id}/invites",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/invites/[inviteId]/route.ts",
+      "path": "/api/courses/{id}/invites/{inviteId}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "course",
+          "scope": [
+            "ownerId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/modules/route.ts",
+      "path": "/api/courses/{id}/modules",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "module",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/notes/route.ts",
+      "path": "/api/courses/{id}/notes",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/ops-summary/route.ts",
+      "path": "/api/courses/{id}/ops-summary",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/proctor/route.ts",
+      "path": "/api/courses/{id}/proctor",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireProctorOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/proctor/route.ts",
+      "path": "/api/courses/{id}/proctor",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireProctorOwner",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/sessions/route.ts",
+      "path": "/api/courses/{id}/sessions",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/sessions/route.ts",
+      "path": "/api/courses/{id}/sessions",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/settings/route.ts",
+      "path": "/api/courses/{id}/settings",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/settings/route.ts",
+      "path": "/api/courses/{id}/settings",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/share/route.ts",
+      "path": "/api/courses/{id}/share",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/share/route.ts",
+      "path": "/api/courses/{id}/share",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/teachers/route.ts",
+      "path": "/api/courses/{id}/teachers",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/teachers/route.ts",
+      "path": "/api/courses/{id}/teachers",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "requireWithinForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/teachers/[userId]/route.ts",
+      "path": "/api/courses/{id}/teachers/{userId}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/transfer/route.ts",
+      "path": "/api/courses/{id}/transfer",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/transfer/route.ts",
+      "path": "/api/courses/{id}/transfer",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/courses/[id]/transfer/route.ts",
+      "path": "/api/courses/{id}/transfer",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/courses/[id]/transfer/preview/route.ts",
+      "path": "/api/courses/{id}/transfer/preview",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId",
+            "requireOwner"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/cron/asr-sweep/route.ts",
+      "path": "/api/cron/asr-sweep",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/course-edit-log-purge/route.ts",
+      "path": "/api/cron/course-edit-log-purge",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/health-check/route.ts",
+      "path": "/api/cron/health-check",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/media-purge/route.ts",
+      "path": "/api/cron/media-purge",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/notifications-cleanup/route.ts",
+      "path": "/api/cron/notifications-cleanup",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/subscriptions/route.ts",
+      "path": "/api/cron/subscriptions",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/cron/unverified-accounts/route.ts",
+      "path": "/api/cron/unverified-accounts",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "isCronAuthorized",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "withCronRun",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/csp-report/route.ts",
+      "path": "/api/csp-report",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "public",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [],
+      "authNote": "Browser CSP violation report collector; rate-limited; returns 204."
+    },
+    {
+      "file": "src/app/api/device-link/route.ts",
+      "path": "/api/device-link",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "public",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ],
+      "authNote": "Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s."
+    },
+    {
+      "file": "src/app/api/device-link/[requestId]/route.ts",
+      "path": "/api/device-link/{requestId}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "public",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getAuthContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ],
+      "authNote": "QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device)."
+    },
+    {
+      "file": "src/app/api/device-link/[requestId]/approve/route.ts",
+      "path": "/api/device-link/{requestId}/approve",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/discussion/upload-image/route.ts",
+      "path": "/api/discussion/upload-image",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/discussion/[id]/route.ts",
+      "path": "/api/discussion/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/health/route.ts",
+      "path": "/api/health",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "public",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [],
+      "authNote": "Liveness probe for Docker and deploy; returns static status, no data."
+    },
+    {
+      "file": "src/app/api/lessons/[id]/route.ts",
+      "path": "/api/lessons/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/route.ts",
+      "path": "/api/lessons/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "requireWithinForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/route.ts",
+      "path": "/api/lessons/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/activity/route.ts",
+      "path": "/api/lessons/{id}/activity",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/assignment/route.ts",
+      "path": "/api/lessons/{id}/assignment",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/assignment/route.ts",
+      "path": "/api/lessons/{id}/assignment",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "assignment",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/assignment/route.ts",
+      "path": "/api/lessons/{id}/assignment",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "assignment",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/assignment/hints/route.ts",
+      "path": "/api/lessons/{id}/assignment/hints",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/content/route.ts",
+      "path": "/api/lessons/{id}/content",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/content/route.ts",
+      "path": "/api/lessons/{id}/content",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/discussion/route.ts",
+      "path": "/api/lessons/{id}/discussion",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/discussion/route.ts",
+      "path": "/api/lessons/{id}/discussion",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/integrity-review/route.ts",
+      "path": "/api/lessons/{id}/integrity-review",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "submission",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/lessons/[id]/notes/route.ts",
+      "path": "/api/lessons/{id}/notes",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/notes/route.ts",
+      "path": "/api/lessons/{id}/notes",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/progress/route.ts",
+      "path": "/api/lessons/{id}/progress",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/route.ts",
+      "path": "/api/lessons/{id}/quiz",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/route.ts",
+      "path": "/api/lessons/{id}/quiz",
+      "method": "PUT",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "quiz",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/route.ts",
+      "path": "/api/lessons/{id}/quiz",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "quiz",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/audio-play/route.ts",
+      "path": "/api/lessons/{id}/quiz/audio-play",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": false
+        },
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/check/route.ts",
+      "path": "/api/lessons/{id}/quiz/check",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/import-docx/route.ts",
+      "path": "/api/lessons/{id}/quiz/import-docx",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "quiz",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/import-json/route.ts",
+      "path": "/api/lessons/{id}/quiz/import-json",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "quiz",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/start/route.ts",
+      "path": "/api/lessons/{id}/quiz/start",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/quiz/submit/route.ts",
+      "path": "/api/lessons/{id}/quiz/submit",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/reminders/route.ts",
+      "path": "/api/lessons/{id}/reminders",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "submission",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/lessons/[id]/resume/route.ts",
+      "path": "/api/lessons/{id}/resume",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/submissions/route.ts",
+      "path": "/api/lessons/{id}/submissions",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/submissions/route.ts",
+      "path": "/api/lessons/{id}/submissions",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/submissions/upload/route.ts",
+      "path": "/api/lessons/{id}/submissions/upload",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/unlock/route.ts",
+      "path": "/api/lessons/{id}/unlock",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "handleUnlock",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/lessons/[id]/video-play/route.ts",
+      "path": "/api/lessons/{id}/video-play",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/lessons/[id]/video-watch/route.ts",
+      "path": "/api/lessons/{id}/video-watch",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "assertLearner",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "getLessonGate",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/media/assets/route.ts",
+      "path": "/api/media/assets",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/route.ts",
+      "path": "/api/media/assets/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/route.ts",
+      "path": "/api/media/assets/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/route.ts",
+      "path": "/api/media/assets/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/complete/route.ts",
+      "path": "/api/media/assets/{id}/complete",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/replace/route.ts",
+      "path": "/api/media/assets/{id}/replace",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/restore/route.ts",
+      "path": "/api/media/assets/{id}/restore",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/assets/[id]/transcribe/route.ts",
+      "path": "/api/media/assets/{id}/transcribe",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/audio-upload-url/route.ts",
+      "path": "/api/media/audio-upload-url",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        },
+        {
+          "name": "getLimitForTier",
+          "kind": "check",
+          "unconditional": false
+        },
+        {
+          "name": "getLimit",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/media/upload-image/route.ts",
+      "path": "/api/media/upload-image",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/media/video-duration/route.ts",
+      "path": "/api/media/video-duration",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/media/video/create/route.ts",
+      "path": "/api/media/video/create",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        },
+        {
+          "name": "getLimitForTier",
+          "kind": "check",
+          "unconditional": false
+        },
+        {
+          "name": "getLimitForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/media/video/[id]/status/route.ts",
+      "path": "/api/media/video/{id}/status",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/modules/[id]/route.ts",
+      "path": "/api/modules/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "getCourseViewAccess",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/modules/[id]/route.ts",
+      "path": "/api/modules/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "module",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getModuleContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/modules/[id]/route.ts",
+      "path": "/api/modules/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "module",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getModuleContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/modules/[id]/lessons/route.ts",
+      "path": "/api/modules/{id}/lessons",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "lesson",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getModuleContext",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "requireWithinForTier",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/modules/[id]/sections/route.ts",
+      "path": "/api/modules/{id}/sections",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "section",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getModuleContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/modules/[id]/unlock/route.ts",
+      "path": "/api/modules/{id}/unlock",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "handleUnlock",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/notes/[id]/route.ts",
+      "path": "/api/notes/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/notes/[id]/route.ts",
+      "path": "/api/notes/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/notifications/route.ts",
+      "path": "/api/notifications",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/notifications/route.ts",
+      "path": "/api/notifications",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAdmin",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
+        {
+          "name": "claimIdempotencyKey",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/notifications/preferences/route.ts",
+      "path": "/api/notifications/preferences",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/notifications/preferences/route.ts",
+      "path": "/api/notifications/preferences",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/notifications/read-all/route.ts",
+      "path": "/api/notifications/read-all",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/notifications/realtime-token/route.ts",
+      "path": "/api/notifications/realtime-token",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/notifications/[id]/route.ts",
+      "path": "/api/notifications/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/owner-transfers/[id]/route.ts",
+      "path": "/api/owner-transfers/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/owner-transfers/[id]/respond/route.ts",
+      "path": "/api/owner-transfers/{id}/respond",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/payments/checkout/route.ts",
+      "path": "/api/payments/checkout",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/payments/discounts/validate/route.ts",
+      "path": "/api/payments/discounts/validate",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/payments/downgrade/route.ts",
+      "path": "/api/payments/downgrade",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/payments/orders/by-id/[orderId]/route.ts",
+      "path": "/api/payments/orders/by-id/{orderId}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/payments/orders/[orderCode]/status/route.ts",
+      "path": "/api/payments/orders/{orderCode}/status",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/payments/vietqr/webhook/route.ts",
+      "path": "/api/payments/vietqr/webhook",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "alternative",
+      "scannedAuth": "none detected",
+      "usesSearchParams": false,
+      "gates": [],
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ],
+      "authNote": "HMAC-SHA256 X-LH-Signature over timestamp and raw body; rate-limited."
+    },
+    {
+      "file": "src/app/api/payments/[provider]/ipn/route.ts",
+      "path": "/api/payments/{provider}/ipn",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "alternative",
+      "scannedAuth": "none detected",
+      "usesSearchParams": true,
+      "gates": [],
+      "checks": [],
+      "authNote": "Payment gateway IPN; provider signature checked by verifyIpn."
+    },
+    {
+      "file": "src/app/api/payments/[provider]/ipn/route.ts",
+      "path": "/api/payments/{provider}/ipn",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "alternative",
+      "scannedAuth": "none detected",
+      "usesSearchParams": true,
+      "gates": [],
+      "checks": [],
+      "authNote": "Payment gateway IPN; provider signature checked by verifyIpn."
+    },
+    {
+      "file": "src/app/api/sections/[id]/route.ts",
+      "path": "/api/sections/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "section",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getSectionContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/sections/[id]/route.ts",
+      "path": "/api/sections/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "section",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "name": "getSectionContext",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/sections/[id]/unlock/route.ts",
+      "path": "/api/sections/{id}/unlock",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "handleUnlock",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/series/route.ts",
+      "path": "/api/series",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/series/route.ts",
+      "path": "/api/series",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "create",
+          "resource": "series"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/sessions/[id]/route.ts",
+      "path": "/api/sessions/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/sessions/[id]/route.ts",
+      "path": "/api/sessions/{id}",
+      "method": "DELETE",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "delete",
+          "resource": "course",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/submissions/[id]/route.ts",
+      "path": "/api/submissions/{id}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/submissions/[id]/route.ts",
+      "path": "/api/submissions/{id}",
+      "method": "PATCH",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requirePermission",
+          "kind": "gate",
+          "unconditional": true,
+          "action": "update",
+          "resource": "submission",
+          "scope": [
+            "courseId"
+          ]
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/submissions/[id]/versions/[n]/files/[k]/route.ts",
+      "path": "/api/submissions/{id}/versions/{n}/files/{k}",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": true,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        },
+        {
+          "name": "requireFeatureForTier",
+          "kind": "gate",
+          "unconditional": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "isCourseTeacher",
+          "kind": "check",
+          "unconditional": false
+        },
+        {
+          "name": "getCourseOwner",
+          "kind": "check",
+          "unconditional": false
+        }
+      ]
+    },
+    {
+      "file": "src/app/api/teach/usage/route.ts",
+      "path": "/api/teach/usage",
+      "method": "GET",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    },
+    {
+      "file": "src/app/api/teacher-invites/[id]/respond/route.ts",
+      "path": "/api/teacher-invites/{id}/respond",
+      "method": "POST",
+      "exportForm": "function",
+      "auth": "required",
+      "scannedAuth": "required",
+      "usesSearchParams": false,
+      "gates": [
+        {
+          "name": "requireAuth",
+          "kind": "gate",
+          "unconditional": true
+        }
+      ],
+      "checks": []
+    }
+  ]
+}

@@ -144,6 +144,7 @@ export const vi = {
       broadcastTitleRequired: "Nhập tiêu đề thông báo.",
       broadcastBodyRequired: "Nhập nội dung thông báo.",
       emailInvalid: "Nhập một địa chỉ email hợp lệ.",
+      emailTooLong: "Email không được vượt quá 254 ký tự.",
       nameTooLong: "Tên không được vượt quá 120 ký tự.",
       seatsRange: "Số ghế phải từ 0 đến 10000.",
       daysRange: "Số ngày phải từ 1 đến 3650.",
@@ -160,6 +161,7 @@ export const vi = {
       tooManyFiles: "Vượt quá số tệp cho phép. Những tệp thừa đã không được tải lên.",
       assignmentEmpty: "Hãy nhập câu trả lời hoặc đính kèm ít nhất một tệp trước khi nộp.",
       passwordMin: "Mật khẩu mới cần ít nhất 8 ký tự.",
+      passwordMax: "Mật khẩu tối đa 128 ký tự",
       profilePhoneTooLong: "Số điện thoại không được vượt quá 20 ký tự.",
       profileGenderInvalid: "Chọn một giới tính trong danh sách.",
       profileDateInvalid: "Chọn một ngày hợp lệ.",
@@ -206,12 +208,17 @@ export const vi = {
         "Đã quá thời gian làm bài nên lượt này không được tính. Hãy liên hệ giáo viên nếu bạn gặp sự cố kỹ thuật.",
       TEMP_PASSWORD_EXPIRED: "Mật khẩu tạm đã hết hạn. Hãy liên hệ quản trị viên để được cấp lại.",
       CANNOT_SET_ADMIN_PASSWORD: "Không thể cấp mật khẩu tạm cho tài khoản quản trị.",
+      CANNOT_CHANGE_ADMIN_EMAIL: "Không thể đổi email của tài khoản quản trị khác.",
+      CANNOT_RESET_ADMIN_PASSWORD:
+        "Không thể gửi link đặt lại mật khẩu cho tài khoản quản trị khác.",
+      CERT_ASSET_KEY_INVALID: "Tệp này không thuộc chứng chỉ của khoá học. Hãy tải lên lại.",
       PASSWORD_UNCHANGED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       TEACHERS_CANNOT_ENROLL: "Tài khoản giáo viên không ghi danh khoá học.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Giáo viên cần nhận bạn vào một lớp trước khi bạn nộp được tệp đính kèm.",
       SUBMIT_REQUIRED: "Hãy nộp bài trước khi đánh dấu hoàn thành.",
       QUIZ_PASS_REQUIRED: "Hãy làm đạt câu hỏi trong bài trước khi đánh dấu hoàn thành.",
+      PAYMENT_PROVIDER_DISABLED: "Phương thức thanh toán này chưa được hỗ trợ.",
       // Mã của Better Auth, ánh xạ ở `/api/account/password`.
       INVALID_PASSWORD: "Mật khẩu hiện tại không chính xác.",
       PASSWORD_TOO_SHORT: "Mật khẩu mới quá ngắn.",
@@ -704,6 +711,8 @@ export const vi = {
     revoked: "Đã bị thu hồi",
     notFound: "Không tìm thấy chứng chỉ",
     notFoundDesc: "Không tìm thấy chứng chỉ với mã chứng chỉ này.",
+    rateLimited: "Kiểm tra quá nhiều lần",
+    rateLimitedDesc: "Hãy đợi một phút rồi thử lại.",
     completed: "đã hoàn thành khoá học",
     issuedOn: "Cấp ngày",
     issuedBy: "Cấp bởi",
@@ -1377,6 +1386,7 @@ export const vi = {
       password: "Mật khẩu",
       passwordHint:
         "Gửi liên kết qua email, hoặc cấp mật khẩu tạm khi người dùng không vào được hộp thư",
+      adminEmailLocked: "Không thể đổi email của tài khoản quản trị khác.",
       unverified: "Chưa xác minh",
       tabsAria: "Nhóm việc người dùng",
     },
@@ -3034,6 +3044,7 @@ export const vi = {
         removeConfirm: "Bạn muốn gỡ quyền giáo viên phụ của {email}?",
         notTeacher: "Email này không thuộc tài khoản giáo viên.",
         alreadyOwner: "Người dùng này hiện đã là chủ khoá học.",
+        alreadyCoTeacher: "Người này đã là giáo viên phụ của khoá.",
         inviteNotifTitle: "Lời mời làm giáo viên phụ",
         inviteNotifBody: 'Bạn vừa được mời làm giáo viên phụ cho khoá "{course}".',
         badge: "Giáo viên phụ",
@@ -3159,6 +3170,8 @@ export const vi = {
         reminderTitle: "Buổi học sắp bắt đầu",
         reminderBody: 'Buổi học "{title}" của khoá {course} sắp diễn ra.',
         futureError: "Thời gian bắt đầu phải ở trong tương lai.",
+        lockedError:
+          "Gói của chủ khoá học không còn tính năng lớp học trực tuyến. Bạn vẫn có thể xoá buổi học.",
       },
     },
     backup: {
@@ -3521,7 +3534,7 @@ export const vi = {
       imported: "Đã nhập thành công {count} câu hỏi vào ngân hàng",
       importError: "Lỗi đọc file",
       complexTypeNote:
-        "Câu Điền khuyết / Nối cặp: Hãy tạo trong trình soạn bài kiểm tra hoặc nhập từ Word — tại đây bạn chỉ có thể sửa văn bản và từ khoá.",
+        "Dạng câu này chưa sửa được đáp án tại đây — hãy soạn trong trình soạn bài kiểm tra hoặc nhập từ Word. Bạn vẫn sửa được đề, điểm, giải thích và thẻ.",
     },
     submissions: {
       title: "Quản lý bài nộp",

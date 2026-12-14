@@ -148,7 +148,7 @@ describe("TeachPage redirect", () => {
     expect(meta.title).toBe("teach.nav.today");
   });
 
-  it("delegates AppPage rendering to TeacherToday without wrapping", async () => {
+  it("delegates ModernAppPage rendering to TeacherToday without wrapping", async () => {
     const res = await TeachPage({ searchParams: Promise.resolve({}) });
     const { container } = renderWithProviders(<>{res}</>);
     expect(container.querySelector('[data-testid="teacher-today"]')).toBeInTheDocument();

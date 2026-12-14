@@ -96,75 +96,82 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
 
     const data = submissionGradeSchema.parse(await req.json());
-    if (data.grade > sub.assignment.maxPoints) {
-      return jsonError(400, `Grade cannot exceed ${sub.assignment.maxPoints}`);
-    }
-
-    // Per-item scores must sum to the grade. This column also carries the
-    // per-QUESTION scores of a writing assignment (D-256), whose `rubric` is
-    // always null — gating the write on `hasRubric` alone would have swallowed
-    // every per-question score without a word.
-    const hasRubric = sub.assignment.rubric != null;
-    const questions = parseQuestions(sub.assignment.questions);
-    const hasQuestions = !!questions?.length;
+    const returned = data.status === "RETURNED";
+    let storedGrade: number | null = null;
     let rubricScores: Prisma.InputJsonValue | typeof Prisma.JsonNull = Prisma.JsonNull;
-    if ((hasRubric || hasQuestions) && data.rubricScores) {
-      if (hasRubric) {
-        // Every criterion score must name a criterion in the rubric and stay
-        // within that criterion's own maximum (D-439): the sum check alone
-        // would accept 9/5 on a criterion worth 5, or a criterion that isn't
-        // in the rubric at all.
-        const stored = sub.assignment.rubric as unknown as {
-          criteria?: { title: string; maxPoints: number }[];
-        } | null;
-        const criteria = stored && Array.isArray(stored.criteria) ? stored.criteria : [];
-        const byTitle = new Map<string, number>(
-          criteria.map((c) => [c.title.trim(), c.maxPoints] as const),
-        );
-        // Hai tiêu chí cùng tên (sau trim) sẽ làm điểm bị cộng dồn sai.
-        const seenCriterionTitles = new Set<string>();
-        for (let i = 0; i < data.rubricScores.length; i++) {
-          const criterionTitle = data.rubricScores[i].title.trim();
-          if (seenCriterionTitles.has(criterionTitle)) {
-            throw new DomainError("errors.rubric.duplicateCriterion", 400, `rubricScores.${i}`);
-          }
-          seenCriterionTitles.add(criterionTitle);
-        }
-        for (let i = 0; i < data.rubricScores.length; i++) {
-          const r = data.rubricScores[i];
-          const max = byTitle.get(r.title.trim());
-          if (max === undefined) {
-            throw new DomainError("errors.rubric.unknownCriterion", 400, `rubricScores.${i}`);
-          }
-          if (r.score > max) {
-            throw new DomainError("errors.rubric.scoreTooHigh", 400, `rubricScores.${i}`);
-          }
-        }
+
+    if (!returned) {
+      const grade = data.grade!;
+      if (grade > sub.assignment.maxPoints) {
+        return jsonError(400, `Grade cannot exceed ${sub.assignment.maxPoints}`);
       }
-      const sum = data.rubricScores.reduce((acc, r) => acc + r.score, 0);
-      if (sum !== data.grade) {
-        return jsonError(400, "Rubric scores must sum to the total grade");
-      }
-      if (hasQuestions) {
-        // Refuse a score for an unknown question, and refuse one above that
-        // question's own maximum — either would push the total past maxPoints.
-        const byId = new Map(questions.map((q) => [q.id, q]));
-        for (const r of data.rubricScores) {
-          const q = r.questionId ? byId.get(r.questionId) : undefined;
-          if (!q) return jsonError(400, "Unknown questionId in scores");
-          if (r.score > q.maxPoints) {
-            return jsonError(400, "Score exceeds the question's max points");
+      storedGrade = grade;
+
+      // Per-item scores must sum to the grade. This column also carries the
+      // per-QUESTION scores of a writing assignment (D-256), whose `rubric` is
+      // always null — gating the write on `hasRubric` alone would have swallowed
+      // every per-question score without a word.
+      const hasRubric = sub.assignment.rubric != null;
+      const questions = parseQuestions(sub.assignment.questions);
+      const hasQuestions = !!questions?.length;
+      if ((hasRubric || hasQuestions) && data.rubricScores) {
+        if (hasRubric) {
+          // Every criterion score must name a criterion in the rubric and stay
+          // within that criterion's own maximum (D-439): the sum check alone
+          // would accept 9/5 on a criterion worth 5, or a criterion that isn't
+          // in the rubric at all.
+          const stored = sub.assignment.rubric as unknown as {
+            criteria?: { title: string; maxPoints: number }[];
+          } | null;
+          const criteria = stored && Array.isArray(stored.criteria) ? stored.criteria : [];
+          const byTitle = new Map<string, number>(
+            criteria.map((c) => [c.title.trim(), c.maxPoints] as const),
+          );
+          // Hai tiêu chí cùng tên (sau trim) sẽ làm điểm bị cộng dồn sai.
+          const seenCriterionTitles = new Set<string>();
+          for (let i = 0; i < data.rubricScores.length; i++) {
+            const criterionTitle = data.rubricScores[i].title.trim();
+            if (seenCriterionTitles.has(criterionTitle)) {
+              throw new DomainError("errors.rubric.duplicateCriterion", 400, `rubricScores.${i}`);
+            }
+            seenCriterionTitles.add(criterionTitle);
+          }
+          for (let i = 0; i < data.rubricScores.length; i++) {
+            const r = data.rubricScores[i];
+            const max = byTitle.get(r.title.trim());
+            if (max === undefined) {
+              throw new DomainError("errors.rubric.unknownCriterion", 400, `rubricScores.${i}`);
+            }
+            if (r.score > max) {
+              throw new DomainError("errors.rubric.scoreTooHigh", 400, `rubricScores.${i}`);
+            }
           }
         }
+        const sum = data.rubricScores.reduce((acc, r) => acc + r.score, 0);
+        if (sum !== grade) {
+          return jsonError(400, "Rubric scores must sum to the total grade");
+        }
+        if (hasQuestions) {
+          // Refuse a score for an unknown question, and refuse one above that
+          // question's own maximum — either would push the total past maxPoints.
+          const byId = new Map(questions.map((q) => [q.id, q]));
+          for (const r of data.rubricScores) {
+            const q = r.questionId ? byId.get(r.questionId) : undefined;
+            if (!q) return jsonError(400, "Unknown questionId in scores");
+            if (r.score > q.maxPoints) {
+              return jsonError(400, "Score exceeds the question's max points");
+            }
+          }
+        }
+        rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
       }
-      rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
     }
 
     // Chấm điểm + sao chép điểm lên bản mới nhất trong CÙNG một transaction
     // (spec 2026-11-24 §6.3) — lệch nhau sẽ khiến bản mới nhất sai điểm.
     const gradedAt = new Date();
     const gradeSnapshot = {
-      grade: data.grade,
+      grade: storedGrade,
       rubricScores,
       feedback: data.feedback ?? null,
       gradedAt,
@@ -182,7 +189,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // Notify the student (transactional). CTA opens the lesson in the player.
     const lesson = sub.assignment.lesson;
     const ctaUrl = `/courses/${lesson.module.course.slug}/learn?lesson=${lesson.id}`;
-    const returned = data.status === "RETURNED";
     await createTransactionalNotification({
       userId: sub.userId,
       title: returned ? "Bài của bạn cần chỉnh sửa" : "Bài của bạn đã được chấm",

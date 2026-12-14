@@ -101,8 +101,8 @@ export const updateProfileSchema = z
 
 // Self-service password change (POST /api/account/password).
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "errors.field.required"),
-  newPassword: z.string().min(8, "errors.field.passwordMin"),
+  currentPassword: z.string().min(1, "errors.field.required").max(128, "errors.field.passwordMax"),
+  newPassword: z.string().min(8, "errors.field.passwordMin").max(128, "errors.field.passwordMax"),
 });
 
 // ─── Courses (Course → Module → Lesson) ──────────────────────────────────────
@@ -578,12 +578,16 @@ const pairMediaSchema = z
   .optional();
 
 // Shared answer-option schema (choice + true/false), reused by quizzes + bank.
-const quizOptionSchema = z
-  .object({
-    text: z.string().trim().min(1),
-    isCorrect: z.boolean().default(false),
-    ...mediaFields,
-  })
+// Only top-level quiz options carry an optional `id` for PUT diff-update (D-488);
+// GROUP children (inline JSON) and bank questions strip `id`.
+const quizOptionBaseSchema = z.object({
+  text: z.string().trim().min(1),
+  isCorrect: z.boolean().default(false),
+  ...mediaFields,
+});
+const bankOrChildOptionSchema = quizOptionBaseSchema.superRefine(mediaRefine);
+const quizOptionSchema = quizOptionBaseSchema
+  .extend({ id: z.string().trim().min(1).max(64).optional() })
   .superRefine(mediaRefine);
 
 // ── CHART (interactive chart question, D-141) ──
@@ -806,7 +810,7 @@ const leafChildSchema = z
     prompt: z.string().trim().min(1, "prompt is required"),
     points: z.number().int().positive().default(1),
     explanation: z.string().trim().min(1).optional(),
-    options: z.array(quizOptionSchema).default([]),
+    options: z.array(bankOrChildOptionSchema).default([]),
     data: z
       .object({
         blanks: blanksField.optional(),
@@ -893,6 +897,7 @@ export const questionDataSchema = z
 
 const quizQuestionSchema = z
   .object({
+    id: z.string().trim().min(1).max(64).optional(),
     prompt: z.string().trim().min(1, "prompt is required"),
     type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
     explanation: z.string().trim().min(1).optional(),
@@ -1116,7 +1121,7 @@ const bankQuestionShape = {
   explanation: z.string().trim().min(1).optional(),
   points: z.number().int().positive().default(1),
   tags: z.array(z.string().trim().min(1)).max(20).default([]),
-  options: z.array(quizOptionSchema).default([]),
+  options: z.array(bankOrChildOptionSchema).default([]),
   data: questionDataSchema,
   ...mediaFields,
 };
@@ -1183,15 +1188,27 @@ const bankQuestionRefine = (
   }
 };
 export const bankQuestionCreateSchema = z.object(bankQuestionShape).superRefine(bankQuestionRefine);
+// PATCH: `type`/`points`/`tags`/`options` carry create defaults — see `withoutDefaults` (D-279/D-280).
+// Answer-shape validation moved to `assertBankAnswerShape` so the route can validate the merged
+// `{ type, data, options }` against the existing DB row when only a subset is sent.
 export const bankQuestionUpdateSchema = z
-  .object(bankQuestionShape)
+  .object({
+    ...withoutDefaults(bankQuestionShape),
+    explanation: z.string().trim().min(1).nullable(),
+  })
   .partial()
-  .superRefine((q, ctx) => {
-    // Only re-validate the answer shape when type + the relevant field are present.
-    if (q.type && (q.options !== undefined || q.data !== undefined)) {
-      bankQuestionRefine({ type: q.type, data: q.data, options: q.options ?? [] }, ctx);
-    }
-  });
+  .refine((o) => Object.keys(o).length > 0, { message: "nothing to update" });
+
+/** Validate a merged `{ type, data, options }` bank question shape, throwing `ZodError` on failure. */
+export function assertBankAnswerShape(q: {
+  type: string;
+  data?: unknown;
+  options: unknown[];
+}): void {
+  z.custom<{ type: string; data?: unknown; options: unknown[] }>()
+    .superRefine(bankQuestionRefine)
+    .parse(q);
+}
 
 // Bank listing: search + tag/type filter + server pagination (D-120).
 export const bankListQuerySchema = z.object({
@@ -1385,23 +1402,34 @@ export const integrityReviewSchema = z.object({
 
 // PATCH /api/submissions/[id] — teacher grades. rubricScores (when present) must
 // sum to `grade` and is validated against the assignment's rubric in the route.
-export const submissionGradeSchema = z.object({
-  grade: z.number().int().min(0),
-  rubricScores: z
-    .array(
-      z.object({
-        title: z.string().trim().min(1),
-        score: z.number().int().min(0),
-        // Per-question scores match on id, not title (D-256): two questions with
-        // the same prompt text would otherwise overwrite each other's score.
-        // Optional so existing rubric payloads stay valid.
-        questionId: z.string().trim().min(1).max(64).optional(),
-      }),
-    )
-    .optional(),
-  feedback: z.string().trim().max(5000).nullable().optional(),
-  status: z.enum(["GRADED", "RETURNED"]).default("GRADED"),
-});
+// When status is RETURNED, grade is omitted/ignored (stored as null).
+export const submissionGradeSchema = z
+  .object({
+    grade: z.number().int().min(0).nullable().optional(),
+    rubricScores: z
+      .array(
+        z.object({
+          title: z.string().trim().min(1),
+          score: z.number().int().min(0),
+          // Per-question scores match on id, not title (D-256): two questions with
+          // the same prompt text would otherwise overwrite each other's score.
+          // Optional so existing rubric payloads stay valid.
+          questionId: z.string().trim().min(1).max(64).optional(),
+        }),
+      )
+      .optional(),
+    feedback: z.string().trim().max(5000).nullable().optional(),
+    status: z.enum(["GRADED", "RETURNED"]).default("GRADED"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === "GRADED" && typeof data.grade !== "number") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["grade"],
+        message: "Grade is required when status is GRADED",
+      });
+    }
+  });
 
 // ─── Discussion ───────────────────────────────────────────────────────────────
 export const discussionMessageSchema = z
@@ -1808,7 +1836,12 @@ export const adminCreateDemoAccountsSchema = z.object({
 export const adminUpdateUserSchema = z
   .object({
     name: z.string().trim().min(1, "errors.field.required").max(120, "errors.field.nameTooLong"),
-    email: z.string().trim().toLowerCase().email("errors.field.emailInvalid"),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(254, "errors.field.emailTooLong")
+      .email("errors.field.emailInvalid"),
   })
   .partial();
 
@@ -1919,14 +1952,14 @@ export const certConfigSchema = z
     enabled: z.boolean(),
     language: z.enum(CERT_LANGS),
     mode: z.enum(CERT_MODES),
-    templateId: z.string().trim().min(1).nullable(),
+    templateId: z.string().trim().min(1).max(64).nullable(),
     accentColor: hexColor.nullable(),
-    logoKey: z.string().trim().min(1).nullable(),
-    signatureKey: z.string().trim().min(1).nullable(),
+    logoKey: z.string().trim().min(1).max(300).nullable(),
+    signatureKey: z.string().trim().min(1).max(300).nullable(),
     issuerName: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
     issuerTitle: z.string().trim().max(120, "errors.field.issuerTooLong").nullable(),
     // Phase B (accepted but unused until B ships):
-    uploadKey: z.string().trim().min(1).nullable(),
+    uploadKey: z.string().trim().min(1).max(300).nullable(),
     uploadType: z.enum(["image", "pdf"]).nullable(),
     anchors: z
       .array(

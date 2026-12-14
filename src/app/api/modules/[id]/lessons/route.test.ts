@@ -122,8 +122,38 @@ describe("POST /api/modules/[id]/lessons", () => {
       "ultra",
       FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
       3,
+      { isAdmin: false },
     );
     expect(mockedRequireWithin).not.toHaveBeenCalled();
+  });
+
+  it("on a free-tier owner at the cap: admin bypasses max_assignments_per_course (201 + write); owner and co-teacher get 403 FEATURE_LOCKED", async () => {
+    const { FeatureError } = await import("@/lib/entitlements-core");
+    mockedGetModuleContext.mockResolvedValue({ ...moduleCtx, ownerTier: "free" } as never);
+    mockedRequireWithinForTier.mockImplementation(async (tier, feature, current, opts) => {
+      if (tier === "free" && current >= 2 && !opts?.isAdmin) {
+        throw new FeatureError(feature, "premium", { limit: 2, current });
+      }
+    });
+    prismaMock.lesson.count.mockResolvedValue(2);
+    prismaMock.lesson.create.mockResolvedValue({ id: "l2", title: "HW" });
+
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    const adminRes = await POST(makeReq({ title: "HW", type: "ASSIGNMENT" }), params);
+    expect(adminRes.status).toBe(201);
+    expect(prismaMock.lesson.create).toHaveBeenCalledTimes(1);
+
+    for (const user of [
+      { id: "u-owner", role: "teacher" },
+      { id: "u-co", role: "teacher" },
+    ]) {
+      mockedRequirePermission.mockResolvedValue({ user } as never);
+      const res = await POST(makeReq({ title: "HW", type: "ASSIGNMENT" }), params);
+      const body = await res.json();
+      expect(res.status).toBe(403);
+      expect(body.code).toBe("FEATURE_LOCKED");
+    }
+    expect(prismaMock.lesson.create).toHaveBeenCalledTimes(1);
   });
 
   it("returns 404 when the module context is missing", async () => {

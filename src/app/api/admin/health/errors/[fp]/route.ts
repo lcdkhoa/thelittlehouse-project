@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ fp: string }> };
 
 const FP_REGEX = /^[0-9a-f]{16}$/;
-const patchSchema = z.object({
+const errorIssuePatchSchema = z.object({
   status: z.enum(["RESOLVED", "IGNORED", "OPEN"]),
 });
 
@@ -70,7 +70,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonError(400, "Invalid fingerprint format");
     }
 
-    const body = patchSchema.parse(await req.json());
+    const body = errorIssuePatchSchema.parse(await req.json());
     const now = new Date();
     const isResolved = body.status === "RESOLVED";
     const resolvedAt = isResolved ? now : null;

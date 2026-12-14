@@ -18,3 +18,8 @@ e2e
 tsconfig.test.tsbuildinfo
 tsconfig.tsbuildinfo
 *.pdf
+
+# Storybook
+.storybook
+storybook-static
+**/*.stories.tsx

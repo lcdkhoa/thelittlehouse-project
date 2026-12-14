@@ -37,7 +37,7 @@ import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTabs from "@/components/ModernTabs";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernTextField from "@/components/ModernTextField";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
 import { hoverScrollbarSx } from "@/lib/course-settings";
 import { FEATURES } from "@/configs/features";
@@ -809,7 +809,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   ];
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("teach.media.title")}
       description={t("teach.media.subtitle")}
       actions={
@@ -1451,7 +1451,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             : t("teach.media.bulkTrashConfirmBody", { count: selectedIds.size })}
         </Typography>
       </ModernDialog>
-    </AppPage>
+    </ModernAppPage>
   );
 }
 

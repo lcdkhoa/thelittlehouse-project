@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { AlertCircleIcon, CreditCardIcon } from "@/components/icons";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import MarginRow from "@/components/MarginRow";
 import StubCard from "@/components/StubCard";
@@ -170,17 +170,17 @@ export default function OrderView() {
 
   if (loading) {
     return (
-      <PageContainer tier="reading">
+      <ModernPageContainer tier="reading">
         <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
           <CircularProgress />
         </Box>
-      </PageContainer>
+      </ModernPageContainer>
     );
   }
 
   if (errorMsg || !order) {
     return (
-      <PageContainer tier="reading">
+      <ModernPageContainer tier="reading">
         <Box sx={{ maxWidth: 680, mx: "auto", textAlign: "center", py: 4 }}>
           <AlertCircleIcon size={60} sx={{ color: "error.main", mb: 2 }} />
           <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
@@ -193,14 +193,14 @@ export default function OrderView() {
             {t("payment.order.viewPlans")}
           </Button>
         </Box>
-      </PageContainer>
+      </ModernPageContainer>
     );
   }
 
   if (status !== "PENDING") {
     return (
-      <PageContainer tier="reading">
-        <PageHeader
+      <ModernPageContainer tier="reading">
+        <ModernPageHeader
           breadcrumbs={[
             { label: t("common.home"), href: "/" },
             { label: t("account.tabs.payment"), href: "/account/subscription" },
@@ -223,15 +223,15 @@ export default function OrderView() {
             role={user?.role ?? null}
           />
         </Box>
-      </PageContainer>
+      </ModernPageContainer>
     );
   }
 
   const qrUrl = `https://img.vietqr.io/image/vcb-1033229653-qr_only.png?amount=${order.amount}&addInfo=${order.orderCode}`;
 
   return (
-    <PageContainer tier="reading">
-      <PageHeader
+    <ModernPageContainer tier="reading">
+      <ModernPageHeader
         breadcrumbs={[
           { label: t("common.home"), href: "/" },
           { label: t("account.tabs.payment"), href: "/account/subscription" },
@@ -333,6 +333,6 @@ export default function OrderView() {
           </Stack>
         </StubCard>
       </Box>
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { hasManagedMembership } from "@/lib/class-roster";
+import { resolveDueAt } from "@/lib/class-schedule-core";
 import { getLessonGate } from "@/lib/course-access";
 import { DomainError } from "@/lib/domain-error";
 import { prisma } from "@/lib/prisma";
@@ -68,6 +69,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     // cost the owner's storage and only make sense when someone will grade them.
     if (!(await hasManagedMembership(user.id, gate.courseId))) {
       throw new DomainError("FREE_LEARNER_NO_ATTACHMENTS", 403);
+    }
+
+    const dueAt = resolveDueAt(assignment.dueAt, gate.lessonOverride);
+    if (dueAt && !assignment.allowLate && new Date() > dueAt) {
+      return jsonError(403, "The due date has passed");
+    }
+
+    const existing = await prisma.submission.findUnique({
+      where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+      select: { id: true, status: true },
+    });
+    if (existing?.status === "GRADED") {
+      return jsonError(409, "This submission has already been graded");
     }
 
     const form = await req.formData();

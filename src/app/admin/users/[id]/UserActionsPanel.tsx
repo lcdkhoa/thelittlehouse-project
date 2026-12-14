@@ -18,14 +18,14 @@ import {
 import { useRouter } from "nextjs-toploader/app";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import MarginRow from "@/components/MarginRow";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import AdminEmptyState from "../../components/AdminEmptyState";
 import TimeMargin, { timeMarginCellSx } from "../../components/TimeMargin";
 import { adminTableSx, roleChipSx } from "@/app/admin/components/table-sx";
@@ -207,7 +207,7 @@ export default function UserActionsPanel({
   isSelf,
 }: {
   user: PanelUser;
-  sessions: { token: string; userAgent: string | null; createdAt: string }[];
+  sessions: { id: string; userAgent: string | null; createdAt: string }[];
   audit: { id: string; action: string; actorEmail: string; createdAt: string }[];
   isSelf: boolean;
 }) {
@@ -421,10 +421,10 @@ export default function UserActionsPanel({
     }
   };
 
-  const revoke = (sessionToken: string) =>
+  const revoke = (sessionId: string) =>
     run(
-      `revoke:${sessionToken}`,
-      () => call(`/api/admin/users/${user.id}/sessions/revoke`, "POST", { sessionToken }),
+      `revoke:${sessionId}`,
+      () => call(`/api/admin/users/${user.id}/sessions/revoke`, "POST", { sessionId }),
       t("admin.detail.sessionRevoked"),
     );
 
@@ -469,8 +469,8 @@ export default function UserActionsPanel({
     );
 
   return (
-    <AppPage title={user.name}>
-      <LoadingOverlay open={busy} />
+    <ModernAppPage title={user.name}>
+      <ModernLoadingOverlay open={busy} />
 
       {formError && !warningDialog && !revokeAllDialog ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={reset}>
@@ -669,7 +669,11 @@ export default function UserActionsPanel({
                 aria-label={t("admin.detail.email")}
                 size="small"
                 value={email}
-                {...profileErrors.fieldProps("email")}
+                disabled={user.role === "admin" && !isSelf}
+                {...profileErrors.fieldProps(
+                  "email",
+                  user.role === "admin" && !isSelf ? t("admin.detail.adminEmailLocked") : undefined,
+                )}
                 onChange={(e) => {
                   const next = e.target.value;
                   setEmail(next);
@@ -736,7 +740,7 @@ export default function UserActionsPanel({
                   <ModernButton
                     buttonVariant="secondary"
                     size="small"
-                    disabled={busy}
+                    disabled={busy || (!isSelf && user.role === "admin")}
                     loading={busyAction === "sendReset"}
                     startIcon={<LockIcon size={16} />}
                     onClick={sendReset}
@@ -1115,7 +1119,7 @@ export default function UserActionsPanel({
             ) : (
               <Stack spacing={1}>
                 {sessions.map((s) => (
-                  <Stack key={s.token} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                  <Stack key={s.id} direction="row" sx={{ alignItems: "center", gap: 1 }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography variant="body2" noWrap>
                         {s.userAgent || "—"}
@@ -1128,9 +1132,9 @@ export default function UserActionsPanel({
                       size="small"
                       color="error"
                       disabled={busy}
-                      loading={busyAction === `revoke:${s.token}`}
+                      loading={busyAction === `revoke:${s.id}`}
                       startIcon={<LogOutIcon size={16} />}
-                      onClick={() => revoke(s.token)}
+                      onClick={() => revoke(s.id)}
                     >
                       {t("admin.detail.revoke")}
                     </Button>
@@ -1469,6 +1473,6 @@ export default function UserActionsPanel({
         }}
         onClose={() => setTempPasswordDialog(false)}
       />
-    </AppPage>
+    </ModernAppPage>
   );
 }

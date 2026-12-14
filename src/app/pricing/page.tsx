@@ -7,8 +7,8 @@ import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import PricingTable from "./PricingTable";
 
 import { effectiveTier, graceEndsAt, subscriptionPhase } from "@/lib/subscription-core";
@@ -110,8 +110,8 @@ export default async function PricingPage({
   );
 
   return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
+    <ModernPageContainer tier="wide">
+      <ModernPageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
       <PricingTable
         isAuthenticated={!!user}
         currentPlanKey={currentPlanKey}
@@ -163,6 +163,6 @@ export default async function PricingPage({
         promos={promos}
         showYourPlan={user?.role === "teacher"}
       />
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

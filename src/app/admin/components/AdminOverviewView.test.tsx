@@ -314,7 +314,7 @@ describe("AdminOverviewView", () => {
     expect(screen.getByText(/4 thiết bị/)).toBeInTheDocument();
   });
 
-  it("renders inside AppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1, no breadcrumb)", () => {
     const { container } = renderWithProviders(<AdminOverviewView data={mockSampleOverview} />, {
       locale: "vi",
     });

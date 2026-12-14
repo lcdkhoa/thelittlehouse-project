@@ -198,7 +198,7 @@ describe("BlockEditor — branch coverage top-up", () => {
 
     // Autosave interval is clamped to a 3s floor; wait past it for the silent
     // PUT to fire. Silent save must not show the "Saving…" label nor the
-    // blocking LoadingOverlay.
+    // blocking ModernLoadingOverlay.
     await waitFor(
       () =>
         expect(global.fetch).toHaveBeenCalledWith(

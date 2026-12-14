@@ -28,6 +28,16 @@ export function vnpayConfig() {
   };
 }
 
+export function isGatewayEnabled(name: "MOMO" | "VNPAY"): boolean {
+  const raw = process.env.PAYMENT_GATEWAYS_ENABLED;
+  if (!raw) return false;
+  const enabled = raw
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+  return enabled.includes(name);
+}
+
 export function momoConfig() {
   return {
     partnerCode: req("MOMO_PARTNER_CODE"),

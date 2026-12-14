@@ -1829,3 +1829,108 @@ describe("databaseHooks.session.create.before — temp password check (D-474)", 
     });
   });
 });
+
+describe("DISABLED_AUTH_PATHS (#114, #100, #109)", () => {
+  // Real HTTP methods from node_modules/better-auth/dist/plugins/admin/routes.mjs
+  // and dist/api/routes/update-user.mjs — using POST on a GET route would return
+  // 404 from method mismatch even without `disabledPaths`.
+  const EXPECTED_DISABLED_ENDPOINTS = [
+    ["/admin/ban-user", "POST"],
+    ["/admin/create-user", "POST"],
+    ["/admin/get-user", "GET"],
+    ["/admin/has-permission", "POST"],
+    ["/admin/list-user-sessions", "POST"],
+    ["/admin/list-users", "GET"],
+    ["/admin/remove-user", "POST"],
+    ["/admin/revoke-user-session", "POST"],
+    ["/admin/revoke-user-sessions", "POST"],
+    ["/admin/set-role", "POST"],
+    ["/admin/set-user-password", "POST"],
+    ["/admin/unban-user", "POST"],
+    ["/admin/update-user", "POST"],
+    ["/change-password", "POST"],
+    ["/update-user", "POST"],
+  ] as const;
+  const EXPECTED_DISABLED_PATHS = EXPECTED_DISABLED_ENDPOINTS.map(([path]) => path);
+
+  async function buildRealAuthHandler() {
+    vi.resetModules();
+    const { betterAuth: realBetterAuth } =
+      await vi.importActual<typeof import("better-auth")>("better-auth");
+    const mod = await import("./auth-server");
+    const opts = capturedOptions.current;
+    const realAuth = realBetterAuth({
+      ...opts,
+      secret: opts.secret ?? "test-secret-for-real-handler-0123456789abcdef",
+    });
+    const baseURL = (opts.baseURL as string) ?? "http://localhost:3000";
+    return {
+      realAuth,
+      baseURL,
+      DISABLED_AUTH_PATHS: (mod as Record<string, unknown>).DISABLED_AUTH_PATHS,
+    };
+  }
+
+  function sendAuth(baseURL: string, path: string, method: "GET" | "POST" = "POST") {
+    return new Request(`${baseURL}/api/auth${path}`, {
+      method,
+      ...(method === "POST"
+        ? {
+            body: "{}",
+            headers: {
+              "content-type": "application/json",
+              origin: baseURL,
+            },
+          }
+        : {
+            headers: { origin: baseURL },
+          }),
+    });
+  }
+
+  it.each(EXPECTED_DISABLED_ENDPOINTS)(
+    "returns 404 for disabled path %s (%s)",
+    async (path, method) => {
+      const { realAuth, baseURL } = await buildRealAuthHandler();
+      const res = await realAuth.handler(sendAuth(baseURL, path, method));
+      expect(res.status).toBe(404);
+    },
+  );
+
+  it("keeps /admin/impersonate-user and /admin/stop-impersonating enabled (!== 404)", async () => {
+    const { realAuth, baseURL } = await buildRealAuthHandler();
+    const resImpersonate = await realAuth.handler(sendAuth(baseURL, "/admin/impersonate-user"));
+    const resStop = await realAuth.handler(sendAuth(baseURL, "/admin/stop-impersonating"));
+    expect(resImpersonate.status).not.toBe(404);
+    expect(resStop.status).not.toBe(404);
+  });
+
+  it("keeps /sign-in/email enabled (!== 404)", async () => {
+    const { realAuth, baseURL } = await buildRealAuthHandler();
+    const res = await realAuth.handler(sendAuth(baseURL, "/sign-in/email"));
+    expect(res.status).not.toBe(404);
+  });
+
+  it("pins DISABLED_AUTH_PATHS to 15 unique paths", async () => {
+    const { DISABLED_AUTH_PATHS } = await buildRealAuthHandler();
+    expect(DISABLED_AUTH_PATHS).toEqual(EXPECTED_DISABLED_PATHS);
+    expect(DISABLED_AUTH_PATHS).toHaveLength(15);
+    expect(new Set(DISABLED_AUTH_PATHS as readonly string[]).size).toBe(15);
+  });
+
+  it("matches every realAuth.api /admin/* path except impersonation endpoints", async () => {
+    const { realAuth, DISABLED_AUTH_PATHS } = await buildRealAuthHandler();
+    const IMPERSONATION_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating"]);
+    const apiAdminPaths = Object.values(realAuth.api)
+      .map((fn) => (fn as { path?: string }).path)
+      .filter((p): p is string => typeof p === "string" && p.startsWith("/admin/"))
+      .filter((p) => !IMPERSONATION_PATHS.has(p))
+      .sort();
+    const disabledAdminPaths = (DISABLED_AUTH_PATHS as readonly string[])
+      .filter((p) => p.startsWith("/admin/"))
+      .slice()
+      .sort();
+
+    expect(disabledAdminPaths).toEqual(apiAdminPaths);
+  });
+});

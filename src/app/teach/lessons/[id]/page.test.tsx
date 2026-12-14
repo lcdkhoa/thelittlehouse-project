@@ -32,7 +32,7 @@ vi.mock("@/lib/entitlements", () => ({
 }));
 
 vi.mock("@/lib/entitlements-core", () => ({
-  buildSnapshot: vi.fn(),
+  buildOwnerSnapshot: vi.fn(),
 }));
 
 vi.mock("@/utils/get-course", () => ({
@@ -60,7 +60,7 @@ import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLessonContext } from "@/lib/course-access";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { getCourseDetailById } from "@/utils/get-course";
 import { getCourseReadiness } from "@/utils/get-course-readiness";
 import { listClasses } from "@/lib/class-roster";
@@ -102,7 +102,7 @@ describe("LessonEditorPage (/teach/lessons/[id])", () => {
     vi.mocked(isCourseTeacher).mockResolvedValue(true);
     vi.mocked(getLessonContext).mockResolvedValue({ ownerTier: "free" } as never);
     vi.mocked(getCatalog).mockResolvedValue({ catalog: {} } as never);
-    vi.mocked(buildSnapshot).mockReturnValue({} as never);
+    vi.mocked(buildOwnerSnapshot).mockReturnValue({} as never);
     vi.mocked(getCourseReadiness).mockResolvedValue({});
   });
 
@@ -307,5 +307,25 @@ describe("LessonEditorPage (/teach/lessons/[id])", () => {
     await LessonEditorPage({ params: Promise.resolve({ id: "l1" }) });
 
     expect(buildCourseOutline).toHaveBeenCalledWith(mockModules, mockReadiness);
+  });
+
+  it("passes admin viewer role to buildOwnerSnapshot on a free-tier owner (D-487)", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: "u-admin",
+      role: "admin",
+      email: "admin@test.com",
+    } as never);
+    vi.mocked(getCourseDetailById).mockResolvedValue({
+      id: "c1",
+      title: "Khoá học 1",
+      visibility: "DRAFT",
+      ownerId: "u-owner",
+      modules: [],
+    } as never);
+    vi.mocked(listClasses).mockResolvedValue([] as never);
+
+    await LessonEditorPage({ params: Promise.resolve({ id: "l1" }) });
+
+    expect(buildOwnerSnapshot).toHaveBeenCalledWith({}, "free", "admin");
   });
 });

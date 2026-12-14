@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
+import { isGatewayEnabled } from "@/lib/payments/config";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { handleApiError, jsonError } from "@/lib/api-helpers";
@@ -27,6 +28,10 @@ async function processIpn(req: NextRequest, providerName: string) {
   const providerKey = providerName.toUpperCase();
   if (providerKey !== "MOMO" && providerKey !== "VNPAY") {
     return jsonError(400, "Invalid provider");
+  }
+
+  if (!isGatewayEnabled(providerKey)) {
+    return jsonError(404, "Not found");
   }
 
   // Parse parameters: GET query for VNPay, POST body JSON for MoMo

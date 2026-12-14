@@ -63,7 +63,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       // Attaching a rubric is a premium+ capability, resolved on the course
       // OWNER's tier — an ACCEPTED co-teacher passes requirePermission, and the
       // owner's plan decides what their course may contain (D-203).
-      await requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC);
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC, {
+        isAdmin: perm.user?.role === "admin",
+      });
       const sum = data.rubric.criteria.reduce((acc, c) => acc + c.maxPoints, 0);
       if (sum !== data.maxPoints) {
         return jsonError(400, "Rubric criteria points must sum to the assignment's max points");

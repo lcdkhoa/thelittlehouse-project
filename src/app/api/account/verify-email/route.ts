@@ -12,9 +12,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const verifyEmailSchema = z.object({
-  token: z.string().min(1),
-  password: z.string().min(1),
-  next: z.string().optional(),
+  token: z.string().min(1).max(4096),
+  password: z.string().min(1).max(128),
+  next: z.string().max(2048).optional(),
 });
 
 /** Tách header `cookie` của request thành map tên → giá trị (cookie đầu tiên thắng). */

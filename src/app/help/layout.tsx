@@ -7,7 +7,7 @@ import HelpMobileNav from "@/components/HelpGuide/HelpMobileNav";
 import HelpScrollTop from "@/components/HelpGuide/HelpScrollTop";
 import { HELP_RAIL_WIDTH } from "@/components/HelpGuide/constants";
 
-// The one route that does not use PageContainer (D-185): /help is a
+// The one route that does not use ModernPageContainer (D-185): /help is a
 // documentation surface, not an app screen. The rail is fixed to the viewport's
 // left edge and <main> offsets itself by exactly the rail's width.
 export default async function HelpLayout({ children }: { children: React.ReactNode }) {

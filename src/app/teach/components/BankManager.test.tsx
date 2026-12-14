@@ -488,16 +488,31 @@ describe("BankManager import + editing (extra)", () => {
     expect(await screen.findByText("algebra")).toBeInTheDocument();
   });
 
-  it("shows the complex-type note for a non-choice, non-chart type", async () => {
+  it("shows the complex-type note when editing an imported non-choice, non-chart type", async () => {
+    const fillBlank = {
+      ...sampleQuestion,
+      id: "q-fb",
+      type: "FILL_BLANK",
+      options: [],
+      data: { blanks: [{ accept: ["4"] }] },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, data: { items: [fillBlank], total: 1 } }),
+      })),
+    );
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    await user.click(await screen.findByRole("button", { name: /new question/i }));
-    await screen.findByText("Add question");
-    fireEvent.mouseDown(screen.getAllByRole("combobox")[0]);
-    const opt = document.body.querySelector('li[data-value="FILL_BLANK"]') as HTMLElement;
-    fireEvent.click(opt);
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    await screen.findByText("Edit question");
     // choice option editor is gone; the info note is shown instead
-    await waitFor(() => expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0));
+    expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0);
+    expect(
+      screen.getByText(/The answer for this question type can't be edited here/i),
+    ).toBeInTheDocument();
   });
 });
 
@@ -578,7 +593,7 @@ describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
     expect(await screen.findByText("Question on page 2")).toBeInTheDocument();
   });
 
-  it("renders AppPage list shell with level-1 heading and no eyebrow", async () => {
+  it("renders ModernAppPage list shell with level-1 heading and no eyebrow", async () => {
     const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("What is 2+2?");
     const mains = container.querySelectorAll("main");
@@ -587,4 +602,148 @@ describe("BankManager — tên khả truy cập của các ô (Đ-7)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Question bank" })).toBeInTheDocument();
     expect(screen.getAllByText("Question bank")).toHaveLength(1);
   });
+});
+
+describe("BankManager editor partial PATCH + authorable types (#42)", () => {
+  it("(a) create dialog type picker excludes FILL_BLANK and MATCHING, includes SINGLE_CHOICE and CHART", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await user.click(await screen.findByRole("button", { name: /new question/i }));
+    await screen.findByText("Add question");
+
+    await user.click(screen.getByRole("combobox", { name: "Type" }));
+    const listbox = await screen.findByRole("listbox");
+    expect(within(listbox).getByRole("option", { name: "Single choice" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("option", { name: /Interactive chart/i })).toBeInTheDocument();
+    expect(within(listbox).queryByRole("option", { name: "Fill in the blank" })).toBeNull();
+    expect(within(listbox).queryByRole("option", { name: "Matching" })).toBeNull();
+  });
+
+  it("(b) list type filter still offers Fill in the blank and Matching", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: /bộ lọc|filters/i }));
+
+    expect(await screen.findByText("Fill in the blank")).toBeInTheDocument();
+    expect(screen.getByText("Matching")).toBeInTheDocument();
+  });
+
+  it("(c) edit imported MATCHING row: type disabled, helper text shown, PATCH omits type/options/data", async () => {
+    const matchingQuestion = {
+      id: "q-match",
+      prompt: "Match capitals",
+      type: "MATCHING",
+      points: 2,
+      explanation: "Keep me",
+      tags: ["geo"],
+      options: [],
+      data: {
+        pairs: [
+          { left: "VN", right: "Hanoi" },
+          { left: "JP", right: "Tokyo" },
+        ],
+      },
+    };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [matchingQuestion], total: 1 },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("Match capitals");
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    await screen.findByText("Edit question");
+
+    const typeCombo = screen.getByRole("combobox", { name: "Type" });
+    expect(typeCombo).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByText(
+        "The answer for this question type can't be edited here — author it in the quiz editor or import from Word. You can still edit the prompt, points, explanation and tags.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Question text/), {
+      target: { value: "Match world capitals" },
+    });
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      const patchCall = fetchMock.mock.calls.find(
+        (c) => c[0] === "/api/bank/questions/q-match" && (c[1] as RequestInit)?.method === "PATCH",
+      );
+      expect(patchCall).toBeDefined();
+      const sent = JSON.parse((patchCall![1] as RequestInit).body as string);
+      expect(sent.prompt).toBe("Match world capitals");
+      expect("type" in sent).toBe(false);
+      expect("options" in sent).toBe(false);
+      expect("data" in sent).toBe(false);
+    });
+  }, 15000);
+
+  it("(d) edit a choice row and clear explanation sends explanation: null", async () => {
+    const withExplanation = { ...sampleQuestion, explanation: "Old note" };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [withExplanation], total: 1 },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    await screen.findByText("Edit question");
+
+    fireEvent.change(screen.getByLabelText(/Explanation/), { target: { value: "   " } });
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      const patchCall = fetchMock.mock.calls.find(
+        (c) => c[0] === "/api/bank/questions/q1" && (c[1] as RequestInit)?.method === "PATCH",
+      );
+      expect(patchCall).toBeDefined();
+      const sent = JSON.parse((patchCall![1] as RequestInit).body as string);
+      expect(sent.explanation).toBeNull();
+    });
+  }, 15000);
+
+  it("(e) create with empty explanation omits explanation key from POST body", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { items: [sampleQuestion], total: 1 },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await user.click(await screen.findByRole("button", { name: /new question/i }));
+    await screen.findByText("Add question");
+
+    fireEvent.change(screen.getByLabelText(/Question text/), { target: { value: "New Q" } });
+    const opts = screen.getAllByPlaceholderText("Option text");
+    fireEvent.change(opts[0], { target: { value: "A" } });
+    fireEvent.change(opts[1], { target: { value: "B" } });
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      const postCall = fetchMock.mock.calls.find(
+        (c) => c[0] === "/api/bank/questions" && (c[1] as RequestInit)?.method === "POST",
+      );
+      expect(postCall).toBeDefined();
+      const sent = JSON.parse((postCall![1] as RequestInit).body as string);
+      expect("explanation" in sent).toBe(false);
+    });
+  }, 15000);
 });

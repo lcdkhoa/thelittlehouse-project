@@ -8,6 +8,7 @@ import { DEFAULT_EXPORT_SHEETS, type ExportSheetId } from "./export-sheets";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
 import { addResearchExportSheets } from "./research-export";
+import { sanitizeExcelText } from "./spreadsheet-sanitize";
 import { getCodeMap } from "./student-code-service";
 import {
   computeStudyTime,
@@ -25,17 +26,7 @@ export const EXPORT_TIME_ZONE = "Asia/Ho_Chi_Minh";
 /** Same default as `Quiz.passingScore @default(70)` in the schema. */
 const DEFAULT_PASSING_SCORE = 70;
 
-/**
- * Sanitize cell text against formula injection (CWE-1236, OWASP list:
- * `=`, `+`, `-`, `@`, tab, CR). An .xlsx string cell never evaluates as a
- * formula, but a teacher can re-save the sheet as CSV — the leading quote keeps
- * the value inert there too. The text itself is kept as-is (no trim).
- */
-export function sanitizeExcelText(val: string | null | undefined): string {
-  if (!val) return "";
-  const text = String(val);
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-}
+export { sanitizeExcelText };
 
 /**
  * Format duration in seconds to human-readable string (e.g. "12m 30s" or "45s").

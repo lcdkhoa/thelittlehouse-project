@@ -8,7 +8,7 @@ import { hasFeatureForTier } from "./entitlements";
 import { createTransactionalNotification } from "./notifications";
 import { prisma } from "./prisma";
 import { effectiveTier } from "./subscription-core";
-import { getCertAssetUrl, uploadCertPdf } from "@/utils/cert-storage";
+import { getCertAssetUrl, isCourseCertAssetKey, uploadCertPdf } from "@/utils/cert-storage";
 
 /**
  * Certificate service. `checkAndIssueCert` runs after every lesson-completion
@@ -52,8 +52,13 @@ export async function isEligibleForCertificate(userId: string, courseId: string)
 }
 
 /** Fetch remote asset bytes (branding logo/signature) for rendering, or null. */
-async function fetchAsset(key: string | null): Promise<Buffer | null> {
+async function fetchAsset(
+  key: string | null,
+  courseId: string,
+  kind: "branding" | "template",
+): Promise<Buffer | null> {
   if (!key) return null;
+  if (!isCourseCertAssetKey(key, courseId, kind)) return null;
   const url = await getCertAssetUrl(key);
   if (!url) return null;
   const res = await fetch(url);
@@ -119,9 +124,9 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
 
     const isCustom = config.mode === "custom";
     const [logoBytes, signatureBytes, uploadBytes] = await Promise.all([
-      fetchAsset(config.logoKey),
-      fetchAsset(config.signatureKey),
-      isCustom ? fetchAsset(config.uploadKey) : Promise.resolve(null),
+      fetchAsset(config.logoKey, courseId, "branding"),
+      fetchAsset(config.signatureKey, courseId, "branding"),
+      isCustom ? fetchAsset(config.uploadKey, courseId, "template") : Promise.resolve(null),
     ]);
 
     // 7. Render PDF (built-in template, or custom uploaded template + anchors).

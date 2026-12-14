@@ -118,6 +118,8 @@ kể cả khi không sửa**. Ghi kết quả vào ledger dưới dòng của ta
 - [ ] Mọi input có `id` + nhãn; trong hàng lặp `id` mang chỉ số. Chạy `npm run test:input-labels`.
 - [ ] Mọi chữ người dùng thấy có ở **cả** `vi.ts` và `en.ts`.
 - [ ] Báo lỗi form 3 tầng (field / banner form / toast hệ thống) — không dồn hết vào toast.
+- [ ] Dùng component `Modern*` ⇒ đã đọc `<Name>.stories.tsx` của nó. Thêm/sửa prop hoặc trạng thái
+      của `Modern*` ⇒ sửa story; `npx vitest run src/components/stories.test.tsx` xanh (D-480).
 
 **Test**
 
@@ -177,6 +179,9 @@ Cuối nhánh (chạy hết, chép **dòng tóm tắt thật** vào ledger):
 | G7   | `npm run test:new-files`    | không file source mới nào thiếu test                                   |
 | G8   | `npm run test:layout-guard` | không đụng file chịu lực layout                                        |
 | G9   | coverage code mới           | branches ≥ ~70% trên file mới/sửa (đo bằng `--coverage.include`)       |
+| G10  | `npm run docs:check`        | exit 0                                                                 |
+
+**G10** bắt buộc khi nhánh đụng `src/app/api/**`, `src/lib/**`, `prisma/schema.prisma`, `scripts/docs/**` hoặc `docs/product/**`; G10 đỏ do lệch ⇒ chạy `npm run docs:api`, soát diff và commit vào cùng nhánh.
 
 G8 báo có file chịu lực bị đụng ⇒ bắt buộc `npm run test:layout` (Playwright, trình duyệt thật,
 cần app đang chạy và biến `LAYOUT_PLAYER_URL`). **Controller chạy cổng này, bạn không chạy.** Ghi

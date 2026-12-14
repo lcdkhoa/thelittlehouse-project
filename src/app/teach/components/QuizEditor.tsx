@@ -50,7 +50,7 @@ import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/question
 import QuestionTypeDialog from "@/components/quiz/QuestionTypeDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
@@ -61,7 +61,7 @@ import JsonImportPreviewDialog, {
 import { useRouter } from "nextjs-toploader/app";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
@@ -81,6 +81,7 @@ import ChartQuestionFields, { emptyChartData } from "./ChartQuestionFields";
 // The draft model + serializers (extracted D-281) and the ONE per-type behaviour
 // table every save/validate/serialize path now reads.
 import {
+  adoptSavedIds,
   applyQuestionType,
   blankMarkers,
   cid,
@@ -91,6 +92,7 @@ import {
   emptyQuestion,
   fillBlankValid,
   hasQuestionContent,
+  mapLoadedWireQuestion,
   mapWireQuestion,
   questionFingerprint,
   type ClassificationDraft,
@@ -99,6 +101,7 @@ import {
   type Option,
   type Pair,
   type Question,
+  type SavedQuestionIds,
   type TFn,
   type WireQuestion,
 } from "./quiz/questionDraft";
@@ -2442,14 +2445,13 @@ function QuizEditor({
   const snackbar = useSnackbar();
   const router = useRouter();
   const { t } = useTranslation();
-  const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
-  // These five gate on the course OWNER's tier, never the acting author's
-  // (D-203/BUG#5): the server (PUT /api/lessons/[id]/quiz) resolves them via
-  // requireFeatureForTier(ctx.ownerTier, ...) with no actor/admin bypass, so an
-  // ACCEPTED co-teacher must see padlocks that mirror the owner's plan, not
-  // their own — otherwise a free co-teacher on an Ultra owner's course sees
-  // features locked the server would accept, and an Ultra co-teacher on a
-  // lower-tier owner's course authors content that 403s on save.
+  // These six gate on the course OWNER's tier for owner and ACCEPTED co-teacher
+  // (D-203/BUG#5, D-489), while admin bypasses (D-487): the server resolves
+  // them via requireFeatureForTier(ctx.ownerTier, ..., { isAdmin }), and
+  // buildOwnerSnapshot mirrors that here — otherwise a free co-teacher on an Ultra
+  // owner's course sees features locked the server would accept, and an Ultra
+  // co-teacher on a lower-tier owner's course authors content that 403s on save.
+  const canImportDocx = useOwnerFeature(FEATURES.QUIZ_IMPORT_DOCX);
   const canRandomPool = useOwnerFeature(FEATURES.QUIZ_RANDOM_POOL);
   const canMedia = useOwnerFeature(FEATURES.QUIZ_MEDIA);
   const canChart = useOwnerFeature(FEATURES.INTERACTIVE_CHART);
@@ -2503,6 +2505,8 @@ function QuizEditor({
   };
   const [required, setRequired] = useState(true);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const questionsRef = useRef(questions);
+  questionsRef.current = questions;
   // Last type the teacher created — preselects the create dialog (session only).
   const [lastCreatedType, setLastCreatedType] = useState("SINGLE_CHOICE");
   type TypeDialogTarget =
@@ -2687,7 +2691,7 @@ function QuizEditor({
             loadedMaxAttempts = json.data.maxAttempts ?? null;
             loadedAskRetake = !!json.data.askRetakeReflection;
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
-            loadedQuestions = (json.data.questions as WireQuestion[]).map(mapWireQuestion);
+            loadedQuestions = (json.data.questions as WireQuestion[]).map(mapLoadedWireQuestion);
             hasSavedQuestions = loadedQuestions.length > 0;
           }
 
@@ -3064,8 +3068,9 @@ function QuizEditor({
   };
 
   // Copy-on-use: map picked bank questions into editor drafts and append them.
-  // They become independent Question rows on save (PUT replace-all), so editing
-  // the bank later never touches this quiz.
+  // They become independent Question rows on save (PUT diff-updates by id, and
+  // bank-imported questions carry no serverId so they are created fresh), so
+  // editing the bank later never touches this quiz.
   const addFromBank = useCallback(
     (picked: BankQuestionFull[]) => {
       // Bank questions share the wire question shape (+ CLASSIFICATION/GROUP data),
@@ -3188,6 +3193,7 @@ function QuizEditor({
       setValidationErrors({});
       onExamValidationErrors?.({});
 
+      const sentQuestions = questions;
       const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -3202,7 +3208,8 @@ function QuizEditor({
           // quizzes have no retry cap, so never send one for them.
           maxAttempts: !videoMode ? (maxAttempts ?? null) : null,
           askRetakeReflection: !videoMode ? askRetakeReflection : false,
-          questions: questions.map((q) => ({
+          questions: sentQuestions.map((q) => ({
+            ...(q.serverId !== undefined ? { id: q.serverId } : {}),
             prompt: q.prompt,
             type: q.type,
             points: q.points,
@@ -3216,6 +3223,7 @@ function QuizEditor({
             // a type missing from either silently shipped the wrong payload.
             options: QUESTION_TYPE_SPECS[q.type].usesOptions
               ? q.options.map((o) => ({
+                  ...(o.serverId !== undefined ? { id: o.serverId } : {}),
                   text: o.text,
                   isCorrect: o.isCorrect,
                   mediaUrl: o.media?.url ?? null,
@@ -3228,12 +3236,23 @@ function QuizEditor({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
+      const returnedIds = Array.isArray(json.data?.questions)
+        ? (json.data.questions as SavedQuestionIds[])
+        : null;
+      const canAdoptIds =
+        returnedIds !== null &&
+        returnedIds.length === sentQuestions.length &&
+        questionsRef.current === sentQuestions;
+      const nextQuestions = canAdoptIds ? adoptSavedIds(sentQuestions, returnedIds) : sentQuestions;
+      if (canAdoptIds) {
+        setQuestions(nextQuestions);
+      }
       if (!silent) snackbar.success(t("teach.quiz.saved"));
       setInitialData({
         passingScore,
         required,
         enabled: videoMode ? enabled : true,
-        questions: questions.map((q) => ({
+        questions: nextQuestions.map((q) => ({
           ...q,
           options: q.options.map((o) => ({ ...o })),
         })),
@@ -3312,7 +3331,7 @@ function QuizEditor({
 
   return (
     <Stack spacing={2}>
-      <LoadingOverlay open={saving || importing} />
+      <ModernLoadingOverlay open={saving || importing} />
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       {/* Master switch: opt in/out of in-video questions to declutter the UI. */}

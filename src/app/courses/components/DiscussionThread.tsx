@@ -15,7 +15,7 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import { format } from "date-fns";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -743,7 +743,7 @@ export default function DiscussionThread({
   return (
     <Stack spacing={2}>
       {/* Blocking spinner while posting or deleting a comment. */}
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
       <Typography variant="h5">{t("courses.discussion.title")}</Typography>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 

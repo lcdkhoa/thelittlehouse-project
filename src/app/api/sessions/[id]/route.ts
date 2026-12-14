@@ -1,9 +1,12 @@
 import type { NextRequest } from "next/server";
+import { FEATURES } from "@/configs/features";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { resolveSessionClassId } from "@/lib/live-session-class";
 import { deleteLiveSessionReminder, upsertLiveSessionReminder } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { effectiveTier } from "@/lib/subscription-core";
 import { liveSessionUpdateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -37,16 +40,23 @@ async function getSessionContext(sessionId: string) {
 }
 
 // ─── PATCH /api/sessions/[id] ─────────────────────────────────────────────────
-// Update a live session. Owner/co-teacher.
+// Update a live session. Owner, ACCEPTED co-teacher or admin; `live_sessions`
+// on the course owner's tier, admin bypasses (D-487, D-491).
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const session = await getSessionContext(id);
     if (!session) return jsonError(404, "Session not found");
 
-    await requirePermission(req, "update", "course", {
+    const perm = await requirePermission(req, "update", "course", {
       courseId: session.courseId,
     });
+
+    await requireFeatureForTier(
+      effectiveTier(session.course.owner?.tier, session.course.owner?.tierExpiresAt, new Date()),
+      FEATURES.LIVE_SESSIONS,
+      { isAdmin: perm.user?.role === "admin" },
+    );
 
     const updates = liveSessionUpdateSchema.parse(await req.json());
 
@@ -113,6 +123,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       courseId: session.courseId,
     });
 
+    // Not gated on live_sessions: the disable/clear path stays open.
     // Delete the linked reminder first, then the session.
     await deleteLiveSessionReminder(id);
     await prisma.liveSession.delete({ where: { id } });

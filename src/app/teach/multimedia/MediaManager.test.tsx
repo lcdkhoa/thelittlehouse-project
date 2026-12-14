@@ -954,7 +954,7 @@ describe("MediaManager — tên khả truy cập của các ô (Đ-7)", () => {
     expect(await screen.findByText("Second page clip")).toBeInTheDocument();
   });
 
-  it("renders AppPage list shell with level-1 heading and no eyebrow", async () => {
+  it("renders ModernAppPage list shell with level-1 heading and no eyebrow", async () => {
     const { container } = renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
     await screen.findByText("Intro clip");
     const mains = container.querySelectorAll("main");

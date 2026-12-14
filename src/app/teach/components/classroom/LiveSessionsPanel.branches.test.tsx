@@ -177,6 +177,26 @@ describe("LiveSessionsPanel — save (PATCH edit path + error fallbacks)", () =>
     expect(await screen.findByText("Some other server error")).toBeInTheDocument();
   });
 
+  it("shows translated lockedError banner (not raw English message) on PATCH 403 FEATURE_LOCKED", async () => {
+    apiClientMock.mockResolvedValueOnce([UPCOMING]); // initial load
+    apiClientMock.mockRejectedValueOnce(
+      Object.assign(new Error("This feature requires a higher plan"), { code: "FEATURE_LOCKED" }),
+    );
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Future workshop");
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText(
+        "The course owner's plan no longer includes live sessions. You can still delete sessions.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("This feature requires a higher plan")).not.toBeInTheDocument();
+  });
+
   it("falls back to the generic request-failed message when the thrown error has no message", async () => {
     apiClientMock.mockResolvedValueOnce([]); // initial load
     apiClientMock.mockRejectedValueOnce(new Error(""));

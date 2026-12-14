@@ -27,7 +27,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     );
     const lockData = await resolveLockWrite(
       { password, availableFrom, availableUntil },
-      { ownerTier: ctx.ownerTier, loadCurrent: async () => null },
+      {
+        ownerTier: ctx.ownerTier,
+        isAdmin: perm.user?.role === "admin",
+        loadCurrent: async () => null,
+      },
     );
 
     const created = await prisma.section.create({ data: { ...rest, ...lockData, moduleId } });

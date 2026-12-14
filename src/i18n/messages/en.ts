@@ -144,6 +144,7 @@ export const en: Messages = {
       broadcastTitleRequired: "Enter a title for the broadcast.",
       broadcastBodyRequired: "Enter the broadcast message.",
       emailInvalid: "Enter a valid email address.",
+      emailTooLong: "Email must be 254 characters or fewer.",
       nameTooLong: "Name must be 120 characters or fewer.",
       seatsRange: "Seats must be between 0 and 10000.",
       daysRange: "Days must be between 1 and 3650.",
@@ -160,6 +161,7 @@ export const en: Messages = {
       tooManyFiles: "That is more files than allowed. The extra ones were not uploaded.",
       assignmentEmpty: "Write an answer or attach at least one file before submitting.",
       passwordMin: "The new password needs at least 8 characters.",
+      passwordMax: "Password must be 128 characters or fewer",
       profilePhoneTooLong: "Phone number must be 20 characters or fewer.",
       profileGenderInvalid: "Pick one of the listed options.",
       profileDateInvalid: "Pick a valid date.",
@@ -207,12 +209,18 @@ export const en: Messages = {
       TEMP_PASSWORD_EXPIRED:
         "Your temporary password has expired. Please contact an administrator for a new one.",
       CANNOT_SET_ADMIN_PASSWORD: "Cannot issue a temporary password for an administrator account.",
+      CANNOT_CHANGE_ADMIN_EMAIL: "Cannot change the email of another administrator account.",
+      CANNOT_RESET_ADMIN_PASSWORD:
+        "Cannot send a password reset for another administrator account.",
+      CERT_ASSET_KEY_INVALID:
+        "This file does not belong to this course's certificate. Upload it again.",
       PASSWORD_UNCHANGED: "New password must be different from your current password.",
       TEACHERS_CANNOT_ENROLL: "Teacher accounts do not enrol in courses.",
       FREE_LEARNER_NO_ATTACHMENTS:
         "Your teacher must admit you to a class before you can attach files.",
       SUBMIT_REQUIRED: "Submit your work before marking this lesson complete.",
       QUIZ_PASS_REQUIRED: "Pass the questions in this lesson before marking it complete.",
+      PAYMENT_PROVIDER_DISABLED: "This payment method is not available.",
       // Better Auth codes, mapped in `/api/account/password`.
       INVALID_PASSWORD: "Current password is incorrect.",
       PASSWORD_TOO_SHORT: "The new password is too short.",
@@ -702,6 +710,8 @@ export const en: Messages = {
     revoked: "Revoked",
     notFound: "Certificate not found",
     notFoundDesc: "No certificate matches this code.",
+    rateLimited: "Too many checks",
+    rateLimitedDesc: "Wait a minute, then try again.",
     completed: "has completed the course",
     issuedOn: "Issued on",
     issuedBy: "Issued by",
@@ -1372,6 +1382,7 @@ export const en: Messages = {
       password: "Password",
       passwordHint:
         "Send a reset link by email, or issue a temporary password when they cannot access their mailbox",
+      adminEmailLocked: "Another administrator's email cannot be changed.",
       unverified: "Unverified",
       tabsAria: "User detail sections",
     },
@@ -3035,6 +3046,7 @@ export const en: Messages = {
         removeConfirm: "Remove {email} as a co-teacher?",
         notTeacher: "That email doesn't belong to a teacher account.",
         alreadyOwner: "That user already owns this course.",
+        alreadyCoTeacher: "This person is already a co-teacher of the course.",
         inviteNotifTitle: "Co-teaching invitation",
         inviteNotifBody: 'You\'ve been invited to co-teach "{course}".',
         badge: "Co-teacher",
@@ -3162,6 +3174,8 @@ export const en: Messages = {
         reminderTitle: "Live session starting soon",
         reminderBody: '"{title}" for {course} starts soon.',
         futureError: "Start time must be in the future.",
+        lockedError:
+          "The course owner's plan no longer includes live sessions. You can still delete sessions.",
       },
     },
     backup: {
@@ -3526,7 +3540,7 @@ export const en: Messages = {
       imported: "Imported {count} questions into the bank",
       importError: "Could not import the file",
       complexTypeNote:
-        "Fill-blank / matching questions: author them in the quiz editor or import from Word — here you can only edit the text and tags.",
+        "The answer for this question type can't be edited here — author it in the quiz editor or import from Word. You can still edit the prompt, points, explanation and tags.",
     },
     submissions: {
       title: "Submissions",

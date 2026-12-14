@@ -208,10 +208,37 @@ export function assertHttpImage(data: Record<string, unknown>): void {
   }
 }
 
+/**
+ * D-495 (#114, #100, #109): Raw Better Auth HTTP endpoints that bypass our
+ * audited route handlers, zod schemas, self/last-admin guards, or
+ * `mustChangePassword` clearing. `disabledPaths` is enforced only in the HTTP
+ * router's `onRequest` (`node_modules/better-auth/dist/api/index.mjs:169-171`,
+ * path normalised to the part after `/api/auth`); our routes call these through
+ * `auth.api.*` in process, which the router never sees.
+ */
+export const DISABLED_AUTH_PATHS = [
+  "/admin/ban-user",
+  "/admin/create-user",
+  "/admin/get-user",
+  "/admin/has-permission",
+  "/admin/list-user-sessions",
+  "/admin/list-users",
+  "/admin/remove-user",
+  "/admin/revoke-user-session",
+  "/admin/revoke-user-sessions",
+  "/admin/set-role",
+  "/admin/set-user-password",
+  "/admin/unban-user",
+  "/admin/update-user",
+  "/change-password",
+  "/update-user",
+] as const;
+
 export const auth = betterAuth({
   baseURL: appUrl,
   trustedOrigins,
   secret: process.env.BETTER_AUTH_SECRET,
+  disabledPaths: [...DISABLED_AUTH_PATHS],
   database: prismaAdapter(prisma, { provider: "postgresql" }),
 
   advanced: {

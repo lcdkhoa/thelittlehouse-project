@@ -167,7 +167,7 @@ describe("MyLearningPage", () => {
     expect(screen.getByText("Bắt đầu học trong 3 bước")).toBeInTheDocument();
   });
 
-  it("dùng AppPage: đúng một main với data-app-page='list'", async () => {
+  it("dùng ModernAppPage: đúng một main với data-app-page='list'", async () => {
     mockedFindUnique.mockResolvedValue({ name: "Minh Hà" } as { name: string });
     mockedGetCurrentUser.mockResolvedValue({
       id: "u1",

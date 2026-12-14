@@ -4,6 +4,7 @@ import reactPlugin from "eslint-plugin-react";
 import hooksPlugin from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import prettierConfig from "eslint-config-prettier";
+import storybook from "eslint-plugin-storybook";
 
 export default tseslint.config(
   {
@@ -21,9 +22,7 @@ export default tseslint.config(
       // này nên `no-undef` báo sai hàng loạt. Không phải mã sản phẩm, không
       // deploy ở đâu, giữ lại chỉ để dựng lại phép đo trong `workers/asr/PROBE.md`.
       "workers/**",
-      // Icon showcase generator script & auto-generated icons data (Node/browser dev showcase scripts)
-      "src/components/icons/generate-icon-data.js",
-      "src/components/icons/icons-data.js",
+      "storybook-static/**",
     ],
   },
   js.configs.recommended,
@@ -62,6 +61,13 @@ export default tseslint.config(
       react: {
         version: "detect",
       },
+    },
+  },
+  ...storybook.configs["flat/recommended"],
+  {
+    files: ["**/*.stories.tsx"],
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
     },
   },
   prettierConfig,

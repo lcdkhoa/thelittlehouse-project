@@ -25,7 +25,7 @@ import {
   type AssignmentChoiceOption,
   type AssignmentQuestion,
 } from "@/lib/assignment-questions";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
@@ -106,12 +106,13 @@ export default function AssignmentConfigPanel({
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
-  // D-219: server giải cổng này trên tier CHỦ KHOÁ —
-  // `api/lessons/[id]/assignment/route.ts:62` gọi
-  // `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC)` — nên client
-  // phải dùng `useOwnerFeature`. Với `useFeature` (tier actor), một co-teacher
-  // lệch tier với chủ khoá thấy sai ổ khoá: mở rồi 403 khi lưu, hoặc khoá dù
-  // server sẽ nhận. `useOwnerFeature` trả boolean trần, không `{ allowed }`.
+  // D-219 / D-487: server giải cổng này trên tier CHỦ KHOÁ cho owner và
+  // co-teacher (`api/lessons/[id]/assignment/route.ts` gọi
+  // `requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC, { isAdmin })`),
+  // còn admin được vượt cổng qua `buildOwnerSnapshot` — nên client phải dùng
+  // `useOwnerFeature`. Với `useFeature` (tier actor), một co-teacher lệch tier
+  // với chủ khoá thấy sai ổ khoá: mở rồi 403 khi lưu, hoặc khoá dù server sẽ nhận.
+  // `useOwnerFeature` trả boolean trần, không `{ allowed }`.
   const canRubric = useOwnerFeature(FEATURES.GRADING_RUBRIC);
   const { openUpgrade } = useEntitlements();
 
@@ -435,7 +436,7 @@ export default function AssignmentConfigPanel({
       variant="outlined"
       sx={{ p: { xs: 2, md: 3 }, borderRadius: "var(--lh-radius-lg)", position: "relative" }}
     >
-      <LoadingOverlay open={busy} />
+      <ModernLoadingOverlay open={busy} />
       <Stack
         direction="row"
         sx={{

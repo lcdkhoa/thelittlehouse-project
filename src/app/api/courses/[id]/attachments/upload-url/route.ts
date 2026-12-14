@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-const bodySchema = z.object({
+const attachmentUploadUrlBodySchema = z.object({
   fileName: z
     .string()
     .trim()
@@ -52,7 +52,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     // phải owner/co-teacher của khoá này.
     const { user } = await requirePermission(req, "create", "lesson", { courseId });
 
-    const { fileName, contentType, size, lessonId } = bodySchema.parse(await req.json());
+    const { fileName, contentType, size, lessonId } = attachmentUploadUrlBodySchema.parse(
+      await req.json(),
+    );
 
     if (!isAllowedAttachment(contentType, fileName)) {
       throw new DomainError("errors.field.attachmentTypeNotAllowed", 400, "file");

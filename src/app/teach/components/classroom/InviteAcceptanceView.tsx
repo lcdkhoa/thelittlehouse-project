@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Box, Paper, Stack, Typography } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernButton from "@/components/ModernButton";
 import { UsersIcon, CheckCircleIcon, XIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -44,7 +44,7 @@ export default function InviteAcceptanceView({
   };
 
   return (
-    <AppPage
+    <ModernAppPage
       variant="form"
       title={t("teach.classroom.coTeachers.inviteTitle")}
       description={t("teach.classroom.coTeachers.inviteText", { course: courseTitle })}
@@ -160,6 +160,6 @@ export default function InviteAcceptanceView({
           </ModernButton>
         </Stack>
       </Paper>
-    </AppPage>
+    </ModernAppPage>
   );
 }

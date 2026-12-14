@@ -29,6 +29,7 @@ export async function resolveLockWrite(
   input: LockWriteInput,
   opts: {
     ownerTier: string;
+    isAdmin: boolean;
     /** Hàng hiện tại; trả null khi đang TẠO mới. */
     loadCurrent: () => Promise<{ availableFrom: Date | null; availableUntil: Date | null } | null>;
   },
@@ -59,7 +60,9 @@ export async function resolveLockWrite(
     }
   }
   if (settingPassword || settingSchedule) {
-    await requireFeatureForTier(opts.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
+    await requireFeatureForTier(opts.ownerTier, FEATURES.MODULE_ACCESS_LOCK, {
+      isAdmin: opts.isAdmin,
+    });
   }
 
   const data: LockWriteData = {};

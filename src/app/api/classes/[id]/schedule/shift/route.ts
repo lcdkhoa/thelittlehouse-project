@@ -18,7 +18,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "update", "class", { courseId });
     const { days } = classScheduleShiftSchema.parse(await req.json());
-    return jsonOk(await shiftClassSchedule({ classId, days, actorId: ctx.user?.id ?? null }));
+    return jsonOk(
+      await shiftClassSchedule({
+        classId,
+        days,
+        actorId: ctx.user?.id ?? null,
+        isAdmin: ctx.user?.role === "admin",
+      }),
+    );
   } catch (error) {
     return handleApiError(error, "POST /api/classes/[id]/schedule/shift", req);
   }

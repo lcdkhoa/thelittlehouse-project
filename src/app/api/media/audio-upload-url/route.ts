@@ -23,7 +23,7 @@ const AUDIO_MIME_EXT: Record<string, string> = {
   "audio/ogg": "ogg",
 };
 
-const bodySchema = z.object({
+const audioUploadUrlBodySchema = z.object({
   fileName: z.string().trim().min(1).max(300),
   contentType: z.string().trim().min(1),
   size: z.number().int().positive(),
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
 
-    const { fileName, contentType, size, courseId, durationSec } = bodySchema.parse(
+    const { fileName, contentType, size, courseId, durationSec } = audioUploadUrlBodySchema.parse(
       await req.json(),
     );
 

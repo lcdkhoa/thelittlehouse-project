@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 import type { CourseBackup } from "@/lib/course-backup-schema";
 
@@ -13,6 +14,7 @@ import type { CourseBackup } from "@/lib/course-backup-schema";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/utils/lesson-content", () => ({
+  readLessonContent: vi.fn().mockResolvedValue(null),
   writeLessonContent: vi.fn().mockResolvedValue(undefined),
   deleteLessonContent: vi.fn().mockResolvedValue(undefined),
 }));
@@ -21,6 +23,8 @@ vi.mock("@/utils/attachment-content", () => ({
 }));
 
 import { previewCourseBackupRestore, restoreCourseBackup } from "./course-backup-restore";
+import { buildCourseBackup } from "./course-backup-export";
+import { courseBackupSchema } from "./course-backup-schema";
 import { attachmentObjectSize } from "@/utils/attachment-content";
 import { writeLessonContent, deleteLessonContent } from "@/utils/lesson-content";
 
@@ -941,6 +945,129 @@ describe("restoreCourseBackup — khoá nhóm / bài (D-410)", () => {
           availableFrom: null,
           availableUntil: null,
         }),
+      }),
+    );
+  });
+
+  it("writes discussionFields on create and update, and restores Prisma.JsonNull when omitted", async () => {
+    const fields = [{ id: "topic", label: "Topic", kind: "TEXT" as const }];
+    mockCurrentState([{ id: "m1", sections: [], lessons: [{ id: "l-upd" }] }]);
+
+    await restoreCourseBackup(
+      "c1",
+      backup([
+        mod({
+          lessons: [
+            lesson({ id: "l-upd", type: "DISCUSSION", discussionFields: fields }),
+            lesson({ id: "l-new", type: "DISCUSSION", discussionFields: fields }),
+            lesson({ id: "l-old", type: "DISCUSSION" }),
+          ],
+        }),
+      ]),
+    );
+
+    expect(prismaMock.lesson.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "l-upd" },
+        data: expect.objectContaining({ discussionFields: fields }),
+      }),
+    );
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ id: "l-new", discussionFields: fields }),
+      }),
+    );
+    const oldCreate = prismaMock.lesson.create.mock.calls.find(
+      (c: [{ data: { id: string; discussionFields: unknown } }]) => c[0].data.id === "l-old",
+    );
+    expect(oldCreate?.[0].data.discussionFields).toBe(Prisma.JsonNull);
+  });
+
+  it("leaves discussionFields untouched when updating from an old backup, and writes JsonNull when explicitly null", async () => {
+    mockCurrentState([
+      { id: "m1", sections: [], lessons: [{ id: "l-old-upd" }, { id: "l-null-upd" }] },
+    ]);
+
+    await restoreCourseBackup(
+      "c1",
+      backup([
+        mod({
+          lessons: [
+            lesson({ id: "l-old-upd", type: "DISCUSSION" }),
+            lesson({ id: "l-null-upd", type: "DISCUSSION", discussionFields: null }),
+          ],
+        }),
+      ]),
+    );
+
+    const oldUpdate = prismaMock.lesson.update.mock.calls.find(
+      (c: [{ where: { id: string }; data: Record<string, unknown> }]) =>
+        c[0].where.id === "l-old-upd" && "title" in c[0].data,
+    );
+    expect(oldUpdate).toBeDefined();
+    expect("discussionFields" in oldUpdate![0].data).toBe(false);
+
+    const nullUpdate = prismaMock.lesson.update.mock.calls.find(
+      (c: [{ where: { id: string }; data: Record<string, unknown> }]) =>
+        c[0].where.id === "l-null-upd" && "title" in c[0].data,
+    );
+    expect(nullUpdate).toBeDefined();
+    expect(nullUpdate![0].data.discussionFields).toBe(Prisma.JsonNull);
+  });
+
+  it("round-trips discussionFields through export -> schema parse -> restore", async () => {
+    const fields = [{ id: "topic", label: "Topic", kind: "TEXT" as const }];
+    prismaMock.course.findUniqueOrThrow.mockResolvedValue({
+      id: "c1",
+      title: "Course",
+      ownerId: "owner-1",
+      modules: [
+        {
+          id: "m1",
+          title: "M1",
+          summary: null,
+          sortOrder: 0,
+          passwordHash: null,
+          availableFrom: null,
+          availableUntil: null,
+          sections: [],
+          lessons: [
+            {
+              id: "l-disc",
+              sectionId: null,
+              title: "Discuss",
+              type: "DISCUSSION",
+              sortOrder: 0,
+              optional: false,
+              estimatedMinutes: null,
+              videoUrl: null,
+              audioUrl: null,
+              completionRule: "MANUAL",
+              completionThreshold: null,
+              completionEnforced: false,
+              passwordHash: null,
+              availableFrom: null,
+              availableUntil: null,
+              discussionFields: fields,
+              quiz: null,
+              assignment: null,
+              attachments: [],
+            },
+          ],
+        },
+      ],
+    });
+    prismaMock.lessonAttachment.findMany.mockResolvedValue([]);
+
+    const exported = await buildCourseBackup("c1");
+    const parsed = courseBackupSchema.parse(JSON.parse(JSON.stringify(exported)));
+
+    mockCurrentState([]);
+    await restoreCourseBackup("c1", parsed);
+
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ id: "l-disc", discussionFields: fields }),
       }),
     );
   });

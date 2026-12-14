@@ -5,7 +5,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { teacherCourseScope } from "@/lib/teacher-hub";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import StatStrip, { Stat } from "@/components/StatStrip";
@@ -89,7 +89,7 @@ export default async function TeachCoursesPage({
   };
 
   return (
-    <AppPage
+    <ModernAppPage
       title={t("teach.dashboard.title")}
       description={t("teach.dashboard.subtitle")}
       actions={<CreateCourseButton />}
@@ -175,6 +175,6 @@ export default async function TeachCoursesPage({
           />
         </Box>
       </ModernPanel>
-    </AppPage>
+    </ModernAppPage>
   );
 }

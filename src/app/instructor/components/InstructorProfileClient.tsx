@@ -5,7 +5,7 @@ import Link from "next/link";
 import { GraduationCapIcon } from "@/components/icons";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernChip from "@/components/ModernChip";
-import PageContainer from "@/components/PageContainer";
+import ModernPageContainer from "@/components/ModernPageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
@@ -42,7 +42,7 @@ export default function InstructorProfileClient({
   const levelLabel = (lvl: string) => t(`courses.index.levels.${lvl}`);
 
   return (
-    <PageContainer tier="content">
+    <ModernPageContainer tier="content">
       <ModernBreadcrumb
         items={[
           { label: t("common.home"), href: "/" },
@@ -165,6 +165,6 @@ export default function InstructorProfileClient({
           })}
         </Grid>
       )}
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

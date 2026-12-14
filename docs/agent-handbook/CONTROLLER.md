@@ -45,6 +45,10 @@ Brief **nêu tên skill chủ đề** mà task chạm tới (`database`, `rbac`,
 cho agent khác ở `.agents/skills/`); với OrcaRouter thì dán nội dung skill vào tin nhắn, vì nó không
 đọc repo.
 
+Brief đụng UI **liệt kê đường dẫn `<Name>.stories.tsx`** của mọi component `Modern*` liên quan và
+dặn implementer đọc story trước khi dùng; thêm hoặc sửa prop/trạng thái của một `Modern*` ⇒ sửa
+story trong cùng task (D-480).
+
 `--yolo` tự duyệt mọi lệnh, nên brief phải dặn:
 
 - không đọc hoặc in `.env*`;
@@ -61,6 +65,7 @@ này là lời dặn, không phải cơ chế chặn ⇒ controller soát lại 
 - Tự chạy lại các cổng và **đột biến** cho từng test mới (test phải đỏ được).
 - Thay đổi chỉ khác khoảng trắng / xuống dòng ở file ngoài phạm vi ⇒ hoàn tác.
 - Cổng đỏ ⇒ gửi lỗi lại (`--conversation <id>`); controller không sửa tay.
+- Controller tự chạy lại `npm run docs:check` trước khi mở PR (khi nhánh đụng route API, guard, `prisma/schema.prisma`, `scripts/docs/` hoặc `docs/product/`).
 
 ## 5. Review trước merge
 

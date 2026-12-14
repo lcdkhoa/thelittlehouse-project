@@ -5,7 +5,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { isAdminPageViewer, requireAdminPage } from "@/lib/admin-page-guard";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { BookOpenIcon, ExternalLinkIcon } from "@/components/icons";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
 
@@ -120,7 +120,7 @@ export default async function AdminCourseProgressPage({ params }: Params) {
   const learners = [...learnerMap.values()].sort((a, b) => b.completed - a.completed);
 
   return (
-    <AppPage title={course.title} description={t("admin.progress.subtitle")}>
+    <ModernAppPage title={course.title} description={t("admin.progress.subtitle")}>
       <Box
         sx={{
           display: "flex",
@@ -189,6 +189,6 @@ export default async function AdminCourseProgressPage({ params }: Params) {
         </Box>
       </Box>
       <CourseProgressPanel courseId={course.id} lessons={lessons} learners={learners} />
-    </AppPage>
+    </ModernAppPage>
   );
 }

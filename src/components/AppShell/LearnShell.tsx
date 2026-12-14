@@ -225,7 +225,7 @@ export default function LearnShell({ children, initialRail }: LearnShellProps): 
 
           <ShellTopbar crumbs={<RailCrumb />} mobileStart={mobileStart} />
 
-          {/* ── Main content (div thường để tránh lồng landmark khi PageContainer bọc main) ── */}
+          {/* ── Main content (div thường để tránh lồng landmark khi ModernPageContainer bọc main) ── */}
           <Box
             sx={{
               gridArea: "main",

@@ -29,9 +29,11 @@ vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 import { POST } from "./route";
 import { AuthError, requireAdmin } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
+import { logAdminAction } from "@/lib/admin-audit";
 
 const mockedRequireAdmin = vi.mocked(requireAdmin);
 const mockedReset = vi.mocked(auth.api.requestPasswordReset);
+const mockedAudit = vi.mocked(logAdminAction);
 
 function makeReq(): NextRequest {
   return { headers: new Headers() } as unknown as NextRequest;
@@ -69,5 +71,29 @@ describe("POST /api/admin/users/[id]/reset-password", () => {
     mockedRequireAdmin.mockRejectedValue(new AuthError(403, "Forbidden"));
     const res = await POST(makeReq(), params);
     expect(res.status).toBe(403);
+  });
+
+  it("blocks sending a reset link for another admin with 403 CANNOT_RESET_ADMIN_PASSWORD", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ email: "other@x.com", role: "admin" });
+
+    const res = await POST(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error).toBe("CANNOT_RESET_ADMIN_PASSWORD");
+    expect(mockedReset).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+  });
+
+  it("allows an admin to send a reset link for their own account", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ email: "admin1@x.com", role: "admin" });
+
+    const res = await POST(makeReq(), { params: Promise.resolve({ id: "admin1" }) });
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({ id: "admin1", sent: true });
+    expect(mockedReset).toHaveBeenCalledOnce();
+    expect(mockedAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "password.reset" }));
   });
 });

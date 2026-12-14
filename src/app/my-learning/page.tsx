@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -71,7 +71,7 @@ export default async function MyLearningPage() {
   });
 
   return (
-    <AppPage>
+    <ModernAppPage>
       <Box
         sx={{
           display: "grid",
@@ -114,6 +114,6 @@ export default async function MyLearningPage() {
           <SideCourses courses={sideCourses} />
         </Box>
       </Box>
-    </AppPage>
+    </ModernAppPage>
   );
 }

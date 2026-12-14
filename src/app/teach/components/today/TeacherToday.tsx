@@ -3,7 +3,7 @@
 import { Box, Stack, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import Link from "next/link";
-import AppPage from "@/components/AppPage";
+import ModernAppPage from "@/components/ModernAppPage";
 import MarginRow from "@/components/MarginRow";
 import ModernButton from "@/components/ModernButton";
 import {
@@ -55,12 +55,12 @@ export default function TeacherToday({ data, now, subscription = null }: Teacher
 
   if (!data.hasCourses) {
     return (
-      <AppPage title={t("teach.today.emptyHeadline")}>
+      <ModernAppPage title={t("teach.today.emptyHeadline")}>
         <Stack spacing={3}>
           <SubscriptionBanner status={subscription} />
           <StarterChecklist starter={data.starter} />
         </Stack>
-      </AppPage>
+      </ModernAppPage>
     );
   }
 
@@ -129,7 +129,7 @@ export default function TeacherToday({ data, now, subscription = null }: Teacher
   const reviewItems = tallyItems.slice(1);
 
   return (
-    <AppPage title={t("teach.nav.today")} description={description} actions={actions}>
+    <ModernAppPage title={t("teach.nav.today")} description={description} actions={actions}>
       <Stack spacing={3}>
         <SubscriptionBanner status={subscription} />
         <StarterChecklist starter={data.starter} />
@@ -496,6 +496,6 @@ export default function TeacherToday({ data, now, subscription = null }: Teacher
           </Stack>
         </Box>
       </Stack>
-    </AppPage>
+    </ModernAppPage>
   );
 }

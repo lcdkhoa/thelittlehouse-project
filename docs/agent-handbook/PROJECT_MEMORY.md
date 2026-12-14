@@ -58,6 +58,10 @@
    khối đó vào `AGENTS.md`; hai file này chỉ mang tính chỉ dẫn. Thấy nó trong `git status` thì
    `git checkout -- AGENTS.md` (sau khi chắc diff chỉ có khối đó), không commit.
 9. **Admin vượt mọi phạm vi** (thấy mọi khoá, kể cả khoá riêng tư dùng để đo layout `qa-layout`).
+10. **Storybook là mẫu chuẩn của component dùng chung (D-480).** "Dùng chung" = mọi
+    `src/components/Modern*` (gồm `ModernAppPage`, `ModernPageContainer`, `ModernPageHeader`,
+    `ModernLoadingOverlay`, đổi tên 2026-12-09). Component dùng chung mới phải đặt tên `Modern*` và
+    có story.
 
 ## 3. Bẫy môi trường & công cụ (đã gặp thật)
 
@@ -122,5 +126,6 @@ Quy tắc: test viết sau code (xanh ngay) ⇒ **đột biến code sản phẩ
 | Luật DB / route / auth / UI    | `.agents/skills/{database,rbac,auth,component-reuse}/SKILL.md`                                                                           |
 | Mục lục tài liệu               | `docs/README.md`                                                                                                                         |
 | Thiết kế giao diện             | `docs/design_philosophy.md`                                                                                                              |
+| Mẫu dùng component dùng chung  | `src/components/Modern*/<Name>.stories.tsx`; xem bằng `npm run storybook` (cổng 6006)                                                    |
 | Spec/plan các đợt              | `docs/superpowers/specs/`, `docs/superpowers/plans/` — file trước 2026-11-16 đã gỡ khỏi cây (D-455); đọc bằng `git show 0043196f:<path>` |
 | Danh sách file chịu lực layout | `scripts/check-layout-guard.ts`                                                                                                          |

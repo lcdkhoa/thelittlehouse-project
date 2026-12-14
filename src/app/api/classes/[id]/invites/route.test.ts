@@ -1,7 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
+let pendingAfter: Promise<unknown>[] = [];
+
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return {
+    ...actual,
+    after: vi.fn((fn: () => unknown | Promise<unknown>) => {
+      pendingAfter.push(Promise.resolve().then(() => fn()));
+    }),
+  };
+});
 vi.mock("@/lib/auth", async () => {
   const actual = await vi.importActual<typeof import("@/lib/auth")>("@/lib/auth");
   return { ...actual, requirePermission: vi.fn() };
@@ -12,13 +23,26 @@ vi.mock("@/lib/class-seats", () => ({
   withSerializableRetry: vi.fn((fn: () => unknown) => fn()),
 }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
+vi.mock("@/lib/rate-limit", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
+  return { ...actual, enforceRateLimit: vi.fn() };
+});
 
+import { after } from "next/server";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { assertSeatsAvailable } from "@/lib/class-seats";
 import { DomainError } from "@/lib/domain-error";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { GET, POST } from "./route";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { GET, POST as rawPOST } from "./route";
+
+const POST: typeof rawPOST = async (...args) => {
+  const res = await rawPOST(...args);
+  await Promise.all(pendingAfter);
+  pendingAfter = [];
+  return res;
+};
 
 const params = { params: Promise.resolve({ id: "cls1" }) };
 const req = (body?: unknown) =>
@@ -30,10 +54,12 @@ const req = (body?: unknown) =>
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  pendingAfter = [];
   vi.mocked(resolveClassCourse).mockResolvedValue({ courseId: "c1" });
   vi.mocked(requirePermission).mockResolvedValue({
     user: { id: "t1", role: "teacher", email: "t@x.com" },
   } as never);
+  vi.mocked(enforceRateLimit).mockResolvedValue(undefined);
   prismaMock.class.findUnique.mockResolvedValue({ kind: "MANAGED", status: "ACTIVE" });
   prismaMock.user.findMany.mockResolvedValue([]);
   prismaMock.course.findUnique.mockResolvedValue({ title: "Course" });
@@ -146,5 +172,38 @@ describe("POST /api/classes/[id]/invites — 4 vai + không tiêu ghế", () => 
   it("classId không tồn tại ⇒ 404", async () => {
     vi.mocked(resolveClassCourse).mockRejectedValue(new DomainError("CLASS_NOT_FOUND", 404));
     expect((await POST(req({ emails: ["a@x.com"] }), params)).status).toBe(404);
+  });
+
+  it("rate limit exceeded ⇒ 429 and nothing written", async () => {
+    vi.mocked(enforceRateLimit).mockRejectedValue(new DomainError("Too many requests", 429));
+    const res = await POST(req({ emails: ["a@x.com"] }), params);
+    expect(res.status).toBe(429);
+    expect(prismaMock.classInvite.createMany).not.toHaveBeenCalled();
+  });
+
+  it("schedules notification through after() without awaiting it before response", async () => {
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u-invitee", role: "student" }]);
+
+    const res = await rawPOST(req({ emails: ["known@x.com"] }), params);
+    expect(res.status).toBe(201);
+    expect(after).toHaveBeenCalledOnce();
+    expect(createTransactionalNotification).not.toHaveBeenCalled();
+
+    await Promise.all(pendingAfter);
+    pendingAfter = [];
+    expect(createTransactionalNotification).toHaveBeenCalledOnce();
+  });
+
+  it("creates invite row for a teacher email but sends no notification", async () => {
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
+    prismaMock.user.findMany.mockResolvedValue([{ id: "t-other", role: "teacher" }]);
+
+    const res = await POST(req({ emails: ["teacher@x.com"] }), params);
+    expect(res.status).toBe(201);
+    expect(prismaMock.classInvite.createMany).toHaveBeenCalled();
+    expect(createTransactionalNotification).not.toHaveBeenCalled();
   });
 });

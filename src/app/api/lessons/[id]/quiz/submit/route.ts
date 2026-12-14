@@ -7,6 +7,7 @@ import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
+import { redactAnswerKey } from "@/lib/quiz-redact";
 import { buildQuestionResults } from "@/lib/quiz-question-results";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcript";
@@ -23,8 +24,10 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── POST /api/lessons/[id]/quiz/submit ───────────────────────────────────────
 // Server-side grading. Records LessonProgress (COMPLETED iff score ≥ passingScore)
-// and auto-enrolls. Returns the score + per-question feedback (correct answers +
-// explanations are only revealed here, after submission).
+// and auto-enrolls. Returns the score + per-question feedback: for QUIZ lessons,
+// correct answers and explanations are revealed here only when review is allowed
+// (passed, lesson already completed, or optional lesson); VIDEO/AUDIO checkpoints
+// always reveal.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -54,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
       include: {
-        lesson: { select: { type: true } },
+        lesson: { select: { type: true, optional: true } },
         questions: {
           orderBy: { sortOrder: "asc" },
           include: { options: { orderBy: { sortOrder: "asc" } } },
@@ -148,14 +151,16 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Ephemeral (owner/admin testing via preview/simulate): grade and return
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
+    const isQuiz = quiz.lesson.type === "QUIZ";
     if (ephemeral) {
+      const reviewAllowed = !isQuiz || passed || quiz.lesson.optional;
       return jsonOk({
         score,
         passed,
         passingScore: quiz.passingScore,
         earned,
         totalPoints,
-        results,
+        results: reviewAllowed ? results : redactAnswerKey(results),
         // Echo the client-measured time-taken (no persisted attempt to compute it
         // from) so the preview completed card matches the learner's (D-227).
         durationSeconds: durationSeconds ?? null,
@@ -171,7 +176,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     // null = unlimited. Over the cap → a plain 429 (no upsell). For EXAM quizzes the
     // attempt was already created + capped at /quiz/start, so we finalize that
     // pending row instead of creating (and re-capping) one here.
-    const isQuiz = quiz.lesson.type === "QUIZ";
     const legacyQuiz = isQuiz && !exam;
     const attemptCap = quiz.maxAttempts; // null = unlimited
     if (legacyQuiz && attemptCap != null) {
@@ -341,13 +345,16 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
     }
 
+    const reviewAllowed =
+      !isQuiz || passed || persistedStatus === "COMPLETED" || quiz.lesson.optional;
+
     return jsonOk({
       score,
       passed,
       passingScore: quiz.passingScore,
       earned,
       totalPoints,
-      results,
+      results: reviewAllowed ? results : redactAnswerKey(results),
       durationSeconds: attemptDurationSeconds,
       // The client keeps "Next lesson" and review available after a failed
       // retake of an already completed lesson (D-466).

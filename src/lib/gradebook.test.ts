@@ -15,6 +15,7 @@ import {
   getGradebookItems,
   gradebookToCsv,
 } from "./gradebook";
+import { averageOnTen } from "@/utils/gradebook-score";
 
 beforeEach(() => {
   resetPrismaMock();
@@ -663,6 +664,66 @@ describe("gradebookToCsv", () => {
     });
     expect(csv.split("\n")[1]).toContain('"Bob ""The"" Builder"');
   });
+
+  it("sanitizes formula-injection triggers in text cells while keeping numeric scores bare", () => {
+    const csv = gradebookToCsv({
+      items: [
+        { lessonId: "l1", assignmentId: null, title: "+cmd", type: "QUIZ", max: 100 },
+        { lessonId: "l2", assignmentId: null, title: "@title", type: "QUIZ", max: 100 },
+        { lessonId: "l3", assignmentId: null, title: "-neg", type: "QUIZ", max: 100 },
+        { lessonId: "l4", assignmentId: null, title: "\ttab", type: "QUIZ", max: 100 },
+        { lessonId: "l5", assignmentId: null, title: "\rcr", type: "QUIZ", max: 100 },
+      ],
+      students: [
+        {
+          user: {
+            id: "u1",
+            name: '=HYPERLINK("http://x","y")',
+            email: "@evil@x.com",
+            image: null,
+          },
+          cells: {
+            l1: { score: 80 },
+            l2: { score: 0 },
+            l3: { score: -5 },
+            l4: { score: null },
+            l5: { score: 100 },
+          },
+        },
+        {
+          user: { id: "u2", name: "Alice", email: "alice@x.com", image: null },
+          cells: {
+            l1: { score: 50 },
+            l2: { score: null },
+            l3: { score: null },
+            l4: { score: null },
+            l5: { score: null },
+          },
+        },
+      ],
+      totalStudents: 2,
+    });
+
+    const [header, row1, row2] = csv.split("\n");
+    expect(header).toBe(
+      "Student,Email,'+cmd (/100),'@title (/100),'-neg (/100),'\ttab (/100),\"'\rcr (/100)\"",
+    );
+    expect(row1).toBe('"\'=HYPERLINK(""http://x"",""y"")",\'@evil@x.com,80,0,-5,,100');
+    expect(row2).toBe("Alice,alice@x.com,50,,,,");
+  });
+
+  it("quotes a cell containing a CR in the middle", () => {
+    const csv = gradebookToCsv({
+      ...gb,
+      students: [
+        {
+          user: { id: "u3", name: "Bob\r=1+1", email: "b@x.com", image: null },
+          cells: { lq: { score: 70 }, la: { score: null } },
+        },
+      ],
+    });
+    expect(csv.split("\n")[1]).toBe('"Bob\r=1+1",b@x.com,70,');
+  });
 });
 
 // ── Cờ `missing` (2c-1) ──
@@ -722,6 +783,53 @@ describe("buildGradebook — missing (2c-1)", () => {
 
     const gb = await buildGradebook("c1", { classId: "k1", now });
     expect(gb.students[0].cells.l1.missing).toBeUndefined();
+    expect(gb.students[0].cells.l1.score).toBeNull();
+    expect(gb.students[0].cells.l1.status).toBe("RETURNED");
+  });
+
+  it("averageOnTen ignores a RETURNED cell (score: null) when averaging with a GRADED cell", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        title: "A1",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 10 },
+      },
+      {
+        id: "l2",
+        title: "A2",
+        type: "ASSIGNMENT",
+        sortOrder: 1,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a2", maxPoints: 10 },
+      },
+    ]);
+    vi.mocked(getClassMemberIds).mockResolvedValue(["u1"]);
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", name: "An", email: "a@x.com", image: null },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u1", assignmentId: "a1", grade: 8, status: "GRADED" },
+      { userId: "u1", assignmentId: "a2", grade: null, status: "RETURNED" },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", dueAt: null },
+      { id: "a2", dueAt: null },
+    ]);
+    prismaMock.classScheduleOverride.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1", { classId: "k1", now });
+    expect(averageOnTen(gb.items, gb.students[0].cells)).toBe(8);
+    expect(
+      averageOnTen(gb.items, {
+        ...gb.students[0].cells,
+        l2: { ...gb.students[0].cells.l2, score: 0 },
+      }),
+    ).toBe(4);
   });
 
   it("override dời hạn về sau `now` ⇒ không missing", async () => {

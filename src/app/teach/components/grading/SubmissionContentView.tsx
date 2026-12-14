@@ -3,7 +3,7 @@
 import { Box, IconButton, Stack, Typography } from "@mui/material";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { DownloadIcon, PaperclipIcon } from "@/components/icons";
-import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import type { AssignmentQuestion } from "@/lib/assignment-questions";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { SubmissionDetail } from "./types";
@@ -23,7 +23,7 @@ export default function SubmissionContentView({
   if (loading) {
     return (
       <Box sx={{ position: "relative", minHeight: 200 }}>
-        <LoadingOverlay open label={t("teach.grading.loadingSubmission")} />
+        <ModernLoadingOverlay open label={t("teach.grading.loadingSubmission")} />
       </Box>
     );
   }

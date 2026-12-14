@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
+import ModernPageContainer from "@/components/ModernPageContainer";
+import ModernPageHeader from "@/components/ModernPageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import ThemeGallery from "./ThemeGallery";
@@ -20,9 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AccountThemePage() {
   const t = await getT();
   return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("themes.page.title")} subtitle={t("themes.page.subtitle")} />
+    <ModernPageContainer tier="wide">
+      <ModernPageHeader title={t("themes.page.title")} subtitle={t("themes.page.subtitle")} />
       <ThemeGallery />
-    </PageContainer>
+    </ModernPageContainer>
   );
 }

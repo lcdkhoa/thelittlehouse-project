@@ -44,7 +44,7 @@ vi.mock("@/lib/prisma", () => ({
 import AdminUsersPage from "./page";
 
 describe("AdminUsersPage", () => {
-  it("renders inside AppPage (single main[data-app-page=list], h1, count)", async () => {
+  it("renders inside ModernAppPage (single main[data-app-page=list], h1, count)", async () => {
     const { container } = renderWithProviders(
       await AdminUsersPage({ searchParams: Promise.resolve({}) }),
     );

@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ cloudinary.config({
 export async function POST(req: NextRequest) {
   try {
     const authUser = await requireAuth(req);
+    await enforceRateLimit(authUser.id, { name: "account-avatar", limit: 10, windowSec: 3600 });
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;

@@ -575,6 +575,43 @@ export function adminOrderNotificationEmail(
 }
 
 /**
+ * Admin alert (#93) when a teacher files a certificate revocation request.
+ * `code`, `studentName` and `reason` are user-controlled, so every value that
+ * reaches the HTML body goes through {@link escapeHtml}; the plain-text part
+ * keeps the raw values.
+ */
+export function certRevokeRequestEmail(
+  to: string,
+  p: { code: string; studentName: string; reason: string; appUrl: string },
+): EmailMessage {
+  const adminUrl = `${p.appUrl}/admin/certificates`;
+  const subject = `[${BRAND}] Yêu cầu thu hồi chứng chỉ ${p.code}`;
+  const heading = "Yêu cầu thu hồi chứng chỉ";
+  const safeCode = escapeHtml(p.code);
+  const safeName = escapeHtml(p.studentName);
+  const safeReason = escapeHtml(p.reason);
+  const intro =
+    `Giáo viên yêu cầu thu hồi chứng chỉ <strong>${safeCode}</strong> của học sinh ` +
+    `<strong>${safeName}</strong>.<br>Lý do: ${safeReason}`;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro,
+      cta: { label: "Xử lý tại trang quản trị", url: adminUrl },
+      outro: "Vui lòng kiểm tra chứng chỉ và quyết định thu hồi hoặc từ chối yêu cầu.",
+      footnote: `© ${BRAND} Admin System`,
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
+    }),
+    text:
+      `Giáo viên yêu cầu thu hồi chứng chỉ ${p.code} của học sinh ${p.studentName}.\n` +
+      `Lý do: ${p.reason}\nXử lý tại: ${adminUrl}`,
+  };
+}
+
+/**
  * Auto-activation tripwire (D-134): sent every time the VietQR webhook matches
  * a bank notification and activates an order without an admin. The admin's job
  * flips from approving to auditing — this mail is the audit signal, so it asks

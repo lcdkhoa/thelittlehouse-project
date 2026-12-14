@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 /**
@@ -53,6 +53,29 @@ function armVerify(result: unknown) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "MOMO,VNPAY");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("disabled gateways (default)", () => {
+  it("returns plain 404 for GET (VNPay) and POST (MoMo) without verifyIpn, DB lookup, or logEvent", async () => {
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "");
+
+    const vnpRes = await GET(makeGetReq({ vnp_TxnRef: "OC1" }), params("vnpay"));
+    expect(vnpRes.status).toBe(404);
+    expect(await vnpRes.json()).toEqual({ success: false, error: "Not found" });
+
+    const momoRes = await POST(makePostReq({ orderId: "OC1" }), params("momo"));
+    expect(momoRes.status).toBe(404);
+    expect(await momoRes.json()).toEqual({ success: false, error: "Not found" });
+
+    expect(mockedGetProvider).not.toHaveBeenCalled();
+    expect(prismaMock.order.findUnique).not.toHaveBeenCalled();
+    expect(mockLogEvent).not.toHaveBeenCalled();
+  });
 });
 
 describe("VNPay IPN (GET)", () => {

@@ -57,11 +57,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { body, anchor, color, timestampSec } = lessonNoteCreateSchema.parse(await req.json());
 
     // Anchor/timestamp must match the lesson type: highlights only exist over a
-    // rendered reading body, timestamps only over a video (D-145).
+    // rendered reading body, timestamps only over a video or audio lesson (D-145, D-192).
     if (anchor && gate.type !== "READING" && gate.type !== "ASSIGNMENT")
       return jsonError(400, "Highlights are only supported on reading lessons");
-    if (timestampSec != null && gate.type !== "VIDEO")
-      return jsonError(400, "Timestamped notes are only supported on video lessons");
+    if (timestampSec != null && gate.type !== "VIDEO" && gate.type !== "AUDIO")
+      return jsonError(400, "Timestamped notes are only supported on video and audio lessons");
 
     const [lessonCount, courseCount] = await Promise.all([
       prisma.lessonNote.count({ where: { userId: user.id, lessonId: id } }),

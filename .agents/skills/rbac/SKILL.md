@@ -27,8 +27,10 @@ the role column: **course owner** (`Course.ownerId`) and **co-teacher** (`Course
 | Owner-only: delete course, visibility, invites, co-teachers, certificate, backup, transfer | ❌      | ❌                     | ❌         | ✅    | ✅    |
 | Manage users, plans, orders                                                                | ❌      | ❌                     | ❌         | ❌    | ✅    |
 
-Admin bypasses ownership and tier checks everywhere. One exception: accepting an owner transfer is
-invitee-only, with no admin bypass (D-263).
+Admin bypasses ownership and tier checks everywhere, including every gate resolved on the course
+owner's tier (D-487). Two exceptions: accepting an owner transfer is invitee-only, with no admin
+bypass (D-263); and class seats stay capped on the owner's plan even when an admin admits
+(`src/lib/class-seats.ts`, rule S8, kept by D-487).
 
 ## Guard catalog — use these, do not write a new check inline
 

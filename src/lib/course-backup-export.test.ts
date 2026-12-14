@@ -344,4 +344,56 @@ describe("buildCourseBackup — khoá nhóm / bài (D-410)", () => {
     expect(lessonSelect).not.toHaveProperty("lastEditedAt");
     expect(lessonSelect).not.toHaveProperty("lastEditedById");
   });
+
+  it("selects and includes discussionFields for a DISCUSSION lesson", async () => {
+    const fields = [{ id: "topic", label: "Topic", kind: "TEXT" as const }];
+    prismaMock.course.findUniqueOrThrow.mockResolvedValue(
+      baseCourse({
+        modules: [
+          {
+            id: "m1",
+            title: "M1",
+            summary: null,
+            sortOrder: 0,
+            passwordHash: null,
+            availableFrom: null,
+            availableUntil: null,
+            sections: [],
+            lessons: [
+              {
+                id: "l-disc",
+                sectionId: null,
+                title: "Discuss",
+                type: "DISCUSSION",
+                sortOrder: 0,
+                optional: false,
+                estimatedMinutes: null,
+                videoUrl: null,
+                audioUrl: null,
+                completionRule: "MANUAL",
+                completionThreshold: null,
+                completionEnforced: false,
+                passwordHash: null,
+                availableFrom: null,
+                availableUntil: null,
+                discussionFields: fields,
+                quiz: null,
+                assignment: null,
+                attachments: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    mockedReadContent.mockResolvedValue(null);
+    prismaMock.lessonAttachment.findMany.mockResolvedValue([]);
+
+    const backup = await buildCourseBackup("c1");
+    const lessonSelect =
+      prismaMock.course.findUniqueOrThrow.mock.calls[0][0].select.modules.select.lessons.select;
+
+    expect(lessonSelect.discussionFields).toBe(true);
+    expect(backup.modules[0].lessons[0].discussionFields).toEqual(fields);
+  });
 });

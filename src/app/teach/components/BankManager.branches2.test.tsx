@@ -255,7 +255,7 @@ describe("BankManager — question dialog field handlers", () => {
     await user.click(await screen.findByRole("button", { name: /new question/i }));
     await screen.findByText("Add question");
     fireEvent.mouseDown(screen.getAllByRole("combobox")[0]);
-    fireEvent.click(document.body.querySelector('li[data-value="FILL_BLANK"]') as HTMLElement);
+    fireEvent.click(document.body.querySelector('li[data-value="CHART"]') as HTMLElement);
     const textboxes = screen.getAllByRole("textbox");
     // Non-choice: [prompt, explanation, tag input].
     const explanation = textboxes[1];
@@ -323,28 +323,36 @@ describe("BankManager — question dialog field handlers", () => {
   });
 
   it("saves a non-choice question (skips the choice-option validation)", async () => {
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === "POST")
+    const fillBlank = {
+      ...sampleQuestion,
+      id: "q-fb",
+      type: "FILL_BLANK",
+      options: [],
+      data: { blanks: [{ accept: ["4"] }] },
+    };
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH")
         return { ok: true, json: async () => ({ success: true, data: {} }) };
       return {
         ok: true,
-        json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }),
+        json: async () => ({ success: true, data: { items: [fillBlank], total: 1 } }),
       };
     });
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    await user.click(await screen.findByRole("button", { name: /new question/i }));
-    await screen.findByText("Add question");
-    fireEvent.mouseDown(screen.getAllByRole("combobox")[0]);
-    fireEvent.click(document.body.querySelector('li[data-value="FILL_BLANK"]') as HTMLElement);
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    await screen.findByText("Edit question");
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "2 + 2 = <1>" } });
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     await waitFor(() =>
-      expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit)?.method === "POST")).toBe(true),
+      expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit)?.method === "PATCH")).toBe(
+        true,
+      ),
     );
-    const postCall = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === "POST")!;
-    const body = JSON.parse((postCall[1] as RequestInit).body as string);
+    const patchCall = fetchMock.mock.calls.find((c) => (c[1] as RequestInit)?.method === "PATCH")!;
+    const body = JSON.parse((patchCall[1] as RequestInit).body as string);
     expect(body.options).toBeUndefined();
   });
 });
@@ -572,8 +580,8 @@ describe("BankManager — remaining edit-dialog init branches", () => {
   it("defaults to two blank options when editing a bank question stored with an empty options array", async () => {
     const noOptionsQuestion = {
       id: "q2",
-      prompt: "Fill in: 2 + 2 = <1>",
-      type: "FILL_BLANK",
+      prompt: "Chart question",
+      type: "CHART",
       points: 1,
       explanation: null,
       tags: [],
@@ -588,7 +596,7 @@ describe("BankManager — remaining edit-dialog init branches", () => {
     );
     const user = userEvent.setup();
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-    await screen.findByText("Fill in: 2 + 2 = <1>");
+    await screen.findByText("Chart question");
     await user.click(screen.getByRole("button", { name: "edit" }));
     await screen.findByText("Edit question");
     // Switch to a choice type to reveal the options editor and confirm the

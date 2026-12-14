@@ -1,10 +1,11 @@
 import type { NextRequest } from "next/server";
-import { getBrand } from "@/brands/registry";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
 import { sendEmail } from "@/lib/email";
+import { certRevokeRequestEmail } from "@/lib/email/templates";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { certRevokeRequestSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const { user } = await requireCertOwner(req, courseId);
+    await enforceRateLimit(user.id, { name: "cert-revoke-request", limit: 10, windowSec: 3600 });
     const { certificateId, reason } = certRevokeRequestSchema.parse(await req.json());
 
     const cert = await prisma.certificate.findUnique({
@@ -55,12 +57,14 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     await Promise.all(
       admins.map((a) =>
-        sendEmail({
-          to: a.email,
-          subject: `[${getBrand().email.name}] Yêu cầu thu hồi chứng chỉ ${cert.code}`,
-          html: `<p>Giáo viên yêu cầu thu hồi chứng chỉ <b>${cert.code}</b> của học sinh <b>${cert.studentName}</b>.</p><p>Lý do: ${reason}</p><p><a href="${APP_URL}/admin/certificates">Xử lý tại trang quản trị</a></p>`,
-          text: `Yêu cầu thu hồi chứng chỉ ${cert.code} (${cert.studentName}). Lý do: ${reason}`,
-        }),
+        sendEmail(
+          certRevokeRequestEmail(a.email, {
+            code: cert.code,
+            studentName: cert.studentName,
+            reason,
+            appUrl: APP_URL,
+          }),
+        ),
       ),
     );
 

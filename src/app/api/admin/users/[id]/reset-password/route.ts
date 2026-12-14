@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { DomainError, handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
 import { logAdminAction } from "@/lib/admin-audit";
@@ -19,8 +19,16 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const admin = await requireAdmin(req);
 
-    const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+    const target = await prisma.user.findUnique({
+      where: { id },
+      select: { email: true, role: true },
+    });
     if (!target) return jsonError(404, "User not found");
+
+    // #110: admins cannot trigger password resets for another admin account.
+    if (target.role === "admin" && id !== admin.id) {
+      throw new DomainError("CANNOT_RESET_ADMIN_PASSWORD", 403);
+    }
 
     await auth.api.requestPasswordReset({
       body: { email: target.email, redirectTo: "/reset-password" },

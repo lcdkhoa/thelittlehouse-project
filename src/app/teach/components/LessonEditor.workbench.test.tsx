@@ -123,7 +123,7 @@ describe("LessonEditor workbench (Task 6)", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders AppPage workbench and lesson-paper", () => {
+  it("renders ModernAppPage workbench and lesson-paper", () => {
     renderWithProviders(withProviders(<LessonEditor lesson={lessonFixture()} sections={[]} />), {
       locale: "en",
     });

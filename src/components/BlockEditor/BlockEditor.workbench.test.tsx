@@ -189,7 +189,7 @@ describe("BlockEditor workbench extensions", () => {
     const savePromise = saveRef.current?.();
     await waitFor(() => expect(states.at(-1)?.saving).toBe(true));
 
-    // No LoadingOverlay blocking the textbox: user can type while saving
+    // No ModernLoadingOverlay blocking the textbox: user can type while saving
     await user.type(screen.getByRole("textbox"), " Second");
 
     resolveSave({

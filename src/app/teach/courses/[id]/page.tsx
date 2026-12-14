@@ -5,7 +5,7 @@ import { listClasses } from "@/lib/class-roster";
 import { getCourseOwner } from "@/lib/course-access";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
-import { buildSnapshot } from "@/lib/entitlements-core";
+import { buildOwnerSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { getCourseDetailById } from "@/utils/get-course";
@@ -78,16 +78,13 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   // expects (the seed guarantees the { en, vi } form).
   const categories = JSON.parse(JSON.stringify(categoryRows));
 
-  // Module access-lock gating resolves on the course OWNER's tier, never the
-  // acting author's (D-203/BUG#5): an ACCEPTED co-teacher authors under the
-  // owner's plan, so the client padlock must mirror the server's
-  // requireFeatureForTier(ownerTier, ...) in the module create/update routes.
+  // Module access-lock gating resolves on the course OWNER's tier for owner and
+  // ACCEPTED co-teacher (D-203/BUG#5), while admin bypasses via
+  // `buildOwnerSnapshot` (D-487) so the client padlock mirrors the server's
+  // `requireFeatureForTier(ownerTier, ..., { isAdmin })` in the module routes.
   const owner = await getCourseOwner(course.id);
   const { catalog } = await getCatalog();
-  const ownerSnapshot = buildSnapshot(catalog, {
-    planKey: owner?.ownerTier ?? "free",
-    isAdmin: false,
-  });
+  const ownerSnapshot = buildOwnerSnapshot(catalog, owner?.ownerTier, user?.role);
 
   // Self-enrollment share token (D-233) is fetched here (owner/co-teacher-gated page)
   // rather than in the broad course-detail payload, so it never leaks to learners.

@@ -4,6 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { resolveLockWrite } from "@/lib/access-lock-write";
 import { requireAuth, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { requireWithinForTier } from "@/lib/entitlements";
+import { FEATURES } from "@/configs/features";
 import { DomainError } from "@/lib/domain-error";
 import {
   parseDiscussionFields,
@@ -79,6 +81,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       { password, availableFrom, availableUntil },
       {
         ownerTier: ctx.ownerTier,
+        isAdmin: perm.user?.role === "admin",
         loadCurrent: () =>
           prisma.lesson.findUnique({
             where: { id },
@@ -146,6 +149,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       data.bunnyVideoId !== undefined && !leavingVideo
         ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
         : null;
+
+    if (data.type === "ASSIGNMENT") {
+      const currentType = await prisma.lesson.findUnique({
+        where: { id },
+        select: { type: true },
+      });
+      if (currentType?.type !== "ASSIGNMENT") {
+        const used = await prisma.lesson.count({
+          where: { module: { courseId: ctx.courseId }, type: "ASSIGNMENT" },
+        });
+        await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used, {
+          isAdmin: perm.user?.role === "admin",
+        });
+      }
+    }
 
     const reorder = isReorderOnly(parsed as Record<string, unknown>);
     const diffKeys =

@@ -12,10 +12,12 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl }));
 
 import {
   brandingKey,
+  certAssetPrefix,
   certFileKey,
   deleteCertFile,
   getCertAssetUrl,
   getCertDownloadUrl,
+  isCourseCertAssetKey,
   templateKey,
   uploadCertAsset,
   uploadCertPdf,
@@ -41,6 +43,55 @@ describe("key builders", () => {
   it("templateKey embeds courseId + ext with a random uuid", () => {
     const key = templateKey("c1", "docx");
     expect(key).toMatch(/^certs\/templates\/c1\/template-[0-9a-f-]{36}\.docx$/);
+  });
+});
+
+describe("certAssetPrefix", () => {
+  it("builds the branding prefix", () => {
+    expect(certAssetPrefix("c1", "branding")).toBe("certs/branding/c1/");
+  });
+
+  it("builds the template prefix", () => {
+    expect(certAssetPrefix("c1", "template")).toBe("certs/templates/c1/");
+  });
+});
+
+describe("isCourseCertAssetKey", () => {
+  it("accepts an own-course branding key", () => {
+    expect(isCourseCertAssetKey("certs/branding/c1/logo-1.png", "c1", "branding")).toBe(true);
+  });
+
+  it("rejects the same key for another course", () => {
+    expect(isCourseCertAssetKey("certs/branding/c1/logo-1.png", "c2", "branding")).toBe(false);
+  });
+
+  it("rejects an issued certificate key", () => {
+    expect(isCourseCertAssetKey("certs/issued/x.pdf", "c1", "branding")).toBe(false);
+  });
+
+  it("rejects a template key checked as branding", () => {
+    expect(isCourseCertAssetKey("certs/templates/c1/template-1.pdf", "c1", "branding")).toBe(false);
+  });
+
+  it("rejects traversal segments", () => {
+    expect(isCourseCertAssetKey("certs/branding/c1/../../x", "c1", "branding")).toBe(false);
+  });
+
+  it("rejects a remainder containing .. without a slash", () => {
+    expect(isCourseCertAssetKey("certs/branding/c1/..", "c1", "branding")).toBe(false);
+    expect(isCourseCertAssetKey("certs/branding/c1/logo..png", "c1", "branding")).toBe(false);
+  });
+
+  it("rejects nested paths", () => {
+    expect(isCourseCertAssetKey("certs/branding/c1/a/b.png", "c1", "branding")).toBe(false);
+  });
+
+  it("rejects the bare prefix", () => {
+    expect(isCourseCertAssetKey("certs/branding/c1/", "c1", "branding")).toBe(false);
+  });
+
+  it("rejects a prefix that only shares a string prefix with the course id", () => {
+    expect(isCourseCertAssetKey("certs/branding/c10/logo-1.png", "c1", "branding")).toBe(false);
   });
 });
 

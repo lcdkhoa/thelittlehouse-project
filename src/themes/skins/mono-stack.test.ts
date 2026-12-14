@@ -18,10 +18,14 @@ describe("mono font stack (D-449)", () => {
     expect(nhaNho.fonts.mono).toContain("var(--font-plex-mono)");
   });
 
-  it("does not declare variable: \"--font-mono\" in src/app/layout.tsx", () => {
+  it('does not declare variable: "--font-mono" in src/app/fonts.ts', () => {
+    const fontsPath = path.resolve(process.cwd(), "src/app/fonts.ts");
+    const fontsSource = fs.readFileSync(fontsPath, "utf8");
+    expect(fontsSource).not.toContain('variable: "--font-mono"');
+    expect(fontsSource).toContain('variable: "--font-plex-mono"');
+
     const layoutPath = path.resolve(process.cwd(), "src/app/layout.tsx");
     const layoutSource = fs.readFileSync(layoutPath, "utf8");
-    expect(layoutSource).not.toContain('variable: "--font-mono"');
-    expect(layoutSource).toContain('variable: "--font-plex-mono"');
+    expect(layoutSource).not.toContain("next/font/google");
   });
 });
