@@ -40,9 +40,43 @@ export function discussionImagePublicId(url: string | null | undefined): string 
   return key;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function isOwnDiscussionImage(url: string, userId: string): boolean {
-  if (!userId) return false;
-  return discussionImagePublicId(url)?.startsWith(`${discussionImageFolder(userId)}/`) === true;
+  if (typeof url !== "string" || !userId) return false;
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  if (!cloudName) return false;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.host !== "res.cloudinary.com") return false;
+  if (parsed.search !== "" || parsed.hash !== "") return false;
+
+  const pattern = new RegExp(
+    `^/${escapeRegExp(cloudName)}/image/upload/v\\d+/discussion/${escapeRegExp(userId)}/\\d+-[0-9a-f]{8}\\.(?:jpg|jpeg|png|webp|gif)$`,
+  );
+  return pattern.test(parsed.pathname);
+}
+
+function decodeSafeDiscussionKey(rawKey: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawKey);
+  } catch {
+    return null;
+  }
+  if (!decoded.startsWith("discussion/") || decoded.includes("\\")) return null;
+  const segments = decoded.split("/");
+  if (segments.some((s) => !s || s === "." || s === "..")) return null;
+  return decoded;
 }
 
 export async function destroyUnreferencedDiscussionImages(urls: (string | null)[]): Promise<void> {
@@ -50,20 +84,30 @@ export async function destroyUnreferencedDiscussionImages(urls: (string | null)[
     ...new Set(urls.filter((u): u is string => typeof u === "string" && u.length > 0)),
   ];
 
+  const targets: { rawKey: string; publicId: string }[] = [];
   for (const url of uniqueUrls) {
-    const publicId = discussionImagePublicId(url);
+    const rawKey = discussionImagePublicId(url);
+    if (!rawKey) continue;
+    const publicId = decodeSafeDiscussionKey(rawKey);
     if (!publicId) continue;
-
-    try {
-      const refs = await prisma.discussionMessage.count({ where: { imageUrl: url } });
-      if (refs > 0) continue;
-      await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
-    } catch (err) {
-      reportError(err, {
-        source: "api",
-        route: "discussion-image",
-        fields: { publicId },
-      });
-    }
+    targets.push({ rawKey, publicId });
   }
+
+  await Promise.allSettled(
+    targets.map(async ({ rawKey, publicId }) => {
+      try {
+        const refs = await prisma.discussionMessage.count({
+          where: { imageUrl: { contains: `/${rawKey}` } },
+        });
+        if (refs > 0) return;
+        await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+      } catch (err) {
+        reportError(err, {
+          source: "api",
+          route: "discussion-image",
+          fields: { publicId },
+        });
+      }
+    }),
+  );
 }

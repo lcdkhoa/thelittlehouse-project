@@ -230,7 +230,8 @@ describe("POST /api/lessons/[id]/discussion", () => {
       lessonId: "l1",
       parentId: null,
     });
-    const ownImg = "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/x.png";
+    const ownImg =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/1700000000000-abcd1234.png";
     prismaMock.discussionMessage.create.mockResolvedValue({
       ...dbMessage,
       id: "m2",
@@ -450,7 +451,8 @@ describe("POST /api/lessons/[id]/discussion — bài có ô (§7)", () => {
     prismaMock.lesson.findUnique.mockResolvedValue({
       discussionFields: [{ id: "f1", label: "Tên", kind: "TEXT", required: true }],
     });
-    const ownImg = "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/x.png";
+    const ownImg =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-student/1700000000000-abcd1234.png";
     prismaMock.discussionMessage.create.mockResolvedValue({
       ...dbMessage,
       body: "Tên: An",

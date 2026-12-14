@@ -288,7 +288,11 @@ const StructuredComposer = memo(function StructuredComposer({
       } else if (res.fieldId) {
         setFieldErrors({ [res.fieldId]: res.error ?? t("errors.validation") });
         requestAnimationFrame(() => {
-          const el = document.getElementById(`discussion-input-${res.fieldId}`);
+          const el = document.getElementById(
+            res.fieldId === "imageUrl"
+              ? "discussion-image-error"
+              : `discussion-input-${res.fieldId}`,
+          );
           el?.focus?.();
           el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
         });
@@ -296,6 +300,26 @@ const StructuredComposer = memo(function StructuredComposer({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const clearImageError = () => {
+    if (fieldErrors.imageUrl) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.imageUrl;
+        return next;
+      });
+    }
+  };
+
+  const handlePickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    clearImageError();
+    await pickImage(e);
+  };
+
+  const handleRemoveImage = () => {
+    clearImageError();
+    removeImage();
   };
 
   const handleChange = (fieldId: string, val: string) => {
@@ -335,12 +359,17 @@ const StructuredComposer = memo(function StructuredComposer({
         spacing={1}
         sx={{ alignItems: "center", justifyContent: "space-between" }}
       >
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: "center" }}
+          aria-describedby={fieldErrors.imageUrl ? "discussion-image-error" : undefined}
+        >
           <DiscussionImageAttachButton
             fileRef={fileRef}
             uploading={uploading}
             disabled={busy || uploading || Boolean(imageUrl)}
-            onPick={pickImage}
+            onPick={handlePickImage}
           />
         </Stack>
 
@@ -354,7 +383,14 @@ const StructuredComposer = memo(function StructuredComposer({
         </ModernButton>
       </Stack>
 
-      {imageUrl ? <DiscussionImagePreview imageUrl={imageUrl} onRemove={removeImage} /> : null}
+      {imageUrl ? (
+        <DiscussionImagePreview imageUrl={imageUrl} onRemove={handleRemoveImage} />
+      ) : null}
+      {fieldErrors.imageUrl ? (
+        <Typography id="discussion-image-error" role="alert" variant="caption" color="error">
+          {fieldErrors.imageUrl}
+        </Typography>
+      ) : null}
     </Stack>
   );
 });

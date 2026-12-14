@@ -334,4 +334,58 @@ describe("DiscussionThread — structured fields (Task 9)", () => {
     expect(screen.queryByLabelText("Tóm tắt")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Số phút")).not.toBeInTheDocument();
   });
+
+  it("renders translated imageUrl field error when structured post fails with field: imageUrl", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/discussion/upload-image") {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: {
+              url: "https://res.cloudinary.com/demo/image/upload/v1/discussion/u1/1-abcd1234.png",
+            },
+          }),
+        };
+      }
+      if ((init?.method ?? "GET") === "POST") {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({
+            success: false,
+            error: "errors.field.discussionImageInvalid",
+            field: "imageUrl",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { messages: [], fields: DECLARED_FIELDS } }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderThread(thread());
+    await screen.findByLabelText("Tóm tắt");
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([1, 2, 3])], "pic.png", { type: "image/png" }),
+    );
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/discussion/upload-image",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(
+      await screen.findByText("This image was not uploaded here. Attach it again."),
+    ).toBeInTheDocument();
+  });
 });

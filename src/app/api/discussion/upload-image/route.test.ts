@@ -102,17 +102,32 @@ describe("POST /api/discussion/upload-image", () => {
     expect(mocks.upload).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when lessonId is missing or too long", async () => {
+  it("returns 400 when lessonId is missing, empty, or too long", async () => {
     mocks.requireAuth.mockResolvedValue({ id: "u-student", role: "student" });
 
     const resMissing = await POST(makeReq(makeImageForm(undefined)));
     expect(resMissing.status).toBe(400);
+
+    const resEmpty = await POST(makeReq(makeImageForm("")));
+    expect(resEmpty.status).toBe(400);
 
     const resTooLong = await POST(makeReq(makeImageForm("a".repeat(65))));
     expect(resTooLong.status).toBe(400);
 
     expect(mocks.getLessonGate).not.toHaveBeenCalled();
     expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("accepts a 64-char lessonId and reaches getLessonGate", async () => {
+    const user = { id: "u-student", role: "student" };
+    const id64 = "a".repeat(64);
+    mocks.requireAuth.mockResolvedValueOnce(user);
+    mocks.getLessonGate.mockResolvedValueOnce(gateAccess());
+
+    const res = await POST(makeReq(makeImageForm(id64)));
+
+    expect(res.status).toBe(200);
+    expect(mocks.getLessonGate).toHaveBeenCalledWith(id64, user);
   });
 
   it("returns 404 with identical body for null gate and canView:false", async () => {
@@ -156,7 +171,8 @@ describe("POST /api/discussion/upload-image", () => {
   });
 
   it("uploads with user-scoped folder and server-built public_id ignoring evil filename", async () => {
-    mocks.requireAuth.mockResolvedValueOnce({ id: "u-student", role: "student" });
+    const user = { id: "u-student", role: "student" };
+    mocks.requireAuth.mockResolvedValueOnce(user);
     mocks.getLessonGate.mockResolvedValueOnce(gateAccess());
 
     const res = await POST(makeReq(makeImageForm("lesson-1", "../../courses/evil x.png")));
@@ -164,6 +180,7 @@ describe("POST /api/discussion/upload-image", () => {
 
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
+    expect(mocks.getLessonGate).toHaveBeenCalledWith("lesson-1", user);
     expect(mocks.upload).toHaveBeenCalledTimes(1);
     const [, options] = mocks.upload.mock.calls[0];
     expect(options.folder).toBe("discussion/u-student");

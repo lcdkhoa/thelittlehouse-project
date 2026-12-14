@@ -82,13 +82,15 @@ describe("discussionImagePublicId", () => {
 });
 
 describe("isOwnDiscussionImage", () => {
-  it("returns true for discussion/<self>/...", () => {
-    const url = "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-1/img.png";
+  it("returns true for a real-shaped own URL", () => {
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/v1700000000/discussion/user-1/1700000000000-abcd1234.png";
     expect(isOwnDiscussionImage(url, "user-1")).toBe(true);
   });
 
   it("returns false for discussion/<other>/...", () => {
-    const url = "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-2/img.png";
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-2/1700000000000-abcd1234.png";
     expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
   });
 
@@ -98,7 +100,38 @@ describe("isOwnDiscussionImage", () => {
   });
 
   it("returns false for prefix-colliding userId discussion/user-12/x when userId is user-1", () => {
-    const url = "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-12/x.png";
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-12/1700000000000-abcd1234.png";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
+
+  it("returns false for encoded-slash path traversal", () => {
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-1/..%2F..%2Fcourses%2Fx.png";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
+
+  it("returns false for own URL with query string", () => {
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-1/1700000000000-abcd1234.png?x=1";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
+
+  it("returns false for own URL with hash", () => {
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-1/1700000000000-abcd1234.png#a";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
+
+  it("returns false for own URL with a transformation segment", () => {
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/w_200/v1/discussion/user-1/1700000000000-abcd1234.png";
+    expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
+  });
+
+  it("returns false for own URL without a version segment", () => {
+    const url =
+      "https://res.cloudinary.com/demo/image/upload/discussion/user-1/1700000000000-abcd1234.png";
     expect(isOwnDiscussionImage(url, "user-1")).toBe(false);
   });
 });
@@ -116,10 +149,66 @@ describe("destroyUnreferencedDiscussionImages", () => {
 
     await destroyUnreferencedDiscussionImages([null, ownUrl, otherUrl, otherUrl]);
 
+    expect(prismaMock.discussionMessage.count).toHaveBeenCalledWith({
+      where: { imageUrl: { contains: "/discussion/user-1/img" } },
+    });
+    expect(prismaMock.discussionMessage.count).toHaveBeenCalledWith({
+      where: { imageUrl: { contains: "/discussion/user-1/img2" } },
+    });
     expect(cloudinary.uploader.destroy).toHaveBeenCalledTimes(1);
     expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("discussion/user-1/img2", {
       resource_type: "image",
     });
+  });
+
+  it("decodes percent-encoded legacy Vietnamese key before destroying", async () => {
+    prismaMock.discussionMessage.count.mockResolvedValue(0);
+    const legacyUrl =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/123-h%C3%ACnh-n%E1%BB%81n.png";
+
+    await destroyUnreferencedDiscussionImages([legacyUrl]);
+
+    expect(prismaMock.discussionMessage.count).toHaveBeenCalledWith({
+      where: { imageUrl: { contains: "/discussion/123-h%C3%ACnh-n%E1%BB%81n" } },
+    });
+    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith("discussion/123-hình-nền", {
+      resource_type: "image",
+    });
+  });
+
+  it("skips keys that decode to a '..' segment", async () => {
+    const traversalUrl =
+      "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-1/..%2F..%2Fcourses%2Fx.png";
+
+    await destroyUnreferencedDiscussionImages([traversalUrl]);
+
+    expect(prismaMock.discussionMessage.count).not.toHaveBeenCalled();
+    expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+  });
+
+  it("continues destroying second URL when first URL's destroy throws", async () => {
+    prismaMock.discussionMessage.count.mockResolvedValue(0);
+    vi.mocked(cloudinary.uploader.destroy)
+      .mockRejectedValueOnce(new Error("boom 1"))
+      .mockResolvedValueOnce({ result: "ok" } as never);
+
+    await expect(destroyUnreferencedDiscussionImages([ownUrl, otherUrl])).resolves.toBeUndefined();
+
+    expect(cloudinary.uploader.destroy).toHaveBeenCalledTimes(2);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves and calls reportError when count rejects", async () => {
+    const dbErr = new Error("db down");
+    prismaMock.discussionMessage.count.mockRejectedValueOnce(dbErr);
+
+    await expect(destroyUnreferencedDiscussionImages([ownUrl])).resolves.toBeUndefined();
+
+    expect(cloudinary.uploader.destroy).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [reportedErr, ctx] = vi.mocked(reportError).mock.calls[0];
+    expect(reportedErr).toBe(dbErr);
+    expect(ctx.fields).toEqual({ publicId: "discussion/user-1/img" });
   });
 
   it("never destroys foreign or non-discussion URLs", async () => {

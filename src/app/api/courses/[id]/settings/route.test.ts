@@ -116,6 +116,7 @@ describe("GET /api/courses/[id]/settings", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.fontScale).toBe(110);
+    expect(mockedGetAccess).toHaveBeenCalledWith("c1", user);
   });
 
   it("returns normalized defaults when no row is saved", async () => {
@@ -178,15 +179,22 @@ describe("PUT /api/courses/[id]/settings", () => {
     expect(prismaMock.courseSetting.upsert).not.toHaveBeenCalled();
   });
 
-  it("returns 403 for a non-team teacher on a share link without canViewContent", async () => {
-    mockedRequireAuth.mockResolvedValueOnce({ id: "u-other-teacher", role: "teacher" } as never);
+  it("returns 404 for a non-team teacher on a DRAFT course without upsert", async () => {
+    const user = { id: "u-other-teacher", role: "teacher" };
+    mockedRequireAuth.mockResolvedValueOnce(user as never);
     mockedGetAccess.mockResolvedValueOnce(
-      viewAccess({ canView: true, canViewContent: false, isOwnerOrAdmin: false }),
+      viewAccess({
+        visibility: "DRAFT",
+        canView: false,
+        canViewContent: false,
+        isOwnerOrAdmin: false,
+      }),
     );
 
     const res = await PUT(makeReq({ fontScale: 120 }), params);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
+    expect(mockedGetAccess).toHaveBeenCalledWith("c1", user);
     expect(prismaMock.courseSetting.upsert).not.toHaveBeenCalled();
   });
 
