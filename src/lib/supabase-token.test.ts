@@ -22,12 +22,13 @@ describe("mintSupabaseToken", () => {
     expect(parts).toHaveLength(3);
   });
 
-  it("encodes sub, role=authenticated, iat, and exp in the payload", () => {
+  it("encodes aud=authenticated, sub, role=authenticated, iat, and exp in the payload", () => {
     process.env.SUPABASE_JWT_SECRET = "s3cr3t";
     const before = Math.floor(Date.now() / 1000);
     const token = mintSupabaseToken("u1", 100)!;
     const [, payloadB64] = token.split(".");
     const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString());
+    expect(payload.aud).toBe("authenticated");
     expect(payload.sub).toBe("u1");
     expect(payload.role).toBe("authenticated");
     expect(payload.iat).toBeGreaterThanOrEqual(before);

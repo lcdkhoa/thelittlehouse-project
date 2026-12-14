@@ -20,6 +20,7 @@ export function mintSupabaseToken(userId: string, ttlSeconds = 3600): string | n
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: "HS256", typ: "JWT" };
   const payload = {
+    aud: "authenticated",
     sub: userId,
     role: "authenticated",
     iat: now,
