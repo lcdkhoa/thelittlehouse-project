@@ -94,17 +94,17 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-030](./features/F-030-share-links.md)                                   | Share Links                                                            | Catalog & content | 6         | 2              |
 | [F-031](./features/F-031-lesson-discussions.md)                            | Lesson Discussions                                                     | Communication     | 12        | 2              |
 | [F-032](./features/F-032-course-announcements.md)                          | Course Announcements                                                   | Communication     | 11        | 3              |
-| [F-033](./features/F-033-notification-inbox-and-realtime.md)               | Notification Inbox & Realtime                                          | Communication     | 16        | 4              |
+| [F-033](./features/F-033-notification-inbox-and-realtime.md)               | Notification Inbox & Realtime                                          | Communication     | 16        | 3              |
 | [F-034](./features/F-034-notification-preferences.md)                      | Notification Preferences                                               | Communication     | 7         | 0              |
 | [F-035](./features/F-035-certificate-configuration-and-templates.md)       | Certificate Configuration & Templates                                  | Certificates      | 11        | 3              |
 | [F-036](./features/F-036-certificate-issuance-and-learner-access.md)       | Certificate Issuance & Learner Access                                  | Certificates      | 13        | 4              |
-| [F-037](./features/F-037-public-verification.md)                           | Public Verification                                                    | Certificates      | 5         | 3              |
+| [F-037](./features/F-037-public-verification.md)                           | Public Verification                                                    | Certificates      | 6         | 2              |
 | [F-038](./features/F-038-certificate-revocation.md)                        | Certificate Revocation                                                 | Certificates      | 13        | 1              |
-| [F-039](./features/F-039-signup-and-email-verification.md)                 | Sign-up & Email Verification                                           | Identity & auth   | 23        | 2              |
-| [F-040](./features/F-040-signin-and-routing-after-auth.md)                 | Sign-in & Routing After Auth                                           | Identity & auth   | 20        | 1              |
-| [F-041](./features/F-041-passwords.md)                                     | Passwords (Change, Reset & Temp Password)                              | Identity & auth   | 19        | 2              |
+| [F-039](./features/F-039-signup-and-email-verification.md)                 | Sign-up & Email Verification                                           | Identity & auth   | 23        | 1              |
+| [F-040](./features/F-040-signin-and-routing-after-auth.md)                 | Sign-in & Routing After Auth                                           | Identity & auth   | 20        | 0              |
+| [F-041](./features/F-041-passwords.md)                                     | Passwords (Change, Reset & Temp Password)                              | Identity & auth   | 19        | 0              |
 | [F-042](./features/F-042-sessions-and-device-limits.md)                    | Sessions & Device Limits                                               | Identity & auth   | 13        | 2              |
-| [F-043](./features/F-043-device-link-qr-signin.md)                         | Device Link (QR Sign-In)                                               | Identity & auth   | 12        | 1              |
+| [F-043](./features/F-043-device-link-qr-signin.md)                         | Device Link (QR Sign-In)                                               | Identity & auth   | 12        | 0              |
 | [F-044](./features/F-044-unverified-account-cleanup.md)                    | Unverified-Account Cleanup                                             | Identity & auth   | 5         | 0              |
 | [F-045](./features/F-045-profile-avatar-and-theme.md)                      | Profile, Avatar & Theme                                                | Identity & auth   | 18        | 3              |
 | [F-046](./features/F-046-role-choice-and-role-switch.md)                   | Role Choice & Role Switch                                              | Identity & auth   | 19        | 0              |
@@ -117,8 +117,8 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-053](./features/F-053-effective-tier-and-gate-mechanism.md)             | Effective Tier & Gate Mechanism                                        | Commercial        | 19        | 0              |
 | [F-054](./features/F-054-subscription-lifecycle.md)                        | Subscription Lifecycle                                                 | Commercial        | 28        | 0              |
 | [F-055](./features/F-055-owner-usage-and-limits.md)                        | Owner Usage & Limits                                                   | Commercial        | 19        | 0              |
-| [F-056](./features/F-056-checkout-and-orders.md)                           | Checkout & Orders                                                      | Commercial        | 19        | 2              |
-| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 18        | 2              |
+| [F-056](./features/F-056-checkout-and-orders.md)                           | Checkout & Orders                                                      | Commercial        | 19        | 1              |
+| [F-057](./features/F-057-payment-providers-and-fulfillment.md)             | Payment Providers & Fulfillment                                        | Commercial        | 19        | 2              |
 | [F-058](./features/F-058-discounts.md)                                     | Discounts                                                              | Commercial        | 17        | 0              |
 | [F-059](./features/F-059-proration-and-downgrade.md)                       | Proration & Downgrade                                                  | Commercial        | 13        | 1              |
 | [F-060](./features/F-060-admin-orders-console.md)                          | Admin Orders Console                                                   | Commercial        | 15        | 0              |
@@ -130,5 +130,5 @@ Note: `spec-check.ts` verifies that every referenced file, top-level symbol, tes
 | [F-066](./features/F-066-admin-audit-log.md)                               | Admin Audit Log                                                        | Platform ops      | 16        | 1              |
 | [F-067](./features/F-067-scheduled-jobs-and-cron-run-tracking.md)          | Scheduled Jobs & Cron Run Tracking                                     | Platform ops      | 14        | 0              |
 | [F-068](./features/F-068-health-checks-incidents-and-liveness.md)          | Health Checks, Incidents & Liveness                                    | Platform ops      | 16        | 0              |
-| [F-069](./features/F-069-error-issues-and-log-files.md)                    | Error Issues & Log Files                                               | Platform ops      | 17        | 2              |
+| [F-069](./features/F-069-error-issues-and-log-files.md)                    | Error Issues & Log Files                                               | Platform ops      | 17        | 1              |
 | [F-070](./features/F-070-csp-violation-reports.md)                         | CSP Violation Reports                                                  | Platform ops      | 10        | 0              |

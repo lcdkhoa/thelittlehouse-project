@@ -58,7 +58,7 @@ The in-app notification system uses a fan-out-on-read architecture (`Notificatio
   - code: src/lib/notifications.ts#markAllRead
   - test: src/app/api/notifications/read-all/route.test.ts › POST /api/notifications/read-all › marks everything read for the caller
   - test: src/lib/notifications.test.ts › markRead / dismiss / markAllRead › markAllRead upserts a receipt per unread notification in a transaction
-- **BR-033-6:** `GET /api/notifications/realtime-token` requires `requireAuth(req)` (401), enforces `enforceRateLimit(user.id, { name: "notif-rt-token", limit: 30, windowSec: 60 })`, and calls `mintSupabaseToken(user.id)` (HS256 JWT with `sub: userId`, `role: "authenticated"`, no `aud` claim, `iat`, `exp = iat + 3600` signed by `SUPABASE_JWT_SECRET`), returning 200 `{ token }` or 503 `"Realtime not configured"` when `SUPABASE_JWT_SECRET` is unset. In `HeaderNotificationBell`, the 90-second tab-visible poll (`POLL_MS`) and `visibilitychange` reload always run, while Realtime adds instant reloads when configured and refreshes its JWT every 50 minutes (`TOKEN_REFRESH_MS`).
+- **BR-033-6:** `GET /api/notifications/realtime-token` requires `requireAuth(req)` (401), enforces `enforceRateLimit(user.id, { name: "notif-rt-token", limit: 30, windowSec: 60 })`, and calls `mintSupabaseToken(user.id)` (HS256 JWT with `aud: "authenticated"`, `sub: userId`, `role: "authenticated"`, `iat`, `exp = iat + 3600` signed by `SUPABASE_JWT_SECRET`; `D-497`, #77), returning 200 `{ token }` or 503 `"Realtime not configured"` when `SUPABASE_JWT_SECRET` is unset. Per the 2026-12-14 read-only production check (`D-497`, #77), the database contains no other app's schema and the token reaches only `littlehouse.notifications` and `littlehouse.notification_receipts` (RLS own/broadcast). In `HeaderNotificationBell`, the 90-second tab-visible poll (`POLL_MS`) and `visibilitychange` reload always run, while Realtime adds instant reloads when configured and refreshes its JWT every 50 minutes (`TOKEN_REFRESH_MS`).
   Evidence:
   - decision: D-44
   - code: src/app/api/notifications/realtime-token/route.ts#GET
@@ -66,7 +66,7 @@ The in-app notification system uses a fan-out-on-read architecture (`Notificatio
   - code: src/lib/supabase-browser.ts#getSupabaseBrowser
   - test: src/app/api/notifications/realtime-token/route.test.ts › GET /api/notifications/realtime-token › returns a minted token
   - test: src/app/api/notifications/realtime-token/route.test.ts › GET /api/notifications/realtime-token › returns 503 when Realtime is not configured
-  - test: src/lib/supabase-token.test.ts › mintSupabaseToken › encodes sub, role=authenticated, iat, and exp in the payload
+  - test: src/lib/supabase-token.test.ts › mintSupabaseToken › encodes aud=authenticated, sub, role=authenticated, iat, and exp in the payload
 - **BR-033-7:** `GET /api/cron/notifications-cleanup` authorizes strictly via `isCronAuthorized(req)` (`Authorization: Bearer ${CRON_SECRET}` with timing-safe SHA-256 comparison, returning 401 when `CRON_SECRET` is unset or mismatched — not an admin user route), runs daily at 03:00 UTC (`deploy/crontab.oracle`) inside `withCronRun("notifications-cleanup", ...)`, and deletes only `Notification` rows where `expiresAt` is non-null and `< now` (cascading `NotificationReceipt` rows via FK). Because `createTransactionalNotification`, `createCourseAnnouncement`, `upsertLiveSessionReminder`, `courseAnnouncementSchema`, and direct `tx.notification.create` writes in `src/lib/subscription.ts` and `src/lib/subscription-reminders.ts` never set `expiresAt`, the cron purges admin broadcasts with `expiresAt` only: `USER` rows (whose bodies may include user emails or names, e.g. `quiz/submit` and `enroll`) and the caller's receipts stay until the recipient's account is deleted (cascade); `COURSE` rows (`userId` is `null`) stay until their course, class, or live session is deleted (cascade on `courseId`/`classId`/`liveSessionId` in `prisma/schema.prisma`) or `deleteLiveSessionReminder` runs; and `ALL` broadcasts without `expiresAt` are never purged (`OQ-033-4`).
   Evidence:
   - decision: D-455
@@ -168,13 +168,14 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher
 Given an authenticated user
 When they call `GET /api/notifications/realtime-token`
-Then `mintSupabaseToken` returns 200 `{ token }` (HS256 JWT with `sub = user.id`, `role = "authenticated"`, no `aud`, `ttlSeconds = 3600`) when `SUPABASE_JWT_SECRET` is set, or 503 when unset
+Then `mintSupabaseToken` returns 200 `{ token }` (HS256 JWT with `aud = "authenticated"`, `sub = user.id`, `role = "authenticated"`, `ttlSeconds = 3600`; `D-497`, #77) when `SUPABASE_JWT_SECRET` is set, or 503 when unset
 Evidence:
 
 - code: src/app/api/notifications/realtime-token/route.ts#GET
 - code: src/lib/supabase-token.ts#mintSupabaseToken
 - test: src/app/api/notifications/realtime-token/route.test.ts › GET /api/notifications/realtime-token › returns a minted token
 - test: src/app/api/notifications/realtime-token/route.test.ts › GET /api/notifications/realtime-token › returns 503 when Realtime is not configured
+- test: src/lib/supabase-token.test.ts › mintSupabaseToken › encodes aud=authenticated, sub, role=authenticated, iat, and exp in the payload
 
 ### S-033-8 HeaderNotificationBell polls continuously, adds Realtime for USER/ALL rows, and opens dropdown
 
@@ -338,9 +339,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-033-1:** `mintSupabaseToken` signs an HS256 JWT with `role = "authenticated"` and no `aud` claim (`src/lib/supabase-token.ts#mintSupabaseToken`) against a Supabase database shared with another app (`AGENTS.md`: `"the database is shared with another app"`), while `prisma/migrations/20260623140000_notifications_rls/migration.sql` assumes only that the `littlehouse` schema is not exposed via PostgREST; whether the other app's schemas grant access to `authenticated` is unverified, so the minted token's reach outside `littlehouse` is unknown. Tracked in #77.
-  Evidence:
-  - code: src/lib/supabase-token.ts#mintSupabaseToken
 - **OQ-033-2:** `POST /api/notifications` uses `requireAdmin` without calling `logAdminAction` (`AdminAuditLog` is not written), whereas `.agents/skills/rbac/SKILL.md` specifies `requireAdmin(req) + logAdminAction` for `/api/admin/*` (`POST /api/notifications` sits outside `/api/admin/*` with no decision either way). Tracked in #78.
   Evidence:
   - code: src/app/api/notifications/route.ts#POST

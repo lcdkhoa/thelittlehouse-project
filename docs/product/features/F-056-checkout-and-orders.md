@@ -20,7 +20,7 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
 
 ## Rules
 
-- **BR-056-1:** `POST /api/payments/checkout` runs `requireAuth(req)` (`401`) → `enforceRateLimit(user.id, { name: "checkout", limit: 8, windowSec: 60 })` (`429`) → `checkoutSchema.parse` (`400`, `planKey`, `interval: "MONTH" | "QUARTER" | "YEAR"`, `provider: "MOMO" | "VNPAY" | "VIETQR"`, optional `discountCode`) → active `PlanPrice` lookup (`400 INVALID_PLAN` if missing, `planKey === "free"`, or `price.amount <= 0`) → rank transition check (`400 INVALID_TRANSITION` if `subscriptionPhase !== "grace"` and `targetRank < currentRank`) → `resolveCheckoutDiscount` (`400 INVALID_CODE` if a typed code fails; `400 INVALID_PLAN` if `finalAmount <= 0`) → `prisma.order.create` (`orderCode = LH${Date.now()}${1000..9999}`, `status: "PENDING"`, `expiresAt: null` for `VIETQR` or `now + 15m` for `MOMO`/`VNPAY`, both unpinned in tests) → `paymentProvider.createPayment` → best-effort `adminOrderNotificationEmail` for `VIETQR`.
+- **BR-056-1:** `POST /api/payments/checkout` runs `requireAuth(req)` (`401`) → `enforceRateLimit(user.id, { name: "checkout", limit: 8, windowSec: 60 })` (`429`) → `checkoutSchema.parse` (`400`, `planKey`, `interval: "MONTH" | "QUARTER" | "YEAR"`, `provider: "MOMO" | "VNPAY" | "VIETQR"`, optional `discountCode`) → gateway check (`isGatewayEnabled(provider)` rejects `"MOMO"`/`"VNPAY"` with `400 PAYMENT_PROVIDER_DISABLED` on `field: "provider"` before any `PlanPrice` lookup or `Order` creation when `PAYMENT_GATEWAYS_ENABLED` omits them; `D-497`, #125) → active `PlanPrice` lookup (`400 INVALID_PLAN` if missing, `planKey === "free"`, or `price.amount <= 0`) → rank transition check (`400 INVALID_TRANSITION` if `subscriptionPhase !== "grace"` and `targetRank < currentRank`) → `resolveCheckoutDiscount` (`400 INVALID_CODE` if a typed code fails; `400 INVALID_PLAN` if `finalAmount <= 0`) → `prisma.order.create` (`orderCode = LH${Date.now()}${1000..9999}`, `status: "PENDING"`, `expiresAt: null` for `VIETQR` or `now + 15m` for `MOMO`/`VNPAY`, both unpinned in tests) → `paymentProvider.createPayment` → best-effort `adminOrderNotificationEmail` for `VIETQR`.
   Evidence:
   - decision: D-114
   - decision: D-117
@@ -28,8 +28,11 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
   - decision: D-153
   - endpoint: POST /api/payments/checkout
   - code: src/app/api/payments/checkout/route.ts#POST
+  - code: src/lib/payments/config.ts#isGatewayEnabled
   - code: src/lib/validation.ts#checkoutSchema
   - test: src/app/api/payments/checkout/route.test.ts › POST /api/payments/checkout › creates a pending order and returns the gateway redirect URL
+  - test: src/app/api/payments/checkout/route.test.ts › POST /api/payments/checkout › rejects disabled MOMO with 400 PAYMENT_PROVIDER_DISABLED on provider without creating an order, while VIETQR still works
+  - test: src/lib/payments/config.test.ts › isGatewayEnabled › returns false for both MOMO and VNPAY when PAYMENT_GATEWAYS_ENABLED is unset or empty
 - **BR-056-2:** `Order.status` is constrained by DB `CHECK` (`orders_status_check`) to `ORDER_STATUSES` (`PENDING`, `PAID`, `FAILED`, `CANCELED`). No cron or server job expires `PENDING` orders or enforces `Order.expiresAt` (`D-117` "no auto-expiry"); `OrderView` alone enforces a deliberate 15-minute client-side polling timeout (`D-446` notes: "timeout là hành vi cũ, giữ") that sets local UI state to `"EXPIRED"` (showing the failure title while the VietQR order stays `PENDING` in the DB and can still be activated by webhook or admin).
   Evidence:
   - decision: D-117
@@ -38,15 +41,17 @@ Authenticated buyers initiate a paid-plan purchase (`POST /api/payments/checkout
   - code: src/lib/status-values.ts#ORDER_STATUSES
   - code: src/app/order/OrderView.tsx#OrderView
   - test: src/app/order/OrderView.test.tsx › OrderView — polling and lifecycle › times out after 15 minutes: sets EXPIRED, shows orderCode, and omits not-charged message
-- **BR-056-3:** `GET /api/payments/orders/{orderCode}/status` requires `requireAuth(req)` (`401`), fetches `Order` by `orderCode`, returns `404` if missing, and returns `403` if `order.userId !== user.id` (no admin bypass); `GET /api/payments/orders/by-id/{orderId}` requires `requireAuth(req)` (`401`), fetches `Order` by `id` (with `user: { name, email }`), returns `404` if missing, and returns `403` unless `order.userId === user.id || user.role === "admin"`. Another user's existing order returns `403` while a missing one returns `404`, so a caller can tell the two apart; `rbac` Rule 6 requires `404` for both (`OQ-056-1`).
+- **BR-056-3:** `GET /api/payments/orders/{orderCode}/status` and `GET /api/payments/orders/by-id/{orderId}` both require `requireAuth(req)` (`401`), fetch `Order` (`by-id` includes `user: { name, email }`), allow `order.userId === user.id || user.role === "admin"`, and return the identical `404` (`{ success: false, error: "Order not found" }`) when the order is missing or belongs to another non-admin user (`D-497`, #123).
   Evidence:
   - decision: D-115
   - endpoint: GET /api/payments/orders/{orderCode}/status
   - endpoint: GET /api/payments/orders/by-id/{orderId}
   - code: src/app/api/payments/orders/[orderCode]/status/route.ts#GET
   - code: src/app/api/payments/orders/by-id/[orderId]/route.ts#GET
-  - test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › returns 403 when the requester is not the owner
+  - test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › returns 404 for another student's order with body byte-identical to a missing order
+  - test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › lets an admin view another user's order status
   - test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › lets an admin view another user's order
+  - test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › returns 404 for a non-owner non-admin with body byte-identical to a missing order
 - **BR-056-4:** `POST /api/payments/checkout` resolves the caller's IP via `clientIp(req)` (falling back to `"127.0.0.1"` when `"anonymous"`) for gateway `createPayment` calls (`D-455`) and builds `returnUrl = ${appBaseUrl()}/payment/result` and `ipnUrl = ${appBaseUrl()}/api/payments/${provider.toLowerCase()}/ipn`. Because `prisma.order.create` runs before `appBaseUrl()` and `paymentProvider.createPayment()` (`momoConfig()`/`vnpayConfig()`), a missing `NEXT_PUBLIC_APP_URL` or gateway env var or gateway error leaves an orphan `PENDING` `Order` row (`D-401`).
   Evidence:
   - decision: D-401
@@ -179,27 +184,27 @@ Evidence:
 - test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › returns the order status for its owner
 - test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › returns the order detail for its owner
 
-### S-056-8 Non-owner rejected (403) and missing order returns 404 before ownership check (OQ-056-1)
+### S-056-8 Non-owner and missing order return identical 404 responses
 
-Role: student, teacher, admin
-Given an authenticated user requesting another user's order or a nonexistent order
-When calling `GET /api/payments/orders/{orderCode}/status` (non-owner, including `admin`) or `GET /api/payments/orders/by-id/{orderId}` (non-owner non-admin)
-Then a missing order returns `404` and another user's existing order returns `403` (`OQ-056-1`)
+Role: student, teacher
+Given an authenticated non-admin user requesting another user's order or a nonexistent order
+When calling `GET /api/payments/orders/{orderCode}/status` or `GET /api/payments/orders/by-id/{orderId}`
+Then both missing and foreign orders return `404` with the byte-identical `{ success: false, error: "Order not found" }` body (`D-497`, #123)
 Evidence:
 
 - code: src/app/api/payments/orders/[orderCode]/status/route.ts#GET
 - code: src/app/api/payments/orders/by-id/[orderId]/route.ts#GET
 - test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › returns 404 when the order does not exist
-- test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › returns 403 when the requester is not the owner
-- test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › returns 403 for a non-owner non-admin
+- test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › returns 404 for another student's order with body byte-identical to a missing order
+- test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › returns 404 for a non-owner non-admin with body byte-identical to a missing order
 - test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › returns 404 when the order does not exist
 
-### S-056-9 Admin reads any user's order detail via by-id (for /admin/orders deep link)
+### S-056-9 Admin reads any user's order status and detail
 
 Role: admin
-Given an authenticated `admin` calling `GET /api/payments/orders/by-id/{orderId}` for another user's order
+Given an authenticated `admin` calling `GET /api/payments/orders/by-id/{orderId}` or `GET /api/payments/orders/{orderCode}/status` for another user's order
 When `order.userId !== user.id && user.role === "admin"`
-Then the route returns `200` with the order detail and buyer `{ name, email }` (whereas `GET /api/payments/orders/{orderCode}/status` rejects `admin` with `403`)
+Then `by-id` returns `200` with the order detail and buyer `{ name, email }`, and `status` returns `200` with `{ status, planKey, amount, provider }` (`D-497`, #123)
 Evidence:
 
 - decision: D-115
@@ -207,6 +212,7 @@ Evidence:
 - code: src/app/api/payments/orders/by-id/[orderId]/route.ts#GET
 - code: src/app/api/payments/orders/[orderCode]/status/route.ts#GET
 - test: src/app/api/payments/orders/by-id/[orderId]/route.test.ts › GET /api/payments/orders/by-id/[orderId] › lets an admin view another user's order
+- test: src/app/api/payments/orders/[orderCode]/status/route.test.ts › GET /api/payments/orders/[orderCode]/status › lets an admin view another user's order status
 
 ### S-056-10 Unauthenticated callers receive 401 on checkout and order-read routes
 
@@ -352,11 +358,11 @@ Evidence:
 
 ## Endpoints
 
-| Method & Path                               | Purpose                                                   |
-| ------------------------------------------- | --------------------------------------------------------- |
-| POST /api/payments/checkout                 | Create PENDING Order and return VietQR/gateway redirect   |
-| GET /api/payments/orders/{orderCode}/status | Poll order status, planKey, amount, provider (owner-only) |
-| GET /api/payments/orders/by-id/{orderId}    | Read full order details + buyer info (owner or admin)     |
+| Method & Path                               | Purpose                                                       |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| POST /api/payments/checkout                 | Create PENDING Order and return VietQR/gateway redirect       |
+| GET /api/payments/orders/{orderCode}/status | Poll order status, planKey, amount, provider (owner or admin) |
+| GET /api/payments/orders/by-id/{orderId}    | Read full order details + buyer info (owner or admin)         |
 
 ## UI surfaces
 
@@ -389,11 +395,6 @@ Evidence:
 
 ## Open questions
 
-- **OQ-056-1:** `GET /api/payments/orders/{orderCode}/status` and `GET /api/payments/orders/by-id/{orderId}` query the order and return `404` before checking ownership (another user's existing order returns `403`, whereas `rbac` skill Rule 6 requires `404`: "A row the viewer may not know about returns 404, not 403"). Note that `orderCode` is low-entropy (`LH` + ms timestamp + 4 random digits, `src/app/api/payments/checkout/route.ts`), whereas `orderId` is a cuid. Tracked in #123.
-  Evidence:
-  - code: src/app/api/payments/orders/[orderCode]/status/route.ts#GET
-  - code: src/app/api/payments/orders/by-id/[orderId]/route.ts#GET
-  - code: src/app/api/payments/checkout/route.ts#POST
 - **OQ-056-2:** `OrderView` on `/order?id=<orderCode>` calls `/api/payments/orders/by-id/${paramId}` with `orderCode`, which always 404s because `by-id/[orderId]/route.ts` queries `where: { id }` (a cuid), causing `OrderView` to fall back to `status` (omitting `originalAmount`, `discountAmount`, and `interval`) — contradicting `D-153` ("`/order` shows the discounted breakdown") and `D-115` (`by-id` "consumed by `/order`"). Tracked in #124.
   Evidence:
   - decision: D-115

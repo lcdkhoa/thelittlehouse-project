@@ -63,7 +63,7 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
   - test: src/lib/auth-server.test.ts › verify-email direct GET moved to the confirm page (S1b / D-466) › redirects an HTTP call carrying a token to the confirm page
   - test: src/lib/auth-server.test.ts › verify-email direct GET moved to the confirm page (S1b / D-466) › blocks an HTTP call without a token with VERIFY_LINK_MOVED
   - test: src/lib/auth-server.test.ts › verify-email direct GET moved to the confirm page (S1b / D-466) › lets an in-process verifyEmail call (no ctx.request) through
-- **BR-039-7:** `POST /api/account/verify-email` is unauthenticated, validates `verifyEmailSchema` (`token` and `password` non-empty with no `.max()` — see `OQ-039-2`, optional `next` → 400 `errors.validation`), rate-limits by `clientIp(req)` (`30 / 900s`) and then by token-decoded `email` (`5 / 900s`), verifies the stateless HS256 JWT (rejecting expired, invalid, email-less, or `updateTo` change-email tokens with `400 VERIFY_LINK_INVALID`), rejects already-verified users with `409 ALREADY_VERIFIED`, verifies the credential password (`400 VERIFY_PASSWORD_WRONG` on `password`), forwards only `user-agent`, `cf-connecting-ip`, `x-forwarded-for`, and `lh_did` cookie (never caller session cookies) to `auth.api.verifyEmail` (`autoSignInAfterVerification: true`), propagates `403 TEMP_PASSWORD_EXPIRED` if thrown by `session.create.before`, and returns `200 { next }` (via `safeNextPath`, defaulting to `/`) with the `set-cookie` headers.
+- **BR-039-7:** `POST /api/account/verify-email` is unauthenticated, validates `verifyEmailSchema` (`token` 1–4096 chars, `password` 1–128 chars, optional `next` ≤ 2048 chars → 400 `errors.validation` before rate-limiting or JWT work; `D-497`, #97), rate-limits by `clientIp(req)` (`30 / 900s`) and then by token-decoded `email` (`5 / 900s`), verifies the stateless HS256 JWT (rejecting expired, invalid, email-less, or `updateTo` change-email tokens with `400 VERIFY_LINK_INVALID`), rejects already-verified users with `409 ALREADY_VERIFIED`, verifies the credential password (`400 VERIFY_PASSWORD_WRONG` on `password`), forwards only `user-agent`, `cf-connecting-ip`, `x-forwarded-for`, and `lh_did` cookie (never caller session cookies) to `auth.api.verifyEmail` (`autoSignInAfterVerification: true`), propagates `403 TEMP_PASSWORD_EXPIRED` if thrown by `session.create.before`, and returns `200 { next }` (via `safeNextPath`, defaulting to `/`) with the `set-cookie` headers.
   Evidence:
   - endpoint: POST /api/account/verify-email
   - decision: D-466
@@ -74,6 +74,7 @@ Account registration supports email+password sign-up on `/signup` (`SignupPage`,
   - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › rejects a wrong password without verifying the email
   - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › reports an already verified email without verifying again
   - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › propagates 403 TEMP_PASSWORD_EXPIRED when Better Auth rejects session creation due to expired temp password
+  - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › rejects oversized token (>4096), password (>128), or next (>2048) with 400 before rate-limit or JWT work
 
 ## Scenarios
 
@@ -163,7 +164,7 @@ Evidence:
 Role: anonymous
 Given a missing token, an expired HS256 token, a forged token, a token without `email`, or a change-email token (`updateTo` set)
 When the user opens `/verify-email/confirm` or posts to `POST /api/account/verify-email`
-Then `inspectVerifyToken` returns `expired` (keeping `email` for resend) or `invalid`, `ConfirmVerifyForm` shows the error/resend UI without the password form, and `POST /api/account/verify-email` returns `400 VERIFY_LINK_INVALID` (or `400 errors.validation` when `token` or `password` is empty)
+Then `inspectVerifyToken` returns `expired` (keeping `email` for resend) or `invalid`, `ConfirmVerifyForm` shows the error/resend UI without the password form, and `POST /api/account/verify-email` returns `400 VERIFY_LINK_INVALID` (or `400 errors.validation` when `token` or `password` is empty, or when `token` > 4096, `password` > 128, or `next` > 2048 chars before rate-limiting or JWT work; `D-497`, #97)
 Evidence:
 
 - code: src/lib/verify-token-email.ts#inspectVerifyToken
@@ -172,6 +173,7 @@ Evidence:
 - test: src/lib/verify-token-email.test.ts › inspectVerifyToken › reports an expired token together with its address
 - test: src/lib/verify-token-email.test.ts › inspectVerifyToken › returns invalid when the token verifies a NEW address (updateTo)
 - test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › rejects expired, forged, email-less and change-email tokens
+- test: src/app/api/account/verify-email/route.test.ts › POST /api/account/verify-email › rejects oversized token (>4096), password (>128), or next (>2048) with 400 before rate-limit or JWT work
 - test: src/app/verify-email/confirm/page.test.tsx › VerifyEmailConfirmPage › shows the missing-token alert instead of the form
 
 ### S-039-8 Already-verified account or deleted user receives 409 or 400 on verify-email
@@ -399,6 +401,3 @@ _(Note: sign-up email verification uses a stateless HS256 JWT rather than the `V
 - **OQ-039-1:** If someone registers an unverified credential account with another person's email address and the true mailbox owner later recovers the account via password reset or magic link, the owner inherits the `termsAcceptedAt`/`termsVersion`, `name`, and `role` chosen by the squatter (`docs/legal-compliance.md` `R-24`, Luật 91 Đ.9). (For magic link, Better Auth's `revokeUnprovenAccountAccess` in `node_modules/better-auth/dist/db/revoke-unproven-account-access.mjs` deletes the squatter's `Account` rows and sessions, but keeps `name`, `role`, and consent columns.) Tracked in #5.
   Evidence:
   - code: src/lib/auth-server.ts#auth
-- **OQ-039-2:** `verifyEmailSchema` in `src/app/api/account/verify-email/route.ts` uses `z.string().min(1)` for `token` and `password` with no `.max()` bound, contradicting `.agents/skills/rbac/SKILL.md` ("Zod bounds every string and array (`.max()`)"). Tracked in #97.
-  Evidence:
-  - code: src/app/api/account/verify-email/route.ts#POST

@@ -51,13 +51,15 @@ Application logs and errors are written as JSON-lines files under `LOG_DIR` rath
   - code: src/lib/observability/log-reader.ts#filterLogs
   - code: src/lib/observability/log-reader.ts#paginate
   - test: src/app/api/admin/health/logs/route.test.ts › GET /api/admin/health/logs › supports pagination with cursor and ignores ?file=../../etc/passwd path traversal
-- **BR-069-5:** `reportError` and `logEvent` redact URLs (`redactUrl` + `maskEmails`), `fields` (`redactFields` word-based key matching + `maskEmails`, depth cap 3), and `requestMeta` (`maskIp` `/24` or `/48`, HMAC `hashIp` keyed by `BETTER_AUTH_SECRET`, origin-only `referer`), while `ua` is truncated (`256`–`512` chars) without email/token redaction and `userId` is logged verbatim.
+- **BR-069-5:** `reportError` and `logEvent` redact URLs (`redactUrl` + `maskEmails`), `fields` (`redactFields` word-based key matching + `maskEmails`, depth cap 3), and `requestMeta` (extracting IP via `pickClientIp` — trimmed `cf-connecting-ip`, else last non-empty `x-forwarded-for` entry; `D-497`, #141 — then `maskIp` `/24` or `/48`, HMAC `hashIp` keyed by `BETTER_AUTH_SECRET`, origin-only `referer`), while `ua` is truncated (`256`–`512` chars) without email/token redaction and `userId` is logged verbatim.
   Evidence:
   - decision: D-462
   - code: src/lib/observability/index.ts#reportError
   - code: src/lib/observability/redact.ts#redactFields
   - code: src/lib/observability/request-meta.ts#requestMeta
+  - code: src/lib/client-ip.ts#pickClientIp
   - test: src/lib/observability/index.test.ts › reportError › ghi ip đã che từ request
+  - test: src/lib/observability/request-meta.test.ts › requestMeta › dùng entry cuối của x-forwarded-for khi thiếu cf và băm đúng entry cuối
   - test: src/lib/observability/redact.test.ts › redactUrl › che token và callback URL lồng trong verify-email
 
 ## Scenarios
@@ -315,4 +317,3 @@ Evidence:
 ## Open questions
 
 - **OQ-069-1:** Open product decision (`R-10` in `docs/legal-compliance.md` — "Luật sư xác nhận"): `access.log` rotated files are deleted after 30 days (`deploy/crontab.oracle`) and `error.log`/`app.log` rotate only by size (`10 MB` × `5`), as acknowledged in `docs/legal-compliance.md` §3.2 ("`access.log` xoá bản xoay vòng sau 30 ngày (D-462), `error.log` chỉ xoay theo dung lượng (R-10)"). Tracked in #140.
-- **OQ-069-2:** `src/lib/observability/request-meta.ts` reads the first `x-forwarded-for` entry when `cf-connecting-ip` is absent instead of `clientIp(req)` (`src/lib/client-ip.ts`), contradicting `.agents/skills/rbac/SKILL.md` ("**`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP.** The first entry of `X-Forwarded-For` is whatever the client typed."). Note: `.agents/skills/legal-compliance/SKILL.md` names `request-meta.ts` as the sanctioned path; production runs behind cloudflared (`D-462`), where Cloudflare supplies `cf-connecting-ip` (`src/lib/client-ip.ts`); raw IP is masked to `/24` or `/48` before writing, and only `ipHash` derives from the spoofable value (separate instance beside `#98`, which covers `src/proxy.ts`). Tracked in #141.
