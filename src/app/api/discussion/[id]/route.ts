@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { isCourseTeacher, requireAuth } from "@/lib/auth";
+import { destroyUnreferencedDiscussionImages } from "@/lib/discussion-image";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -43,7 +44,13 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       return jsonError(403, "Structured posts cannot be deleted by their author");
     }
 
+    const imageRows = await prisma.discussionMessage.findMany({
+      where: { OR: [{ id }, { parentId: id }] },
+      select: { imageUrl: true },
+    });
+
     await prisma.discussionMessage.delete({ where: { id } });
+    await destroyUnreferencedDiscussionImages(imageRows.map((r) => r.imageUrl));
     return jsonOk({ id });
   } catch (error) {
     return handleApiError(error, "DELETE /api/discussion/[id]", req);
