@@ -72,15 +72,40 @@ describe("GET /api/payments/orders/[orderCode]/status", () => {
     expect(body).toEqual({ success: false, error: "Order not found" });
   });
 
-  it("returns 403 when the requester is not the owner", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u2" } as never);
+  it("returns 404 for another student's order with body byte-identical to a missing order", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u2", role: "student" } as never);
     prismaMock.order.findUnique.mockResolvedValue({ userId: "u1", status: "PENDING" });
+    const foreignRes = await GET(makeReq(), params("OC1"));
+    const foreignText = await foreignRes.text();
+
+    prismaMock.order.findUnique.mockResolvedValue(null);
+    const missingRes = await GET(makeReq(), params("OC-MISSING"));
+    const missingText = await missingRes.text();
+
+    expect(foreignRes.status).toBe(404);
+    expect(missingRes.status).toBe(404);
+    expect(foreignText).toBe(missingText);
+    expect(JSON.parse(foreignText)).toEqual({ success: false, error: "Order not found" });
+  });
+
+  it("lets an admin view another user's order status", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "admin1", role: "admin" } as never);
+    prismaMock.order.findUnique.mockResolvedValue({
+      userId: "u1",
+      status: "PAID",
+      planKey: "premium",
+      amount: 100000,
+      provider: "VIETQR",
+    });
 
     const res = await GET(makeReq(), params("OC1"));
     const body = await res.json();
 
-    expect(res.status).toBe(403);
-    expect(body.success).toBe(false);
+    expect(res.status).toBe(200);
+    expect(body).toEqual({
+      success: true,
+      data: { status: "PAID", planKey: "premium", amount: 100000, provider: "VIETQR" },
+    });
   });
 
   it("maps an AuthError to 401 when unauthenticated", async () => {

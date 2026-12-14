@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac } from "node:crypto";
 
+import { pickClientIp } from "../client-ip";
 import { truncate } from "./redact";
 
 export type HeaderSource = Headers | Record<string, string | string[] | undefined>;
@@ -102,18 +103,10 @@ export function headerValue(h: HeaderSource, name: string): string | undefined {
   return undefined;
 }
 
-function firstForwardedFor(value: string | undefined): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const first = value.split(",")[0]?.trim();
-  return first && first.length > 0 ? first : undefined;
-}
-
 export function requestMeta(h: HeaderSource): RequestMeta {
   const meta: RequestMeta = {};
 
-  const cfIp = headerValue(h, "cf-connecting-ip");
-  const forwardedIp = firstForwardedFor(headerValue(h, "x-forwarded-for"));
-  const rawIp = cfIp && cfIp.trim().length > 0 ? cfIp.trim() : forwardedIp;
+  const rawIp = pickClientIp(headerValue(h, "cf-connecting-ip"), headerValue(h, "x-forwarded-for"));
   if (rawIp) {
     const masked = maskIp(rawIp);
     if (masked) {

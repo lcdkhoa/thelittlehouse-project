@@ -57,13 +57,15 @@ Users sign in on `/login` (`LoginPage` + `LoginForm`) via email+password (Better
   - code: src/lib/auth-server.ts#auth
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › does not stamp an impersonated demo teacher session
   - test: src/lib/auth-server.test.ts › databaseHooks.session.create.after — per-tier device-session eviction › grants Ultra to a demo teacher who has already been downgraded
-- **BR-040-6:** `src/proxy.ts` redirects `www.` to the apex host (`308`), sets an `httpOnly` `lh_did` UUID cookie (400-day `maxAge`), allows `PUBLIC_PATHS` and `isPublicPath` regexes without a session cookie, redirects unauthenticated requests on protected routes to `/login?next=<pathname+search>` (`307`), and sets `x-pathname` and `x-brand` request headers (while `/api/*` is excluded from the proxy matcher).
+- **BR-040-6:** `src/proxy.ts` redirects `www.` to the apex host (`308`), sets an `httpOnly` `lh_did` UUID cookie (400-day `maxAge`), allows `PUBLIC_PATHS` and `isPublicPath` regexes without a session cookie, redirects unauthenticated requests on protected routes to `/login?next=<pathname+search>` (`307`), sets `x-pathname` and `x-brand` request headers, and logs visit IP via `pickClientIp(cf-connecting-ip, x-forwarded-for) ?? "unknown"` (trimmed `cf-connecting-ip`, else last non-empty `x-forwarded-for` entry; no `request.ip`, `D-497`, #98; `/api/*` is excluded from the proxy matcher).
   Evidence:
   - decision: D-299
   - decision: D-154
   - code: src/proxy.ts#proxy
+  - code: src/lib/client-ip.ts#pickClientIp
   - test: src/proxy.test.ts › proxy middleware › optimistic auth gate › redirects a protected route with no session cookie to /login?next=
   - test: src/proxy.test.ts › proxy middleware › canonical host (www → apex) › 308-redirects a www host to the apex, preserving path and query
+  - test: src/proxy.test.ts › proxy middleware › logs the last x-forwarded-for entry when cf-connecting-ip is absent
 - **BR-040-7:** `Home` (`/`) redirects signed-in users via `homeFor(role)` (`student` → `/my-learning`, `teacher` → `/teach`, `admin` → `/admin`, unknown → `/courses`), while `safeNextPath` and `authCallbackNext` reject off-origin, protocol-relative (`//`), backslash, and whitespace/control-character `next` values; `AuthGuard` enforces session (`allowAnonymous` skips only the `!user` redirect) → `needsPasswordChange` → `needsRoleChoice` → `roles` (redirecting unauthorized roles to `/courses`) and mounts `SessionSentinel`.
   Evidence:
   - decision: D-437
@@ -361,7 +363,4 @@ None — sign-in, magic-link, and OAuth callbacks are handled by Better Auth und
 
 ## Open questions
 
-- **OQ-040-1:** Existing debt listed in `.agents/skills/rbac/SKILL.md`: `src/proxy.ts` logs the first `x-forwarded-for` entry (client-controlled) in its stdout visit log instead of using `clientIp` (last entry / `cf-connecting-ip`), contradicting `.agents/skills/rbac/SKILL.md` rule 8; an owner decision is needed on whether to switch or accept the debt. Tracked in #98.
-  Evidence:
-  - code: src/proxy.ts#proxy
-  - code: src/lib/client-ip.ts#clientIp
+None.

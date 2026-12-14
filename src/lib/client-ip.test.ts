@@ -1,5 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { clientIp } from "./client-ip";
+import { clientIp, clientIpFromHeaders, pickClientIp } from "./client-ip";
+
+describe("pickClientIp", () => {
+  it("ưu tiên cf-connecting-ip và trim khoảng trắng", () => {
+    expect(pickClientIp("  203.0.113.10  ", "1.1.1.1, 2.2.2.2")).toBe("203.0.113.10");
+  });
+
+  it("cf rỗng/khoảng trắng thì rơi xuống phần tử cuối của XFF", () => {
+    expect(pickClientIp("   ", "1.1.1.1, 2.2.2.2")).toBe("2.2.2.2");
+  });
+
+  it("lấy phần tử cuối không rỗng của XFF", () => {
+    expect(pickClientIp(null, "1.1.1.1, 2.2.2.2")).toBe("2.2.2.2");
+    expect(pickClientIp(undefined, "1.1.1.1, 2.2.2.2,  ")).toBe("2.2.2.2");
+  });
+
+  it("trả undefined khi XFF chỉ có dấu phẩy/khoảng trắng hoặc cả hai đều thiếu", () => {
+    expect(pickClientIp(null, " , ")).toBeUndefined();
+    expect(pickClientIp(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("clientIpFromHeaders", () => {
+  it("trả 'anonymous' khi header rỗng", () => {
+    expect(clientIpFromHeaders(new Headers())).toBe("anonymous");
+  });
+
+  it("trích xuất IP từ Headers", () => {
+    expect(clientIpFromHeaders(new Headers({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" }))).toBe(
+      "203.0.113.9",
+    );
+  });
+});
 
 describe("clientIp", () => {
   it("XFF giả ở đầu không đổi được IP khi có cf-connecting-ip", () => {

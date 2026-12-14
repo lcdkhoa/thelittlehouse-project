@@ -101,8 +101,8 @@ export const updateProfileSchema = z
 
 // Self-service password change (POST /api/account/password).
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "errors.field.required"),
-  newPassword: z.string().min(8, "errors.field.passwordMin"),
+  currentPassword: z.string().min(1, "errors.field.required").max(128, "errors.field.passwordMax"),
+  newPassword: z.string().min(8, "errors.field.passwordMin").max(128, "errors.field.passwordMax"),
 });
 
 // ─── Courses (Course → Module → Lesson) ──────────────────────────────────────

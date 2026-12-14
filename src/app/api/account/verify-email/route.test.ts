@@ -285,6 +285,26 @@ describe("POST /api/account/verify-email", () => {
     expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
   });
 
+  it("rejects oversized token (>4096), password (>128), or next (>2048) with 400 before rate-limit or JWT work", async () => {
+    const rToken = await POST(makeReq({ token: "t".repeat(4097), password: "pw" }));
+    expect(rToken.status).toBe(400);
+    expect((await rToken.json()).fields).toHaveProperty("token");
+
+    const rPass = await POST(makeReq({ token: "tok", password: "p".repeat(129) }));
+    expect(rPass.status).toBe(400);
+    expect((await rPass.json()).fields).toHaveProperty("password");
+
+    const rNext = await POST(
+      makeReq({ token: "tok", password: "pw", next: "/" + "x".repeat(2048) }),
+    );
+    expect(rNext.status).toBe(400);
+    expect((await rNext.json()).fields).toHaveProperty("next");
+
+    expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
+    expect(mocks.findUserByEmail).not.toHaveBeenCalled();
+    expect(mocks.verifyEmail).not.toHaveBeenCalled();
+  });
+
   it("rejects when Better Auth refuses the token", async () => {
     mocks.verifyEmail.mockResolvedValue(new Response("{}", { status: 400 }));
     const token = await makeToken({ email: "an@x.com" });

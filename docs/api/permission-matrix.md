@@ -53,10 +53,10 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| POST | `/api/account/avatar` | required | requireAuth | — |
+| POST | `/api/account/avatar` | required | requireAuth | enforceRateLimit |
 | GET | `/api/account/certs/{courseId}` | required | requireAuth | — |
 | GET | `/api/account/courses` | required | requireAuth | — |
-| POST | `/api/account/password` | required | requireAuth | — |
+| POST | `/api/account/password` | required | requireAuth | enforceRateLimit |
 | PATCH | `/api/account/profile` | required | requireAuth | — |
 | POST | `/api/account/role` | required | requireAuth | — |
 | GET | `/api/account/role-stats` | required | requireAuth | — |
@@ -239,7 +239,7 @@
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
 | POST | `/api/device-link` | public (Creates a QR sign-in request before the device has a session; IP rate limit 20/60 s.) · scanned: none detected | — | enforceRateLimit |
-| GET | `/api/device-link/{requestId}` | public (QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).) · scanned: none detected | — | getAuthContext |
+| GET | `/api/device-link/{requestId}` | public (QR sign-in status poll by unguessable requestId; returns status to anyone and user agent / IP only to a signed-in caller (the approving device).) · scanned: none detected | — | enforceRateLimit · getAuthContext |
 | POST | `/api/device-link/{requestId}/approve` | required | requireAuth | — |
 
 ## /api/discussion

@@ -29,15 +29,17 @@ QR device link lets an unauthenticated desktop browser sign in by having an alre
   - test: src/app/api/device-link/route.test.ts › POST /api/device-link › enforces rate limit and purges expired requests
   - test: src/app/api/device-link/route.test.ts › POST /api/device-link › returns 429 when rate limit is exceeded
   - test: src/app/api/device-link/route.test.ts › POST /api/device-link — caller IP (D-455 F4) › stores ipAddress null and rate-limits under 'anonymous' when no IP header exists
-- **BR-043-2:** `GET /api/device-link/{requestId}` resolves `getAuthContext(req)`, looks up `requestId` (`404` if missing for both anonymous and signed-in callers), computes `"EXPIRED"` when `status` is `"PENDING"` or `"APPROVED"` and `expiresAt < now`, and returns `{ status }` to anonymous callers or `{ status, userAgent, ipAddress, createdAt }` to any signed-in caller — never a `token` and with no rate limit (`OQ-043-1`).
+- **BR-043-2:** `GET /api/device-link/{requestId}` first enforces `enforceRateLimit("device-link-poll:" + clientIp(req), { name: "device-link-poll", limit: 600, windowSec: 60 })` (`429` before `getAuthContext` or DB lookup; `D-497`, #104), then resolves `getAuthContext(req)`, looks up `requestId` (`404` if missing for both anonymous and signed-in callers), computes `"EXPIRED"` when `status` is `"PENDING"` or `"APPROVED"` and `expiresAt < now`, and returns `{ status }` to anonymous callers or `{ status, userAgent, ipAddress, createdAt }` to any signed-in caller — never a `token`.
   Evidence:
   - decision: D-486
   - endpoint: GET /api/device-link/{requestId}
   - code: src/app/api/device-link/[requestId]/route.ts#GET
+  - code: src/lib/client-ip.ts#clientIp
   - test: src/app/api/device-link/[requestId]/route.test.ts › GET /api/device-link/[requestId] › returns 404 when the request is unknown for both anonymous and signed-in callers
   - test: src/app/api/device-link/[requestId]/route.test.ts › GET /api/device-link/[requestId] › returns only status (no userAgent, ipAddress, createdAt) to an anonymous caller
   - test: src/app/api/device-link/[requestId]/route.test.ts › GET /api/device-link/[requestId] › returns status, userAgent, ipAddress and createdAt to a signed-in caller
   - test: src/app/api/device-link/[requestId]/route.test.ts › GET /api/device-link/[requestId] › poll never returns a token field (even when signed in and APPROVED)
+  - test: src/app/api/device-link/[requestId]/route.test.ts › GET /api/device-link/[requestId] › returns 429 when rate-limited without calling getAuthContext or findUnique
 - **BR-043-3:** `POST /api/device-link/{requestId}/approve` calls `requireAuth(req)` (`401`), rejects impersonated sessions (`session.impersonatedBy` truthy → `403 DEVICE_LINK_IMPERSONATION_FORBIDDEN`), returns `404` if `requestId` is missing, `400 DEVICE_LINK_ALREADY_HANDLED` if `status !== "PENDING"`, `400 DEVICE_LINK_EXPIRED` if `expiresAt < now`, and atomically updates `status: "PENDING", expiresAt: { gt: now }` → `status: "APPROVED", approvedById: user.id` (`count === 0` → `400 DEVICE_LINK_ALREADY_HANDLED`), ignoring any `token` in the body.
   Evidence:
   - decision: D-464
@@ -238,6 +240,4 @@ Evidence:
 
 ## Open questions
 
-- **OQ-043-1:** `GET /api/device-link/{requestId}` is unauthenticated and hits Postgres (`prisma.deviceLoginRequest.findUnique`) on every request without `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 (note: rule 8 applies to new endpoints, and any limit added must accommodate the 2-second poll, i.e., ≥ 30 requests/min per IP). Tracked in #104.
-  Evidence:
-  - code: src/app/api/device-link/[requestId]/route.ts#GET
+None.

@@ -18,7 +18,13 @@
           "unconditional": true
         }
       ],
-      "checks": []
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
     },
     {
       "file": "src/app/api/account/certs/[courseId]/route.ts",
@@ -69,7 +75,13 @@
           "unconditional": true
         }
       ],
-      "checks": []
+      "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        }
+      ]
     },
     {
       "file": "src/app/api/account/profile/route.ts",
@@ -3034,6 +3046,11 @@
       "usesSearchParams": false,
       "gates": [],
       "checks": [
+        {
+          "name": "enforceRateLimit",
+          "kind": "check",
+          "unconditional": true
+        },
         {
           "name": "getAuthContext",
           "kind": "check",

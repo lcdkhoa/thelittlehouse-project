@@ -60,9 +60,13 @@ describe("requestMeta", () => {
     expect(requestMeta(headers).ip).toBe("198.51.100.0");
   });
 
-  it("dùng entry đầu của x-forwarded-for khi thiếu cf", () => {
-    const headers = new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" });
-    expect(requestMeta(headers).ip).toBe("203.0.113.0");
+  it("dùng entry cuối của x-forwarded-for khi thiếu cf và băm đúng entry cuối", () => {
+    process.env.BETTER_AUTH_SECRET = "test-secret";
+    const headers = new Headers({ "x-forwarded-for": "6.6.6.6, 203.0.113.9" });
+    const meta = requestMeta(headers);
+    expect(meta.ip).toBe("203.0.113.0");
+    expect(meta.ipHash).toBe(hashIp("203.0.113.9"));
+    expect(meta.ipHash).not.toBe(hashIp("6.6.6.6"));
   });
 
   it("chỉ nhận country đúng định dạng", () => {

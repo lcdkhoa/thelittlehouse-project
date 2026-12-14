@@ -5,17 +5,17 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-Incoming payment confirmations arrive via `POST /api/payments/vietqr/webhook` (HMAC-SHA256-signed VCB bank-balance notifications forwarded by the owner's phone app, `D-134`) and `GET`/`POST /api/payments/{provider}/ipn` (VNPay and MoMo gateway callbacks). Both paths verify signatures in constant time (`crypto.timingSafeEqual` / `safeEqualHex`), match `Order` by `orderCode` and exact VND `amount`, atomically claim `PENDING → PAID` via `updateMany`, and invoke `applySubscriptionForOrder` (`src/lib/subscription.ts`) inside `prisma.$transaction` to compute `GRANT`/`RENEW`/`UPGRADE` via `computeGrant`, stamp `User.tier`/`tierExpiresAt`/`tierStartedAt`, set `Order.appliedAt`, increment `Discount.redemptionCount`, write `SubscriptionEvent`, cancel lower-ranked `VIETQR` `PENDING` orders (`cancelLowerPendingOrders`, `D-472`), and invalidate entitlements, followed post-commit by `refreshUserSessionCache(order.userId)` (`D-122`). While `MoMo`/`VNPay` are hidden in `/upgrade` UI (`D-114`), their adapters and IPN handlers remain live.
+Incoming payment confirmations arrive via `POST /api/payments/vietqr/webhook` (HMAC-SHA256-signed VCB bank-balance notifications forwarded by the owner's phone app, `D-134`) and `GET`/`POST /api/payments/{provider}/ipn` (VNPay and MoMo gateway callbacks). Both paths verify signatures in constant time (`crypto.timingSafeEqual` / `safeEqualHex`), match `Order` by `orderCode` and exact VND `amount`, atomically claim `PENDING → PAID` via `updateMany`, and invoke `applySubscriptionForOrder` (`src/lib/subscription.ts`) inside `prisma.$transaction` to compute `GRANT`/`RENEW`/`UPGRADE` via `computeGrant`, stamp `User.tier`/`tierExpiresAt`/`tierStartedAt`, set `Order.appliedAt`, increment `Discount.redemptionCount`, write `SubscriptionEvent`, cancel lower-ranked `VIETQR` `PENDING` orders (`cancelLowerPendingOrders`, `D-472`), and invalidate entitlements, followed post-commit by `refreshUserSessionCache(order.userId)` (`D-122`). While `MoMo`/`VNPay` are hidden in `/upgrade` UI (`D-114`), both gateways are also switched off by default unless `PAYMENT_GATEWAYS_ENABLED` lists them (`isGatewayEnabled`; `D-497`, #125): disabled IPN calls return plain `404` before reading params or touching the DB, and checkout rejects disabled gateways with `400 PAYMENT_PROVIDER_DISABLED`.
 
 ## Roles
 
-| Role          | Access                                                                                                                                                                                                           |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | not applicable — webhook and IPN endpoints are server-to-server callbacks; see anonymous                                                                                                                         |
-| teacher-owner | not applicable — webhook and IPN endpoints are server-to-server callbacks; see anonymous                                                                                                                         |
-| co-teacher    | not applicable — webhook and IPN endpoints are server-to-server callbacks; see anonymous                                                                                                                         |
-| admin         | see S-057-11, S-057-12, S-057-13, S-057-14 (manual confirm via `F-060` reaches `applySubscriptionForOrder`)                                                                                                      |
-| anonymous     | see S-057-1, S-057-2, S-057-3, S-057-4, S-057-5, S-057-6, S-057-7, S-057-8, S-057-9, S-057-10, S-057-11, S-057-12, S-057-13, S-057-14, S-057-15, S-057-16, S-057-17, S-057-18 (payment gateway / webhook caller) |
+| Role          | Access                                                                                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | not applicable — webhook and IPN endpoints are server-to-server callbacks; see anonymous                                                                                                                                   |
+| teacher-owner | not applicable — webhook and IPN endpoints are server-to-server callbacks; see anonymous                                                                                                                                   |
+| co-teacher    | not applicable — webhook and IPN endpoints are server-to-server callbacks; see anonymous                                                                                                                                   |
+| admin         | see S-057-11, S-057-12, S-057-13, S-057-14 (manual confirm via `F-060` reaches `applySubscriptionForOrder`)                                                                                                                |
+| anonymous     | see S-057-1, S-057-2, S-057-3, S-057-4, S-057-5, S-057-6, S-057-7, S-057-8, S-057-9, S-057-10, S-057-11, S-057-12, S-057-13, S-057-14, S-057-15, S-057-16, S-057-17, S-057-18, S-057-19 (payment gateway / webhook caller) |
 
 ## Rules
 
@@ -38,7 +38,7 @@ Incoming payment confirmations arrive via `POST /api/payments/vietqr/webhook` (H
   - code: src/lib/email/templates.ts#adminCanceledOrderPaymentEmail
   - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › activates a matching PENDING order and grants the tier
   - test: src/app/api/payments/vietqr/webhook/route.test.ts › POST /api/payments/vietqr/webhook › logs warn (without PII) and emails admin while keeping ORDER_NOT_PENDING when a canceled order receives payment
-- **BR-057-3:** `GET`/`POST /api/payments/{provider}/ipn` accepts only `MOMO` and `VNPAY` (`400` otherwise, rejecting `VIETQR`), has no rate limit, no IP allowlist, no freshness check (`OQ-057-1`), and does not check `Order.expiresAt`. Input parsing depends on the HTTP method (`GET` reads `req.nextUrl.searchParams`, `POST` reads JSON body → `400` on invalid JSON) for either provider, while only the response shape depends on `provider` (`VNPAY` returns `{ RspCode, Message }` JSON; `MOMO` returns HTTP status / `204`). Both verify signatures with `safeEqualHex` (`momoProvider.verifyIpn` HMAC-SHA256; `vnpayProvider.verifyIpn` HMAC-SHA512 over sorted non-empty params excluding `vnp_SecureHash`/`vnp_SecureHashType`, amount `/ 100`), check order existence, exact `amount` and `provider` match, idempotency (`status === "PAID" || appliedAt !== null`), and gateway failure (`!ipnResult.success` → `FAILED` via `updateMany({ where: { id, status: "PENDING" } })`) before atomically claiming `PENDING → PAID` + `applySubscriptionForOrder` + `refreshUserSessionCache`.
+- **BR-057-3:** `GET`/`POST /api/payments/{provider}/ipn` accepts only `MOMO` and `VNPAY` (`400` otherwise, rejecting `VIETQR`), and immediately checks `isGatewayEnabled(provider)` **before** reading query/body params, logging, or touching the DB — returning plain `404 "Not found"` when disabled (`PAYMENT_GATEWAYS_ENABLED` unset by default; `D-497`, #125). When enabled, it still has no rate limit, no IP allowlist, no freshness check (moot while off; remaining debt for gateway onboarding — see `OQ-057-1`, #125), and does not check `Order.expiresAt`. Input parsing depends on the HTTP method (`GET` reads `req.nextUrl.searchParams`, `POST` reads JSON body → `400` on invalid JSON) for either provider, while only the response shape depends on `provider` (`VNPAY` returns `{ RspCode, Message }` JSON; `MOMO` returns HTTP status / `204`). Both verify signatures with `safeEqualHex` (`momoProvider.verifyIpn` HMAC-SHA256; `vnpayProvider.verifyIpn` HMAC-SHA512 over sorted non-empty params excluding `vnp_SecureHash`/`vnp_SecureHashType`, amount `/ 100`), check order existence, exact `amount` and `provider` match, idempotency (`status === "PAID" || appliedAt !== null`), and gateway failure (`!ipnResult.success` → `FAILED` via `updateMany({ where: { id, status: "PENDING" } })`) before atomically claiming `PENDING → PAID` + `applySubscriptionForOrder` + `refreshUserSessionCache`.
   Evidence:
   - decision: D-106
   - decision: D-108
@@ -48,9 +48,12 @@ Incoming payment confirmations arrive via `POST /api/payments/vietqr/webhook` (H
   - endpoint: POST /api/payments/{provider}/ipn
   - code: src/app/api/payments/[provider]/ipn/route.ts#GET
   - code: src/app/api/payments/[provider]/ipn/route.ts#POST
+  - code: src/lib/payments/config.ts#isGatewayEnabled
   - code: src/lib/payments/momo.ts#momoProvider
   - code: src/lib/payments/vnpay.ts#vnpayProvider
   - code: src/lib/payments/signature.ts#safeEqualHex
+  - test: src/app/api/payments/[provider]/ipn/route.test.ts › disabled gateways (default) › returns plain 404 for GET (VNPay) and POST (MoMo) without verifyIpn, DB lookup, or logEvent
+  - test: src/lib/payments/config.test.ts › isGatewayEnabled › returns false for both MOMO and VNPAY when PAYMENT_GATEWAYS_ENABLED is unset or empty
   - test: src/app/api/payments/[provider]/ipn/route.test.ts › VNPay IPN (GET) › marks the order PAID and grants the tier within a transaction
   - test: src/app/api/payments/[provider]/ipn/route.test.ts › MoMo IPN (POST) › returns 204 (no VNPay ack body) on a valid success callback
 - **BR-057-4:** `applySubscriptionForOrder(orderId, tx)` (`src/lib/subscription.ts`) requires `order.status === "PAID"` (`ORDER_NOT_PAID`) and `order.appliedAt === null` (`ORDER_ALREADY_APPLIED`), resolves `computeGrant` (`F-059`), updates `User` (`tier`, `tierExpiresAt`, preserving `tierStartedAt` on `RENEW` or setting `now` on `GRANT`/`UPGRADE`, clearing `expiryReminderFor`/`expiryReminderStage`), stamps `Order.appliedAt = now`, increments `Discount.redemptionCount` by 1 if `order.discountId` is set (`D-153`), writes `SubscriptionEvent` (`GRANT` | `RENEW` | `UPGRADE` with `orderId`), cancels lower-ranked `VIETQR` `PENDING` orders for the same user (`cancelLowerPendingOrders`, `D-472`), and calls `invalidateEntitlements()`. Missing `Plan` rows default to rank `0` / monthly `0`.
@@ -311,6 +314,20 @@ Evidence:
 - code: src/app/api/payments/[provider]/ipn/route.ts#GET
 - code: src/app/api/payments/[provider]/ipn/route.ts#POST
 
+### S-057-19 Disabled MoMo/VNPay gateways return plain 404 on IPN before reading params or DB
+
+Role: anonymous
+Given `PAYMENT_GATEWAYS_ENABLED` is unset or omits `MOMO`/`VNPAY`
+When a caller invokes `GET` or `POST /api/payments/{provider}/ipn` for `vnpay` or `momo`
+Then `isGatewayEnabled(provider)` returns `false` and `processIpn` returns plain `404` (`{ success: false, error: "Not found" }`) before calling `verifyIpn`, querying `Order`, or logging `logEvent` (`D-497`, #125)
+Evidence:
+
+- code: src/app/api/payments/[provider]/ipn/route.ts#GET
+- code: src/app/api/payments/[provider]/ipn/route.ts#POST
+- code: src/lib/payments/config.ts#isGatewayEnabled
+- test: src/app/api/payments/[provider]/ipn/route.test.ts › disabled gateways (default) › returns plain 404 for GET (VNPay) and POST (MoMo) without verifyIpn, DB lookup, or logEvent
+- test: src/lib/payments/config.test.ts › isGatewayEnabled › returns false for both MOMO and VNPAY when PAYMENT_GATEWAYS_ENABLED is unset or empty
+
 ## Endpoints
 
 | Method & Path                     | Purpose                                                                                              |
@@ -331,7 +348,7 @@ None — API only.
 
 ## Open questions
 
-- **OQ-057-1:** `GET`/`POST /api/payments/{provider}/ipn` has no freshness check and no `enforceRateLimit` call, contradicting `rbac` skill Rule 9 ("Webhooks and IPNs verify a signature over the raw body with `crypto.timingSafeEqual`, check freshness, and are idempotent") and Rule 8 (`enforceRateLimit` for unauthenticated callers), whereas `POST /api/payments/vietqr/webhook` does rate-limit (created by `D-134` at 30/60s; `D-455` F4 moved the key to `clientIp`). Tracked in #125.
+- **OQ-057-1:** MoMo and VNPay are now switched off by default via `PAYMENT_GATEWAYS_ENABLED` (`D-497`, #125), making IPN freshness/rate-limit checks moot while off; however, when gateways are enabled, `GET`/`POST /api/payments/{provider}/ipn` still has no freshness check and no `enforceRateLimit` call (contradicting `rbac` skill Rules 8–9) — kept as remaining debt for gateway onboarding. Tracked in #125.
   Evidence:
   - decision: D-134
   - decision: D-455

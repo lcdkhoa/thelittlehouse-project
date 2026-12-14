@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
-import { appBaseUrl } from "@/lib/payments/config";
+import { appBaseUrl, isGatewayEnabled } from "@/lib/payments/config";
 import { getPlanContext } from "@/lib/subscription";
 import { effectiveTier, subscriptionPhase } from "@/lib/subscription-core";
-import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
+import { DomainError, jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { sendEmail } from "@/lib/email";
 import { adminOrderNotificationEmail } from "@/lib/email/templates";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
@@ -26,6 +26,10 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { planKey, interval, provider, discountCode } = checkoutSchema.parse(body);
+
+    if ((provider === "MOMO" || provider === "VNPAY") && !isGatewayEnabled(provider)) {
+      throw new DomainError("PAYMENT_PROVIDER_DISABLED", 400, "provider");
+    }
 
     // Compute price from active PlanPrice (never trust the client)
     const price = await prisma.planPrice.findFirst({

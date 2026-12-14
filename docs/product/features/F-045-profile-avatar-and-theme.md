@@ -36,13 +36,14 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   - code: src/lib/auth-server.ts#auth
   - test: src/lib/auth-server.test.ts › databaseHooks.user image guard (D-460 H3) › rejects a javascript: image with the profile-image error
   - test: src/lib/auth-server.test.ts › databaseHooks.user image guard (D-460 H3) › guards databaseHooks.user.update.before without changing non-image data
-- **BR-045-3:** `POST /api/account/avatar` calls `requireAuth(req)` (`401`), reads `formData.get("file")`, rejects missing file (`400`), non-`image/*` MIME (`400`, matching `src/app/api/media/upload-image/route.ts`), or `file.size > 1 MB` (`1 * 1024 * 1024` bytes, `400`, whereas the route comment states 5 MB `OQ-045-1` and `src/app/api/media/upload-image/route.ts` returns `413`), uploads to Cloudinary `avatars/${authUser.id}-${Date.now()}` (`400x400`, `crop: "fill"`, `gravity: "face"`), updates `user.image` via `auth.api.updateUser`, and returns `{ url }` without deleting the previous Cloudinary asset or enforcing a rate limit (`OQ-045-4`).
+- **BR-045-3:** `POST /api/account/avatar` calls `requireAuth(req)` (`401` before rate-limiting), enforces `enforceRateLimit(authUser.id, { name: "account-avatar", limit: 10, windowSec: 3600 })` before `req.formData()` (`D-497`, #108), reads `formData.get("file")`, rejects missing file (`400`), non-`image/*` MIME (`400`, matching `src/app/api/media/upload-image/route.ts`), or `file.size > 1 MB` (`1 * 1024 * 1024` bytes, `400`, whereas the route comment states 5 MB `OQ-045-1` and `src/app/api/media/upload-image/route.ts` returns `413`), uploads to Cloudinary `avatars/${authUser.id}-${Date.now()}` (`400x400`, `crop: "fill"`, `gravity: "face"`), updates `user.image` via `auth.api.updateUser`, and returns `{ url }` without deleting the previous Cloudinary asset or rolling back on `updateUser` failure (`OQ-045-4`).
   Evidence:
   - endpoint: POST /api/account/avatar
   - code: src/app/api/account/avatar/route.ts#POST
   - code: src/app/api/media/upload-image/route.ts#POST
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › uploads the avatar and writes the URL back
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › rejects a file over 1MB (400)
+  - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › returns 429 when rate-limited and skips Cloudinary upload and updateUser
 - **BR-045-4:** `PATCH /api/account/theme` calls `requireAuth(req)` (`401`), validates `updateThemeSchema` (both `themePreset` — `THEME_IDS | null` — and `patternIntensity` — `"flat" | "soft" | "bold"` — optional with no `.default()`, `.refine` rejecting empty bodies with `400`), and passes only the keys present in the payload to `auth.api.updateUser` so updating one key never clears the other; no tier or role gate applies (`D-356`, `D-360`).
   Evidence:
   - decision: D-356
@@ -162,7 +163,7 @@ Evidence:
 - code: src/app/api/account/avatar/route.ts#POST
 - code: src/app/api/account/theme/route.ts#PATCH
 - test: src/app/api/account/profile/route.test.ts › PATCH /api/account/profile › maps a 401 from requireAuth
-- test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › maps a 401 from requireAuth
+- test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › maps a 401 from requireAuth without calling the rate limiter
 - test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme (Pha 3 - D-356) › returns 401 when requireAuth throws AuthError
 
 ### S-045-7 User uploads an avatar image via ImagePickerDialog and POST /api/account/avatar
@@ -349,4 +350,4 @@ Evidence:
 
 - **OQ-045-1:** `POST /api/account/avatar` (`src/app/api/account/avatar/route.ts`) header comment states a 5 MB limit while `MAX_SIZE_BYTES` enforces 1 MB (`1 * 1024 * 1024`), contradicting itself. Tracked in #106.
 - **OQ-045-2:** No self-service account deletion or personal-data export exists on `/account` or in `/api/account/*`, leaving `docs/legal-compliance.md` R-07 open as an already-tracked risk (Luật 91/2025 Đ.13–15; `terms` §14). Tracked in #107.
-- **OQ-045-4:** `POST /api/account/avatar` has no `enforceRateLimit`, contradicting `.agents/skills/rbac/SKILL.md` rule 8 for expensive upload endpoints. Tracked in #108.
+- **OQ-045-4:** `POST /api/account/avatar` does not delete the uploaded Cloudinary object if `auth.api.updateUser` fails (leaving an orphaned Cloudinary asset; previous avatar assets are also left unremoved). (The rate-limit half was closed in `D-497`, #108.) Tracked in #108.

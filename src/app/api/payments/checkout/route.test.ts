@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
 /**
@@ -34,7 +34,11 @@ vi.mock("@/lib/rate-limit", () => {
 });
 
 vi.mock("@/lib/payments", () => ({ getProvider: vi.fn() }));
-vi.mock("@/lib/payments/config", () => ({ appBaseUrl: () => "http://localhost:3000" }));
+vi.mock("@/lib/payments/config", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/lib/payments/config")>("@/lib/payments/config");
+  return { ...actual, appBaseUrl: () => "http://localhost:3000" };
+});
 vi.mock("@/lib/subscription", () => ({ getPlanContext: vi.fn() }));
 vi.mock("@/lib/discounts", () => ({ resolveCheckoutDiscount: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
@@ -70,12 +74,54 @@ function createPaymentMock(redirectUrl = "http://gw/pay") {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "MOMO,VNPAY");
   // Default: no discount applies (checkout always calls the resolver now — an
   // AUTO campaign can apply even without a typed code).
   mockedResolveDiscount.mockResolvedValue(null);
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("POST /api/payments/checkout", () => {
+  it("rejects disabled MOMO with 400 PAYMENT_PROVIDER_DISABLED on provider without creating an order, while VIETQR still works", async () => {
+    vi.stubEnv("PAYMENT_GATEWAYS_ENABLED", "");
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+
+    const momoRes = await POST(
+      makeReq({ planKey: "premium", interval: "MONTH", provider: "MOMO" }),
+    );
+    const momoBody = await momoRes.json();
+
+    expect(momoRes.status).toBe(400);
+    expect(momoBody.error).toBe("PAYMENT_PROVIDER_DISABLED");
+    expect(momoBody.field).toBe("provider");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+    expect(mockedGetProvider).not.toHaveBeenCalled();
+
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({
+      amount: 100000,
+      plan: { key: "premium" },
+    });
+    prismaMock.order.create.mockResolvedValue({
+      id: "o1",
+      orderCode: "LH123",
+      amount: 100000,
+      planKey: "premium",
+      interval: "MONTH",
+      provider: "VIETQR",
+    });
+    createPaymentMock("http://localhost:3000/order?id=o1");
+
+    const vqrRes = await POST(
+      makeReq({ planKey: "premium", interval: "MONTH", provider: "VIETQR" }),
+    );
+    expect(vqrRes.status).toBe(200);
+    expect(prismaMock.order.create).toHaveBeenCalledTimes(1);
+  });
+
   it("creates a pending order and returns the gateway redirect URL", async () => {
     mockedRequireAuth.mockResolvedValue(freeUser as never);
     mockedGetPlanContext.mockResolvedValue(ranks as never);
