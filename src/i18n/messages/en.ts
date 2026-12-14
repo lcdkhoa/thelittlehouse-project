@@ -236,6 +236,8 @@ export const en: Messages = {
       downgradeFailed: "Downgrade failed.",
       downgradeInGrace:
         "Your plan is in its 7-day grace period, so it can't be switched to a cheaper plan using remaining days. Please buy a new plan instead.",
+      downgradeInvalidPlan:
+        "This plan is no longer available to switch to. Please pick another plan.",
     },
   },
   auth: {

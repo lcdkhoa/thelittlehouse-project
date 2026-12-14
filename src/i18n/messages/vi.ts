@@ -234,6 +234,7 @@ export const vi = {
       downgradeFailed: "Hạ cấp gói dịch vụ thất bại.",
       downgradeInGrace:
         "Gói của bạn đang trong 7 ngày ân hạn nên không đổi sang gói thấp hơn bằng số ngày còn lại được. Hãy mua gói mới.",
+      downgradeInvalidPlan: "Gói này không còn để chuyển xuống. Hãy chọn gói khác.",
     },
   },
   auth: {

@@ -58,9 +58,9 @@ const future = new Date(Date.now() + 30 * 86_400_000);
 
 function seedPlans() {
   prismaMock.plan.findMany.mockResolvedValue([
-    { key: "free", rank: 0, prices: [{ amount: 0 }] },
-    { key: "premium", rank: 1, prices: [{ amount: 99000 }] },
-    { key: "ultra", rank: 2, prices: [{ amount: 199000 }] },
+    { key: "free", rank: 0, isActive: true, prices: [{ amount: 0 }] },
+    { key: "premium", rank: 1, isActive: true, prices: [{ amount: 99000 }] },
+    { key: "ultra", rank: 2, isActive: true, prices: [{ amount: 199000 }] },
   ]);
 }
 
@@ -561,19 +561,110 @@ describe("downgradeByCredit", () => {
     await expect(downgradeByCredit("u1", "ultra")).rejects.toThrow("DOWNGRADE_NOT_LOWER");
   });
 
-  it("does not crash when the current tier and target plan are both absent from the plan table", async () => {
-    // Same rank/price ?? fallback concern as grantTierByAdmin: an unrecognized
-    // current tier defaults to rank 0 / monthly 0, and an unrecognized target
-    // defaults to rank -1 (always treated as lower) / monthly 0.
+  it("rejects with 400 errors.subscription.downgradeInvalidPlan for an unknown target plan and writes nothing", async () => {
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({
       id: "u1",
-      tier: "legacy-gold",
+      tier: "ultra",
       tierExpiresAt: future,
     });
 
-    const result = await downgradeByCredit("u1", "unknown-plan");
+    await expect(downgradeByCredit("u1", "unknown-plan")).rejects.toMatchObject({
+      message: "errors.subscription.downgradeInvalidPlan",
+      status: 400,
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+  });
 
-    expect(result.tier).toBe("unknown-plan");
+  it("rejects with 400 errors.subscription.downgradeInvalidPlan for a retired lower plan and writes nothing", async () => {
+    prismaMock.plan.findMany.mockResolvedValue([
+      { key: "free", rank: 0, isActive: true, prices: [{ amount: 0 }] },
+      { key: "retired_mid", rank: 1, isActive: false, prices: [{ amount: 50000 }] },
+      { key: "ultra", rank: 2, isActive: true, prices: [{ amount: 199000 }] },
+    ]);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "ultra",
+      tierExpiresAt: future,
+    });
+
+    await expect(downgradeByCredit("u1", "retired_mid")).rejects.toMatchObject({
+      message: "errors.subscription.downgradeInvalidPlan",
+      status: 400,
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects with 400 errors.subscription.downgradeInvalidPlan for an active lower paid plan with no MONTH price", async () => {
+    prismaMock.plan.findMany.mockResolvedValue([
+      { key: "free", rank: 0, isActive: true, prices: [{ amount: 0 }] },
+      { key: "basic_noprice", rank: 1, isActive: true, prices: [] },
+      { key: "ultra", rank: 2, isActive: true, prices: [{ amount: 199000 }] },
+    ]);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "ultra",
+      tierExpiresAt: future,
+    });
+
+    await expect(downgradeByCredit("u1", "basic_noprice")).rejects.toMatchObject({
+      message: "errors.subscription.downgradeInvalidPlan",
+      status: 400,
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.subscriptionEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("allows a user on a retired plan to downgrade to an active lower plan", async () => {
+    prismaMock.plan.findMany.mockResolvedValue([
+      { key: "free", rank: 0, isActive: true, prices: [{ amount: 0 }] },
+      { key: "premium", rank: 1, isActive: true, prices: [{ amount: 99000 }] },
+      { key: "legacy_gold", rank: 2, isActive: false, prices: [{ amount: 199000 }] },
+    ]);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "legacy_gold",
+      tierExpiresAt: future,
+    });
+
+    const result = await downgradeByCredit("u1", "premium");
+
+    expect(result.tier).toBe("premium");
+    expect(result.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "u1" },
+        data: expect.objectContaining({ tier: "premium" }),
+      }),
+    );
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: "DOWNGRADE",
+          fromTier: "legacy_gold",
+          toTier: "premium",
+        }),
+      }),
+    );
+  });
+
+  it("allows downgrading to active free plan (monthly 0)", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+    });
+
+    const result = await downgradeByCredit("u1", "free");
+
+    expect(result.tier).toBe("free");
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "u1" },
+        data: expect.objectContaining({ tier: "free" }),
+      }),
+    );
   });
 
   it("rejects with 409 errors.subscription.downgradeInGrace when the user is in grace", async () => {
