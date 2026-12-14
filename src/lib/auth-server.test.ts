@@ -1917,4 +1917,20 @@ describe("DISABLED_AUTH_PATHS (#114, #100, #109)", () => {
     expect(DISABLED_AUTH_PATHS).toHaveLength(15);
     expect(new Set(DISABLED_AUTH_PATHS as readonly string[]).size).toBe(15);
   });
+
+  it("matches every realAuth.api /admin/* path except impersonation endpoints", async () => {
+    const { realAuth, DISABLED_AUTH_PATHS } = await buildRealAuthHandler();
+    const IMPERSONATION_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating"]);
+    const apiAdminPaths = Object.values(realAuth.api)
+      .map((fn) => (fn as { path?: string }).path)
+      .filter((p): p is string => typeof p === "string" && p.startsWith("/admin/"))
+      .filter((p) => !IMPERSONATION_PATHS.has(p))
+      .sort();
+    const disabledAdminPaths = (DISABLED_AUTH_PATHS as readonly string[])
+      .filter((p) => p.startsWith("/admin/"))
+      .slice()
+      .sort();
+
+    expect(disabledAdminPaths).toEqual(apiAdminPaths);
+  });
 });

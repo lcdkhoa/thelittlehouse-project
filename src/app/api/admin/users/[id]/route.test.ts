@@ -166,6 +166,36 @@ describe("PATCH /api/admin/users/[id]", () => {
     expect(res.status).toBe(400);
     expect(mockedUpdate).not.toHaveBeenCalled();
   });
+
+  it("allows another admin when email has surrounding whitespace matching stored email after trim+lowercase", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "other-admin@x.com",
+      name: "Other Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({ email: "  OTHER-ADMIN@x.com  " }), params);
+    expect(res.status).toBe(200);
+    expect(mockedUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("allows empty body {} on another admin without triggering 403", async () => {
+    mockedRequireAdmin.mockResolvedValue(admin as never);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "other-admin@x.com",
+      name: "Other Admin",
+      tier: "free",
+      role: "admin",
+    });
+
+    const res = await PATCH(makeReq({}), params);
+    expect(res.status).toBe(200);
+    expect(mockedUpdate).toHaveBeenCalledOnce();
+  });
 });
 
 describe("DELETE /api/admin/users/[id]", () => {

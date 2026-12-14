@@ -122,4 +122,14 @@ describe("POST /api/admin/users/[id]/sessions/revoke", () => {
     const res403 = await POST(makeReq({ sessionId: "sess-1" }), params);
     expect(res403.status).toBe(403);
   });
+
+  it("fails closed when listUserSessions rejects: non-2xx, nothing revoked, no audit", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ email: "t@x.com" });
+    mockedListSessions.mockRejectedValueOnce(new Error("Redis unavailable"));
+
+    const res = await POST(makeReq({ sessionId: "sess-1" }), params);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(mockedRevoke).not.toHaveBeenCalled();
+    expect(mockedAudit).not.toHaveBeenCalled();
+  });
 });

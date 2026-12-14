@@ -1278,4 +1278,29 @@ describe("UserActionsPanel", () => {
     expect(screen.getByLabelText("Email")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Send password reset" })).toBeEnabled();
   });
+
+  it("keeps a teacher target's email field enabled while a revoke is pending", async () => {
+    let release!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(Response.json({ success: true, data: {} }));
+          }),
+      ),
+    );
+    renderPanel({
+      user: user({ role: "teacher" }),
+      isSelf: false,
+      sessions: [{ id: "s1", userAgent: "Chrome", createdAt: "2026-01-01T00:00:00.000Z" }],
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: /devices/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await userEvent.click(screen.getByRole("tab", { name: /profile/i }));
+
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    release();
+  });
 });

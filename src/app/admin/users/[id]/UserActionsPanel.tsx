@@ -665,33 +665,26 @@ export default function UserActionsPanel({
             </MarginRow>
 
             <MarginRow margin={t("admin.detail.email")}>
-              {(() => {
-                const emailFieldProps = profileErrors.fieldProps("email");
-                const isOtherAdmin = user.role === "admin" && !isSelf;
-                return (
-                  <ModernTextField
-                    aria-label={t("admin.detail.email")}
-                    size="small"
-                    value={email}
-                    disabled={busy || isOtherAdmin}
-                    {...emailFieldProps}
-                    helperText={
-                      emailFieldProps.helperText ??
-                      (isOtherAdmin ? t("admin.detail.adminEmailLocked") : undefined)
-                    }
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setEmail(next);
-                      if (!profileErrors.fieldErrors.email) return;
-                      if (!EMAIL_RE.test(next.trim()))
-                        profileErrors.setFieldError("email", "errors.field.emailInvalid");
-                      else profileErrors.clearField("email");
-                    }}
-                    required
-                    fullWidth
-                  />
-                );
-              })()}
+              <ModernTextField
+                aria-label={t("admin.detail.email")}
+                size="small"
+                value={email}
+                disabled={user.role === "admin" && !isSelf}
+                {...profileErrors.fieldProps(
+                  "email",
+                  user.role === "admin" && !isSelf ? t("admin.detail.adminEmailLocked") : undefined,
+                )}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setEmail(next);
+                  if (!profileErrors.fieldErrors.email) return;
+                  if (!EMAIL_RE.test(next.trim()))
+                    profileErrors.setFieldError("email", "errors.field.emailInvalid");
+                  else profileErrors.clearField("email");
+                }}
+                required
+                fullWidth
+              />
             </MarginRow>
 
             <MarginRow margin="">
