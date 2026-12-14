@@ -29,6 +29,7 @@ vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { FeatureError } from "@/lib/entitlements-core";
+import { createMediaAsset } from "@/lib/media-assets";
 import { assertStorageWithin } from "@/lib/media-storage";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -136,5 +137,27 @@ describe("POST /api/media/upload-image", () => {
 
     const res = await POST(makeReq(img()));
     expect(res.status).toBe(200);
+  });
+
+  it("uses server-built public_id ignoring evil filename while keeping file.name in createMediaAsset", async () => {
+    mockedUpload.mockResolvedValue({
+      secure_url: "https://cdn/safe.png",
+      public_id: "courses/123-abcd",
+      width: 100,
+      height: 100,
+    } as never);
+    const evilFile = new File([new Uint8Array(10)], "../x/evil name.png", { type: "image/png" });
+
+    const res = await POST(makeReq(evilFile));
+
+    expect(res.status).toBe(200);
+    const [, options] = mockedUpload.mock.calls[0];
+    expect(options.public_id).not.toContain("/");
+    expect(options.public_id).not.toContain("..");
+    expect(options.public_id).not.toContain("evil");
+    expect(options.public_id).not.toContain("name");
+    expect(createMediaAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "../x/evil name.png" }),
+    );
   });
 });

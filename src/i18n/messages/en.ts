@@ -155,6 +155,7 @@ export const en: Messages = {
       issuerTooLong: "This must be 120 characters or fewer.",
       revokeReasonLength: "The revocation reason needs 3–1000 characters.",
       imageTooLarge: "Images must be 4 MB or smaller. Please shrink the image and try again.",
+      discussionImageInvalid: "This image was not uploaded here. Attach it again.",
       mediaNameRequired: "Enter a name for this file (300 characters or fewer).",
       mediaDescriptionTooLong: "Description must be 2000 characters or fewer.",
       transcriptTooLong: "The transcript is longer than the allowed limit.",

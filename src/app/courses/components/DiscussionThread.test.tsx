@@ -356,4 +356,45 @@ describe("DiscussionThread", () => {
       ),
     );
   });
+
+  it("includes lessonId in FormData when uploading a discussion image", async () => {
+    const user = userEvent.setup();
+    (fetch as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(jsonResponse({ success: true, data: { messages: [], fields: [] } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: { url: "https://res.cloudinary.com/demo/image/upload/v1/discussion/user-1/a.png" },
+        }),
+      );
+
+    renderThread(
+      <DiscussionThread
+        lessonId="lesson-42"
+        currentUserId="user-1"
+        canModerate={false}
+        isAuthenticated
+        preview={false}
+      />,
+    );
+
+    await screen.findByPlaceholderText("Share your thoughts…");
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput).not.toBeNull();
+    const file = new File([new Uint8Array([1, 2, 3])], "pic.png", { type: "image/png" });
+    await user.upload(fileInput, file);
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/discussion/upload-image",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    const uploadCall = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(
+      ([url]) => url === "/api/discussion/upload-image",
+    );
+    const body = uploadCall?.[1]?.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    expect(body.get("lessonId")).toBe("lesson-42");
+  });
 });

@@ -188,7 +188,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     // của chính người đăng nhập, nên một co-teacher sẽ thấy con số của mình —
     // sai, và sai theo kiểu khó phát hiện. Cổng upload cũng tính trên chủ khoá.
     let storage: { usedMb: number; limitMb: number } | null | undefined;
-    if (url.searchParams.get("withStorage") === "1") {
+    if (url.searchParams.get("withStorage") === "1" && access.isOwnerOrAdmin) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
         select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },

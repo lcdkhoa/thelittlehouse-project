@@ -2,6 +2,9 @@ import { v2 as cloudinary } from "cloudinary";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { getLessonGate } from "@/lib/course-access";
+import { discussionImageFolder, discussionImageName } from "@/lib/discussion-image";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,15 +19,24 @@ const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const MAX_BYTES = 2 * 1024 * 1024; // 2MB — chat-light, not a media library (D-89/A5)
 
 // ─── POST /api/discussion/upload-image ────────────────────────────────────────
-// Lightweight image attach for discussion messages. Unlike the teacher content
-// uploader, ANY authenticated user (incl. students) may attach a single small
-// image to ask a question. Constrained to a 2MB jpg/png/webp/gif. The message
-// POST enforces lesson gating; this endpoint only requires auth.
+// Lightweight image attach for discussion messages. Any authenticated user who
+// can view the lesson (and whose module is not locked) may attach a single
+// 2MB jpg/png/webp/gif image, rate-limited per user, under a server-built key.
 export async function POST(req: NextRequest) {
   try {
-    await requireAuth(req);
+    const user = await requireAuth(req);
+    await enforceRateLimit(user.id, { name: "discussion-image", limit: 30, windowSec: 3600 });
 
     const formData = await req.formData();
+    const lessonId = formData.get("lessonId");
+    if (typeof lessonId !== "string" || lessonId.length === 0 || lessonId.length > 64) {
+      return jsonError(400, "lessonId is required");
+    }
+
+    const gate = await getLessonGate(lessonId, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
     const file = formData.get("file") as File | null;
     if (!file) return jsonError(400, "No file provided");
     if (!ALLOWED.has(file.type)) return jsonError(400, "Only JPG, PNG, WebP or GIF images allowed");
@@ -34,9 +46,9 @@ export async function POST(req: NextRequest) {
     const dataURI = `data:${file.type};base64,${buffer.toString("base64")}`;
 
     const result = await cloudinary.uploader.upload(dataURI, {
-      folder: "discussion",
+      folder: discussionImageFolder(user.id),
       resource_type: "image",
-      public_id: `${Date.now()}-${file.name.replace(/\.[^/.]+$/, "").replace(/\s+/g, "-")}`,
+      public_id: discussionImageName(),
       overwrite: false,
     });
 

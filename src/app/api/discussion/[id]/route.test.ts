@@ -23,11 +23,17 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth: vi.fn(), isCourseTeacher: vi.fn() };
 });
 
+vi.mock("@/lib/discussion-image", () => ({
+  destroyUnreferencedDiscussionImages: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { DELETE } from "./route";
 import { AuthError, isCourseTeacher, requireAuth } from "@/lib/auth";
+import { destroyUnreferencedDiscussionImages } from "@/lib/discussion-image";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedIsCourseTeacher = vi.mocked(isCourseTeacher);
+const mockedDestroy = vi.mocked(destroyUnreferencedDiscussionImages);
 
 function makeReq(): NextRequest {
   return { headers: new Headers() } as unknown as NextRequest;
@@ -50,6 +56,7 @@ function message(
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  prismaMock.discussionMessage.findMany.mockResolvedValue([]);
 });
 
 describe("DELETE /api/discussion/[id]", () => {
@@ -89,7 +96,9 @@ describe("DELETE /api/discussion/[id]", () => {
 
     expect(res.status).toBe(403);
     expect(body.success).toBe(false);
+    expect(prismaMock.discussionMessage.findMany).not.toHaveBeenCalled();
     expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
+    expect(mockedDestroy).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the message does not exist", async () => {
@@ -98,7 +107,9 @@ describe("DELETE /api/discussion/[id]", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(404);
+    expect(prismaMock.discussionMessage.findMany).not.toHaveBeenCalled();
     expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
+    expect(mockedDestroy).not.toHaveBeenCalled();
   });
 
   it("maps a 401 from requireAuth", async () => {
@@ -118,7 +129,9 @@ describe("DELETE /api/discussion/[id]", () => {
     const res = await DELETE(makeReq(), params);
 
     expect(res.status).toBe(403);
+    expect(prismaMock.discussionMessage.findMany).not.toHaveBeenCalled();
     expect(prismaMock.discussionMessage.delete).not.toHaveBeenCalled();
+    expect(mockedDestroy).not.toHaveBeenCalled();
   });
 
   it("học sinh xoá reply của mình ⇒ 200", async () => {
@@ -170,4 +183,54 @@ describe("DELETE /api/discussion/[id]", () => {
 
     expect(res.status).toBe(200);
   });
+
+  it("author deleting a reply with an own image passes that URL to destroyUnreferencedDiscussionImages", async () => {
+    const img = "https://res.cloudinary.com/demo/image/upload/v1/discussion/u1/reply.png";
+    mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
+    mockedIsCourseTeacher.mockResolvedValue(false);
+    prismaMock.discussionMessage.findUnique.mockResolvedValue(
+      message("u1", { parentId: "m-root" }),
+    );
+    prismaMock.discussionMessage.findMany.mockResolvedValue([{ imageUrl: img }]);
+    prismaMock.discussionMessage.delete.mockResolvedValue({ id: "msg1" });
+
+    const res = await DELETE(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.discussionMessage.findMany).toHaveBeenCalledWith({
+      where: { OR: [{ id: "msg1" }, { parentId: "msg1" }] },
+      select: { imageUrl: true },
+    });
+    expect(prismaMock.discussionMessage.findMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMock.discussionMessage.delete.mock.invocationCallOrder[0],
+    );
+    expect(mockedDestroy).toHaveBeenCalledWith([img]);
+  });
+
+  it.each([
+    { label: "owner", user: { id: "u-owner", role: "teacher" }, teacherCheck: true },
+    { label: "co-teacher ACCEPTED", user: { id: "u-co", role: "teacher" }, teacherCheck: true },
+    { label: "admin", user: { id: "u-admin", role: "admin" }, teacherCheck: false },
+  ])(
+    "moderator ($label) deleting a top-level message with two image replies passes all three URLs",
+    async ({ user, teacherCheck }) => {
+      const urls = [
+        "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-other/root.png",
+        "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-r1/r1.png",
+        "https://res.cloudinary.com/demo/image/upload/v1/discussion/u-r2/r2.png",
+      ];
+      mockedRequireAuth.mockResolvedValue(user as never);
+      mockedIsCourseTeacher.mockResolvedValue(teacherCheck);
+      prismaMock.discussionMessage.findUnique.mockResolvedValue(message("u-other"));
+      prismaMock.discussionMessage.findMany.mockResolvedValue(
+        urls.map((imageUrl) => ({ imageUrl })),
+      );
+      prismaMock.discussionMessage.delete.mockResolvedValue({ id: "msg1" });
+
+      const res = await DELETE(makeReq(), params);
+
+      expect(res.status).toBe(200);
+      expect(mockedDestroy).toHaveBeenCalledWith(urls);
+    },
+  );
 });

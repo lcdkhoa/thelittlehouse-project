@@ -204,8 +204,8 @@
 | PUT | `/api/courses/{id}/proctor` | required | requireProctorOwner | — |
 | GET | `/api/courses/{id}/sessions` | required | requireAuth | — |
 | POST | `/api/courses/{id}/sessions` | required | requirePermission(create course; courseId) · requireFeatureForTier (if) | getCourseOwner |
-| GET | `/api/courses/{id}/settings` | required | requireAuth | — |
-| PUT | `/api/courses/{id}/settings` | required | requireAuth | — |
+| GET | `/api/courses/{id}/settings` | required | requireAuth | getCourseViewAccess |
+| PUT | `/api/courses/{id}/settings` | required | requireAuth | getCourseViewAccess |
 | POST | `/api/courses/{id}/share` | required | requirePermission(update course; courseId, requireOwner) | getCourseOwner |
 | DELETE | `/api/courses/{id}/share` | required | requirePermission(update course; courseId, requireOwner) | getCourseOwner |
 | GET | `/api/courses/{id}/teachers` | required | requirePermission(update course; courseId, requireOwner) | getCourseOwner |
@@ -246,7 +246,7 @@
 
 | Method | Path | Auth | Gates | Checks |
 | --- | --- | --- | --- | --- |
-| POST | `/api/discussion/upload-image` | required | requireAuth | — |
+| POST | `/api/discussion/upload-image` | required | requireAuth | enforceRateLimit · getLessonGate |
 | DELETE | `/api/discussion/{id}` | required | requireAuth | isCourseTeacher (if) |
 
 ## /api/health

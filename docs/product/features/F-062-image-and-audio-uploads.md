@@ -1,7 +1,7 @@
 # F-062 Image & Audio Uploads
 
 Domain: Media
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -20,7 +20,7 @@ Teachers and admins upload images via `POST /api/media/upload-image` (server-sid
 
 ## Rules
 
-- **BR-062-1:** `POST /api/media/upload-image` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `req.formData()` file presence + `image/*` MIME (`400`) → `file.size > IMAGE_MAX_BYTES` (`15 MB`, `413` `"errors.field.imageTooLarge"`, `D-369`) → `assertStorageWithin` for non-admin on the actor's `effectiveTier` (`courseId = null` — "Known gap", charging co-teachers' uploads to themselves) → `cloudinary.uploader.upload` under the public `courses/` folder with `public_id` built from `file.name` (sibling of `#72` `OQ-031-1`) → `createMediaAsset({ kind: "IMAGE", provider: "CLOUDINARY", status: "READY", courseId: null })`. If `createMediaAsset` throws, the Cloudinary object is not rolled back.
+- **BR-062-1:** `POST /api/media/upload-image` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `req.formData()` file presence + `image/*` MIME (`400`) → `file.size > IMAGE_MAX_BYTES` (`15 MB`, `413` `"errors.field.imageTooLarge"`, `D-369`) → `assertStorageWithin` for non-admin on the actor's `effectiveTier` (`courseId = null` — "Known gap", charging co-teachers' uploads to themselves) → `cloudinary.uploader.upload` under the public `courses/` folder with a server-built `public_id` (`` `${Date.now()}-${randomUUID().slice(0, 8)}` ``, `file.name` unused; `D-498`, `#72`) → `createMediaAsset({ kind: "IMAGE", provider: "CLOUDINARY", status: "READY", courseId: null, name: file.name })`. If `createMediaAsset` throws, the Cloudinary object is not rolled back.
   Evidence:
   - decision: D-369
   - endpoint: POST /api/media/upload-image
@@ -28,6 +28,7 @@ Teachers and admins upload images via `POST /api/media/upload-image` (server-sid
   - code: src/lib/image-compress.ts#IMAGE_MAX_BYTES
   - test: src/app/api/media/upload-image/route.test.ts › POST /api/media/upload-image › uploads and returns url + dimensions
   - test: src/app/api/media/upload-image/route.test.ts › POST /api/media/upload-image › returns 413 for an image over 15MB, with an i18n key not an English sentence
+  - test: src/app/api/media/upload-image/route.test.ts › POST /api/media/upload-image › uses server-built public_id ignoring evil filename while keeping file.name in createMediaAsset
 - **BR-062-2:** `POST /api/media/audio-upload-url` runs `requireAuth(req)` (`401`) → `user.role === "student"` (`403`) → `audioUploadUrlBodySchema.parse(await req.json())` (`400` on invalid schema; `500` on malformed JSON) → `AUDIO_MIME_EXT` check (`mp3`, `m4a`, `wav`, `ogg`; `400` otherwise) → `courseId` check (`404` missing course, `403` if `!isCourseTeacher`, `audio_upload_max_mb` on course owner's `effectiveTier`; else actor's `effectiveTier`; `admin` uncapped) → `size > capMb * 1024 * 1024` (`413`) → `assertStorageWithin` for non-admin → `presignAudioPut` (600s TTL) + `createMediaAsset({ kind: "AUDIO", provider: "R2", status: "UPLOADING" })`, registering `url = publicUrl` **before** any bytes are PUT. Audio is served from the public R2 domain behind an unguessable random key with no signed GET (`D-192`), so locked learners can replay a known URL.
   Evidence:
   - decision: D-192
@@ -67,13 +68,14 @@ Teachers and admins upload images via `POST /api/media/upload-image` (server-sid
 Role: teacher-owner, admin, teacher
 Given an authenticated `teacher` (with available `storage_max_mb`) or `admin`
 When posting a valid `image/*` file `<= 15 MB` (`IMAGE_MAX_BYTES`) to `POST /api/media/upload-image`
-Then Cloudinary stores the image under `courses/`, `createMediaAsset` creates a `READY` `IMAGE` row with `courseId = null`, and `200` returns `{ url, publicId, width, height }`
+Then Cloudinary stores the image under `courses/` with a server-built `public_id` (`D-498`, `#72`), `createMediaAsset` creates a `READY` `IMAGE` row with `courseId = null` and `name: file.name`, and `200` returns `{ url, publicId, width, height }`
 Evidence:
 
 - decision: D-369
 - code: src/app/api/media/upload-image/route.ts#POST
 - test: src/app/api/media/upload-image/route.test.ts › POST /api/media/upload-image › uploads and returns url + dimensions
 - test: src/app/api/media/upload-image/route.test.ts › POST /api/media/upload-image › vẫn nhận ảnh đúng 15 MB (biên là <=, không phải <)
+- test: src/app/api/media/upload-image/route.test.ts › POST /api/media/upload-image › uses server-built public_id ignoring evil filename while keeping file.name in createMediaAsset
 
 ### S-062-2 Student or anonymous caller rejected on image/audio upload, complete, and replace
 
