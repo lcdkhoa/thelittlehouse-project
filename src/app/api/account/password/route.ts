@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth-server";
 import { DomainError, handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { changePasswordSchema } from "@/lib/validation";
 
@@ -50,6 +51,7 @@ function rethrowWithErrorCode(error: unknown): never {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth(req);
+    await enforceRateLimit(user.id, { name: "account-password", limit: 10, windowSec: 900 });
 
     const body = await req.json();
     const { currentPassword, newPassword } = changePasswordSchema.parse(body);

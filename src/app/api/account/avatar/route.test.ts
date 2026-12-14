@@ -7,6 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * fake FormData carrying a Node `File`.
  */
 
+const mocks = vi.hoisted(() => ({ enforceRateLimit: vi.fn() }));
+
+vi.mock("@/lib/rate-limit", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
+  return { ...actual, enforceRateLimit: mocks.enforceRateLimit };
+});
+
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
     constructor(
@@ -26,6 +33,7 @@ vi.mock("cloudinary", () => ({ v2: { config: vi.fn(), uploader: { upload: vi.fn(
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
+import { RateLimitError } from "@/lib/rate-limit";
 import { v2 as cloudinary } from "cloudinary";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
@@ -43,6 +51,7 @@ function img(type = "image/png", bytes = 10): File {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.enforceRateLimit.mockResolvedValue(undefined);
   mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
 });
 
@@ -80,9 +89,24 @@ describe("POST /api/account/avatar", () => {
     expect(mockedUpload).not.toHaveBeenCalled();
   });
 
-  it("maps a 401 from requireAuth", async () => {
+  it("maps a 401 from requireAuth without calling the rate limiter", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await POST(makeReq(img()));
     expect(res.status).toBe(401);
+    expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
+    expect(mockedUpload).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 when rate-limited and skips Cloudinary upload and updateUser", async () => {
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(60));
+    const res = await POST(makeReq(img()));
+    expect(res.status).toBe(429);
+    expect(mocks.enforceRateLimit).toHaveBeenCalledWith("u1", {
+      name: "account-avatar",
+      limit: 10,
+      windowSec: 3600,
+    });
+    expect(mockedUpload).not.toHaveBeenCalled();
+    expect(mockedUpdateUser).not.toHaveBeenCalled();
   });
 });

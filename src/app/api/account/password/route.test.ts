@@ -7,8 +7,15 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
  * to Better Auth's `changePassword`. Mocks auth + the Better Auth server API.
  */
 
+const mocks = vi.hoisted(() => ({ enforceRateLimit: vi.fn() }));
+
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
+
+vi.mock("@/lib/rate-limit", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
+  return { ...actual, enforceRateLimit: mocks.enforceRateLimit };
+});
 
 vi.mock("@/lib/auth", () => {
   class AuthError extends Error {
@@ -29,6 +36,7 @@ import { APIError } from "better-auth/api";
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
+import { RateLimitError } from "@/lib/rate-limit";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
@@ -42,6 +50,7 @@ function makeReq(body?: unknown): NextRequest {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  mocks.enforceRateLimit.mockResolvedValue(undefined);
   mockedRequireAuth.mockResolvedValue({ id: "u1" } as never);
   prismaMock.user.updateMany.mockResolvedValue({ count: 0 });
 });
@@ -71,11 +80,25 @@ describe("POST /api/account/password", () => {
     expect(mockedChange).not.toHaveBeenCalled();
   });
 
-  it("maps a 401 from requireAuth", async () => {
+  it("maps a 401 from requireAuth without calling the rate limiter", async () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await POST(makeReq({ currentPassword: "o", newPassword: "newpass123" }));
     expect(res.status).toBe(401);
+    expect(mocks.enforceRateLimit).not.toHaveBeenCalled();
     expect(mockedChange).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 when rate-limited and skips Better Auth", async () => {
+    mocks.enforceRateLimit.mockRejectedValue(new RateLimitError(42));
+    const res = await POST(makeReq({ currentPassword: "old", newPassword: "newpass123" }));
+    expect(res.status).toBe(429);
+    expect(mocks.enforceRateLimit).toHaveBeenCalledWith("u1", {
+      name: "account-password",
+      limit: 10,
+      windowSec: 900,
+    });
+    expect(mockedChange).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 
   it("rejects newPassword === currentPassword with 400 PASSWORD_UNCHANGED on newPassword without calling changePassword", async () => {
