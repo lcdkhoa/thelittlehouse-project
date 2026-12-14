@@ -649,7 +649,9 @@ describe("databaseHooks.user.create.after — invite→notification backfill", (
 });
 
 describe("databaseHooks.session.create.after — per-tier device-session eviction", () => {
-  function makeCtx(sessions: Array<{ token: string; createdAt: Date | string }>) {
+  function makeCtx(
+    sessions: Array<{ token: string; createdAt: Date | string; impersonatedBy?: string | null }>,
+  ) {
     const deleteSessions = vi.fn().mockResolvedValue(undefined);
     const listSessions = vi.fn().mockResolvedValue(sessions);
     return {
@@ -736,6 +738,158 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, ctx);
     expect(deleteSessions).toHaveBeenCalledWith(["oldest"]);
+  });
+
+  it("exempts admin from device-session eviction even when over the free limit", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "admin",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "t1", createdAt: new Date("2026-01-01") },
+      { token: "t2", createdAt: new Date("2026-01-02") },
+      { token: "t3", createdAt: new Date("2026-01-03") },
+    ]);
+
+    await after({ userId: "u1", token: "t3" }, ctx);
+    expect(deleteSessions).not.toHaveBeenCalled();
+  });
+
+  it("evicts oldest real token for student over limit and keeps the new token", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "old-1", createdAt: new Date("2026-01-01") },
+      { token: "old-2", createdAt: new Date("2026-01-02") },
+      { token: "new-tok", createdAt: new Date("2026-01-03") },
+    ]);
+
+    await after({ userId: "u1", token: "new-tok" }, ctx);
+    expect(deleteSessions).toHaveBeenCalledTimes(1);
+    const deleted = deleteSessions.mock.calls[0][0] as string[];
+    expect(deleted).toEqual(["old-1"]);
+    expect(deleted).not.toContain("new-tok");
+  });
+
+  it("treats limit 0 as 1 so only older sessions are deleted and the new token survives", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(0);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "old-1", createdAt: new Date("2026-01-01") },
+      { token: "new-tok", createdAt: new Date("2026-01-02") },
+    ]);
+
+    await after({ userId: "u1", token: "new-tok" }, ctx);
+    expect(deleteSessions).toHaveBeenCalledTimes(1);
+    const deleted = deleteSessions.mock.calls[0][0] as string[];
+    expect(deleted).toEqual(["old-1"]);
+    expect(deleted).not.toContain("new-tok");
+  });
+
+  it("skips listSessions and deleteSessions when new session has impersonatedBy", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(1);
+    const { ctx, listSessions, deleteSessions } = makeCtx([
+      { token: "real-1", createdAt: new Date("2026-01-01") },
+      { token: "imp-1", createdAt: new Date("2026-01-02"), impersonatedBy: "admin-1" },
+    ]);
+
+    await after({ userId: "u1", token: "imp-1", impersonatedBy: "admin-1" }, ctx);
+    expect(listSessions).not.toHaveBeenCalled();
+    expect(deleteSessions).not.toHaveBeenCalled();
+  });
+
+  it("does not count impersonation sessions during target user's real login", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "imp-1", createdAt: new Date("2026-01-01"), impersonatedBy: "admin-1" },
+      { token: "real-1", createdAt: new Date("2026-01-02") },
+      { token: "real-2", createdAt: new Date("2026-01-03") },
+    ]);
+
+    await after({ userId: "u1", token: "real-2" }, ctx);
+    expect(deleteSessions).not.toHaveBeenCalled();
+  });
+
+  it("keeps the new token even when its createdAt is the oldest in listSessions (clock skew)", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      role: "student",
+      tier: "free",
+      tierExpiresAt: null,
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "new-tok", createdAt: new Date("2026-01-01") },
+      { token: "old-1", createdAt: new Date("2026-01-02") },
+      { token: "old-2", createdAt: new Date("2026-01-03") },
+    ]);
+
+    await after({ userId: "u1", token: "new-tok" }, ctx);
+    expect(deleteSessions).toHaveBeenCalledTimes(1);
+    const deleted = deleteSessions.mock.calls[0][0] as string[];
+    expect(deleted).toEqual(["old-1"]);
+    expect(deleted).not.toContain("new-tok");
   });
 
   it("falls back to the free tier when the user cannot be found", async () => {

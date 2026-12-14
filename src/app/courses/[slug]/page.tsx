@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { getRequestBrand } from "@/brands/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
 import { resolveSkinId } from "@/themes/registry";
 import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { resolveSharedCourse } from "@/lib/share-access";
@@ -81,14 +80,11 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
   const user = await getCurrentUser();
   const data = await getCourseOverviewData(slug, user);
   if (!data) {
-    // An anonymous visitor hitting an existing-but-not-viewable course (PRIVATE
-    // invite link, DRAFT) is sent to sign in and back — otherwise a shared
-    // invite link dead-ends at 404. A nonexistent slug still 404s (no existence
-    // leak), and a signed-in user who lacks access also 404s (login won't help).
-    // See D-147 review B1.
+    // Signed-out visitors get the same redirect for every non-viewable slug,
+    // existing or not, so the response does not leak whether a PRIVATE/DRAFT
+    // slug exists (D-500, #67). Signed-in users without access get 404.
     if (!user) {
-      const exists = await prisma.course.findUnique({ where: { slug }, select: { id: true } });
-      if (exists) redirect(`/login?next=${encodeURIComponent(`/courses/${slug}`)}`);
+      redirect(`/login?next=${encodeURIComponent(`/courses/${slug}`)}`);
     }
     notFound();
   }

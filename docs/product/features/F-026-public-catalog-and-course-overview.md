@@ -1,7 +1,7 @@
 # F-026 Public Catalog & Course Overview
 
 Domain: Catalog & content
-Status: as-is (verified 2026-12-12)
+Status: as-is (verified 2026-12-14)
 
 ## Summary
 
@@ -9,14 +9,14 @@ The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`)
 
 ## Roles
 
-| Role          | Access                                                                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC`, enrolled non-`DRAFT`, and invited `PRIVATE` courses)       |
-| teacher-owner | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees own courses of any visibility + `PUBLIC` courses)                    |
-| co-teacher    | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (`getCourseOverviewData` grants access; `courseListWhere` omits non-owner) |
-| admin         | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees all courses across all visibilities)                                 |
-| teacher       | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC`, own, and invited `PRIVATE` courses)                        |
-| anonymous     | see S-026-1, S-026-3, S-026-4, S-026-5, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC` only; `PRIVATE`/`DRAFT` overview redirects)        |
+| Role          | Access                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC`, enrolled non-`DRAFT`, and invited `PRIVATE` courses)                  |
+| teacher-owner | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees own courses of any visibility + `PUBLIC` courses)                               |
+| co-teacher    | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (`getCourseOverviewData` grants access; `courseListWhere` omits non-owner)            |
+| admin         | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees all courses across all visibilities)                                            |
+| teacher       | see S-026-2, S-026-3, S-026-4, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC`, own, and invited `PRIVATE` courses)                                   |
+| anonymous     | see S-026-1, S-026-3, S-026-4, S-026-5, S-026-6, S-026-7, S-026-8, S-026-9 (sees `PUBLIC` only; non-viewable overview slugs redirect to `/login?next=`) |
 
 ## Rules
 
@@ -44,7 +44,7 @@ The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`)
   - test: src/lib/browse-routes.test.ts › chuyển hướng liên kết cũ › ?category= đi tới trang môn
   - test: src/lib/browse-routes.test.ts › slug cấp học › KHÔNG nhận dạng enum thô ở vị trí slug — URL chỉ có một hình dạng hợp lệ
   - test: src/lib/browse-collection.test.ts › getBrowseCollection — tầm nhìn theo vai › bộ sưu tập rỗng vẫn trả mảng rỗng, KHÔNG ném — môn rỗng phải dựng được trang
-- **BR-026-4:** `getCourseOverviewData` returns metadata-only course data (no lesson bodies, `videoUrl`, or `passwordHash`, and omitting `owner.tier`/`owner.themePreset` from `instructor`) when `isOwnerOrAdmin` (owner, `ACCEPTED` `co-teacher`, or `admin`) or `canViewOverview` permits access; `generateMetadata` reuses `getCourseOverviewData` so hidden courses leak no title or `og:image`, and `CourseOverviewPage` forwards legacy `?lesson=`/`?view=`/`?preview=` parameters to `/courses/[slug]/learn`, redirects `anonymous` visitors hitting an existing non-viewable slug to `/login?next=/courses/<slug>` (accepted by D-147 — see `OQ-026-2`), and calls `notFound()` for nonexistent slugs or unauthorized signed-in users.
+- **BR-026-4:** `getCourseOverviewData` returns metadata-only course data (no lesson bodies, `videoUrl`, or `passwordHash`, and omitting `owner.tier`/`owner.themePreset` from `instructor`) when `isOwnerOrAdmin` (owner, `ACCEPTED` `co-teacher`, or `admin`) or `canViewOverview` permits access; `generateMetadata` reuses `getCourseOverviewData` so hidden courses leak no title or `og:image`, and `CourseOverviewPage` forwards legacy `?lesson=`/`?view=`/`?preview=` parameters to `/courses/[slug]/learn`, redirects `anonymous` visitors (`!data && !user`) on **any** non-viewable slug — existing `PRIVATE`/`DRAFT` or nonexistent — to `/login?next=${encodeURIComponent(\`/courses/${slug}\`)}`without querying`prisma.course.findUnique` (`D-500`, `#67`, partly reversing `D-147`), and calls `notFound()` for unauthorized or nonexistent slugs when signed in.
   Evidence:
   - decision: D-147
   - decision: D-465
@@ -54,6 +54,9 @@ The public catalog exposes `PUBLIC` courses to signed-out visitors (`anonymous`)
   - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage
   - test: src/utils/get-course-overview.test.ts › getCourseOverviewData › allows PUBLIC course for anonymous viewer and returns sanitized data
   - test: src/utils/get-course-overview.test.ts › getCourseOverviewData › grants access to an accepted co-teacher regardless of visibility
+  - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › redirects to login without querying course when signed out and slug does not exist
+  - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › redirects to login without querying course when signed out on PRIVATE/DRAFT course
+  - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › triggers notFound when signed in and course does not exist
 - **BR-026-5:** `getInstructorProfile` looks up `User` by `id` only (no username fallback), selects only `id`, `name`, `image`, `bio`, and `role` (never `email`), filters courses by `AND: [courseListWhere(viewer), { ownerId: profile.id }]`, and returns `null` (404) when the user does not exist or has role `"student"` with zero visible courses; `sitemap()` emits `/courses`, `/teaching`, `/learning`, and `${baseUrl}/courses/${slug}` for `visibility: "PUBLIC"` courses only.
   Evidence:
   - decision: D-147
@@ -97,13 +100,15 @@ Evidence:
 Role: student, teacher-owner, co-teacher, admin, teacher, anonymous
 Given a request to `/courses/[slug]` without `?share=` or player query parameters
 When `CourseOverviewPage` calls `getCourseOverviewData(slug, user)`
-Then authorized viewers see the overview landing (hero, curriculum ledger, outcomes, instructor card, and `EnrollCta` — see F-007 for enrollment); `anonymous` visitors hitting an existing `PRIVATE`/`DRAFT` slug are redirected to `/login?next=/courses/<slug>`, and nonexistent slugs or unauthorized signed-in users receive 404
+Then authorized viewers see the overview landing (hero, curriculum ledger, outcomes, instructor card, and `EnrollCta` — see F-007 for enrollment); `anonymous` visitors hitting **any** non-viewable slug (existing `PRIVATE`/`DRAFT` or nonexistent) are redirected to `/login?next=/courses/<slug>` without querying `prisma.course.findUnique` (`D-500`, `#67`), while unauthorized or nonexistent slugs for signed-in users receive 404
 Evidence:
 
 - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage
 - code: src/utils/get-course-overview.ts#getCourseOverviewData
-- test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › ?share= HỎNG không phiên ⇒ như không token (redirect login nếu khoá tồn tại)
+- test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › ?share= HỎNG không phiên ⇒ như không token (redirect login bất kể khoá tồn tại hay không)
 - test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › ?share= HỎNG có phiên ⇒ như không token (notFound)
+- test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › redirects to login without querying course when signed out and slug does not exist
+- test: src/app/courses/[slug]/page.test.tsx › CourseOverviewPage › PRIVATE course with broken or missing share token › triggers notFound when signed in and course is forbidden (PRIVATE/DRAFT)
 - test: src/utils/get-course-overview.test.ts › getCourseOverviewData › grants access via admin role even for DRAFT course
 
 ### S-026-4 Visitor views public instructor profile
@@ -220,8 +225,3 @@ Evidence:
   - code: src/lib/course-access.ts#canViewOverview
   - code: src/lib/course-access.ts#getCourseViewAccess
   - code: src/utils/get-course-overview.ts#getCourseOverviewData
-- **OQ-026-2:** `CourseOverviewPage` redirects `anonymous` callers on an existing non-viewable slug (`PRIVATE`/`DRAFT`) to `/login?next=` while calling `notFound()` for nonexistent slugs (accepted by `D-147` review B1 so invite links do not dead-end), which distinguishes existing hidden slugs from nonexistent slugs despite the code comment claiming `"no existence leak"`, contradicting the existence-oracle principle in `D-133`. Tracked in #67.
-  Evidence:
-  - decision: D-133
-  - decision: D-147
-  - code: src/app/courses/[slug]/page.tsx#CourseOverviewPage

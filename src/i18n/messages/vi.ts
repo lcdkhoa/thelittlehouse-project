@@ -1169,6 +1169,7 @@ export const vi = {
         user_delete: "Xóa người dùng",
         user_login_warning: "Gửi cảnh báo đăng nhập",
         user_seats: "Cấp thêm ghế học sinh",
+        user_set_password: "Đặt mật khẩu tạm",
         user_tier: "Đổi gói đăng ký",
         user_unban: "Mở khoá người dùng",
         user_update: "Cập nhật người dùng",
@@ -5102,7 +5103,7 @@ export const vi = {
     },
     draft: {
       heading: "Khoá học chưa được xuất bản",
-      body: "Giáo viên chưa xuất bản khoá học này, nên chưa ghi danh được. Hãy quay lại sau hoặc hỏi giáo viên.",
+      body: "Chủ khoá học chưa xuất bản khoá này. Hãy quay lại sau hoặc hỏi chủ khoá học.",
     },
     backToCourses: "Danh sách khoá học",
   },
