@@ -46,14 +46,14 @@ Status: as-is (verified 2026-12-14)
   - code: src/lib/validation.ts#planPriceInputSchema
   - test: src/app/api/admin/plans/[id]/route.test.ts › PATCH /api/admin/plans/[id] › stops selling a term when its amount is null
   - test: src/app/api/admin/plans/[id]/route.test.ts › PATCH /api/admin/plans/[id] › leaves a term untouched when the payload omits it
-- **BR-051-4:** `DELETE /api/admin/plans/{id}` runs `requireAdmin(req)`, reads `Plan.key` and `Plan.isActive`, and rejects in order without deleting, auditing, or invalidating: `key === "free"` → `409 errors.plan.inUse`, `isActive === true` → `409 errors.plan.deactivateFirst` (closing the checkout race window before counts), and any `User.tier` or `Order.planKey` referencing `key` → `409 errors.plan.inUse` (`D-499`, `#119`); otherwise deletes the `Plan` (`404 P2025` if missing), calls `invalidateEntitlements()`, and logs `plan.delete` to `AdminAuditLog` (Postgres `onDelete: Cascade` removes child `PlanFeature` and `PlanPrice` rows). Deactivating (`isActive: false`) stops selling the plan (`/upgrade` redirects to `/pricing`, and `catalog.plans` keeps only `isActive: true` plans for `resolveRequiredPlan` and admin most-generous), while `getCatalog()` loads all plans into `catalog.cells` so existing subscribers keep their retired plan's values until `tierExpiresAt + GRACE_DAYS` (`D-499`, `#119`).
+- **BR-051-4:** `DELETE /api/admin/plans/{id}` runs `requireAdmin(req)`, reads `Plan.key` and `Plan.isActive`, and rejects in order without deleting, auditing, or invalidating: `key === "free"` → `409 errors.plan.freeUndeletable`, `isActive === true` → `409 errors.plan.deactivateFirst` (narrowing the checkout race window before counts; checkout reads the plan and creates the order in separate steps), and any `User.tier` or `Order.planKey` referencing `key` → `409 errors.plan.inUse` (`D-499`, `#119`); otherwise deletes the `Plan` (`404 P2025` if missing), calls `invalidateEntitlements()`, and logs `plan.delete` to `AdminAuditLog` (Postgres `onDelete: Cascade` removes child `PlanFeature` and `PlanPrice` rows). Deactivating (`isActive: false`) stops selling the plan (`/upgrade` redirects to `/pricing`, and `catalog.plans` keeps only `isActive: true` plans for `resolveRequiredPlan` and admin most-generous), while `getCatalog()` loads all plans into `catalog.cells` so existing subscribers keep their retired plan's values until `tierExpiresAt + GRACE_DAYS` (`D-499`, `#119`).
   Evidence:
   - endpoint: DELETE /api/admin/plans/{id}
   - code: src/app/api/admin/plans/[id]/route.ts#DELETE
   - code: src/lib/entitlements.ts#getCatalog
   - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › deletes an unused plan and invalidates entitlements
   - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.deactivateFirst when deleting an active plan
-  - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.inUse when deleting the free plan
+  - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.freeUndeletable when deleting the free plan
   - test: src/lib/entitlements.test.ts › retired plans (isActive: false) › serves retired plan values to an active subscriber via requireFeature, getLimit, and getEntitlementSnapshot
 - **BR-051-5:** Saving badges on `PricingTable` and `PlanFormDialog` are resolved by `resolveSavingPct` (`src/lib/subscription-core.ts`): `showSaving: false` returns `0`, an explicit `savingPct` clamps to `0..99`, and `savingPct: null` falls back to `autoSavingPct(monthly, termAmount, interval)` (floored whole percent against `TERM_MONTHS` = `MONTH: 1`, `QUARTER: 3`, `YEAR: 12`).
   Evidence:
@@ -167,14 +167,14 @@ Evidence:
 Role: admin
 Given an authenticated `admin` calling `DELETE /api/admin/plans/{id}`
 When the plan is inactive & unused vs missing vs `free`, active (`isActive: true`), or referenced by `User.tier` / `Order.planKey`
-Then an inactive unused plan is deleted (cascading `PlanFeature` and `PlanPrice`), `invalidateEntitlements()` runs, and `AdminAuditLog` records `plan.delete`; a missing plan maps `P2025` to `404`; checks run in order: `free` → `409 errors.plan.inUse`, `isActive: true` → `409 errors.plan.deactivateFirst`, `User.tier`/`Order.planKey` count > 0 → `409 errors.plan.inUse`, all without deleting, auditing, or invalidating (`D-499`, `#119`)
+Then an inactive unused plan is deleted (cascading `PlanFeature` and `PlanPrice`), `invalidateEntitlements()` runs, and `AdminAuditLog` records `plan.delete`; a missing plan maps `P2025` to `404`; checks run in order: `free` → `409 errors.plan.freeUndeletable`, `isActive: true` → `409 errors.plan.deactivateFirst`, `User.tier`/`Order.planKey` count > 0 → `409 errors.plan.inUse`, all without deleting, auditing, or invalidating (`D-499`, `#119`)
 Evidence:
 
 - code: src/app/api/admin/plans/[id]/route.ts#DELETE
 - code: src/lib/api-helpers.ts#handleApiError
 - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › deletes an unused plan and invalidates entitlements
 - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.deactivateFirst when deleting an active plan
-- test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.inUse when deleting the free plan
+- test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.freeUndeletable when deleting the free plan
 - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.inUse when at least 1 user is on the plan key
 - test: src/app/api/admin/plans/[id]/route.test.ts › DELETE /api/admin/plans/[id] › refuses with 409 errors.plan.inUse when 0 users and 1 order reference the plan key
 
