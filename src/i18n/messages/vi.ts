@@ -1169,6 +1169,7 @@ export const vi = {
         user_delete: "Xóa người dùng",
         user_login_warning: "Gửi cảnh báo đăng nhập",
         user_seats: "Cấp thêm ghế học sinh",
+        user_set_password: "Đặt mật khẩu tạm",
         user_tier: "Đổi gói đăng ký",
         user_unban: "Mở khoá người dùng",
         user_update: "Cập nhật người dùng",

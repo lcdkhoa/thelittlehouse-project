@@ -1168,6 +1168,7 @@ export const en: Messages = {
         user_delete: "Delete user",
         user_login_warning: "Send sign-in warning",
         user_seats: "Grant extra student seats",
+        user_set_password: "Set temporary password",
         user_tier: "Change subscription",
         user_unban: "Unban user",
         user_update: "Update user",
