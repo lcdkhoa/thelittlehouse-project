@@ -26,7 +26,8 @@ import {
   requireWithin,
   requireWithinForTier,
 } from "./entitlements";
-import { FeatureError } from "./entitlements-core";
+import { FeatureError, resolveRequiredPlan } from "./entitlements-core";
+import { GRACE_DAYS } from "./subscription-core";
 import { getAuthContext } from "@/lib/auth";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
@@ -38,12 +39,14 @@ function seedCatalog() {
       key: "free",
       name: "Free",
       rank: 0,
+      isActive: true,
       features: [{ enabled: true, value: "2", feature: { key: "device_limit" } }],
     },
     {
       key: "premium",
       name: "Premium",
       rank: 1,
+      isActive: true,
       features: [
         { enabled: true, value: null, feature: { key: "autosave" } },
         { enabled: true, value: "5", feature: { key: "device_limit" } },
@@ -53,6 +56,7 @@ function seedCatalog() {
       key: "ultra",
       name: "Ultra",
       rank: 2,
+      isActive: true,
       features: [
         { enabled: true, value: "10", feature: { key: "device_limit" } },
         { enabled: true, value: "1440p", feature: { key: "video_upload_max_resolution" } },
@@ -308,5 +312,108 @@ describe("tier-string variants (auth hooks, no request)", () => {
       },
     ]);
     expect(await getFeatureValueForTier("ultra", "video_upload_max_resolution")).toBe("1080p");
+  });
+});
+
+describe("retired plans (isActive: false)", () => {
+  function seedWithRetired() {
+    invalidateEntitlements();
+    prismaMock.plan.findMany.mockResolvedValue([
+      {
+        key: "free",
+        name: "Free",
+        rank: 0,
+        isActive: true,
+        features: [{ enabled: true, value: "2", feature: { key: "device_limit" } }],
+      },
+      {
+        key: "legacy_pro",
+        name: "Legacy Pro",
+        rank: 1,
+        isActive: false,
+        features: [
+          { enabled: true, value: null, feature: { key: "autosave" } },
+          { enabled: true, value: "25", feature: { key: "device_limit" } },
+        ],
+      },
+      {
+        key: "ultra",
+        name: "Ultra",
+        rank: 2,
+        isActive: true,
+        features: [
+          { enabled: true, value: null, feature: { key: "autosave" } },
+          { enabled: true, value: "10", feature: { key: "device_limit" } },
+        ],
+      },
+    ]);
+    prismaMock.feature.findMany.mockResolvedValue([
+      { key: "autosave", name: "Autosave", valueType: "boolean", enumOptions: [] },
+      { key: "device_limit", name: "Devices", valueType: "number", enumOptions: [] },
+    ]);
+  }
+
+  it("loads all plans (no isActive filter) and keeps only active plans in catalog.plans", async () => {
+    seedWithRetired();
+    const { catalog } = await getCatalog();
+
+    expect(prismaMock.plan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ isActive: true }),
+      }),
+    );
+    expect(prismaMock.plan.findMany.mock.calls[0][0]).not.toHaveProperty("where");
+    expect(catalog.plans.map((p) => p.key)).toEqual(["free", "ultra"]);
+    expect(catalog.cells.legacy_pro?.autosave?.enabled).toBe(true);
+  });
+
+  it("serves retired plan values to an active subscriber via requireFeature, getLimit, and getEntitlementSnapshot", async () => {
+    seedWithRetired();
+    asUser("legacy_pro");
+
+    await expect(requireFeature(req, "autosave")).resolves.toBeUndefined();
+    expect(await getLimit(req, "device_limit")).toBe(25);
+
+    const snapshot = await getEntitlementSnapshot({
+      id: "u1",
+      role: "student",
+      tier: "legacy_pro",
+      tierExpiresAt: future,
+    } as never);
+    expect(snapshot.planKey).toBe("legacy_pro");
+    expect(snapshot.values.autosave).toBe(true);
+    expect(snapshot.values.device_limit).toBe(25);
+  });
+
+  it("drops a retired plan subscriber to free values once past tierExpiresAt + GRACE_DAYS", async () => {
+    seedWithRetired();
+    const expiredPastGrace = new Date(Date.now() - (GRACE_DAYS + 2) * 86_400_000);
+    mockedGetAuthContext.mockResolvedValue({
+      user: { id: "u1", role: "student", tier: "legacy_pro", tierExpiresAt: expiredPastGrace },
+    } as never);
+
+    await expect(requireFeature(req, "autosave")).rejects.toBeInstanceOf(FeatureError);
+    expect(await getLimit(req, "device_limit")).toBe(2);
+  });
+
+  it("resolves owner-tier helpers for a retired plan and falls back to free for an unknown key", async () => {
+    seedWithRetired();
+    expect(await hasFeatureForTier("legacy_pro", "autosave")).toBe(true);
+    expect(await getLimitForTier("legacy_pro", "device_limit")).toBe(25);
+    expect(await hasFeatureForTier("no_such_plan", "autosave")).toBe(false);
+    expect(await getLimitForTier("no_such_plan", "device_limit")).toBe(2);
+  });
+
+  it("never upsells a retired plan in resolveRequiredPlan and ignores it for admin most-generous", async () => {
+    seedWithRetired();
+    const { catalog } = await getCatalog();
+
+    // legacy_pro has rank 1 and autosave=true, ultra has rank 2 and autosave=true;
+    // retired legacy_pro must be skipped so ultra is recommended.
+    expect(resolveRequiredPlan(catalog, "autosave")?.key).toBe("ultra");
+
+    // Admin most-generous device_limit must be ultra's 10, not retired legacy_pro's 25.
+    asUser("free", "admin");
+    expect(await getLimit(req, "device_limit")).toBe(10);
   });
 });

@@ -27,19 +27,22 @@ import {
 const TTL_MS = 60_000;
 let cache: { value: Catalog; expiresAt: number } | null = null;
 
-/** Load active plans + globally-enabled features + their per-plan cells. */
+/**
+ * Load globally-enabled features + per-plan cells.
+ * cells: every plan (a retired plan keeps serving its subscribers until expiry, D-499); plans: on sale only.
+ */
 export async function getCatalog(): Promise<{ catalog: Catalog }> {
   const now = Date.now();
   if (cache && cache.expiresAt > now) return { catalog: cache.value };
 
   const [plans, features] = await Promise.all([
     prisma.plan.findMany({
-      where: { isActive: true },
       orderBy: { rank: "asc" },
       select: {
         key: true,
         name: true,
         rank: true,
+        isActive: true,
         features: {
           where: { feature: { enabled: true } },
           select: { enabled: true, value: true, feature: { select: { key: true } } },
@@ -79,7 +82,9 @@ export async function getCatalog(): Promise<{ catalog: Catalog }> {
   }
 
   const catalog: Catalog = {
-    plans: safePlans.map((p) => ({ key: p.key, name: p.name, rank: p.rank })),
+    plans: safePlans
+      .filter((p) => p.isActive)
+      .map((p) => ({ key: p.key, name: p.name, rank: p.rank })),
     features: featureMetas,
     cells,
   };
