@@ -879,6 +879,13 @@ export const en: Messages = {
         desk: "Desk",
         board: "Board",
       },
+      preview: {
+        ghostBtn: "View answer",
+        levelChip: "Grade 7",
+        otherOption: "Another option",
+        inputLabel: "Full name",
+        inputPlaceholder: "e.g. Alex Nguyen",
+      },
     },
   },
   myLearning: {

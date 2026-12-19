@@ -57,6 +57,7 @@ describe("ThemeCustomizePanel", () => {
 
     expect(screen.getByTestId("lock-icon")).toBeInTheDocument();
     expect(screen.getByText("themes.customize.lockedHint")).toBeInTheDocument();
+    expect(screen.getByTestId("theme-preview-large")).toBeInTheDocument();
     expect(
       screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
     ).toBeDisabled();

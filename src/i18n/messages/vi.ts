@@ -878,6 +878,13 @@ export const vi = {
         desk: "Bàn học",
         board: "Bảng tiến độ",
       },
+      preview: {
+        ghostBtn: "Xem đáp án",
+        levelChip: "Lớp 7",
+        otherOption: "Một phương án khác",
+        inputLabel: "Họ và tên",
+        inputPlaceholder: "VD: Nguyễn Minh Anh",
+      },
     },
   },
   myLearning: {

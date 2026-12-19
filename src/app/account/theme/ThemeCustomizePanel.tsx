@@ -20,9 +20,10 @@ import {
   type LearnLayout,
   type ThemeOverrides,
 } from "@/themes/overrides";
-import { getThemeSkin, resolveSkinId } from "@/themes/registry";
+import { THEMES, getThemeSkin, isThemeId, resolveSkinId } from "@/themes/registry";
 import ShapeControls from "@/themes/ShapeControls";
 import { useThemePreference } from "@/themes/ThemePreferenceContext";
+import ThemePreviewPanel from "./ThemePreviewPanel";
 
 const THEME_ENDPOINT = "/api/account/theme";
 
@@ -52,6 +53,7 @@ export default function ThemeCustomizePanel() {
 
   const activeSkinId = resolveSkinId({ themePreset, hostBrandId: brand.id });
   const activeSkin = getThemeSkin(activeSkinId);
+  const activeName = isThemeId(themePreset) ? t(THEMES[themePreset].nameKey) : t("themes.default");
   const resolvedShape = resolveShape(activeSkin.shape, shapePatchOf(themeOverrides));
   const activeLayout = learnLayoutOf(themeOverrides, allowed);
   const hasStored = themeOverrides !== null;
@@ -104,6 +106,7 @@ export default function ThemeCustomizePanel() {
   return (
     <Box sx={{ mt: 4 }}>
       <ModernPanel
+        sx={{ overflow: "clip" }}
         title={
           <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
             <ModernPremiumFeature allowed={allowed} icon={<SparkleIcon size={16} />} />
@@ -132,58 +135,78 @@ export default function ThemeCustomizePanel() {
 
           {errorBanner && <ModernAlert severity="error">{errorBanner}</ModernAlert>}
 
-          <ShapeControls
-            value={resolvedShape}
-            onChange={handleShapeChange}
-            disabled={!allowed}
-            idPrefix="personal-shape"
-          />
-
-          <Box>
-            <Typography
-              id="personal-learn-layout-label"
-              sx={{ fontWeight: 600, fontSize: "var(--lh-text-sm)", mb: 1 }}
-            >
-              {t("themes.customize.learnLayout")}
-            </Typography>
+          <Box
+            sx={{
+              display: "grid",
+              gap: 3,
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "300px minmax(0, 1fr)" },
+              alignItems: "start",
+            }}
+          >
             <Stack
-              direction="row"
-              role="radiogroup"
-              aria-labelledby="personal-learn-layout-label"
-              sx={{ gap: 1, flexWrap: "wrap" }}
+              spacing={2.5}
+              sx={{
+                position: { md: "sticky" },
+                top: { md: "calc(var(--lh-topbar-h) + 16px)" },
+                alignSelf: "start",
+              }}
             >
-              {LEARN_LAYOUTS.map((layout) => {
-                const selected = activeLayout === layout;
-                return (
-                  <Box
-                    key={layout}
-                    component="button"
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={!allowed}
-                    onClick={() => handleLayoutChange(layout)}
-                    sx={{
-                      appearance: "none",
-                      font: "inherit",
-                      cursor: !allowed ? "not-allowed" : "pointer",
-                      opacity: !allowed ? 0.55 : 1,
-                      px: 1.5,
-                      py: 0.75,
-                      borderRadius: "var(--lh-radius-sm)",
-                      border: "1.5px solid",
-                      borderColor: selected ? "primary.main" : "divider",
-                      bgcolor: selected ? "action.selected" : "background.paper",
-                      color: selected ? "primary.main" : "text.primary",
-                      fontWeight: selected ? 700 : 500,
-                      fontSize: "var(--lh-text-xs)",
-                    }}
-                  >
-                    {t(`themes.customize.learnLayoutOptions.${layout}`)}
-                  </Box>
-                );
-              })}
+              <ShapeControls
+                value={resolvedShape}
+                onChange={handleShapeChange}
+                disabled={!allowed}
+                idPrefix="personal-shape"
+              />
+
+              <Box>
+                <Typography
+                  id="personal-learn-layout-label"
+                  sx={{ fontWeight: 600, fontSize: "var(--lh-text-sm)", mb: 1 }}
+                >
+                  {t("themes.customize.learnLayout")}
+                </Typography>
+                <Stack
+                  direction="row"
+                  role="radiogroup"
+                  aria-labelledby="personal-learn-layout-label"
+                  sx={{ gap: 1, flexWrap: "wrap" }}
+                >
+                  {LEARN_LAYOUTS.map((layout) => {
+                    const selected = activeLayout === layout;
+                    return (
+                      <Box
+                        key={layout}
+                        component="button"
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={!allowed}
+                        onClick={() => handleLayoutChange(layout)}
+                        sx={{
+                          appearance: "none",
+                          font: "inherit",
+                          cursor: !allowed ? "not-allowed" : "pointer",
+                          opacity: !allowed ? 0.55 : 1,
+                          px: 1.5,
+                          py: 0.75,
+                          borderRadius: "var(--lh-radius-sm)",
+                          border: "1.5px solid",
+                          borderColor: selected ? "primary.main" : "divider",
+                          bgcolor: selected ? "action.selected" : "background.paper",
+                          color: selected ? "primary.main" : "text.primary",
+                          fontWeight: selected ? 700 : 500,
+                          fontSize: "var(--lh-text-xs)",
+                        }}
+                      >
+                        {t(`themes.customize.learnLayoutOptions.${layout}`)}
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </Box>
             </Stack>
+
+            <ThemePreviewPanel skinName={activeName} size="large" />
           </Box>
         </Stack>
       </ModernPanel>
