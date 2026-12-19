@@ -13,6 +13,7 @@
 // Type-only import: erased at compile time, so this does NOT create a runtime
 // cycle with `src/styles/page-pattern.ts` (which imports `BrandRamps` back).
 import type { PagePatternKey } from "@/styles/page-pattern";
+import type { ShapeTokens } from "@/styles/shape";
 
 /** Add a new white-label customer here + one entry in `registry.ts` (D-378). */
 export type BrandId = "nha-nho";
@@ -42,7 +43,7 @@ export interface SemanticColor {
   contrastText: string;
 }
 
-export interface SkinShape {
+export interface SkinShape extends ShapeTokens {
   radius: { xs: number; sm: number; md: number; lg: number; xl: number; pill: number };
   text: { "2xs": string; xs: string; sm: string; md: string; base: string; lg: string; xl: string };
   /** Nhân với độ đậm của bóng. 1 = như hiện tại. */

@@ -151,7 +151,7 @@ export default function CoursesIndexClient({
   // Filter chips stay pill-shaped (toggle affordance); active = brand pine fill,
   // inactive = soft neutral with a hairline so the row still reads as chips.
   const pillSx = (active: boolean) => ({
-    borderRadius: "999px",
+    borderRadius: "var(--lh-radius-pill)",
     px: 1,
     py: 2,
     ...(active ? {} : { border: "1px solid", borderColor: "divider" }),
@@ -174,7 +174,7 @@ export default function CoursesIndexClient({
           sx={(theme) => {
             const p = (theme.vars || theme).palette;
             return {
-              borderRadius: "20px",
+              borderRadius: "var(--lh-radius-md)",
               p: { xs: 3, md: 5 },
               position: "relative",
               overflow: "hidden",
@@ -263,7 +263,7 @@ export default function CoursesIndexClient({
                       alignItems: "center",
                       height: 44,
                       px: 2,
-                      borderRadius: "10px",
+                      borderRadius: "var(--lh-radius-xs)",
                       border: "1px solid",
                       borderColor: (theme) => theme.palette.divider,
                       backgroundColor: "var(--lh-overlay-faint)",
@@ -296,7 +296,7 @@ export default function CoursesIndexClient({
                   <Card
                     elevation={2}
                     sx={{
-                      borderRadius: "16px",
+                      borderRadius: "var(--lh-radius-md)",
                       border: "1px solid",
                       borderColor: "primary.main",
                       bgcolor: "var(--lh-card-glass)",
@@ -385,7 +385,7 @@ export default function CoursesIndexClient({
                       alignItems: "center",
                       height: 52,
                       px: 2,
-                      borderRadius: "12px",
+                      borderRadius: "var(--lh-radius-sm)",
                       border: "1px solid",
                       borderColor: "divider",
                       backgroundColor: "var(--lh-overlay-faint)",

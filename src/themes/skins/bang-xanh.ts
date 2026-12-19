@@ -167,7 +167,17 @@ export const bangXanh: ThemeSkin = {
     },
   },
   shadowRgbLight: "20,40,45",
-  shape: DEFAULT_SHAPE,
+  shape: {
+    ...DEFAULT_SHAPE,
+    radiusScale: 0.2,
+    buttonShape: "radius",
+    inputStyle: "outlined",
+    borderWidth: 1,
+    shadowStyle: "none",
+    surface: "filled",
+    density: "compact",
+    typeRatio: 1.2,
+  },
   fonts: {
     display: "var(--font-roboto-slab), 'Roboto Slab', serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",

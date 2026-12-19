@@ -209,7 +209,7 @@ export default function CertAnchorEditor({
               "&:active": { cursor: "grabbing" },
               bgcolor: selected === a.field ? "primary.main" : "rgba(0,0,0,0.65)",
               color: selected === a.field ? "primary.contrastText" : "common.white",
-              borderRadius: "6px",
+              borderRadius: "var(--lh-radius-xs)",
               fontSize: "var(--lh-text-2xs)",
               fontWeight: 600,
               whiteSpace: "nowrap",

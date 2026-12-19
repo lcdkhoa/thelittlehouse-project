@@ -204,7 +204,7 @@ export default function HelpTableOfContents({
                   boxSizing: "border-box",
                   px: 1.25,
                   py: 0.625,
-                  borderRadius: "6px",
+                  borderRadius: "var(--lh-radius-xs)",
                   fontSize: item.level === 2 ? 13 : 12,
                   fontWeight: isActive ? 700 : item.level === 2 ? 600 : 500,
                   color: isActive

@@ -877,7 +877,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                     fontSize: "var(--lh-text-xs)",
                     fontWeight: 600,
                     lineHeight: 1,
-                    borderRadius: "10px",
+                    borderRadius: "var(--lh-radius-xs)",
                     bgcolor: trashedCount > 0 ? "error.main" : "success.main",
                     color: trashedCount > 0 ? "error.contrastText" : "success.contrastText",
                     fontVariantNumeric: "tabular-nums",

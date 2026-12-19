@@ -1283,7 +1283,7 @@ export default function ModernDateTimePicker({
           px: 1.75,
           background: disabled ? th.palette.action.disabledBackground : th.palette.background.paper,
           border: `1.5px solid ${error ? th.palette.error.main : open ? th.palette.primary.main : th.palette.divider}`,
-          borderRadius: "10px",
+          borderRadius: "var(--lh-radius-xs)",
           cursor: disabled ? "default" : "pointer",
           boxShadow: open ? `0 0 0 3px ${alpha(th.palette.primary.main, 0.12)}` : "none",
           transition: "border-color .12s, box-shadow .12s",
@@ -1359,7 +1359,7 @@ export default function ModernDateTimePicker({
           paper: {
             sx: {
               mt: 1,
-              borderRadius: "20px",
+              borderRadius: "var(--lh-radius-md)",
               border: 1,
               borderColor: "divider",
               overflow: "hidden",
@@ -1398,7 +1398,7 @@ export default function ModernDateTimePicker({
                       color: d ? "text.primary" : "text.disabled",
                       background: th.palette.background.paper,
                       border: `1.5px solid ${activeF ? th.palette.primary.main : th.palette.divider}`,
-                      borderRadius: "10px",
+                      borderRadius: "var(--lh-radius-xs)",
                       boxShadow: activeF
                         ? `0 0 0 3px ${alpha(th.palette.primary.main, 0.12)}`
                         : "none",

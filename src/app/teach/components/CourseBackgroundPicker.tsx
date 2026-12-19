@@ -116,7 +116,7 @@ export default function CourseBackgroundPicker({
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: "10px",
+                borderRadius: "var(--lh-radius-xs)",
                 border: "1px solid",
                 borderColor: "divider",
                 color: "primary.main",

@@ -70,6 +70,14 @@ describe("theme registry", () => {
           xl: "1.125rem",
         },
         shadowStrength: 1,
+        radiusScale: 1,
+        buttonShape: "radius",
+        inputStyle: "outlined",
+        borderWidth: 1,
+        shadowStyle: "soft",
+        surface: "outlined",
+        density: "regular",
+        typeRatio: 1.25,
       });
       expect(Object.isFrozen(DEFAULT_SHAPE)).toBe(true);
       expect(Object.isFrozen(DEFAULT_SHAPE.radius)).toBe(true);
@@ -78,7 +86,11 @@ describe("theme registry", () => {
 
     it("every skin carries a shape", () => {
       for (const id of THEME_IDS) {
-        expect(getThemeSkin(id).shape).toEqual(DEFAULT_SHAPE);
+        expect(getThemeSkin(id).shape).toMatchObject({
+          radius: DEFAULT_SHAPE.radius,
+          text: DEFAULT_SHAPE.text,
+          shadowStrength: DEFAULT_SHAPE.shadowStrength,
+        });
       }
     });
 

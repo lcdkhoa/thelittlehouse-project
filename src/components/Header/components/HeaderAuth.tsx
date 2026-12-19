@@ -156,7 +156,7 @@ export default function HeaderAuth() {
                     color: badgeColor,
                     border: `1px solid ${badgeColor}`,
                     bgcolor: "background.paper",
-                    borderRadius: "10px",
+                    borderRadius: "var(--lh-radius-xs)",
                     px: 0.5,
                     py: 0.2,
                     letterSpacing: "0.03em",
@@ -278,7 +278,7 @@ export default function HeaderAuth() {
                 sx={{
                   width: 11,
                   height: 11,
-                  borderRadius: "3px",
+                  borderRadius: "calc(var(--lh-radius-xs) / 2)",
                   bgcolor: THEMES[id].skin.semantic.primary.main,
                   ...(id === activeSkinId
                     ? { outline: "2px solid", outlineColor: "text.primary", outlineOffset: "1px" }

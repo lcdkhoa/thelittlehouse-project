@@ -47,7 +47,7 @@ export default function HeaderSearchBar({ width }: { width?: number } = {}) {
         height: 36,
         px: 1.5,
         width: width !== undefined ? { sm: 180, md: width } : { sm: 180, md: 260, lg: 320 },
-        borderRadius: "10px",
+        borderRadius: "var(--lh-radius-xs)",
         border: "1px solid",
         borderColor: "divider",
         backgroundColor: "rgba(0, 0, 0, 0.01)",

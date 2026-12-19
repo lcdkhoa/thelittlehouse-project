@@ -127,7 +127,12 @@ export default function NotificationInbox() {
   return (
     <Paper
       elevation={1}
-      sx={{ borderRadius: "16px", border: "1px solid", borderColor: "divider", overflow: "hidden" }}
+      sx={{
+        borderRadius: "var(--lh-radius-md)",
+        border: "1px solid",
+        borderColor: "divider",
+        overflow: "hidden",
+      }}
     >
       <Box
         sx={{

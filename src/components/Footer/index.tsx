@@ -58,7 +58,7 @@ function SocialMark({ mark, label, live }: { mark: SocialKey; label: string; liv
       sx={{
         width: 32,
         height: 32,
-        borderRadius: "9px",
+        borderRadius: "var(--lh-radius-xs)",
         display: "grid",
         placeItems: "center",
         border: "1px",

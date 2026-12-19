@@ -30,7 +30,7 @@ export default function HeaderClockWidget() {
           cursor: "default",
           userSelect: "none",
           transition: "all 0.3s ease",
-          borderRadius: "20px",
+          borderRadius: "var(--lh-radius-md)",
           border: `1px solid ${p.divider}`,
           // Nền mờ Glassmorphism
           backgroundColor: `rgba(${p.background.paperChannel} / 0.6)`,

@@ -19,4 +19,12 @@ export const DEFAULT_SHAPE: SkinShape = Object.freeze({
     xl: "1.125rem",
   }),
   shadowStrength: 1,
+  radiusScale: 1,
+  buttonShape: "radius",
+  inputStyle: "outlined",
+  borderWidth: 1,
+  shadowStyle: "soft",
+  surface: "outlined",
+  density: "regular",
+  typeRatio: 1.25,
 });

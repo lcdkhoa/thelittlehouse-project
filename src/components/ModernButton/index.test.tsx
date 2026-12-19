@@ -180,4 +180,31 @@ describe("<ModernButton />", () => {
       expect(screen.getByRole("button", { name: "X" })).toBeInTheDocument();
     },
   );
+
+  it("solid variants carry the skin's button shadow; secondary and ghost do not", () => {
+    const cssRuleFor = (button: HTMLButtonElement) => {
+      const styleText = Array.from(document.head.querySelectorAll("style"))
+        .map((s) => s.textContent ?? "")
+        .join("\n");
+      const emotionClasses = button.className.split(/\s+/).filter((c) => c.startsWith("css-"));
+      return emotionClasses
+        .map((cls) => styleText.match(new RegExp(`\\.${cls}\\{[^}]*\\}`))?.[0] ?? "")
+        .join("\n");
+    };
+
+    for (const variant of ["primary", "son", "straw", "danger"] as const) {
+      const { container } = renderWithProviders(
+        <ModernButton buttonVariant={variant}>X</ModernButton>,
+      );
+      const button = container.querySelector("button") as HTMLButtonElement;
+      expect(cssRuleFor(button), variant).toContain("box-shadow:var(--lh-shadow-btn)");
+    }
+    for (const variant of ["secondary", "ghost"] as const) {
+      const { container } = renderWithProviders(
+        <ModernButton buttonVariant={variant}>X</ModernButton>,
+      );
+      const button = container.querySelector("button") as HTMLButtonElement;
+      expect(cssRuleFor(button), variant).not.toContain("box-shadow:var(--lh-shadow-btn)");
+    }
+  });
 });

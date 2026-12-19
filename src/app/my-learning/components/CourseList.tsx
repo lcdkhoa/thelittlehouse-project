@@ -70,7 +70,7 @@ export default function CourseList({
             key={e.course.id}
             elevation={0}
             sx={{
-              borderRadius: "16px",
+              borderRadius: "var(--lh-radius-md)",
               border: "1px solid",
               borderColor: "divider",
               transition: "border-color 0.2s, box-shadow 0.2s",
@@ -89,7 +89,7 @@ export default function CourseList({
                     width: 64,
                     height: 64,
                     flexShrink: 0,
-                    borderRadius: "13px",
+                    borderRadius: "var(--lh-radius-sm)",
                     bgcolor: "action.hover",
                     color: "primary.main",
                   }}

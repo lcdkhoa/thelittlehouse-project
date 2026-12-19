@@ -24,7 +24,7 @@ export default function HeaderLanguageToggle() {
           height: 36,
           p: "3px",
           gap: "2px",
-          borderRadius: "10px",
+          borderRadius: "var(--lh-radius-xs)",
           border: `1px solid ${border}`,
         }}
       >
@@ -42,7 +42,7 @@ export default function HeaderLanguageToggle() {
               sx={{
                 cursor: "pointer",
                 border: 0,
-                borderRadius: "7px",
+                borderRadius: "var(--lh-radius-xs)",
                 px: 1,
                 minWidth: 30,
                 height: "100%",

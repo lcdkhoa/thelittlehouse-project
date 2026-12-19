@@ -47,7 +47,7 @@ export default function LessonInstructions({
           borderColor: "divider",
           // Tighter than the player's card radius on purpose: this is a slim
           // strip introducing the lesson, not one of the big content cards.
-          borderRadius: "10px",
+          borderRadius: "var(--lh-radius-xs)",
           bgcolor: "background.paper",
           overflow: "hidden",
         },

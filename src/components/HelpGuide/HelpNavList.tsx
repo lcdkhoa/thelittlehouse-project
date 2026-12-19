@@ -80,7 +80,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           color: isActive ? "primary.main" : "text.primary",
                           fontSize: 13.5,
                           fontWeight: isActive ? 800 : 600,
-                          borderRadius: "6px",
+                          borderRadius: "var(--lh-radius-xs)",
                           transition: "all 0.15s ease",
                           "&:hover": {
                             bgcolor: "action.hover",
@@ -164,7 +164,7 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                                     display: "block",
                                     px: 1.5,
                                     py: 0.75,
-                                    borderRadius: "6px",
+                                    borderRadius: "var(--lh-radius-xs)",
                                     bgcolor: isCurrent ? "primary.50" : "transparent",
                                     textDecoration: "none",
                                     fontSize: 12.5,

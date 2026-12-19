@@ -246,7 +246,7 @@ export default function ThemeSkinCard({ id, selected, onSelect }: ThemeSkinCardP
                 sx={{
                   width: 10,
                   height: 10,
-                  borderRadius: "3px",
+                  borderRadius: "calc(var(--lh-radius-xs) / 2)",
                   border: "1px solid rgba(0,0,0,0.1)",
                 }}
                 style={{ backgroundColor: c }}

@@ -132,7 +132,10 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
 
   if (!loaded) {
     return (
-      <Paper variant="outlined" sx={{ p: 4, borderRadius: "16px", textAlign: "center" }}>
+      <Paper
+        variant="outlined"
+        sx={{ p: 4, borderRadius: "var(--lh-radius-md)", textAlign: "center" }}
+      >
         <CircularProgress size={24} />
       </Paper>
     );
@@ -141,7 +144,7 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
   // ── Downgraded, but the course is still proctored: offer the way out. ──
   if (!allowed && cfg.enabled) {
     return (
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: "16px" }}>
+      <Paper variant="outlined" sx={{ p: 3, borderRadius: "var(--lh-radius-md)" }}>
         <Stack spacing={2}>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
             {t("proctor.downgradedTitle")}
@@ -167,7 +170,12 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
     return (
       <Paper
         variant="outlined"
-        sx={{ p: 4, borderRadius: "16px", textAlign: "center", borderStyle: "dashed" }}
+        sx={{
+          p: 4,
+          borderRadius: "var(--lh-radius-md)",
+          textAlign: "center",
+          borderStyle: "dashed",
+        }}
       >
         <LockIcon size={44} sx={{ color: "warning.main", mb: 1.5 }} />
         <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -184,7 +192,7 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: 3, borderRadius: "16px" }}>
+    <Paper variant="outlined" sx={{ p: 3, borderRadius: "var(--lh-radius-md)" }}>
       <Stack spacing={2}>
         <Typography variant="h6" sx={{ fontWeight: 700 }}>
           {t("proctor.title")}
