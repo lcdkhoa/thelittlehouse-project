@@ -56,6 +56,41 @@ describe("<ModernFormDrawer />", () => {
     );
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
+
+  it("exposes an accessible close button in Vietnamese and names the dialog from its title", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderWithProviders(
+      <ModernFormDrawer open onClose={onClose} title="Chỉnh sửa khoá học">
+        <div>Body content</div>
+      </ModernFormDrawer>,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByRole("dialog", { name: "Chỉnh sửa khoá học" })).toBeInTheDocument();
+    const closeBtn = screen.getByRole("button", { name: "Đóng" });
+    await user.click(closeBtn);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the dialog when title is a ReactNode", () => {
+    renderWithProviders(
+      <ModernFormDrawer
+        open
+        onClose={vi.fn()}
+        title={
+          <span>
+            Khoá học <strong>Mới</strong>
+          </span>
+        }
+      >
+        <div>Body content</div>
+      </ModernFormDrawer>,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByRole("dialog", { name: "Khoá học Mới" })).toBeInTheDocument();
+  });
 });
 
 /**

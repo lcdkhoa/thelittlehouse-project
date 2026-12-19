@@ -59,7 +59,7 @@ describe("CreateDemoAccountsDialog", () => {
   it("rejects a count outside 1-50 without calling the API", async () => {
     renderDialog({ open: true, onClose: vi.fn() });
 
-    const countField = screen.getByLabelText(/count/i);
+    const countField = screen.getByLabelText(/count/i, { selector: "input" });
     await userEvent.clear(countField);
     await userEvent.type(countField, "0");
     await userEvent.click(screen.getByRole("button", { name: /create/i }));

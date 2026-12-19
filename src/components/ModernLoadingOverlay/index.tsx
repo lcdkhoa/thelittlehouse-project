@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Backdrop, Box, CircularProgress, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -24,6 +25,7 @@ interface ModernLoadingOverlayProps {
  */
 export default function ModernLoadingOverlay({ open, label }: ModernLoadingOverlayProps) {
   const { t } = useTranslation();
+  const labelId = useId();
   return (
     <Backdrop
       open={open}
@@ -48,8 +50,8 @@ export default function ModernLoadingOverlay({ open, label }: ModernLoadingOverl
           boxShadow: 6,
         }}
       >
-        <CircularProgress size={36} thickness={4} />
-        <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 500 }}>
+        <CircularProgress size={36} thickness={4} aria-labelledby={labelId} />
+        <Typography id={labelId} variant="body2" sx={{ color: "text.secondary", fontWeight: 500 }}>
           {label ?? t("common.processing")}
         </Typography>
       </Box>

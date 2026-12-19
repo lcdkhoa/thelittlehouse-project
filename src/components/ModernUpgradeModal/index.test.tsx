@@ -32,6 +32,7 @@ describe("<ModernUpgradeModal />", () => {
       />,
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Upgrade to unlock" })).toBeInTheDocument();
     // two footer buttons (cancel + view plans)
     expect(screen.getAllByRole("button").length).toBeGreaterThanOrEqual(2);
   });

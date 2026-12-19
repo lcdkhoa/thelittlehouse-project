@@ -153,7 +153,7 @@ describe("<LessonConfigDialog />", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "close" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByText("You have unsaved changes.")).toBeInTheDocument();
 

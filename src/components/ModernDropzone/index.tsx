@@ -3,6 +3,7 @@
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { useRef, useState, type ReactNode } from "react";
 import { UploadIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 export interface ModernDropzoneProps {
   /** Called with the picked/dropped files (from the input or a drag-drop). */
@@ -37,6 +38,7 @@ export default function ModernDropzone({
 }: ModernDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const { t } = useTranslation();
   const inert = disabled || busy;
 
   return (
@@ -89,7 +91,7 @@ export default function ModernDropzone({
         }}
       >
         {busy ? (
-          <CircularProgress size={22} />
+          <CircularProgress size={22} aria-label={t("common.processing")} />
         ) : (
           <UploadIcon size={22} sx={{ color: "primary.main" }} />
         )}

@@ -328,7 +328,10 @@ describe("CourseEditor meta save flow", () => {
 
     await waitFor(() => expect(save.querySelector(".MuiCircularProgress-root")).not.toBeNull());
     expect(
-      screen.getByRole("button", { name: "Close" }).querySelector(".MuiCircularProgress-root"),
+      screen
+        .getAllByRole("button", { name: "Close" })
+        .at(-1)!
+        .querySelector(".MuiCircularProgress-root"),
     ).toBeNull();
     release();
   });

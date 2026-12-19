@@ -252,7 +252,7 @@ describe("CoTeachersManager — error mappings & status tones", () => {
     const alertText = await screen.findByText("That email doesn't belong to a teacher account.");
     expect(alertText).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(
         screen.queryByText("That email doesn't belong to a teacher account."),

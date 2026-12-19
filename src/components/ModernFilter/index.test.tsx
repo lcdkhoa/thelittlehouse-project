@@ -240,4 +240,19 @@ describe("ModernFilter — nhóm ngày 'Tuỳ chỉnh' chưa chọn mốc", () =
     await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
     expect(onApply).toHaveBeenCalledWith({});
   });
+
+  it("includes the active count after the label in the trigger name when count > 0, and omits 0", () => {
+    const { rerender } = renderWithProviders(
+      <ModernFilter
+        config={CONFIG}
+        value={{ status: ["PAID"], created: ["custom", "2026-07-01", ""] }}
+        onApply={vi.fn()}
+      />,
+      { locale: "vi" },
+    );
+    expect(screen.getByRole("button", { name: "Bộ lọc 2" })).toBeInTheDocument();
+
+    rerender(<ModernFilter config={CONFIG} value={{}} onApply={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Bộ lọc" })).toBeInTheDocument();
+  });
 });

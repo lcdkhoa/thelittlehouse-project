@@ -137,7 +137,7 @@ describe("LessonEditor — discussionFields (Task 9)", () => {
     await openLessonConfig(user);
 
     // Change title to make dirty
-    const titleInput = screen.getByLabelText(/title/i);
+    const titleInput = screen.getByLabelText(/title/i, { selector: "input" });
     await user.type(titleInput, " updated");
 
     const saveBtn = getConfigSaveButton();

@@ -88,8 +88,8 @@ describe("GrantSeatsDialog", () => {
   it("allows seats=0 (revoke) when days+reason are set", async () => {
     const user = userEvent.setup();
     renderDialog({ currentBonusSeats: 40 });
-    await user.clear(screen.getByLabelText(/Extra seats/i));
-    await user.type(screen.getByLabelText(/Extra seats/i), "0");
+    await user.clear(screen.getByLabelText(/Extra seats/i, { selector: "input" }));
+    await user.type(screen.getByLabelText(/Extra seats/i, { selector: "input" }), "0");
     await user.clear(screen.getByLabelText(/Days/i));
     await user.type(screen.getByLabelText(/Days/i), "30");
     await user.type(screen.getByLabelText(/Reason/i), "revoke grant");
@@ -168,18 +168,21 @@ describe("GrantSeatsDialog", () => {
   it("refuses to submit an empty seats box instead of silently revoking all seats", async () => {
     const user = userEvent.setup();
     renderDialog({ currentBonusSeats: 40 });
-    await user.clear(screen.getByLabelText(/Extra seats/i));
+    await user.clear(screen.getByLabelText(/Extra seats/i, { selector: "input" }));
     await user.type(screen.getByLabelText(/Reason/i), "pilot");
     await user.click(screen.getByRole("button", { name: /^Save$/i }));
 
-    expect(screen.getByLabelText(/Extra seats/i)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/Extra seats/i, { selector: "input" })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("revalidates a red seats box while editing until the value is valid", async () => {
     const user = userEvent.setup();
     renderDialog();
-    const seats = screen.getByLabelText(/Extra seats/i);
+    const seats = screen.getByLabelText(/Extra seats/i, { selector: "input" });
     await user.clear(seats);
     await user.type(seats, "-5");
     await user.type(screen.getByLabelText(/Reason/i), "pilot");

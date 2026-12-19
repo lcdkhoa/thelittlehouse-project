@@ -47,7 +47,7 @@ describe("<ModernAlert />", () => {
       </ModernAlert>,
     );
 
-    await user.click(screen.getByRole("button", { name: "close" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -55,10 +55,19 @@ describe("<ModernAlert />", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const { rerender } = renderWithProviders(<ModernAlert onClose={onClose}>closable</ModernAlert>);
-    await user.click(screen.getByRole("button", { name: "close" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
 
     rerender(<ModernAlert>not closable</ModernAlert>);
-    expect(screen.queryByRole("button", { name: "close" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  });
+
+  it("localizes the close button label in Vietnamese", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderWithProviders(<ModernAlert onClose={onClose}>có thể đóng</ModernAlert>, { locale: "vi" });
+
+    await user.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

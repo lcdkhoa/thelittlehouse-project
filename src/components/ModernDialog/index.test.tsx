@@ -35,14 +35,14 @@ describe("<ModernDialog />", () => {
         <div>body</div>
       </ModernDialog>,
     );
-    expect(screen.queryByRole("button", { name: "close" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
 
     rerender(
       <ModernDialog open onClose={onClose} title="T" showClose>
         <div>body</div>
       </ModernDialog>,
     );
-    await user.click(screen.getByRole("button", { name: "close" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -103,5 +103,54 @@ describe("<ModernDialog />", () => {
     } finally {
       window.matchMedia = origMatchMedia;
     }
+  });
+
+  it("names the dialog from its title and localizes the close button", () => {
+    renderWithProviders(
+      <ModernDialog open onClose={vi.fn()} title="Xoá bài viết" showClose>
+        <div>body</div>
+      </ModernDialog>,
+      { locale: "vi" },
+    );
+
+    expect(screen.getByRole("dialog", { name: "Xoá bài viết" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đóng" })).toBeInTheDocument();
+  });
+
+  it("names the dialog when title is a ReactNode", () => {
+    renderWithProviders(
+      <ModernDialog
+        open
+        onClose={vi.fn()}
+        title={
+          <span>
+            First <strong>Dialog</strong>
+          </span>
+        }
+      >
+        <div>first</div>
+      </ModernDialog>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "First Dialog" })).toBeInTheDocument();
+  });
+
+  it("uses distinct aria-labelledby ids when two dialogs are open", () => {
+    renderWithProviders(
+      <>
+        <ModernDialog open onClose={vi.fn()} title="First Dialog">
+          <div>first</div>
+        </ModernDialog>
+        <ModernDialog open onClose={vi.fn()} title="Second Dialog">
+          <div>second</div>
+        </ModernDialog>
+      </>,
+    );
+
+    const top = screen.getByRole("dialog", { name: "Second Dialog" });
+    const under = screen.getByRole("dialog", { hidden: true, name: "First Dialog" });
+    expect(top.getAttribute("aria-labelledby")).toBeTruthy();
+    expect(under.getAttribute("aria-labelledby")).toBeTruthy();
+    expect(top.getAttribute("aria-labelledby")).not.toBe(under.getAttribute("aria-labelledby"));
   });
 });

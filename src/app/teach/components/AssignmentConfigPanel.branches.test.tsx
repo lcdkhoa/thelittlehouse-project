@@ -323,7 +323,7 @@ describe("AssignmentConfigPanel — branch coverage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await screen.findByText("Could not save assignment settings");
-    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("Could not save assignment settings")).not.toBeInTheDocument();
   });
 });
