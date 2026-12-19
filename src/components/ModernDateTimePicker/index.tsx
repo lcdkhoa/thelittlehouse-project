@@ -15,9 +15,6 @@ import {
 import {
   addDays,
   addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  endOfWeek,
   format as fmtDate,
   isAfter,
   isBefore,
@@ -500,11 +497,10 @@ export default function ModernDateTimePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStartsOn, locale]);
 
-  const monthDays = (m: Date) =>
-    eachDayOfInterval({
-      start: startOfWeek(startOfMonth(m), { weekStartsOn }),
-      end: endOfWeek(endOfMonth(m), { weekStartsOn }),
-    });
+  const monthDays = (m: Date) => {
+    const start = startOfWeek(startOfMonth(m), { weekStartsOn });
+    return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  };
 
   const cellSx = 34;
 
@@ -518,7 +514,7 @@ export default function ModernDateTimePicker({
               textAlign: "center",
               fontSize: "var(--lh-text-2xs)",
               fontWeight: 700,
-              color: "text.disabled",
+              color: "text.secondary",
               pb: 0.75,
             }}
           >
@@ -557,7 +553,7 @@ export default function ModernDateTimePicker({
                   : dis
                     ? "text.disabled"
                     : s.dim
-                      ? "text.disabled"
+                      ? "text.secondary"
                       : s.today
                         ? "primary.main"
                         : "text.primary",
@@ -851,7 +847,7 @@ export default function ModernDateTimePicker({
             fontSize: "var(--lh-text-base)",
             fontFamily: "var(--font-body)",
             fontVariantNumeric: "tabular-nums",
-            color: displayText ? "text.primary" : "text.disabled",
+            color: displayText ? "text.primary" : "text.secondary",
           }}
         >
           {displayText || ph}
@@ -889,7 +885,7 @@ export default function ModernDateTimePicker({
             mt: 0.5,
             ml: 0.5,
             fontSize: "var(--lh-text-xs)",
-            color: error ? "error.main" : "text.disabled",
+            color: error ? "error.main" : "text.secondary",
           }}
         >
           {helperText}

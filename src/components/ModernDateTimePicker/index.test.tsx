@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { fireEvent } from "@testing-library/dom";
+import { Box } from "@mui/material";
 import { renderWithProviders, screen, userEvent, waitFor, within } from "../../../test/render";
 import ModernDateTimePicker, { type DateRangePreset } from "./index";
 
@@ -641,5 +642,52 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
     expect(within(quickPick).getByRole("button", { name: "+3 days" })).toBeInTheDocument();
     expect(within(quickPick).getByRole("button", { name: "+7 days" })).toBeInTheDocument();
     expect(within(quickPick).getByRole("button", { name: "End of month" })).toBeInTheDocument();
+  });
+
+  it("renders 42 day cells for every month (Dec 2026, Nov 2026, Feb 2027)", async () => {
+    const user = userEvent.setup();
+    const months = [
+      new Date(2026, 11, 15), // Dec 2026
+      new Date(2026, 10, 15), // Nov 2026
+      new Date(2027, 1, 15), // Feb 2027 (starts Mon, 28 days)
+    ];
+    for (const m of months) {
+      const { unmount } = renderWithProviders(
+        <ModernDateTimePicker mode="date" value={m} presets={false} />,
+      );
+      await user.click(screen.getByRole("button"));
+      await screen.findByRole("button", { name: "Done" });
+      const dayButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter(
+        (b) =>
+          /^\d{1,2}$/.test(b.textContent ?? "") &&
+          !b.hasAttribute("data-wheel-item") &&
+          !b.getAttribute("aria-label"),
+      );
+      expect(dayButtons).toHaveLength(42);
+      unmount();
+    }
+  });
+
+  it("placeholder, helper text and weekday header use text.secondary", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Box data-testid="ref-secondary" sx={{ color: "text.secondary" }} />
+        <ModernDateTimePicker
+          mode="date"
+          value={null}
+          placeholder="Pick a date"
+          helperText="Optional helper"
+          presets={false}
+        />
+      </>,
+    );
+    const expectedColor = getComputedStyle(screen.getByTestId("ref-secondary")).color;
+    expect(getComputedStyle(screen.getByText("Pick a date")).color).toBe(expectedColor);
+    expect(getComputedStyle(screen.getByText("Optional helper")).color).toBe(expectedColor);
+
+    await user.click(screen.getByRole("button"));
+    await screen.findByRole("button", { name: "Done" });
+    expect(getComputedStyle(screen.getByText("Mo")).color).toBe(expectedColor);
   });
 });
