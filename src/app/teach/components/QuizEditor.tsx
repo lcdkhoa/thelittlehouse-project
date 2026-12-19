@@ -45,7 +45,7 @@ import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
-import SaveStatus from "@/components/SaveStatus";
+import ModernSaveStatus from "@/components/ModernSaveStatus";
 import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
 import QuestionTypeDialog from "@/components/quiz/QuestionTypeDialog";
 import ModernEmptyState from "@/components/ModernEmptyState";
@@ -53,7 +53,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import ModernLoadingOverlay from "@/components/ModernLoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
-import NumberBadge from "@/components/NumberBadge";
+import ModernNumberBadge from "@/components/ModernNumberBadge";
 import JsonImportPreviewDialog, {
   JSON_IMPORT_FILE_ERROR_CODES,
   type JsonImportReportView,
@@ -1102,7 +1102,7 @@ function BlankCard({
     >
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-          <NumberBadge n={number} />
+          <ModernNumberBadge n={number} />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {t("teach.quiz.blankLabel", { number })}
           </Typography>
@@ -1398,7 +1398,7 @@ function MatchingFields({
               sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
             >
               <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <NumberBadge n={pi + 1} />
+                <ModernNumberBadge n={pi + 1} />
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {t("teach.quiz.pairLabel", { number: pi + 1 })}
                 </Typography>
@@ -1691,7 +1691,7 @@ function ClassificationFields({
             }}
           >
             <Stack direction="row" sx={{ alignItems: "flex-start", gap: 1, mb: 1 }}>
-              <NumberBadge n={i + 1} sx={{ mt: 0.75 }} />
+              <ModernNumberBadge n={i + 1} sx={{ mt: 0.75 }} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <ModernTextField
                   inputRef={(el) => {
@@ -1916,7 +1916,7 @@ function OrderingFields({
       <Stack spacing={0.5} sx={{ mt: 1 }}>
         {o.items.map((item, i) => (
           <Stack key={i} direction="row" sx={{ alignItems: "flex-start", gap: 1 }}>
-            <NumberBadge n={i + 1} size={22} sx={{ mt: 0.25, flexShrink: 0 }} />
+            <ModernNumberBadge n={i + 1} size={22} sx={{ mt: 0.25, flexShrink: 0 }} />
             <Typography variant="body2" component="div" sx={{ minWidth: 0 }}>
               <MathText text={item} />
             </Typography>
@@ -2212,7 +2212,7 @@ function GroupFields({
               }}
             >
               <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <NumberBadge n={ci + 1} />
+                <ModernNumberBadge n={ci + 1} />
                 <Typography variant="body2" sx={{ fontWeight: 700, flex: 1 }}>
                   {t("teach.quiz.group.subExercise", { number: ci + 1 })}
                   <Typography
@@ -3749,7 +3749,7 @@ function QuizEditor({
             {t("teach.quiz.ordering.fixOrdering")}
           </Typography>
         ) : (
-          <SaveStatus dirty={dirty} savedAt={savedAt} />
+          <ModernSaveStatus dirty={dirty} savedAt={savedAt} />
         )}
       </Stack>
 

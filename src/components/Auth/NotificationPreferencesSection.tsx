@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernPanel from "@/components/ModernPanel";
 import ModernToggle from "@/components/ModernToggle";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useFormErrors } from "@/hooks/useFormErrors";
@@ -88,7 +88,7 @@ export default function NotificationPreferencesSection() {
           <CircularProgress size={22} />
         </Box>
       ) : (
-        <MarginRow margin={t("account.notifications.marginLabel")}>
+        <ModernMarginRow margin={t("account.notifications.marginLabel")}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <ModernToggle
               checked={optIn}
@@ -101,7 +101,7 @@ export default function NotificationPreferencesSection() {
           <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
             {t("account.notifications.marketingHint")}
           </Typography>
-        </MarginRow>
+        </ModernMarginRow>
       )}
     </ModernPanel>
   );

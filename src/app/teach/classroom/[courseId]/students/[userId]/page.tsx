@@ -5,7 +5,7 @@ import { getStudentDetail } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
 import ModernAlert from "@/components/ModernAlert";
 import RemoveStudentButton from "../RemoveStudentButton";
-import StatStrip, { Stat } from "@/components/StatStrip";
+import ModernStatStrip, { Stat } from "@/components/ModernStatStrip";
 import { ChartBarIcon, ClipboardCheckIcon, ClockIcon, GradeIcon } from "@/components/icons";
 import { requireClassroomAccess } from "../../access";
 import StudentItemsTable from "./StudentItemsTable";
@@ -73,7 +73,7 @@ export default async function ClassroomStudentPage({
         )}
       </Stack>
 
-      <StatStrip>
+      <ModernStatStrip>
         <Stat
           icon={<ChartBarIcon size={20} />}
           value={`${progressPercent}%`}
@@ -101,7 +101,7 @@ export default async function ClassroomStudentPage({
           label={t("teach.hub.student.overdueStat")}
           palette="warning"
         />
-      </StatStrip>
+      </ModernStatStrip>
 
       <Box
         sx={{

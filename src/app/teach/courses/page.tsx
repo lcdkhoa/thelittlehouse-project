@@ -8,7 +8,7 @@ import { teacherCourseScope } from "@/lib/teacher-hub";
 import ModernAppPage from "@/components/ModernAppPage";
 import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
-import StatStrip, { Stat } from "@/components/StatStrip";
+import ModernStatStrip, { Stat } from "@/components/ModernStatStrip";
 import { BookIcon, GlobeIcon, UsersIcon } from "@/components/icons";
 import type { LocalizedString } from "@/utils/resolve-locale";
 import CreateCourseButton from "../components/CreateCourseButton";
@@ -95,7 +95,7 @@ export default async function TeachCoursesPage({
       actions={<CreateCourseButton />}
     >
       {/* Teaching at a glance. */}
-      <StatStrip>
+      <ModernStatStrip>
         <Stat
           icon={<BookIcon size={20} />}
           value={courseCount}
@@ -114,7 +114,7 @@ export default async function TeachCoursesPage({
           label={t("teach.dashboard.stats.published")}
           palette="success"
         />
-      </StatStrip>
+      </ModernStatStrip>
 
       <ModernPanel
         title={t("teach.dashboard.listTitle")}

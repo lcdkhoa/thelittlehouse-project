@@ -299,7 +299,7 @@
     "fontSize": 3,
     "shadow": 0
   },
-  "src/components/GroupCard/index.tsx": {
+  "src/components/ModernGroupCard/index.tsx": {
     "radius": 0,
     "fontSize": 1,
     "shadow": 0
@@ -459,12 +459,12 @@
     "fontSize": 0,
     "shadow": 0
   },
-  "src/components/NumberBadge/index.tsx": {
+  "src/components/ModernNumberBadge/index.tsx": {
     "radius": 1,
     "fontSize": 0,
     "shadow": 0
   },
-  "src/components/StatStrip/index.tsx": {
+  "src/components/ModernStatStrip/index.tsx": {
     "radius": 0,
     "fontSize": 1,
     "shadow": 0

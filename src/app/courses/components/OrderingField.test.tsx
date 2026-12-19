@@ -61,7 +61,7 @@ describe("OrderingField", () => {
     renderField({ value: ["First", "", ""], onChange });
 
     fireEvent.click(sentenceEl("Second"));
-    // Click the row that already holds First (NumberBadge "1" sibling zone)
+    // Click the row that already holds First (ModernNumberBadge "1" sibling zone)
     const slot1 = screen.getByText("1").parentElement!;
     fireEvent.click(slot1);
 

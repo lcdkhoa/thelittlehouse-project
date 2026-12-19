@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-12)
 
 ## Summary
 
-`Discount` supports admin-managed promo codes (`kind: "CODE"`, normalized uppercase) and auto-applied campaigns (`kind: "AUTO"`, no code) in `PERCENT` (1–99%, optional `maxDiscountAmount`) or `FIXED` (VND) types (`D-153`, `D-160`). Buyers validate codes via `POST /api/payments/discounts/validate` (`requireAuth`, rate-limited 10/60s, failing closed with generic `400 INVALID_CODE`) on `/upgrade` (`UpgradeForm`), while `/pricing` (`PricingPage` + `PricingTable`) and `/upgrade` (`UpgradePage` + `UpgradeForm`) highlight active `AUTO` campaigns with `CampaignBadge` (`F-051`). Pure math in `src/lib/discount-core.ts` enforces `MIN_ORDER_TOTAL = 1000` VND (never 0đ) and no stacking (best-for-buyer wins, tie-break earliest `createdAt`), and `applySubscriptionForOrder` (`F-057`) increments `redemptionCount` at `PENDING → PAID`. Admins manage discounts via `GET`/`POST /api/admin/discounts` and `GET`/`PATCH`/`DELETE /api/admin/discounts/{id}` on `/admin/discounts` (`DiscountsManager` + `DiscountFormDialog`), where `DELETE` blocks with `409 DISCOUNT_IN_USE` once any `Order` references the discount.
+`Discount` supports admin-managed promo codes (`kind: "CODE"`, normalized uppercase) and auto-applied campaigns (`kind: "AUTO"`, no code) in `PERCENT` (1–99%, optional `maxDiscountAmount`) or `FIXED` (VND) types (`D-153`, `D-160`). Buyers validate codes via `POST /api/payments/discounts/validate` (`requireAuth`, rate-limited 10/60s, failing closed with generic `400 INVALID_CODE`) on `/upgrade` (`UpgradeForm`), while `/pricing` (`PricingPage` + `PricingTable`) and `/upgrade` (`UpgradePage` + `UpgradeForm`) highlight active `AUTO` campaigns with `ModernCampaignBadge` (`F-051`). Pure math in `src/lib/discount-core.ts` enforces `MIN_ORDER_TOTAL = 1000` VND (never 0đ) and no stacking (best-for-buyer wins, tie-break earliest `createdAt`), and `applySubscriptionForOrder` (`F-057`) increments `redemptionCount` at `PENDING → PAID`. Admins manage discounts via `GET`/`POST /api/admin/discounts` and `GET`/`PATCH`/`DELETE /api/admin/discounts/{id}` on `/admin/discounts` (`DiscountsManager` + `DiscountFormDialog`), where `DELETE` blocks with `409 DISCOUNT_IN_USE` once any `Order` references the discount.
 
 ## Roles
 
@@ -129,20 +129,20 @@ Evidence:
 - test: src/lib/discounts.test.ts › resolveCheckoutDiscount › propagates INVALID_CODE from a bad code even when an AUTO campaign would apply
 - test: src/lib/discount-core.test.ts › pickBestDiscount › breaks ties toward the earliest-created candidate
 
-### S-058-5 Public /pricing and /upgrade display AUTO campaigns via CampaignBadge
+### S-058-5 Public /pricing and /upgrade display AUTO campaigns via ModernCampaignBadge
 
 Role: anonymous, student, teacher, admin
 Given an active `AUTO` campaign matching `(planKey, interval)` on a billing-enabled brand
 When `PricingPage` (`/pricing`, anonymous skips per-user cap) or `UpgradePage` (`/upgrade`, authenticated user checks per-user cap) loads `resolveCheckoutDiscount`
-Then `PricingTable` and `UpgradeForm` render `CampaignBadge` with discount label and optional `endsAt` countdown
+Then `PricingTable` and `UpgradeForm` render `ModernCampaignBadge` with discount label and optional `endsAt` countdown
 Evidence:
 
 - code: src/app/pricing/page.tsx#PricingPage
 - code: src/app/pricing/PricingTable.tsx#PricingTable
 - code: src/app/upgrade/page.tsx#UpgradePage
-- code: src/components/CampaignBadge/index.tsx#CampaignBadge
+- code: src/components/ModernCampaignBadge/index.tsx#ModernCampaignBadge
 - test: src/lib/discounts.test.ts › findApplicableAutoDiscounts › skips the per-user count entirely when userId is omitted (anonymous quote)
-- test: src/components/CampaignBadge/index.test.tsx › <CampaignBadge /> › always shows the campaign name + discount label
+- test: src/components/ModernCampaignBadge/index.test.tsx › <ModernCampaignBadge /> › always shows the campaign name + discount label
 
 ### S-058-6 Admin lists and inspects discounts on GET /api/admin/discounts and GET /api/admin/discounts/{id}
 
@@ -310,12 +310,12 @@ Evidence:
 
 ## UI surfaces
 
-- **anonymous, student, teacher, admin:** `/pricing` (`PricingPage` → `PricingTable` → `CampaignBadge`) shows strikethrough pricing and active `AUTO` campaign badges per `(planKey, interval)`; hidden on `flags.billing: false`.
+- **anonymous, student, teacher, admin:** `/pricing` (`PricingPage` → `PricingTable` → `ModernCampaignBadge`) shows strikethrough pricing and active `AUTO` campaign badges per `(planKey, interval)`; hidden on `flags.billing: false`.
   Evidence:
   - code: src/app/pricing/page.tsx#PricingPage
   - code: src/app/pricing/PricingTable.tsx#PricingTable
-  - code: src/components/CampaignBadge/index.tsx#CampaignBadge
-- **student, teacher, admin:** `/upgrade` (`UpgradePage` → `UpgradeForm` + `CampaignBadge`) renders the discount-code input, best-for-buyer `AUTO` vs `CODE` breakdown, and validation errors; hidden on `flags.billing: false`.
+  - code: src/components/ModernCampaignBadge/index.tsx#ModernCampaignBadge
+- **student, teacher, admin:** `/upgrade` (`UpgradePage` → `UpgradeForm` + `ModernCampaignBadge`) renders the discount-code input, best-for-buyer `AUTO` vs `CODE` breakdown, and validation errors; hidden on `flags.billing: false`.
   Evidence:
   - code: src/app/upgrade/page.tsx#UpgradePage
   - code: src/app/upgrade/UpgradeForm.tsx#UpgradeForm

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * EntitlementContext — client view of resolved feature values + the gate hooks
- * useFeature/useLimit/useFeatureValue. The brand context and the UpgradeModal are
+ * useFeature/useLimit/useFeatureValue. The brand context and the ModernUpgradeModal are
  * mocked so the provider renders without pulling the whole brand/theme tree.
  */
 
@@ -32,7 +32,7 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   notFound: vi.fn(),
 }));
-vi.mock("@/components/UpgradeModal", () => ({
+vi.mock("@/components/ModernUpgradeModal", () => ({
   default: ({
     open,
     feature,

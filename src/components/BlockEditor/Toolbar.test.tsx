@@ -24,7 +24,7 @@ import Toolbar from "./Toolbar";
  * is actually rendered).
  */
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => ({ flags: { billing: true } }) }));
-vi.mock("@/components/UpgradeModal", () => ({ default: () => null }));
+vi.mock("@/components/ModernUpgradeModal", () => ({ default: () => null }));
 
 const snapshot = {
   planKey: "ultra",

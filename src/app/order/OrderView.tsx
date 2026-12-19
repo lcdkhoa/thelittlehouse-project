@@ -7,14 +7,14 @@ import { AlertCircleIcon, CreditCardIcon } from "@/components/icons";
 import ModernPageContainer from "@/components/ModernPageContainer";
 import ModernPageHeader from "@/components/ModernPageHeader";
 import ModernAlert from "@/components/ModernAlert";
-import MarginRow from "@/components/MarginRow";
-import StubCard from "@/components/StubCard";
+import ModernMarginRow from "@/components/ModernMarginRow";
+import ModernStubCard from "@/components/ModernStubCard";
 import PaymentOutcome, { type OutcomeStatus } from "@/components/PaymentOutcome";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { authClient } from "@/lib/auth-client";
 import { formatVnd } from "@/utils/format";
-import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernCopyButton from "@/components/ModernCopyButton";
 
 interface OrderData {
   id: string;
@@ -244,7 +244,7 @@ export default function OrderView() {
         <ModernAlert severity="info" sx={{ width: "100%", mb: 3 }}>
           {t("payment.order.infoAlert")}
         </ModernAlert>
-        <StubCard
+        <ModernStubCard
           tone="foil"
           plan={order.planKey === "ultra" ? "ultra" : "premium"}
           stubWidth={300}
@@ -279,20 +279,20 @@ export default function OrderView() {
           }
         >
           <Stack spacing={0}>
-            <MarginRow margin={t("payment.order.bank")}>
+            <ModernMarginRow margin={t("payment.order.bank")}>
               <Typography sx={{ fontWeight: 600 }}>Vietcombank (VCB)</Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow
+            <ModernMarginRow
               margin={t("payment.order.accountNumber")}
               action={<ModernCopyButton value="1033229653" label={t("common.copy")} />}
             >
               <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)" }}>
                 1033229653
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow
+            <ModernMarginRow
               margin={t("payment.order.amount")}
               action={<ModernCopyButton value={String(order.amount)} label={t("common.copy")} />}
             >
@@ -309,20 +309,20 @@ export default function OrderView() {
                   </Typography>
                 )}
               </Stack>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow
+            <ModernMarginRow
               margin={t("payment.order.note")}
               action={<ModernCopyButton value={order.orderCode} label={t("common.copy")} />}
             >
               <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)" }}>
                 {order.orderCode}
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow margin={t("payment.result.plan")}>
+            <ModernMarginRow margin={t("payment.result.plan")}>
               <Typography sx={{ fontWeight: 600 }}>{order.planKey.toUpperCase()}</Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, pt: 2.5, px: 1 }}>
               <CircularProgress size={16} thickness={5} />
@@ -331,7 +331,7 @@ export default function OrderView() {
               </Typography>
             </Box>
           </Stack>
-        </StubCard>
+        </ModernStubCard>
       </Box>
     </ModernPageContainer>
   );

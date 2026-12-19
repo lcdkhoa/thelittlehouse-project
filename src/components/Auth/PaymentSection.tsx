@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Box } from "@mui/material";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
-import OrderStatusChip from "@/components/OrderStatusChip";
+import ModernOrderStatusChip from "@/components/ModernOrderStatusChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { formatDate, formatVnd } from "@/utils/format";
 
@@ -80,7 +80,7 @@ export default function PaymentSection({ orders }: PaymentSectionProps) {
     {
       key: "status",
       title: t("account.payment.colStatus"),
-      renderFn: (o) => <OrderStatusChip status={o.status} />,
+      renderFn: (o) => <ModernOrderStatusChip status={o.status} />,
     },
   ];
 

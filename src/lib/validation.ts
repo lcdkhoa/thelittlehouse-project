@@ -355,7 +355,7 @@ export const LESSON_TYPES = [
  * khoá theo union này (`Record<LessonType, …>`) để thêm một loại vào danh sách
  * trên là **lỗi biên dịch** ở bảng chưa được dạy loại mới — thay vì im lặng rơi
  * vào nhánh `default` (D-282). Trước đây union này nằm trong một component UI
- * (`components/LessonTypeIcon`) nên lib thuần/server không dùng được.
+ * (`components/ModernLessonTypeIcon`) nên lib thuần/server không dùng được.
  */
 export type LessonType = (typeof LESSON_TYPES)[number];
 /** Loại bài học có "thân bài" — block JSON của Tiptap lưu trong R2 tại

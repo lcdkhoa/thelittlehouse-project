@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
- * Năm tab của khu quản lý một lớp. Cùng ngôn ngữ hình thức với `SectionNav`
+ * Năm tab của khu quản lý một lớp. Cùng ngôn ngữ hình thức với `ModernSectionNav`
  * (gạch chân 2px, chữ pine khi đang mở) — đây là nav cấp dưới nó, không phải một
  * kiểu tab thứ hai.
  *
@@ -39,7 +39,7 @@ export default function ClassroomTabs({
   ];
 
   // Tiền tố dài nhất thắng, nếu không tab Tổng quan (`base`) sẽ luôn sáng trên
-  // mọi tab con — đúng cách SectionNav xử lý.
+  // mọi tab con — đúng cách ModernSectionNav xử lý.
   const activeHref = items.reduce((best, it) => {
     const match = pathname === it.href || pathname.startsWith(`${it.href}/`);
     return match && it.href.length > best.length ? it.href : best;

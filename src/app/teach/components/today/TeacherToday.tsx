@@ -4,7 +4,7 @@ import { Box, Stack, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import Link from "next/link";
 import ModernAppPage from "@/components/ModernAppPage";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import ModernButton from "@/components/ModernButton";
 import {
   AlertCircleIcon,
@@ -247,7 +247,7 @@ export default function TeacherToday({ data, now, subscription = null }: Teacher
                   const courseTitle = resolveLocale(lesson.courseTitle, locale);
 
                   return (
-                    <MarginRow
+                    <ModernMarginRow
                       key={lesson.lessonId}
                       tone={waiting.stale ? "warning" : "default"}
                       margin={
@@ -304,7 +304,7 @@ export default function TeacherToday({ data, now, subscription = null }: Teacher
                         </Box>
                         {`, ${courseTitle}`}
                       </Typography>
-                    </MarginRow>
+                    </ModernMarginRow>
                   );
                 })}
               </Box>

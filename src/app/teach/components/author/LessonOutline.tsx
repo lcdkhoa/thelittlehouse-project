@@ -4,7 +4,7 @@ import { Box, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { ArrowIcon, ChevronIcon, LockIcon, PlusIcon } from "@/components/icons";
-import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
+import ModernLessonTypeIcon, { type LessonType } from "@/components/ModernLessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { OutlineChapter } from "./outline";
@@ -290,7 +290,7 @@ export default function LessonOutline({
                               },
                             }}
                           >
-                            <LessonTypeIcon type={lesson.type as LessonType} size={22} />
+                            <ModernLessonTypeIcon type={lesson.type as LessonType} size={22} />
                             <Typography
                               variant="body2"
                               sx={{
