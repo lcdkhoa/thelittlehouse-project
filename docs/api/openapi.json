@@ -4885,6 +4885,72 @@
         ],
         "type": "object"
       },
+      "shapePatchSchema": {
+        "properties": {
+          "borderWidth": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "type": "integer"
+          },
+          "buttonShape": {
+            "enum": [
+              "radius",
+              "pill"
+            ],
+            "type": "string"
+          },
+          "density": {
+            "enum": [
+              "compact",
+              "regular",
+              "airy"
+            ],
+            "type": "string"
+          },
+          "inputStyle": {
+            "enum": [
+              "outlined",
+              "underline"
+            ],
+            "type": "string"
+          },
+          "radiusScale": {
+            "maximum": 2,
+            "minimum": 0,
+            "type": "number"
+          },
+          "shadowStyle": {
+            "enum": [
+              "none",
+              "crisp",
+              "soft",
+              "cloud",
+              "hard"
+            ],
+            "type": "string"
+          },
+          "surface": {
+            "enum": [
+              "raised",
+              "outlined",
+              "filled"
+            ],
+            "type": "string"
+          },
+          "typeRatio": {
+            "enum": [
+              1.2,
+              1.25,
+              1.333
+            ],
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "slug": {
         "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
         "type": "string"
@@ -5037,6 +5103,81 @@
         ],
         "type": "object"
       },
+      "themeOverridesSchema": {
+        "properties": {
+          "borderWidth": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "type": "integer"
+          },
+          "buttonShape": {
+            "enum": [
+              "radius",
+              "pill"
+            ],
+            "type": "string"
+          },
+          "density": {
+            "enum": [
+              "compact",
+              "regular",
+              "airy"
+            ],
+            "type": "string"
+          },
+          "inputStyle": {
+            "enum": [
+              "outlined",
+              "underline"
+            ],
+            "type": "string"
+          },
+          "learnLayout": {
+            "enum": [
+              "shelf",
+              "desk",
+              "board"
+            ],
+            "type": "string"
+          },
+          "radiusScale": {
+            "maximum": 2,
+            "minimum": 0,
+            "type": "number"
+          },
+          "shadowStyle": {
+            "enum": [
+              "none",
+              "crisp",
+              "soft",
+              "cloud",
+              "hard"
+            ],
+            "type": "string"
+          },
+          "surface": {
+            "enum": [
+              "raised",
+              "outlined",
+              "filled"
+            ],
+            "type": "string"
+          },
+          "typeRatio": {
+            "enum": [
+              1.2,
+              1.25,
+              1.333
+            ],
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "updateProfileSchema": {
         "properties": {
           "dateOfBirth": {
@@ -5084,6 +5225,16 @@
         "properties": {
           "patternIntensity": {
             "type": "string"
+          },
+          "themeOverrides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/themeOverridesSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "themePreset": {
             "type": [
@@ -5541,7 +5692,7 @@
     },
     "/account/theme": {
       "patch": {
-        "description": "Auth: required. Gates: requireAuth. Checks: none.",
+        "description": "Auth: required. Gates: requireAuth, requireFeature. Checks: none.",
         "operationId": "patch-account-theme",
         "parameters": [],
         "requestBody": {
@@ -5578,7 +5729,7 @@
             "description": "Error response envelope"
           }
         },
-        "summary": "available to all users across all tiers (free/premium/ultra) and roles.",
+        "summary": "`customize_appearance` when non-null; `null` (Restore defaults) is ungated.",
         "tags": [
           "Account"
         ],
@@ -5588,6 +5739,10 @@
           {
             "name": "requireAuth",
             "unconditional": true
+          },
+          {
+            "name": "requireFeature",
+            "unconditional": false
           }
         ]
       }
