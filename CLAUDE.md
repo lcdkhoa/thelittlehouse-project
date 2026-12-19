@@ -34,6 +34,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 >   entry). ~100k tokens: `grep` a `D-###` or a keyword, or read the tail for recent entries;
 >   **append** by editing the `];` tail. Never read it whole.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
+> - `docs/product/features/F-*.md` + `GLOSSARY.md` — **as-is** behaviour per feature and per role
+>   (Given/When/Then, each scenario cites code or tests; rules in `docs/product/README.md`). Read
+>   the feature's spec before changing its behaviour. `docs/api/` is generated (OpenAPI, permission
+>   matrix, ERD): `npm run docs:api` regenerates it, `npm run docs:check` fails on drift (D-494).
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
 > - the topic skills `database`, `rbac`, `auth`, `component-reuse`, `legal-compliance` (see
 >   **Topic skills**). Legal register: `docs/legal-compliance.md`.
@@ -83,8 +87,8 @@ Cloudflare R2 sections are still live). Prisma CLI loads `.env.local` via `prism
 ### Content model: DB metadata + R2 bodies
 
 - **PostgreSQL (Prisma)** holds metadata. `prisma/schema.prisma` is the authoritative model list.
-  Tables live in the `littlehouse` schema (the database is shared with another app) via
-  `@@schema("littlehouse")` + `@@map(...)`.
+  Tables live in the `littlehouse` schema via `@@schema("littlehouse")` + `@@map(...)`; `public`
+  holds only Prisma's `_prisma_migrations` (no other app's schema — measured 2026-12-14, #77).
 - **Cloudflare R2** holds reading-lesson bodies as **Tiptap/ProseMirror JSON** at
   `courses/<courseId>/lessons/<lessonId>.json` (`src/utils/lesson-content.ts`), plus submissions and
   uploads. The DB row decides _which_ lessons exist; R2 holds their _content_.
@@ -122,8 +126,9 @@ model, and the registry is fixed at build time (gap list in D-455).
 ### Bilingual content
 
 Localizable fields are a plain string **or** `{ en, vi }` (`LocalizedString`). Read them with
-`resolveLocale(field, locale)` (`src/utils/resolve-locale.ts`). Locale is a client preference in
-`localStorage` via `LocaleContext` (`en` default).
+`resolveLocale(field, locale)` (`src/utils/resolve-locale.ts`). The UI locale lives in the `locale`
+cookie (`src/i18n/config.ts`, default `vi`), so Server Components read it too; `LocaleContext`
+writes the cookie on switch.
 
 ### API routes
 
@@ -168,8 +173,8 @@ runtime by the adapter).
   `DeviceContext` (`src/contexts/`), brand via `BrandProvider`.
 - **Auth (client)** — `src/contexts/AuthContext.tsx` wraps `authClient.useSession()` / `signOut()`.
   Email verification is required; signup clamps role so admin is never self-assignable.
-- Client components reading browser state (locale, device) render a default until `mounted` to
-  avoid hydration mismatch — preserve this in context providers.
+- Client components reading browser-only state render a default until `mounted` to avoid a
+  hydration mismatch — preserve this in context providers.
 - **Lesson authoring** is the Tiptap block editor (`src/components/BlockEditor/`); bodies are
   ProseMirror JSON (`@next/mdx` remains only for static pages).
 - **Quizzes** (one renderer, answer comparison, answer-key review, math) ⇒ the `learning-platform`
@@ -199,9 +204,9 @@ Also: `learning-platform` (product model), `entitlements` (tiers, billing), `ico
 precedent" list — code that already breaks a rule is not a pattern to copy.
 
 **Specs and plans** for new work go in `docs/superpowers/specs/` and `docs/superpowers/plans/`. The
-history before 2026-11-16 (231 files: `docs/superpowers/**`, the Vietnamese blueprint set `docs/html/`
-
-- `docs/md/`, `docs/ux/`) was removed from the tree in D-455; read an old file with `git show 0043196f:<path>`.
+history before 2026-11-16 (231 files: `docs/superpowers/**` and the Vietnamese blueprint set
+`docs/html/`, `docs/md/`, `docs/ux/`) was removed from the tree in D-455; read an old file with
+`git show 0043196f:<path>`.
 
 ## Testing
 
@@ -209,7 +214,7 @@ Every change ships with tests. **~70% coverage on new code is enough to merge** 
 2026-07-29); maintenance rounds raise it. The global floor (90% × 4 metrics, `vitest.config.ts`) and
 the bank `coverage-baseline.json` (~95.6% branches; `npm run test:coverage:ratchet` reports drops)
 **only ever go up** — re-banking downward to go green is forbidden. Read **branches**, the strictest
-metric. `master` sits below the bank (branches 90.23, 2026-12-08); the owner keeps the bank and
+metric. `master` sits below the bank (branches 90.35, CI 2026-12-14); the owner keeps the bank and
 repays the gap in issue #23 (D-479).
 
 - **New file** in `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ a sibling `.test.ts`. New
@@ -224,8 +229,9 @@ repays the gap in issue #23 (D-479).
   intended differences get a test pinning the difference.
 - Stop hooks (`.claude/settings.json`) run `test:new-files` and `test:layout-guard`; both inspect
   only **uncommitted** files, so green says nothing about history (D-304/305).
-- Known noise: `QuizEditor.test.tsx` / `CourseEditor.test.tsx` save-flow flakes; `format:check`
-  reports ~873 CRLF files; stale `.next/dev/types` makes `tsc --noEmit` skip semantic checks (D-200).
+- Known noise: on Windows `src/brands/no-hardcoded-brand.test.ts` is red from CRLF alone (green on
+  CI); `QuizEditor.test.tsx` / `CourseEditor.test.tsx` save-flow flakes; `format:check` reports
+  ~873 CRLF files; stale `.next/dev/types` makes `tsc --noEmit` skip semantic checks (D-200).
 
 ### Layout invariants — vitest cannot prove them (D-393)
 
@@ -395,7 +401,7 @@ grep, wrong answers, stale index mid-session).
 
 ### Issue tracker
 
-Issues live in GitHub Issues on `lcdkhoa/thelittlehouse-project`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on `lcdkhoa/thelittlehouse`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -403,4 +409,4 @@ The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context: one root `GLOSSARY.md` (created lazily), with the Decision Log `docs/changelogs.html` in place of `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: one root `GLOSSARY.md` (exists since D-483), with the Decision Log `docs/changelogs.html` in place of `docs/adr/`. See `docs/agents/domain.md`.

@@ -15,6 +15,10 @@ and every authoring screen is behind a teacher session.
 npm run dev          # port 3000; run in background
 ```
 
+- Layout questions (which element scrolls, a height chain) go to
+  `npm run test:layout` (D-393); this skill is for one-off checks.
+- Stop the dev server you started by its PID when done; a stopped task has
+  left `next` holding port 3000 before.
 - **Only one `next dev` may run.** A second one prints
   `⨯ Another next dev server is already running` and **exits 0** — so a
   background launch that "completed successfully" may have done nothing.
@@ -50,9 +54,10 @@ export default defineConfig({
 npx playwright test --config design-review.local/verify.config.ts verify.spec.ts
 ```
 
-- **Credentials via env vars only** (`TEACHER_EMAIL`/`TEACHER_PASSWORD`,
-  `STUDENT_*`). Never write them into a repo file. Ask the owner for dev
-  accounts; `e2e/helpers.ts` `TEST_USERS` are placeholders that do not exist.
+- **Credentials via env vars only.** `.env.local` carries `TEACHER_*`,
+  `STUDENT_*` and `ADMIN_*` test accounts (the layout gate signs in as the
+  student); load them with dotenv, and never print them or write them into a
+  repo file. `e2e/helpers.ts` `TEST_USERS` are placeholders that do not exist.
 - **The app runs in Vietnamese.** Every locator regex must cover both
   languages: `getByLabel(/mật khẩu|password/i)`,
   `getByRole("button", { name: /^(đăng nhập|sign in)$/i })`.

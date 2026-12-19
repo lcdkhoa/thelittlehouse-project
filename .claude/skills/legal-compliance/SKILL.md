@@ -6,7 +6,7 @@ description: Use when a change collects, stores, displays, exports, logs or dele
 # Legal compliance gate
 
 The register is `docs/legal-compliance.md`: Vietnamese law in force, the processing record (§2), the
-control map (§5) and the open gaps `R-01 … R-23` (§6). This skill says **when** a change needs it and
+control map (§5) and the open gaps `R-xx` (§6). This skill says **when** a change needs it and
 **what the agent does**: warn the owner before building, then keep the register true.
 
 The agent is not a lawyer. Every legal claim carries the register's confidence tag (`[NV]`, `[TT]`,
@@ -63,6 +63,9 @@ The agent is not a lawyer. Every legal claim carries the register's confidence t
 
 ## Existing debt is not precedent
 
-- The privacy page still cites Nghị định 13/2023, which expired on 2026-01-01.
+- A comment in `src/components/Legal/content.ts` still names Nghị định 13/2023, replaced by NĐ
+  356/2025 on 2026-01-01; the register §5 row still says the page cites it — re-check the visible
+  text when you touch it.
+- Open legal-decision issues wait for the owner or a lawyer: #92 #107 #111 #112 #137 #139 #140, #5.
 - Orders have no retention limit yet (R-12, #112).
-- Access logs are kept 30 days (R-10).
+- Access logs are kept 30 days (R-10, #140).

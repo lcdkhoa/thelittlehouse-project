@@ -1,6 +1,6 @@
 ---
 name: component-reuse
-description: Use when building or changing any UI — a page, form, dialog, drawer, table, list, button, chip, tooltip, alert, toast, empty state, upload control, date picker, toggle or icon — or when about to create a file under `src/components/`, import from `@mui/material`, or write a colour, font size, radius or shadow value. Also use when two screens look or behave differently for the same job.
+description: Use when building or changing any UI (page, form, dialog, table, button, toast, upload, picker, toggle, icon), creating a file under `src/components/`, importing from `@mui/material`, or writing a colour, font size, radius or shadow value. Also use when two screens do the same job differently.
 ---
 
 # Component reuse and tokens
@@ -136,7 +136,8 @@ the exception and needs the owner's yes.
 
 ## Existing debt is not precedent
 
-Measured 2026-11-16 (`D-455`). Neighbouring code that breaks a rule is debt; do not copy it.
+Measured 2026-11-16 (`D-455`); MUI counts unchanged on 2026-12-19. Neighbouring code that breaks a
+rule is debt; do not copy it.
 
 - Direct `@mui/material` imports outside wrappers: `Button` in 41 files, `Tooltip` in 20, `Chip` in
   15, `TextField` in 4.

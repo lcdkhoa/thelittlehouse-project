@@ -5,9 +5,8 @@ description: Use when touching `prisma/schema.prisma`, writing a migration, addi
 
 # Database — schema, migrations, queries
 
-Postgres on Supabase through Prisma 7 (`@prisma/adapter-pg`). **The database in `.env.local` is the
-real one, and it is shared with another app.** Every rule below exists because the schema is hard
-to change after rows exist.
+Postgres on Supabase through Prisma 7 (`@prisma/adapter-pg`). **The database in `.env.local` is
+production.** Every rule below exists because the schema is hard to change after rows exist.
 
 ## Hard stops
 
@@ -21,7 +20,8 @@ to change after rows exist.
 
 | Need                          | Source                                                          |
 | ----------------------------- | --------------------------------------------------------------- |
-| Model list, columns, indexes  | `prisma/schema.prisma` (60 models, all in schema `littlehouse`) |
+| Model list, columns, indexes  | `prisma/schema.prisma` (every model in schema `littlehouse`)    |
+| ERD per domain (generated)    | `docs/api/erd/` (`npm run docs:api`)                            |
 | Migration history and format  | `prisma/migrations/<timestamp>_<name>/migration.sql`            |
 | Client                        | `src/lib/prisma.ts`                                             |
 | Input schemas                 | `src/lib/validation.ts` (one zod schema per entity)             |
@@ -93,6 +93,8 @@ to change after rows exist.
    `@@unique` plus handling `P2002`. A plain read-then-write races under two parallel requests.
 3. **Let Prisma errors map themselves.** Wrap the handler body in `try/catch` →
    `handleApiError`: `P2025` → 404, `P2002` → 409. Do not pre-check existence only to return 404.
+   A field-level `P2002` error needs `meta.target`, which the Prisma 7 driver adapter may not send
+   (#49): prove the field routing with a test before relying on it.
 4. **Business rule violated ⇒ `throw new DomainError("<i18n.key>", status, field?)`**, never a bare
    `Error`.
 5. **PATCH schemas come from `withoutDefaults(shape)` then `.partial()`.** Plain `.partial()` keeps
@@ -121,11 +123,11 @@ entry, defaults to dry-run with an `--apply` flag when it writes, and has a sibl
 
 Measured 2026-11-16 (`D-455`). Do not copy these; fix one only when the task covers it.
 
-- The eight unindexed FKs and the missing `Course.visibility` index are fixed in schema and in
-  migration `20261116120000_fk_indexes` (D-455 F9). **Check that the owner has applied it** before
-  assuming the indexes exist in the database. `npm run test:fk-indexes` now enforces the FK rule.
-- Closed sets stored as `String`: `Order.status`, `Discount.kind`, `Discount.type`,
-  `SubscriptionEvent.type`, `CertRevocationRequest.status`, `DeviceLoginRequest.status`.
+- Closed sets stored as `String` + a DB `CHECK` (allowed values in `src/lib/status-values.ts`):
+  `Order.status`, `Discount.kind`, `Discount.type`, `SubscriptionEvent.type`,
+  `CertRevocationRequest.status`, `DeviceLoginRequest.status`. A new closed set is an enum.
+- `npm run test:fk-indexes` enforces the FK-index rule (the D-455 gaps were fixed by migration
+  `20261116120000_fk_indexes`).
 - `lessonContentSchema` checks only the doc root (`type: "doc"`); nodes are not validated and
   there is no size cap.
 - `User` holds profile, subscription, demo and ban state in one 64-field model.
