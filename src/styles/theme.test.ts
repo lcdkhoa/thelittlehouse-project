@@ -241,7 +241,12 @@ describe("shape CSS variables in theme overrides (Theme 2.0 step 2)", () => {
     const components = t.components as Record<string, { styleOverrides?: Record<string, unknown> }>;
     const btnRoot = components.MuiButton.styleOverrides?.root as Record<string, unknown>;
     expect(btnRoot.borderRadius).toBe("var(--lh-radius-btn)");
-    expect(btnRoot.boxShadow).toBe("var(--lh-shadow-btn)");
+    expect("boxShadow" in btnRoot).toBe(false);
+    const btnContained = components.MuiButton.styleOverrides?.contained as Record<string, unknown>;
+    expect(btnContained.boxShadow).toBe("var(--lh-shadow-btn)");
+    expect((btnContained["&:hover"] as Record<string, unknown>)?.boxShadow).toBe(
+      "var(--lh-shadow-btn)",
+    );
     const btnMed = components.MuiButton.styleOverrides?.sizeMedium as Record<string, unknown>;
     expect(btnMed.paddingBlock).toBe("calc(var(--lh-density, 1) * 6px)");
 

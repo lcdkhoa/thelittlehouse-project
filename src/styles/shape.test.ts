@@ -102,4 +102,50 @@ describe("shapeCssVars", () => {
     expect([...SHAPE_VAR_NAMES].sort()).toEqual(keys);
     expect(SHAPE_VAR_NAMES.length).toBe(keys.length);
   });
+
+  it("outlined cards keep a 1px line border even at borderWidth 0", () => {
+    const outlined = shapeCssVars(nhaNho, { surface: "outlined", borderWidth: 0 });
+    expect(outlined["--lh-card-border-w"]).toBe("1px");
+    expect(outlined["--lh-card-border-c"]).toBe(nhaNho.semantic.divider);
+
+    const raised = shapeCssVars(nhaNho, { surface: "raised", borderWidth: 0 });
+    expect(raised["--lh-card-border-w"]).toBe("0px");
+    expect(raised["--lh-card-border-c"]).toBe("transparent");
+  });
+
+  it("hard shadow turns a 1px border ink", () => {
+    const ink = nhaNho.ramps.neutral[900];
+    const vars = shapeCssVars(nhaNho, {
+      surface: "raised",
+      borderWidth: 1,
+      shadowStyle: "hard",
+    });
+    expect(vars["--lh-card-border-c"]).toBe(ink);
+    expect(vars["--lh-card-border-w"]).toBe("1px");
+    expect(vars["--lh-card-shadow"]).toBe(`3px 3px 0 ${ink}`);
+    expect(vars["--lh-shadow-btn"]).toBe(`2px 2px 0 ${ink}`);
+  });
+
+  it.each([
+    {
+      typeRatio: 1.2 as const,
+      h: ["2.375rem", "2rem", "1.625rem", "1.375rem"],
+      wt1: "700",
+      wt: "600",
+    },
+    {
+      typeRatio: 1.333 as const,
+      h: ["3.25rem", "2.4375rem", "1.8125rem", "1.375rem"],
+      wt1: "800",
+      wt: "700",
+    },
+  ])("typeRatio $typeRatio sets heading scale and weights", ({ typeRatio, h, wt1, wt }) => {
+    const vars = shapeCssVars(nhaNho, { typeRatio });
+    expect(vars["--lh-h1"]).toBe(h[0]);
+    expect(vars["--lh-h2"]).toBe(h[1]);
+    expect(vars["--lh-h3"]).toBe(h[2]);
+    expect(vars["--lh-h4"]).toBe(h[3]);
+    expect(vars["--lh-heading-wt-1"]).toBe(wt1);
+    expect(vars["--lh-heading-wt"]).toBe(wt);
+  });
 });

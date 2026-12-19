@@ -378,9 +378,12 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
           root: {
             textTransform: "none",
             borderRadius: "var(--lh-radius-btn)",
-            boxShadow: "var(--lh-shadow-btn)",
             fontWeight: 700, // rounded faces read solid at 700 — lighter than the old 800
             paddingInline: 18,
+          },
+          contained: {
+            boxShadow: "var(--lh-shadow-btn)",
+            "&:hover": { boxShadow: "var(--lh-shadow-btn)" },
           },
           sizeMedium: {
             paddingBlock: "calc(var(--lh-density, 1) * 6px)",
