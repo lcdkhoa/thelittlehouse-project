@@ -48,9 +48,6 @@ export default function ThemeCustomizePanel() {
 
   useEffect(() => {
     draftOverrides.current = themeOverrides;
-    if (overrideSeq.current === 0) {
-      confirmedOverrides.current = themeOverrides;
-    }
   }, [themeOverrides]);
 
   const activeSkinId = resolveSkinId({ themePreset, hostBrandId: brand.id });
@@ -78,6 +75,7 @@ export default function ThemeCustomizePanel() {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ themeOverrides: next }),
+            signal: AbortSignal.timeout(15000),
           });
           if (!res.ok) {
             if (res.status === 403) {

@@ -4,14 +4,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createThemeSkin } from "@/styles/theme";
 
 vi.mock("@/contexts/LocaleContext", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
-vi.mock("@/themes/ThemePreferenceContext", () => ({ useThemePreference: vi.fn() }));
+vi.mock("@/themes/ThemePreferenceContext", async () => {
+  const actual = await vi.importActual<typeof import("@/themes/ThemePreferenceContext")>(
+    "@/themes/ThemePreferenceContext",
+  );
+  return { ...actual, useThemePreference: vi.fn() };
+});
 vi.mock("@/contexts/SnackbarContext", () => ({ useSnackbar: vi.fn() }));
 vi.mock("@/contexts/EntitlementContext", () => ({ useFeature: vi.fn() }));
 
 import ThemeCustomizePanel from "./ThemeCustomizePanel";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { useThemePreference } from "@/themes/ThemePreferenceContext";
+import { ThemePreferenceProvider, useThemePreference } from "@/themes/ThemePreferenceContext";
 
 const mockedPref = vi.mocked(useThemePreference);
 const mockedSnackbar = vi.mocked(useSnackbar);
@@ -249,5 +254,72 @@ describe("ThemeCustomizePanel", () => {
       expect(screen.getByText("themes.customize.lockedHint")).toBeInTheDocument(),
     );
     expect(setThemeOverrides).toHaveBeenCalledWith(null);
+  });
+
+  it("real ThemePreferenceProvider: dragging from fresh page then failing 500 rolls back to seed", async () => {
+    const actual = await vi.importActual<typeof import("@/themes/ThemePreferenceContext")>(
+      "@/themes/ThemePreferenceContext",
+    );
+    mockedPref.mockImplementation(actual.useThemePreference);
+    mockedFeature.mockReturnValue({ allowed: true, value: true } as never);
+    mockedSnackbar.mockReturnValue({ error: errorToast, success: vi.fn() } as never);
+    vi.spyOn(global, "fetch").mockResolvedValue({ ok: false, status: 500 } as Response);
+
+    function OverridesReader() {
+      const { themeOverrides } = actual.useThemePreference();
+      return <div data-testid="real-overrides">{JSON.stringify(themeOverrides)}</div>;
+    }
+
+    render(
+      <ThemeProvider theme={createThemeSkin("nha-nho")}>
+        <ThemePreferenceProvider
+          initial={{ themePreset: "nha-nho", patternIntensity: "soft", themeOverrides: null }}
+        >
+          <ThemeCustomizePanel />
+          <OverridesReader />
+        </ThemePreferenceProvider>
+      </ThemeProvider>,
+    );
+
+    const sliderRoot = document.getElementById("personal-shape-radiusScale")!;
+    sliderRoot.getBoundingClientRect = () =>
+      ({ left: 0, right: 200, width: 200, top: 0, bottom: 20, height: 20 }) as DOMRect;
+    sliderRoot.hasPointerCapture = () => false;
+    sliderRoot.setPointerCapture = () => {};
+    sliderRoot.releasePointerCapture = () => {};
+
+    fireEvent.pointerDown(sliderRoot, { clientX: 40, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(document, { clientX: 70, clientY: 10, buttons: 1, pointerId: 1 });
+    expect(screen.getByTestId("real-overrides").textContent).toBe('{"radiusScale":0.7}');
+
+    fireEvent.pointerUp(document, { clientX: 70, clientY: 10, pointerId: 1 });
+
+    await waitFor(() => expect(errorToast).toHaveBeenCalledWith("errors.generic"));
+    expect(screen.getByTestId("real-overrides").textContent).toBe("null");
+    expect(screen.getByRole("slider", { name: "themes.customize.radius" })).toHaveAttribute(
+      "aria-valuenow",
+      "1",
+    );
+  });
+
+  it("TimeoutError DOMException rolls back, toasts, and lets next queued save run", async () => {
+    const { setThemeOverrides } = setup({ allowed: true, themeOverrides: null });
+    const fetchSpy = vi
+      .spyOn(global, "fetch")
+      .mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"))
+      .mockResolvedValueOnce({ ok: true } as Response);
+
+    fireEvent.click(
+      screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
+    );
+    await waitFor(() => expect(errorToast).toHaveBeenCalledWith("errors.generic"));
+    expect(setThemeOverrides).toHaveBeenCalledWith(null);
+
+    fireEvent.click(screen.getByRole("radio", { name: "themes.customize.densityOptions.airy" }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+
+    expect(fetchSpy.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 });
