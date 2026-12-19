@@ -9,13 +9,13 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
 
 ## Roles
 
-| Role          | Access                                                                                                                                                                           |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| student       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-18             |
-| teacher-owner | not applicable — course ownership does not alter personal profile, avatar, or theme endpoints; see teacher (course-owner skin override on course pages uses `SkinThemeProvider`) |
-| co-teacher    | not applicable — co-teacher status does not alter personal profile, avatar, or theme endpoints; see teacher                                                                      |
-| admin         | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17                       |
-| teacher       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-18             |
+| Role          | Access                                                                                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| student       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-18, S-045-19, S-045-20, S-045-21, S-045-22 |
+| teacher-owner | not applicable — course ownership does not alter personal profile, avatar, or theme endpoints; see teacher (course-owner skin override on course pages uses `SkinThemeProvider`)                         |
+| co-teacher    | not applicable — co-teacher status does not alter personal profile, avatar, or theme endpoints; see teacher                                                                                              |
+| admin         | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-20, S-045-22                           |
+| teacher       | see S-045-1, S-045-2, S-045-3, S-045-4, S-045-5, S-045-7, S-045-8, S-045-9, S-045-10, S-045-11, S-045-12, S-045-13, S-045-14, S-045-15, S-045-16, S-045-17, S-045-18, S-045-19, S-045-20, S-045-21, S-045-22 |
 | anonymous     | see S-045-6 (401 on `/api/account/profile`, `/api/account/avatar`, `/api/account/theme`; `src/proxy.ts` redirects `/account*` to `/login`)                                       |
 
 ## Rules
@@ -44,15 +44,18 @@ Signed-in users manage their personal profile (`name`, `phone`, `dateOfBirth`, `
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › uploads the avatar and writes the URL back
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › rejects a file over 1MB (400)
   - test: src/app/api/account/avatar/route.test.ts › POST /api/account/avatar › returns 429 when rate-limited and skips Cloudinary upload and updateUser
-- **BR-045-4:** `PATCH /api/account/theme` calls `requireAuth(req)` (`401`), validates `updateThemeSchema` (both `themePreset` — `THEME_IDS | null` — and `patternIntensity` — `"flat" | "soft" | "bold"` — optional with no `.default()`, `.refine` rejecting empty bodies with `400`), and passes only the keys present in the payload to `auth.api.updateUser` so updating one key never clears the other; no tier or role gate applies (`D-356`, `D-360`).
+- **BR-045-4:** `PATCH /api/account/theme` calls `requireAuth(req)` (`401`), validates `updateThemeSchema` (`themePreset` — `THEME_IDS | null`, `patternIntensity` — `"flat" | "soft" | "bold"`, and `themeOverrides` — `themeOverridesSchema | null`, all optional with no `.default()`, `.refine` rejecting empty bodies with `400`). `themePreset` and `patternIntensity` remain free across all roles and tiers (`D-356`, `D-360`) and write via `auth.api.updateUser`. Non-null `themeOverrides` requires `requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE)` (`403 FEATURE_LOCKED` on free) and writes via `prisma.user.update` + `refreshUserSessionCache`; `themeOverrides: null` (Restore defaults) writes `Prisma.DbNull` ungated (`D-505`).
   Evidence:
   - decision: D-356
   - decision: D-360
+  - decision: D-505
   - endpoint: PATCH /api/account/theme
   - code: src/app/api/account/theme/route.ts#PATCH
   - code: src/lib/validation.ts#updateThemeSchema
   - test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — pattern intensity (D-354 pha 4) › changing only the theme must NOT touch the pattern intensity
   - test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — pattern intensity (D-354 pha 4) › changing only the intensity must NOT touch the theme preset
+  - test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5) › free + non-null themeOverrides → 403 FEATURE_LOCKED, nothing written
+  - test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5) › free + null themeOverrides (Restore defaults) → 200 and writes Prisma.DbNull without gating
 - **BR-045-5:** Root `ThemeRegistry` resolves the user's personal `themePreset` (falling back to the host brand's skin when `null`), while course pages wrap in `SkinThemeProvider` to display the course owner's skin (`D-181`).
   Evidence:
   - decision: D-181
@@ -322,17 +325,80 @@ Evidence:
 - code: src/app/api/account/profile/route.ts#PATCH
 - code: src/app/api/account/avatar/route.ts#POST
 
+### S-045-19 Free user sees locked shape customization and cannot write non-null themeOverrides
+
+Role: student, teacher
+Given a `free`-tier user on `/account/theme` (`ThemeCustomizePanel` with `customize_appearance` disallowed)
+When the user views the customization panel or sends a non-null `themeOverrides` patch to `PATCH /api/account/theme`
+Then the panel shows the padlock (`ModernPremiumFeature`), displays `themes.customize.lockedHint`, disables `ShapeControls` and the layout radiogroup, and the API returns `403` `FEATURE_LOCKED` without writing to `User.themeOverrides`
+Evidence:
+
+- decision: D-505
+- endpoint: PATCH /api/account/theme
+- code: src/app/account/theme/ThemeCustomizePanel.tsx#ThemeCustomizePanel
+- code: src/app/api/account/theme/route.ts#PATCH
+- test: src/app/account/theme/ThemeCustomizePanel.test.tsx › ThemeCustomizePanel › free user: controls disabled, padlock + hint shown, Restore disabled when nothing stored
+- test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5) › free + non-null themeOverrides → 403 FEATURE_LOCKED, nothing written
+
+### S-045-20 Premium+ (or admin) user customizes shape tokens optimistically with live CSS vars
+
+Role: student, teacher, admin
+Given a `premium`/`ultra` user (or `admin` on any tier) on `/account/theme`
+When the user changes a shape token (e.g. `buttonShape: "pill"`) in `ThemeCustomizePanel`
+Then `ThemePreferenceContext.setThemeOverrides` updates optimistically, `ShapeOverrideVars` recomputes `SHAPE_VAR_NAMES` on `<html>` (and `RootLayout` inlines them on SSR), and `PATCH /api/account/theme` persists the validated patch via `prisma.user.update`
+Evidence:
+
+- decision: D-505
+- endpoint: PATCH /api/account/theme
+- code: src/themes/ShapeOverrideVars.tsx#ShapeOverrideVars
+- code: src/app/layout.tsx#RootLayout
+- code: src/app/account/theme/ThemeCustomizePanel.tsx#ThemeCustomizePanel
+- test: src/app/account/theme/ThemeCustomizePanel.test.tsx › ThemeCustomizePanel › premium user: choosing Pill merges with stored patch, updates optimistically, and PATCHes
+- test: src/themes/ShapeOverrideVars.test.tsx › ShapeOverrideVars (Theme 2.0 step 5) › sets every SHAPE_VAR_NAMES key on documentElement when allowed and patch exists
+- test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5) › premium + valid themeOverrides → 200 with stripped patch
+
+### S-045-21 Downgraded user keeps stored themeOverrides unapplied while Restore remains enabled
+
+Role: student, teacher
+Given a `free`-tier user who previously stored a `themeOverrides` patch while on `premium`
+When the app renders (`RootLayout` + `ShapeOverrideVars`) or the user visits `/account/theme`
+Then `personalShapeStyle` returns `{}` (no shape overrides applied), `ShapeOverrideVars` sets no inline shape variables, `ThemeCustomizePanel` shows the skin defaults checked in the disabled shape controls and `"desk"` in the layout radiogroup, and the Restore defaults button remains enabled
+Evidence:
+
+- decision: D-505
+- code: src/themes/overrides.ts#personalShapeStyle
+- code: src/themes/ShapeOverrideVars.tsx#ShapeOverrideVars
+- code: src/app/account/theme/ThemeCustomizePanel.tsx#ThemeCustomizePanel
+- test: src/themes/overrides.test.ts › personalShapeStyle › returns {} when canCustomize is false
+- test: src/themes/ShapeOverrideVars.test.tsx › ShapeOverrideVars (Theme 2.0 step 5) › sets no shape variables when not allowed (downgraded user)
+- test: src/app/account/theme/ThemeCustomizePanel.test.tsx › ThemeCustomizePanel › free user with stored patch: controls show skin defaults, Restore enabled and sends { themeOverrides: null }
+
+### S-045-22 Any user restores defaults (themeOverrides: null) ungated
+
+Role: student, teacher, admin
+Given any signed-in user (including `free`-tier) with a stored `themeOverrides` patch
+When clicking Restore defaults in `ThemeCustomizePanel` or sending `{ themeOverrides: null }` to `PATCH /api/account/theme`
+Then `ShapeOverrideVars` removes every `SHAPE_VAR_NAMES` key from `<html>`, and `PATCH /api/account/theme` writes `Prisma.DbNull` without calling `requireFeature`
+Evidence:
+
+- decision: D-505
+- endpoint: PATCH /api/account/theme
+- code: src/app/api/account/theme/route.ts#PATCH
+- code: src/themes/ShapeOverrideVars.tsx#ShapeOverrideVars
+- test: src/app/api/account/theme/route.test.ts › PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5) › free + null themeOverrides (Restore defaults) → 200 and writes Prisma.DbNull without gating
+- test: src/themes/ShapeOverrideVars.test.tsx › ShapeOverrideVars (Theme 2.0 step 5) › removes every SHAPE_VAR_NAMES key on setThemeOverrides(null)
+
 ## Endpoints
 
-| Method & Path              | Purpose                                                                     |
-| -------------------------- | --------------------------------------------------------------------------- |
-| POST /api/account/avatar   | Upload avatar image (`<= 1 MB`) to Cloudinary and update `user.image`       |
-| PATCH /api/account/profile | Update personal profile (`name`, `phone`, `dateOfBirth`, `gender`, `image`) |
-| PATCH /api/account/theme   | Update personal `themePreset` and/or `patternIntensity`                     |
+| Method & Path              | Purpose                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| POST /api/account/avatar   | Upload avatar image (`<= 1 MB`) to Cloudinary and update `user.image`             |
+| PATCH /api/account/profile | Update personal profile (`name`, `phone`, `dateOfBirth`, `gender`, `image`)       |
+| PATCH /api/account/theme   | Update personal `themePreset`, `patternIntensity`, and/or `themeOverrides`        |
 
 ## UI surfaces
 
-- **student, teacher, admin:** `/account` (`AccountProfilePage` inside `AccountLayout` with `AuthGuard` + `AccountNav`) mounts `ProfileTicket` (with `ImagePickerDialog` wired to `uploadEndpoint="/api/account/avatar"` and `PATCH /api/account/profile`) and `ProfileDetails` (inline-editable `name`, `dateOfBirth`, `phone`, `gender`, read-only `email`, language toggle, role switch chip when `role !== "admin"`, and billing row when `flags.billing && role === "teacher"`). `/account/theme` (`AccountThemePage`) mounts `ThemeGallery` (`ThemeSkinCard`, `ThemePatternPicker`, `ThemePreviewPanel`).
+- **student, teacher, admin:** `/account` (`AccountProfilePage` inside `AccountLayout` with `AuthGuard` + `AccountNav`) mounts `ProfileTicket` (with `ImagePickerDialog` wired to `uploadEndpoint="/api/account/avatar"` and `PATCH /api/account/profile`) and `ProfileDetails` (inline-editable `name`, `dateOfBirth`, `phone`, `gender`, read-only `email`, language toggle, role switch chip when `role !== "admin"`, and billing row when `flags.billing && role === "teacher"`). `/account/theme` (`AccountThemePage`) mounts `ThemeGallery` (`ThemeSkinCard`, `ThemePatternPicker`, `ThemePreviewPanel`) and `ThemeCustomizePanel` (`ShapeControls`).
   Evidence:
   - code: src/app/account/layout.tsx#AccountLayout
   - code: src/app/account/page.tsx#AccountProfilePage
@@ -341,10 +407,11 @@ Evidence:
   - code: src/app/account/components/ProfileDetails.tsx#ProfileDetails
   - code: src/app/account/theme/page.tsx#AccountThemePage
   - code: src/app/account/theme/ThemeGallery.tsx#ThemeGallery
+  - code: src/app/account/theme/ThemeCustomizePanel.tsx#ThemeCustomizePanel
 
 ## Data
 
-- `User` (non-auth profile and theme fields: `name`, `image`, `phone`, `dateOfBirth`, `gender`, `bio`, `themePreset`, `patternIntensity`, `termsAcceptedAt`, `termsVersion`, `brandId`)
+- `User` (non-auth profile and theme fields: `name`, `image`, `phone`, `dateOfBirth`, `gender`, `bio`, `themePreset`, `patternIntensity`, `themeOverrides`, `termsAcceptedAt`, `termsVersion`, `brandId`)
 
 ## Open questions
 

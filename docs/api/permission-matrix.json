@@ -147,6 +147,11 @@
           "name": "requireAuth",
           "kind": "gate",
           "unconditional": true
+        },
+        {
+          "name": "requireFeature",
+          "kind": "gate",
+          "unconditional": false
         }
       ],
       "checks": []

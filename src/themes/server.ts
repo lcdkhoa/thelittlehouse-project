@@ -1,10 +1,14 @@
 import "server-only";
+import { themeOverridesSchema } from "@/lib/validation";
 import { type PatternIntensity, resolvePatternIntensity } from "@/styles/page-pattern";
+import type { ThemeOverrides } from "./overrides";
 
 export type ThemePreference = {
   themePreset: string | null;
   /** Độ đậm hoa văn nền, ĐÃ giải mặc định — client không bao giờ thấy `null`. */
   patternIntensity: PatternIntensity;
+  /** Personal shape & layout patch (Theme 2.0, D-505). Stored & parsed, NOT gated here. */
+  themeOverrides: ThemeOverrides | null;
 };
 
 type MinimalUser = {
@@ -13,7 +17,30 @@ type MinimalUser = {
   tierExpiresAt?: Date | null;
   themePreset?: string | null;
   patternIntensity?: string | null;
+  themeOverrides?: unknown;
 } | null;
+
+/**
+ * Parses `User.themeOverrides` from a JSONB object or JSON string.
+ * Out-of-range or malformed values return `null` (fail-closed); unknown keys are stripped.
+ * Never throws.
+ */
+export function parseThemeOverrides(raw: unknown): ThemeOverrides | null {
+  if (raw == null) return null;
+  let candidate: unknown = raw;
+  if (typeof candidate === "string") {
+    try {
+      candidate = JSON.parse(candidate);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+    return null;
+  }
+  const parsed = themeOverridesSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : null;
+}
 
 /**
  * Seed for the client provider (D-181, un-gated by D-356 Phase 3 Decision A1):
@@ -36,9 +63,16 @@ type MinimalUser = {
  * Kept `async` because the root layout awaits it inside a `Promise.all` (D-355).
  */
 export async function getThemePreference(user: MinimalUser): Promise<ThemePreference> {
-  if (!user) return { themePreset: null, patternIntensity: resolvePatternIntensity(null) };
+  if (!user) {
+    return {
+      themePreset: null,
+      patternIntensity: resolvePatternIntensity(null),
+      themeOverrides: null,
+    };
+  }
   return {
     themePreset: user.themePreset ?? null,
     patternIntensity: resolvePatternIntensity(user.patternIntensity),
+    themeOverrides: parseThemeOverrides(user.themeOverrides),
   };
 }

@@ -73,6 +73,7 @@ erDiagram
     String brandId
     String themePreset
     String patternIntensity
+    Json themeOverrides
     DateTime tierExpiresAt
     DateTime tierStartedAt
     DateTime expiryReminderFor
@@ -205,6 +206,7 @@ erDiagram
 | brandId | String? |  |  |
 | themePreset | String? |  |  |
 | patternIntensity | String? |  |  |
+| themeOverrides | Json? |  |  |
 | tierExpiresAt | DateTime? |  |  |
 | tierStartedAt | DateTime? |  |  |
 | expiryReminderFor | DateTime? |  |  |

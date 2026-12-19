@@ -60,7 +60,7 @@
 | PATCH | `/api/account/profile` | required | requireAuth | — |
 | POST | `/api/account/role` | required | requireAuth | — |
 | GET | `/api/account/role-stats` | required | requireAuth | — |
-| PATCH | `/api/account/theme` | required | requireAuth | — |
+| PATCH | `/api/account/theme` | required | requireAuth · requireFeature (if) | — |
 | POST | `/api/account/verify-email` | alternative (Email-verification token from the link plus the account password; rate-limited per IP and per email.) · scanned: none detected | — | enforceRateLimit · enforceRateLimit |
 
 ## /api/admin

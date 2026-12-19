@@ -16,6 +16,7 @@ import type { Locale } from "@/i18n/config";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
 import type { NavCategoryGroup } from "@/lib/nav-categories";
 import PagePatternVars from "@/themes/PagePatternVars";
+import ShapeOverrideVars from "@/themes/ShapeOverrideVars";
 import type { ThemePreference } from "@/themes/server";
 import { ThemePreferenceProvider } from "@/themes/ThemePreferenceContext";
 
@@ -60,6 +61,7 @@ export default function Providers({
                 <AuthProvider>
                   <LocaleProvider initialLocale={initialLocale}>
                     <EntitlementProvider snapshot={entitlements}>
+                      <ShapeOverrideVars />
                       <Grid
                         key="main-container"
                         sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}

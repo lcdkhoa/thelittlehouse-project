@@ -22,12 +22,34 @@ vi.mock("@/lib/auth-server", () => ({
   },
 }));
 
+vi.mock("@/lib/entitlements", () => ({
+  requireFeature: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    user: {
+      update: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("@/lib/session-cache", () => ({
+  refreshUserSessionCache: vi.fn(),
+}));
+
+import { Prisma } from "@prisma/client";
 import { PATCH } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
+import { requireFeature } from "@/lib/entitlements";
+import { FeatureError } from "@/lib/entitlements-core";
+import { prisma } from "@/lib/prisma";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedUpdateUser = vi.mocked(auth.api.updateUser);
+const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedUserUpdate = vi.mocked(prisma.user.update);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -146,5 +168,82 @@ describe("PATCH /api/account/theme — pattern intensity (D-354 pha 4)", () => {
 
     expect(res.status).toBe(400);
     expect(mockedUpdateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5)", () => {
+  it("free + non-null themeOverrides → 403 FEATURE_LOCKED, nothing written", async () => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+    mockedRequireFeature.mockRejectedValue(new FeatureError("customize_appearance", "premium"));
+
+    const res = await PATCH(makeReq({ themeOverrides: { radiusScale: 0.5 } }));
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.code).toBe("FEATURE_LOCKED");
+    expect(mockedUserUpdate).not.toHaveBeenCalled();
+    expect(mockedUpdateUser).not.toHaveBeenCalled();
+  });
+
+  it("free + null themeOverrides (Restore defaults) → 200 and writes Prisma.DbNull without gating", async () => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+    mockedUserUpdate.mockResolvedValue({} as never);
+
+    const res = await PATCH(makeReq({ themeOverrides: null }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({ themeOverrides: null });
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+    expect(mockedUserUpdate).toHaveBeenCalledWith({
+      where: { id: "std1" },
+      data: { themeOverrides: Prisma.DbNull },
+    });
+  });
+
+  it("premium + valid themeOverrides → 200 with stripped patch", async () => {
+    mockedRequireAuth.mockResolvedValue({ ...studentUser, tier: "premium" } as never);
+    mockedRequireFeature.mockResolvedValue(undefined);
+    mockedUserUpdate.mockResolvedValue({} as never);
+
+    const res = await PATCH(
+      makeReq({ themeOverrides: { radiusScale: 0.5, learnLayout: "board", unknownKey: 1 } }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "customize_appearance");
+    expect(body.data).toEqual({
+      themeOverrides: { radiusScale: 0.5, learnLayout: "board" },
+    });
+    expect(mockedUserUpdate).toHaveBeenCalledWith({
+      where: { id: "std1" },
+      data: { themeOverrides: { radiusScale: 0.5, learnLayout: "board" } },
+    });
+  });
+
+  it("allowed by the gate + non-null themeOverrides → 200 and writes", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      ...studentUser,
+      role: "admin",
+      tier: "free",
+    } as never);
+    mockedRequireFeature.mockResolvedValue(undefined);
+    mockedUserUpdate.mockResolvedValue({} as never);
+
+    const res = await PATCH(makeReq({ themeOverrides: { density: "airy" } }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({ themeOverrides: { density: "airy" } });
+  });
+
+  it("PATCH with only themePreset does NOT touch themeOverrides", async () => {
+    mockedRequireAuth.mockResolvedValue(studentUser as never);
+    mockedUpdateUser.mockResolvedValue({} as never);
+
+    const res = await PATCH(makeReq({ themePreset: "hop-mau" }));
+    expect(res.status).toBe(200);
+    expect(mockedUserUpdate).not.toHaveBeenCalled();
   });
 });

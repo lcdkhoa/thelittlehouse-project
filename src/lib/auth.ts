@@ -31,6 +31,8 @@ export interface AuthUser {
    *  `getThemePreference`. Giữ nguyên dạng thô ở đây để tầng auth không phải
    *  biết luật hiển thị. */
   patternIntensity: string | null;
+  /** Personal shape & layout overrides (Theme 2.0, D-505); parsed in getThemePreference. */
+  themeOverrides: unknown;
   /** null = chưa bao giờ được hỏi vai trò (tài khoản tạo qua OAuth) — D-326. */
   roleChosenAt: Date | null;
   /** Phiên đăng nhập bằng mật khẩu tạm bị buộc đổi (D-474); impersonate luôn false. */
@@ -141,6 +143,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
     themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
     patternIntensity:
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
+    themeOverrides: (session.user as { themeOverrides?: unknown }).themeOverrides ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
     forcePasswordChange: readForcePasswordChange(session.session, impBy),
     impersonatedBy: impBy ?? null,
@@ -317,6 +320,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
     patternIntensity:
       (session.user as { patternIntensity?: string | null }).patternIntensity ?? null,
+    themeOverrides: (session.user as { themeOverrides?: unknown }).themeOverrides ?? null,
     roleChosenAt: readRoleChosenAt(session.user),
     forcePasswordChange: readForcePasswordChange(session.session, impBy),
     impersonatedBy: impBy ?? null,

@@ -2088,3 +2088,11 @@ describe("DISABLED_AUTH_PATHS (#114, #100, #109)", () => {
     expect(disabledAdminPaths).toEqual(apiAdminPaths);
   });
 });
+
+describe("User.additionalFields.themeOverrides (Theme 2.0 step 5 review)", () => {
+  it("declares themeOverrides without defaultValue so Better Auth Prisma adapter stores SQL NULL", () => {
+    const field = capturedOptions.current.user.additionalFields.themeOverrides;
+    expect(field).toEqual({ type: "json", required: false, input: false });
+    expect(field.defaultValue).toBeUndefined();
+  });
+});
