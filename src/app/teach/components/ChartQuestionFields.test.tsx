@@ -732,7 +732,7 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
 /**
  * Đ-7 — 3 ô trong file này chỉ có `placeholder`, tức KHÔNG có tên khả truy cập
  * (placeholder biến mất khi gõ). Hai trong đó là hàng LẶP nên tên phải mang chỉ
- * số. `GroupCard` chỉ vẽ nhãn, nó KHÔNG dựng `role="group"` nên không cấp ngữ
+ * số. `ModernGroupCard` chỉ vẽ nhãn, nó KHÔNG dựng `role="group"` nên không cấp ngữ
  * cảnh nhóm — vì vậy chỉ số phải nằm trong chính tên của ô.
  *
  * Dùng `Wrapper` (i18n THẬT). Các describe khác trong file này truyền

@@ -30,7 +30,7 @@ import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useRouter } from "nextjs-toploader/app";
 import { useRef, useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
-import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernCopyButton from "@/components/ModernCopyButton";
 import ModernDialog from "@/components/ModernDialog";
 import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
@@ -41,7 +41,7 @@ import { THEME_IDS, THEMES, resolveSkinId } from "@/themes/registry";
 import { useThemePreference } from "@/themes/ThemePreferenceContext";
 
 // Tier accent for the header avatar: pine ring for premium, straw-gold ring for
-// ultra (free → no ring) — same tier colors as PlanIcon on /pricing (premium =
+// ultra (free → no ring) — same tier colors as ModernPlanIcon on /pricing (premium =
 // primary, ultra = warning/straw, the paid-tier identity color).
 
 import RoleSwitchModal from "@/components/Auth/RoleSwitchModal";

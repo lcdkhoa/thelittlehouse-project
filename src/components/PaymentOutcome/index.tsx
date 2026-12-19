@@ -10,8 +10,8 @@ import {
   RotateRightIcon,
   XIcon,
 } from "@/components/icons";
-import MarginRow from "@/components/MarginRow";
-import StubCard from "@/components/StubCard";
+import ModernMarginRow from "@/components/ModernMarginRow";
+import ModernStubCard from "@/components/ModernStubCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { formatVnd } from "@/utils/format";
 
@@ -167,7 +167,7 @@ export default function PaymentOutcome({
       {/* Order Details / Receipt */}
       {order && (isPaid || isPendingOrVerifying) ? (
         <Box sx={{ textAlign: "left", mb: 3 }}>
-          <StubCard
+          <ModernStubCard
             tone="plain"
             stub={
               <Box
@@ -203,31 +203,31 @@ export default function PaymentOutcome({
               </Box>
             }
           >
-            <MarginRow margin={t("payment.result.orderCode")}>
+            <ModernMarginRow margin={t("payment.result.orderCode")}>
               <Typography sx={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>
                 {order.orderCode}
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow margin={t("payment.result.plan")}>
+            <ModernMarginRow margin={t("payment.result.plan")}>
               <Typography sx={{ fontWeight: 600 }}>
                 {order.planKey.toUpperCase()}
                 {intervalLabel ? ` · ${intervalLabel}` : ""}
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow margin={t("payment.result.provider")}>
+            <ModernMarginRow margin={t("payment.result.provider")}>
               <Typography sx={{ fontWeight: 600 }}>{order.provider}</Typography>
-            </MarginRow>
-          </StubCard>
+            </ModernMarginRow>
+          </ModernStubCard>
         </Box>
       ) : effectiveCode ? (
         <Box sx={{ maxWidth: 440, mx: "auto", mb: 3, textAlign: "left" }}>
-          <MarginRow margin={t("payment.result.orderCode")}>
+          <ModernMarginRow margin={t("payment.result.orderCode")}>
             <Typography sx={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>
               {effectiveCode}
             </Typography>
-          </MarginRow>
+          </ModernMarginRow>
         </Box>
       ) : null}
 

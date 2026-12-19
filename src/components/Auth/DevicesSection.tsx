@@ -2,7 +2,7 @@
 
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
 import ModernPanel from "@/components/ModernPanel";
@@ -84,7 +84,7 @@ export default function DevicesSection() {
             const isCurrent = s.token === currentToken;
             const ip = maskIp(s.ipAddress);
             return (
-              <MarginRow
+              <ModernMarginRow
                 key={s.id}
                 component="li"
                 margin={
@@ -125,7 +125,7 @@ export default function DevicesSection() {
                     {ip}
                   </Typography>
                 ) : null}
-              </MarginRow>
+              </ModernMarginRow>
             );
           })}
         </Box>

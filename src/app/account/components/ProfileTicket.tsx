@@ -8,7 +8,7 @@ import Typography from "@mui/material/Typography";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import StubCard from "@/components/StubCard";
+import ModernStubCard from "@/components/ModernStubCard";
 import { ArrowIcon, ImageIcon } from "@/components/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -239,7 +239,7 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
         </ModernAlert>
       )}
 
-      <StubCard
+      <ModernStubCard
         tone={variant === "paid" ? "foil" : "plain"}
         plan={variant === "paid" ? (data.planKey === "ultra" ? "ultra" : "premium") : undefined}
         stub={stubContent}
@@ -362,7 +362,7 @@ export default function ProfileTicket({ data }: ProfileTicketProps) {
             )}
           </Box>
         </Box>
-      </StubCard>
+      </ModernStubCard>
 
       <ImagePickerDialog
         open={avatarPickerOpen}

@@ -229,7 +229,7 @@ describe("ThemeGallery — hoa văn nền", () => {
 
 // D-356 A1 đã gỡ cổng tier khỏi theme app. Trang này KHÔNG đọc `useEntitlements`,
 // nên bốn ca dưới đây hôm nay xanh vì cùng một lý do. Chúng là CHỐT CHẶN HỒI QUY:
-// ngày nào có người bọc lại một `FeatureGate` vào đây, ca "free" đỏ trước.
+// ngày nào có người bọc lại một cổng tier (`useFeature` / `ModernPremiumFeature`) vào đây, ca "free" đỏ trước.
 describe("ThemeGallery — không có cổng tier (D-356 A1)", () => {
   it.each(["free", "premium", "ultra"])("gói %s thấy đủ 7 bộ và cả 3 nấc hoa văn", (planKey) => {
     vi.mocked(useEntitlements).mockReturnValue({ planKey } as never);

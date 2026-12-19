@@ -243,7 +243,7 @@ Evidence:
 
 ## UI surfaces
 
-- **admin:** `/admin/orders` (`AdminOrdersPage`, guarded by `AdminLayout` `AuthGuard`) renders `ModernAppPage`, `ModernSearchBar`, `ModernFilter`, `ActiveFilterChips`, order table with `OrderStatusChip` + `RowActionsMenu`, `ModernPagination`, detail `ModernDialog`, and confirm `ModernDialog`.
+- **admin:** `/admin/orders` (`AdminOrdersPage`, guarded by `AdminLayout` `AuthGuard`) renders `ModernAppPage`, `ModernSearchBar`, `ModernFilter`, `ActiveFilterChips`, order table with `ModernOrderStatusChip` + `RowActionsMenu`, `ModernPagination`, detail `ModernDialog`, and confirm `ModernDialog`.
   Evidence:
   - code: src/app/admin/orders/page.tsx#AdminOrdersPage
   - code: src/app/admin/layout.tsx#AdminLayout

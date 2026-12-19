@@ -40,7 +40,7 @@ vi.mock("./StudentJourney", () => ({
     return <div>journey</div>;
   },
 }));
-vi.mock("@/components/StatStrip", () => ({
+vi.mock("@/components/ModernStatStrip", () => ({
   default: function StatStripStub({ children }: { children: ReactNode }) {
     return <div>{children}</div>;
   },

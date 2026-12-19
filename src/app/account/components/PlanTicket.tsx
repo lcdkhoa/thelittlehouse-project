@@ -5,10 +5,10 @@ import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { ArrowIcon, RotateRightIcon, SwapHorizontalIcon } from "@/components/icons";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import StubCard from "@/components/StubCard";
+import ModernStubCard from "@/components/ModernStubCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { AccountTicketData } from "@/lib/account-ticket";
 import { formatDate, formatVnd } from "@/utils/format";
@@ -125,7 +125,7 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
   }
 
   return (
-    <StubCard
+    <ModernStubCard
       aria-label={t("account.payment.title")}
       tone={variant === "paid" ? "foil" : "plain"}
       {...(variant === "paid"
@@ -135,31 +135,31 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
     >
       <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
         {variant === "admin" ? (
-          <MarginRow component="li" margin={t("account.role.label")}>
+          <ModernMarginRow component="li" margin={t("account.role.label")}>
             {t("account.role.admin")}
-          </MarginRow>
+          </ModernMarginRow>
         ) : (
           <>
             {data.period ? (
-              <MarginRow component="li" margin={t("account.payment.periodLabel")}>
+              <ModernMarginRow component="li" margin={t("account.payment.periodLabel")}>
                 {`${t(`pricing.interval.${data.period.interval}`)} · ${formatVnd(
                   data.period.amount,
                   locale,
                 )}`}
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
             {data.tierStartedAt ? (
-              <MarginRow component="li" margin={t("account.payment.startedLabel")}>
+              <ModernMarginRow component="li" margin={t("account.payment.startedLabel")}>
                 {formatDate(new Date(data.tierStartedAt), locale)}
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
             {data.seats ? (
-              <MarginRow component="li" margin={t("account.payment.seatsLabel")}>
+              <ModernMarginRow component="li" margin={t("account.payment.seatsLabel")}>
                 {`${data.seats.used} / ${data.seats.limit}`}
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
             {expiresAt ? (
-              <MarginRow
+              <ModernMarginRow
                 component="li"
                 tone={expiringSoon || data.phase === "grace" ? "warning" : "default"}
                 margin={t("account.payment.expiresLabel")}
@@ -169,11 +169,11 @@ export default function PlanTicket({ data, planName, monthlyPrice }: PlanTicketP
                       n: daysRemaining,
                     })}`
                   : formatDate(expiresAt, locale)}
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
           </>
         )}
       </Box>
-    </StubCard>
+    </ModernStubCard>
   );
 }

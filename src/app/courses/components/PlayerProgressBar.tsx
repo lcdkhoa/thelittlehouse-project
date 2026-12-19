@@ -11,7 +11,10 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { CheckCircleIcon, ChevronIcon, DownloadIcon } from "@/components/icons";
-import LessonTypeIcon, { LESSON_TYPE_META, type LessonType } from "@/components/LessonTypeIcon";
+import ModernLessonTypeIcon, {
+  LESSON_TYPE_META,
+  type LessonType,
+} from "@/components/ModernLessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -193,7 +196,7 @@ export default function PlayerProgressBar({
             return (
               <Box key={row.type}>
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 0.5 }}>
-                  <LessonTypeIcon type={type} size={28} />
+                  <ModernLessonTypeIcon type={type} size={28} />
                   <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
                     {labelForType(row.type, t)}
                   </Typography>

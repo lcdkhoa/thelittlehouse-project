@@ -411,7 +411,7 @@ not a function` — the catch-all Proxy returns a truthy value for
 - **Server module importing `server-only`** → just import it; the alias handles
   it (see `src/lib/module-gating.test.ts`).
 - **Component** → `renderWithProviders` from `test/render.tsx`; query by role/
-  label/text (see `src/components/OrderStatusChip/index.test.tsx`).
+  label/text (see `src/components/ModernOrderStatusChip/index.test.tsx`).
 - **API route** → mock `@/lib/prisma` with `prismaMock`, mock auth/entitlement
   seams, drive the handler with a fake `NextRequest` (see
   `src/app/api/courses/route.test.ts`).

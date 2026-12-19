@@ -9,10 +9,10 @@ import {
   RotateRightIcon,
   TrendingUpIcon,
 } from "@/components/icons";
-import PlanIcon from "@/components/PlanIcon";
+import ModernPlanIcon from "@/components/ModernPlanIcon";
 import ModernSearchBar from "@/components/ModernSearchBar";
 import ModernToggle from "@/components/ModernToggle";
-import CampaignBadge from "@/components/CampaignBadge";
+import ModernCampaignBadge from "@/components/ModernCampaignBadge";
 import {
   Box,
   Button,
@@ -365,7 +365,7 @@ export default function PricingTable({
                       justifyContent: "center",
                     }}
                   >
-                    <PlanIcon tier={p.key} size={28} />
+                    <ModernPlanIcon tier={p.key} size={28} />
                   </Box>
                 </Box>
 
@@ -445,7 +445,7 @@ export default function PricingTable({
                         </Box>
                       )}
                       {promo && (
-                        <CampaignBadge
+                        <ModernCampaignBadge
                           name={promo.name}
                           label={promoLabel}
                           endsAt={promo.endsAt}

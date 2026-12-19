@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
-import GroupCard from "@/components/GroupCard";
+import ModernGroupCard from "@/components/ModernGroupCard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -660,7 +660,7 @@ function StatusCard({
 
       {/* Rubric breakdown */}
       {graded && submission.rubricScores?.length ? (
-        <GroupCard label={t("courses.assignment.rubricLabel")} sx={{ my: 1.5 }}>
+        <ModernGroupCard label={t("courses.assignment.rubricLabel")} sx={{ my: 1.5 }}>
           <Stack spacing={0.5}>
             {submission.rubricScores.map((r, i) => (
               <Stack key={i} direction="row" sx={{ justifyContent: "space-between" }}>
@@ -676,12 +676,12 @@ function StatusCard({
               </Stack>
             ))}
           </Stack>
-        </GroupCard>
+        </ModernGroupCard>
       ) : null}
 
       {/* Feedback */}
       {submission.feedback ? (
-        <GroupCard label={t("courses.assignment.feedbackLabel")} sx={{ my: 1.5 }}>
+        <ModernGroupCard label={t("courses.assignment.feedbackLabel")} sx={{ my: 1.5 }}>
           <Typography
             variant="body2"
             data-hand="feedback"
@@ -689,7 +689,7 @@ function StatusCard({
           >
             {submission.feedback}
           </Typography>
-        </GroupCard>
+        </ModernGroupCard>
       ) : null}
 
       {/* Submitted work (read-only) */}

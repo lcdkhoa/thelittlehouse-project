@@ -7,9 +7,9 @@ import { ArrowIcon, CheckIcon, CreditCardIcon, TagIcon, XIcon } from "@/componen
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
-import CampaignBadge from "@/components/CampaignBadge";
-import MarginRow from "@/components/MarginRow";
-import StubCard from "@/components/StubCard";
+import ModernCampaignBadge from "@/components/ModernCampaignBadge";
+import ModernMarginRow from "@/components/ModernMarginRow";
+import ModernStubCard from "@/components/ModernStubCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
@@ -241,7 +241,7 @@ export default function UpgradeForm({
       )}
 
       {isDowngrade ? (
-        <StubCard
+        <ModernStubCard
           tone="plain"
           stub={
             <Box
@@ -302,14 +302,14 @@ export default function UpgradeForm({
             {t("upgrade.downgradeIntro", { plan: planName })}
           </Typography>
 
-          <MarginRow margin={t("payment.result.plan")}>
+          <ModernMarginRow margin={t("payment.result.plan")}>
             <Typography sx={{ fontWeight: 600 }}>{planName}</Typography>
-          </MarginRow>
+          </ModernMarginRow>
 
           {prorationPreview?.newExpiresAt ? (
-            <MarginRow margin={t("upgrade.validity")}>
+            <ModernMarginRow margin={t("upgrade.validity")}>
               <Typography variant="body2">{formatDate(prorationPreview.newExpiresAt)}</Typography>
-            </MarginRow>
+            </ModernMarginRow>
           ) : null}
 
           {prorationPreview && (
@@ -327,7 +327,7 @@ export default function UpgradeForm({
               </Typography>
             </ModernAlert>
           )}
-        </StubCard>
+        </ModernStubCard>
       ) : (
         <Box
           sx={{
@@ -336,7 +336,7 @@ export default function UpgradeForm({
             gap: { xs: 2.5, md: 3 },
           }}
         >
-          <StubCard
+          <ModernStubCard
             tone="foil"
             plan={planKey === "ultra" ? "ultra" : "premium"}
             stubWidth={240}
@@ -423,18 +423,18 @@ export default function UpgradeForm({
               </Box>
             }
           >
-            <MarginRow margin={t("payment.result.plan")}>
+            <ModernMarginRow margin={t("payment.result.plan")}>
               <Typography sx={{ fontWeight: 600 }}>{planName}</Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow margin={t("upgrade.planPrice")}>
+            <ModernMarginRow margin={t("upgrade.planPrice")}>
               <Typography sx={{ fontWeight: 600 }}>
                 {`${formatVnd(amount, locale)} ${t(`pricing.per.${interval}`)}`}
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
             {prorationPreview && !isDowngrade && (prorationPreview.bonusDays ?? 0) > 0 ? (
-              <MarginRow
+              <ModernMarginRow
                 margin={t("upgrade.prorationCredit", {
                   plan: prorationPreview.currentPlanName,
                 })}
@@ -442,17 +442,17 @@ export default function UpgradeForm({
                 <Typography component="span" sx={{ color: "success.main", fontWeight: 600 }}>
                   +{t("upgrade.prorationDaysLeft", { days: prorationPreview.bonusDays ?? 0 })}
                 </Typography>
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
 
             {effectiveDiscount ? (
-              <MarginRow margin={t("upgrade.discount.label")}>
+              <ModernMarginRow margin={t("upgrade.discount.label")}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
                   <Typography component="span" sx={{ color: "success.main", fontWeight: 600 }}>
                     −{formatVnd(effectiveDiscount.discountAmount, locale)}
                   </Typography>
                   {effectiveDiscount.kind === "auto" ? (
-                    <CampaignBadge
+                    <ModernCampaignBadge
                       name={effectiveDiscount.name}
                       label={autoLabel}
                       endsAt={effectiveDiscount.endsAt}
@@ -463,11 +463,11 @@ export default function UpgradeForm({
                     </Typography>
                   )}
                 </Box>
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
 
             {prorationPreview?.newExpiresAt ? (
-              <MarginRow margin={t("upgrade.validity")}>
+              <ModernMarginRow margin={t("upgrade.validity")}>
                 <Typography variant="body2">
                   {prorationPreview.renewFromExpiry && prorationPreview.fromDate
                     ? formatDate(prorationPreview.fromDate)
@@ -487,9 +487,9 @@ export default function UpgradeForm({
                     })}
                   </Typography>
                 ) : null}
-              </MarginRow>
+              </ModernMarginRow>
             ) : null}
-          </StubCard>
+          </ModernStubCard>
 
           <Box
             sx={{

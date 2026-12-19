@@ -4,7 +4,7 @@ import { Box, Collapse, Fade, Paper, Radio, Stack, Typography } from "@mui/mater
 import React from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
-import NumberBadge from "@/components/NumberBadge";
+import ModernNumberBadge from "@/components/ModernNumberBadge";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
@@ -416,7 +416,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   const body = (
     <>
       <Stack direction="row" sx={{ gap: 1.5, mb: 1, alignItems: "flex-start" }}>
-        <NumberBadge n={qi + 1} sx={{ mt: 0.25 }} />
+        <ModernNumberBadge n={qi + 1} sx={{ mt: 0.25 }} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {/* Editorial eyebrow: question type · points (earned/total after grading). */}
           <Typography

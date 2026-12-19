@@ -9,7 +9,7 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { format as fmtDate } from "date-fns";
 import RoleSwitchModal from "@/components/Auth/RoleSwitchModal";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -228,7 +228,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
 
       <Box sx={{ display: "flex", flexDirection: "column" }}>
         {/* Row 1: Full name */}
-        <MarginRow
+        <ModernMarginRow
           margin={t("common.name")}
           action={
             editing === "name" ? (
@@ -272,10 +272,10 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
               {user?.name || t("account.profile.notSet")}
             </Typography>
           )}
-        </MarginRow>
+        </ModernMarginRow>
 
         {/* Row 2: Date of birth */}
-        <MarginRow
+        <ModernMarginRow
           margin={t("account.profile.dateOfBirth")}
           action={
             editing === "dateOfBirth" ? (
@@ -320,10 +320,10 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
                 : t("account.profile.notSet")}
             </Typography>
           )}
-        </MarginRow>
+        </ModernMarginRow>
 
         {/* Row 3: Phone number */}
-        <MarginRow
+        <ModernMarginRow
           margin={t("account.profile.phone")}
           action={
             editing === "phone" ? (
@@ -367,10 +367,10 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
               {user?.phone || t("account.profile.notSet")}
             </Typography>
           )}
-        </MarginRow>
+        </ModernMarginRow>
 
         {/* Row 4: Gender */}
-        <MarginRow
+        <ModernMarginRow
           margin={t("account.profile.gender")}
           action={
             editing === "gender" ? (
@@ -451,10 +451,10 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
                     : t("account.profile.notSet")}
             </Typography>
           )}
-        </MarginRow>
+        </ModernMarginRow>
 
         {/* Row 5: Email (Uneditable) */}
-        <MarginRow margin={t("common.email")}>
+        <ModernMarginRow margin={t("common.email")}>
           <Stack
             direction="row"
             spacing={1.5}
@@ -484,10 +484,10 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
               ariaLabel={t("account.profile.emailIdentityHint")}
             />
           </Stack>
-        </MarginRow>
+        </ModernMarginRow>
 
         {/* Row 6: Role */}
-        <MarginRow
+        <ModernMarginRow
           margin={t("account.role.label")}
           action={
             (user?.role ?? data.role) !== "admin" ? (
@@ -515,10 +515,10 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
               label={t(`account.role.${user?.role ?? data.role}`)}
             />
           </Stack>
-        </MarginRow>
+        </ModernMarginRow>
 
         {/* Row 7: Language */}
-        <MarginRow
+        <ModernMarginRow
           margin={t("account.profile.language")}
           action={
             <ModernButton
@@ -535,7 +535,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
           <Typography sx={{ fontSize: "var(--lh-text-md)", py: 0.5 }}>
             {t(`account.profile.languageName.${locale}`)}
           </Typography>
-        </MarginRow>
+        </ModernMarginRow>
       </Box>
 
       {/* Billing section (only for teacher + billing: paid or free) */}
@@ -553,7 +553,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
             {t("account.profile.section.billing")}
           </Typography>
 
-          <MarginRow
+          <ModernMarginRow
             margin={t("account.profile.billingRow")}
             action={
               <ModernButton
@@ -583,7 +583,7 @@ export default function ProfileDetails({ data }: ProfileDetailsProps) {
                 data.planName
               )}
             </Typography>
-          </MarginRow>
+          </ModernMarginRow>
         </Box>
       )}
 

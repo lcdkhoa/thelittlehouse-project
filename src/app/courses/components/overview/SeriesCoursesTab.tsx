@@ -4,7 +4,7 @@ import { Box, Card, CardContent, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { GraduationCapIcon } from "@/components/icons";
 import ModernChip from "@/components/ModernChip";
-import NumberBadge from "@/components/NumberBadge";
+import ModernNumberBadge from "@/components/ModernNumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { cssPosition } from "@/utils/css-safe";
 import { cssUrl } from "@/utils/css-url";
@@ -65,7 +65,7 @@ export default function SeriesCoursesTab({
         </Box>
         <CardContent sx={{ py: 1.5, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <NumberBadge n={index + 1} size={22} />
+            <ModernNumberBadge n={index + 1} size={22} />
             {course.level && course.level !== "MOI_CAP" ? (
               <ModernChip tone="neutral" label={levelLabel(course.level)} />
             ) : null}

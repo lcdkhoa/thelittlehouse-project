@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import { ArrowIcon, CheckIcon } from "@/components/icons";
 import { Box, Typography } from "@mui/material";
 import { FEATURE_CATEGORY_ORDER } from "@/configs/features";
@@ -56,7 +56,7 @@ export default function PlanBenefits({ tier, benefits, seatsUsed }: PlanBenefits
           </Typography>
           <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
             {group.items.map((b) => (
-              <MarginRow key={b.key} component="li" margin={<BenefitValue benefit={b} />}>
+              <ModernMarginRow key={b.key} component="li" margin={<BenefitValue benefit={b} />}>
                 {t(`features.names.${b.key}`)}
                 {b.key === "max_active_students" && seatsUsed != null ? (
                   <Box
@@ -66,7 +66,7 @@ export default function PlanBenefits({ tier, benefits, seatsUsed }: PlanBenefits
                     {` · ${t("account.payment.inUseCount", { n: seatsUsed })}`}
                   </Box>
                 ) : null}
-              </MarginRow>
+              </ModernMarginRow>
             ))}
           </Box>
         </Box>

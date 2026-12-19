@@ -147,7 +147,7 @@ Evidence:
 
 ## UI surfaces
 
-- **student, teacher-owner, co-teacher, admin, teacher:** `NotificationPreferencesSection` mounted on `/account/communications` (`AccountCommunicationsPage`). Renders a `ModernToggle` for `marketingOptIn` inside a `MarginRow` with a hint and `ModernAlert` error banner.
+- **student, teacher-owner, co-teacher, admin, teacher:** `NotificationPreferencesSection` mounted on `/account/communications` (`AccountCommunicationsPage`). Renders a `ModernToggle` for `marketingOptIn` inside a `ModernMarginRow` with a hint and `ModernAlert` error banner.
   Evidence:
   - code: src/components/Auth/NotificationPreferencesSection.tsx#NotificationPreferencesSection
   - code: src/app/account/communications/page.tsx#AccountCommunicationsPage

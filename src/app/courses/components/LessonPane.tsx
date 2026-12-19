@@ -14,7 +14,10 @@ import {
   MedalIcon,
   StickyNoteIcon,
 } from "@/components/icons";
-import LessonTypeIcon, { LESSON_TYPE_META, type LessonType } from "@/components/LessonTypeIcon";
+import ModernLessonTypeIcon, {
+  LESSON_TYPE_META,
+  type LessonType,
+} from "@/components/ModernLessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernAlert from "@/components/ModernAlert";
@@ -486,7 +489,7 @@ export default function LessonPane({
                   đây cả icon và nhãn đều bị ép `primary.main`, nên đầu bài học nào
                   cũng một màu — dù PlayerProgressBar ngay trên nó đã hiện tile có
                   màu theo loại bài. Đó là thiếu nhất quán trong cùng bề mặt học sinh. */}
-              <LessonTypeIcon
+              <ModernLessonTypeIcon
                 type={lesson.type as LessonType}
                 tile={false}
                 size={18}

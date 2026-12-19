@@ -2,7 +2,7 @@
 
 import { Avatar, Box, Grid, Link as MuiLink, Stack, Typography } from "@mui/material";
 import Link from "next/link";
-import GroupCard from "@/components/GroupCard";
+import ModernGroupCard from "@/components/ModernGroupCard";
 import { BookOpenIcon, CheckCircleIcon } from "@/components/icons";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernButton from "@/components/ModernButton";
@@ -166,7 +166,7 @@ export default function CourseOverview({
               </Typography>
 
               {course.outcomes.length > 0 ? (
-                <GroupCard label={t("courses.overview.outcomesTitle")}>
+                <ModernGroupCard label={t("courses.overview.outcomesTitle")}>
                   <Grid container spacing={1.5}>
                     {course.outcomes.map((outcome, i) => (
                       <Grid key={i} size={{ xs: 12, sm: 6 }}>
@@ -180,18 +180,18 @@ export default function CourseOverview({
                       </Grid>
                     ))}
                   </Grid>
-                </GroupCard>
+                </ModernGroupCard>
               ) : null}
 
               {course.tags.length > 0 ? (
                 <Box sx={{ mt: 2.5 }}>
-                  <GroupCard label={t("courses.overview.tagsTitle")}>
+                  <ModernGroupCard label={t("courses.overview.tagsTitle")}>
                     <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
                       {course.tags.map((tag) => (
                         <ModernChip key={tag} tone="neutral" label={tag} />
                       ))}
                     </Stack>
-                  </GroupCard>
+                  </ModernGroupCard>
                 </Box>
               ) : null}
             </Box>

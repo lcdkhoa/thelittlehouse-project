@@ -3,7 +3,7 @@
 import { Box, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useMemo, useState, type DragEvent } from "react";
 import MathText from "@/components/BlockEditor/render/MathText";
-import NumberBadge from "@/components/NumberBadge";
+import ModernNumberBadge from "@/components/ModernNumberBadge";
 import { CheckCircleIcon, GripIcon, XIcon } from "@/components/icons";
 import { answerMatches } from "@/lib/math-answer";
 import { motion } from "@/styles/brand.config";
@@ -302,7 +302,7 @@ export default function OrderingField({
                   onDragOver={allowDrop(`slot-${i}`)}
                   onDragLeave={() => setOverZone(null)}
                 >
-                  <NumberBadge n={i + 1} sx={{ flexShrink: 0 }} />
+                  <ModernNumberBadge n={i + 1} sx={{ flexShrink: 0 }} />
                   {text === "" ? (
                     <Box
                       sx={{
