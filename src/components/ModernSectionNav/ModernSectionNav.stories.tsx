@@ -1,18 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { CreditCardIcon, FileIcon, UsersIcon } from "@/components/icons";
+import { CreditCardIcon, GearIcon, LockIcon, MegaphoneIcon, PaletteIcon } from "@/components/icons";
 import ModernSectionNav, { type SectionNavItem } from ".";
 
 const ITEMS: SectionNavItem[] = [
-  { href: "/admin/users", label: "Người dùng" },
-  { href: "/admin/orders", label: "Đơn hàng" },
-  { href: "/admin/plans", label: "Gói" },
+  { href: "/account", label: "Hồ sơ" },
+  { href: "/account/subscription", label: "Gói và thanh toán" },
+  { href: "/account/theme", label: "Giao diện" },
+  { href: "/account/communications", label: "Thông báo" },
+  { href: "/account/security", label: "Bảo mật" },
 ];
 
 const meta = {
   title: "Navigation/ModernSectionNav",
   component: ModernSectionNav,
-  args: { scope: "Quản trị", items: ITEMS },
-  parameters: { nextjs: { navigation: { pathname: "/admin/orders" } } },
+  args: { scope: "Tài khoản", items: ITEMS },
+  parameters: { nextjs: { navigation: { pathname: "/account/subscription" } } },
 } satisfies Meta<typeof ModernSectionNav>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -24,9 +26,15 @@ export const Playground: Story = {};
 export const WithIcons: Story = {
   args: {
     items: [
-      { href: "/admin/users", label: "Người dùng", icon: <UsersIcon size={18} /> },
-      { href: "/admin/orders", label: "Đơn hàng", icon: <FileIcon size={18} /> },
-      { href: "/admin/plans", label: "Gói", icon: <CreditCardIcon size={18} /> },
+      { href: "/account", label: "Hồ sơ", icon: <GearIcon size={16} /> },
+      {
+        href: "/account/subscription",
+        label: "Gói và thanh toán",
+        icon: <CreditCardIcon size={16} />,
+      },
+      { href: "/account/theme", label: "Giao diện", icon: <PaletteIcon size={16} /> },
+      { href: "/account/communications", label: "Thông báo", icon: <MegaphoneIcon size={16} /> },
+      { href: "/account/security", label: "Bảo mật", icon: <LockIcon size={16} /> },
     ],
   },
 };
@@ -35,9 +43,11 @@ export const WithIcons: Story = {
 export const ShortLabels: Story = {
   args: {
     items: [
-      { href: "/admin/users", label: "Người dùng", shortLabel: "Dùng" },
-      { href: "/admin/orders", label: "Đơn hàng", shortLabel: "Đơn" },
-      { href: "/admin/plans", label: "Gói" },
+      { href: "/account", label: "Hồ sơ" },
+      { href: "/account/subscription", label: "Gói và thanh toán", shortLabel: "Gói" },
+      { href: "/account/theme", label: "Giao diện" },
+      { href: "/account/communications", label: "Thông báo" },
+      { href: "/account/security", label: "Bảo mật" },
     ],
   },
 };

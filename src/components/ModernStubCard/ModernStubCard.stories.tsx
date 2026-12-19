@@ -67,7 +67,7 @@ export const FoilUltra: Story = {
   },
 };
 
-/** Use on a payment outcome when the payment succeeded. */
+/** Stamp tone, success colour. No screen uses stamp yet — payment outcomes use `plain`. */
 export const StampSuccess: Story = {
   args: {
     tone: "stamp",
@@ -81,7 +81,7 @@ export const StampSuccess: Story = {
   },
 };
 
-/** Use on a payment outcome while confirmation is pending. */
+/** Stamp tone, warning colour. No screen uses stamp yet. */
 export const StampWarning: Story = {
   args: {
     tone: "stamp",
@@ -97,7 +97,7 @@ export const StampWarning: Story = {
   },
 };
 
-/** Use on a payment outcome when the payment failed. */
+/** Stamp tone, error colour. No screen uses stamp yet. */
 export const StampError: Story = {
   args: {
     tone: "stamp",

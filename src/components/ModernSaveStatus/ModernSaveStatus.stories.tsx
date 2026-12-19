@@ -19,7 +19,7 @@ export const Dirty: Story = {
 
 /** Use right after a successful save when the exact save time is known. */
 export const Saved: Story = {
-  args: { dirty: false, savedAt: "2026-12-19T08:30:00.000Z" },
+  args: { dirty: false, savedAt: "15:30" },
 };
 
 /** Use when the document is in sync and no save timestamp needs showing. */

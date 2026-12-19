@@ -139,8 +139,8 @@ the exception and needs the owner's yes.
 Measured 2026-11-16 (`D-455`); MUI counts re-measured 2026-12-19 after `D-502`. Neighbouring code
 that breaks a rule is debt; do not copy it.
 
-- Direct `@mui/material` imports outside `src/components/Modern*`: `Button` in 39 files, `Tooltip`
-  in 18, `Chip` in 13, `TextField` in 4.
+- Direct `@mui/material` imports outside `src/components/Modern*` (multi-line aware, same as
+  `test:mui-wrapped`): `Button` in 60 files, `Tooltip` in 32, `Chip` in 15, `TextField` in 6.
 - `ModernCopyButton` (`Button`, `Tooltip`), `ModernCampaignBadge` (`Chip`) and `ModernUpgradeModal`
   (`Button`) import raw MUI primitives. `test:mui-wrapped` skips `Modern*` folders, so since `D-502`
   no ratchet counts them.

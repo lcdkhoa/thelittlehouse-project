@@ -14,7 +14,7 @@ export const Playground: Story = {};
 
 /** Use in dense toolbars where an icon button with a tooltip saves space. */
 export const IconOnly: Story = {
-  args: { value: "LH-2026-ABCD", tooltipText: "Sao chép mã giảm giá" },
+  args: { value: "LH-2026-ABCD", tooltipText: "Sao chép mã đơn hàng" },
 };
 
 /** Use when the copy action needs a visible text label beside form fields. */

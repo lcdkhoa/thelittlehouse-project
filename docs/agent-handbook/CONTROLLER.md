@@ -29,7 +29,7 @@
    (`~/.claude/plugins/cache/antigravity-for-claude-code/antigravity/<version>/bin/`).
    - `agy-doctor` phải báo `All checks passed`.
    - Luôn `--dir <repo-root> --yolo --digest --timeout <theo cỡ task>`, chạy nền. Model mặc định
-     `-m "Gemini 4 Hydrogen (Medium)"` (owner chốt 2026-12-08). Không dùng `--tier flash`: tier đó
+     `-m "Gemini Hydrogen (Medium)"` (owner chốt 2026-12-08; agy bỏ số "4" khỏi tên từ 2026-12-19). Không dùng `--tier flash`: tier đó
      trỏ một model đã rời gói, agy thoát mã 14 `MODEL_UNAVAILABLE`. Chỉ dùng model có trong
      `agy models`.
    - Auto mode của Claude Code chặn `agy-delegate --yolo`. Owner cho phép bằng allow rule trong
