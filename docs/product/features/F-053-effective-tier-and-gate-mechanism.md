@@ -5,7 +5,7 @@ Status: as-is (verified 2026-12-14)
 
 ## Summary
 
-`effectiveTier` (`src/lib/subscription-core.ts`) resolves a user's active plan key from `User.tier` and `User.tierExpiresAt`: paid tiers remain effective while `now < tierExpiresAt` (`"active"`) and through the 7-day Vietnam-time grace period (`"grace"`, ending `23:59:59.999` on day `+7`), then fall back to `"free"` (`D-472`; retired plans with `isActive: false` keep serving existing subscribers until grace ends per `D-499`, `#119`). Server gates in `src/lib/entitlements.ts` and `withFeature` (`src/lib/with-feature.ts`) load a 60-second TTL-cached `Catalog` (`getCatalog`), resolve typed values (`resolveValue` / `hasFeature` in `src/lib/entitlements-core.ts`), and throw `FeatureError` (`403`, `code: "FEATURE_LOCKED"` via `handleApiError`). Authoring capabilities resolve on the course **owner's** tier via `requireFeatureForTier` / `requireWithinForTier` with opt-in `{ isAdmin }` (`D-487`), mirrored on `/teach` pages by `OwnerEntitlementProvider` + `buildOwnerSnapshot` (`D-219`), while actor-scoped gates use `requireFeature` / `requireWithin` and `EntitlementProvider` (`useFeature`, `useLimit`, `useFeatureValue`, `FeatureGate`, `ModernPremiumFeature`, `UpgradeModal`). Disable/clear paths stay ungated for `module_access_lock`, `quiz_proctoring`, and `customize_appearance` (`bgType: "none"`), with `course_certificate` as the known exception (`F-035 OQ-035-2` / `#83`).
+`effectiveTier` (`src/lib/subscription-core.ts`) resolves a user's active plan key from `User.tier` and `User.tierExpiresAt`: paid tiers remain effective while `now < tierExpiresAt` (`"active"`) and through the 7-day Vietnam-time grace period (`"grace"`, ending `23:59:59.999` on day `+7`), then fall back to `"free"` (`D-472`; retired plans with `isActive: false` keep serving existing subscribers until grace ends per `D-499`, `#119`). Server gates in `src/lib/entitlements.ts` and `withFeature` (`src/lib/with-feature.ts`) load a 60-second TTL-cached `Catalog` (`getCatalog`), resolve typed values (`resolveValue` / `hasFeature` in `src/lib/entitlements-core.ts`), and throw `FeatureError` (`403`, `code: "FEATURE_LOCKED"` via `handleApiError`). Authoring capabilities resolve on the course **owner's** tier via `requireFeatureForTier` / `requireWithinForTier` with opt-in `{ isAdmin }` (`D-487`), mirrored on `/teach` pages by `OwnerEntitlementProvider` + `buildOwnerSnapshot` (`D-219`), while actor-scoped gates use `requireFeature` / `requireWithin` and `EntitlementProvider` (`useFeature`, `useLimit`, `useFeatureValue`, `ModernPremiumFeature`, `UpgradeModal`). Disable/clear paths stay ungated for `module_access_lock`, `quiz_proctoring`, and `customize_appearance` (`bgType: "none"`), with `course_certificate` as the known exception (`F-035 OQ-035-2` / `#83`).
 
 ## Roles
 
@@ -191,16 +191,15 @@ Evidence:
 - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › gỡ mật khẩu ⇒ không gác, ghi null
 - test: src/lib/access-lock-write.test.ts › resolveLockWrite (BR-8) › form gửi lại mốc đã có + gỡ mốc kia ⇒ KHÔNG gác (chủ đã hạ gói vẫn gỡ được)
 
-### S-053-9 FeatureGate and ModernPremiumFeature display lock affordances
+### S-053-9 ModernPremiumFeature displays a lock affordance
 
 Role: teacher-owner
-Given a client component wrapped in `<FeatureGate feature="...">` or `<ModernPremiumFeature allowed={...}>`
+Given a client component wrapped in `<ModernPremiumFeature allowed={...}>`
 When the feature is locked (`allowed === false`)
-Then `FeatureGate` renders a clickable lock `Chip` (or custom `fallback`) that calls `openUpgrade(feature)`, while `ModernPremiumFeature` overlays a warning `LockIcon` badge
+Then `ModernPremiumFeature` overlays a warning `LockIcon` badge
 Evidence:
 
 - decision: D-101
-- code: src/components/FeatureGate/index.tsx#FeatureGate
 - code: src/components/ModernPremiumFeature/index.tsx#ModernPremiumFeature
 
 ### S-053-10 UpgradeModal opens on feature-locked event and navigates to /pricing
@@ -334,11 +333,10 @@ None — library and UI gate mechanism (gated routes belong to their respective 
 
 ## UI surfaces
 
-- **student / teacher / admin:** Global `EntitlementProvider` (mounted in `Providers`) provides `useFeature` / `useLimit` / `useFeatureValue` and `UpgradeModal`; `FeatureGate` and `ModernPremiumFeature` render inline lock badges.
+- **student / teacher / admin:** Global `EntitlementProvider` (mounted in `Providers`) provides `useFeature` / `useLimit` / `useFeatureValue` and `UpgradeModal`; `ModernPremiumFeature` renders an inline lock badge.
   Evidence:
   - code: src/contexts/EntitlementContext.tsx#EntitlementProvider
   - code: src/components/UpgradeModal/index.tsx#UpgradeModal
-  - code: src/components/FeatureGate/index.tsx#FeatureGate
   - code: src/components/ModernPremiumFeature/index.tsx#ModernPremiumFeature
 - **teacher-owner / co-teacher / admin:** `OwnerEntitlementProvider` (`useOwnerFeature` / `useOwnerLimit`), seeded with `buildOwnerSnapshot`, wraps `/teach` authoring pages (`LessonEditor`, `CourseEditor`, classroom gradebook, classroom schedule).
   Evidence:

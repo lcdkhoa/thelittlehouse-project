@@ -5,8 +5,8 @@ import { Button, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 
-/** Global upgrade prompt. Mounted once by EntitlementProvider; opened either by
- *  a FeatureGate badge click or by a FEATURE_LOCKED API response. */
+/** Global upgrade prompt. Mounted once by EntitlementProvider; opened by
+ *  `openUpgrade(feature)` or a "feature-locked" event (FEATURE_LOCKED API response). */
 export default function UpgradeModal({
   open,
   feature,
