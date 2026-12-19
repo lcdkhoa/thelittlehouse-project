@@ -701,7 +701,7 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
 describe("month and year views", () => {
   const DEC_2026 = new Date(2026, 11, 19);
 
-  it("header shows month and year buttons without aria-label and tracks aria-expanded", async () => {
+  it("header shows month and year buttons without aria-label or aria-expanded; month button exists only in day view", async () => {
     const user = userEvent.setup();
     renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
       locale: "vi",
@@ -711,15 +711,34 @@ describe("month and year views", () => {
     const yearBtn = screen.getByRole("button", { name: "2026" });
     expect(monthBtn).not.toHaveAttribute("aria-label");
     expect(yearBtn).not.toHaveAttribute("aria-label");
-    expect(monthBtn).toHaveAttribute("aria-expanded", "false");
-    expect(yearBtn).toHaveAttribute("aria-expanded", "false");
+    expect(monthBtn).not.toHaveAttribute("aria-expanded");
+    expect(yearBtn).not.toHaveAttribute("aria-expanded");
 
     await user.click(monthBtn);
-    expect(yearBtn).toHaveAttribute("aria-expanded", "true");
+    expect(yearBtn).not.toHaveAttribute("aria-expanded");
     // Header month button is hidden in month view; only the grid's "Tháng 12" cell remains.
-    const decButtons = screen.getAllByRole("button", { name: "Tháng 12" });
-    expect(decButtons).toHaveLength(1);
-    expect(decButtons[0]).not.toHaveAttribute("aria-expanded");
+    expect(screen.getAllByRole("button", { name: "Tháng 12" })).toHaveLength(1);
+  });
+
+  it("focuses the viewed month cell on month view, and the selected or first day on day view", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+
+    const decCell = screen.getByRole("button", { name: "Tháng 12" });
+    expect(document.activeElement).toBe(decCell);
+
+    // Pick Nov 2026 (not the selected month) -> focuses day 1 of Nov
+    await user.click(screen.getByRole("button", { name: "Tháng 11" }));
+    expect(document.activeElement).toBe(dayButton(1));
+
+    // Switch back to Dec 2026 (selected month, 19/12/2026) -> focuses day 19
+    await user.click(screen.getByRole("button", { name: "Tháng 11" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 12" }));
+    expect(document.activeElement).toBe(dayButton(19));
   });
 
   it("opening year view focuses and selects the prefilled year so typing 1992 replaces it", async () => {
@@ -897,5 +916,86 @@ describe("month and year views", () => {
     await user.click(screen.getByRole("button"));
     expect(await screen.findByRole("button", { name: "Dec" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
+  });
+
+  it("disables prev/next arrows in month and year views when target is out of bounds", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={DEC_2026}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    expect(screen.getByRole("button", { name: "Năm ngoái" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Năm tới" })).not.toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "2026" }));
+    expect(screen.getByRole("button", { name: "20 năm trước" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "20 năm sau" })).not.toBeDisabled();
+  });
+
+  it("disabled month cell gets no current-view tint", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={null}
+        minDateTime={new Date(2027, 0, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    const decCell = screen.getByRole("button", { name: "Tháng 12" });
+    expect(decCell).toBeDisabled();
+    expect(getComputedStyle(decCell).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("20-year arrows update the year field to the new viewed year", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    const input = screen.getByRole("textbox", { name: "Gõ năm" });
+    expect(input).toHaveValue("2026");
+    await user.click(screen.getByRole("button", { name: "20 năm sau" }));
+    expect(input).toHaveValue("2046");
+  });
+
+  it("coarse pointer focuses the current year cell instead of the year field", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+        locale: "vi",
+      });
+      await user.click(screen.getByRole("button"));
+      await user.click(await screen.findByRole("button", { name: "2026" }));
+
+      const yearCell = screen.getByRole("button", { name: "2026" });
+      expect(document.activeElement).toBe(yearCell);
+      expect(screen.getByRole("textbox", { name: "Gõ năm" })).not.toHaveFocus();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 });
