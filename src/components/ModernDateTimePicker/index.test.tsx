@@ -944,7 +944,7 @@ describe("month and year views", () => {
     renderWithProviders(
       <ModernDateTimePicker
         mode="date"
-        value={null}
+        value={new Date(2026, 11, 5)}
         minDateTime={new Date(2027, 0, 10)}
         presets={false}
       />,
@@ -997,5 +997,82 @@ describe("month and year views", () => {
     } finally {
       window.matchMedia = origMatchMedia;
     }
+  });
+
+  it("skips disabled target cell and focuses first enabled day (>= 10) when picking a month", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 11, 15)}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 12" }));
+
+    const focused = document.activeElement as HTMLButtonElement;
+    expect(focused.tagName).toBe("BUTTON");
+    expect(Number(focused.textContent)).toBeGreaterThanOrEqual(10);
+  });
+
+  it("skips disabled selected day (5) and focuses first enabled day (10) when picking a month", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 11, 5)}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 12" }));
+
+    expect(document.activeElement).toBe(dayButton(10));
+  });
+
+  it("focuses first enabled month cell when current month cell is disabled", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 10, 15)}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 11" }));
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tháng 12" }));
+  });
+
+  it("moves focus to next arrow when clicking prev arrow disables it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={DEC_2026}
+        minDateTime={new Date(2025, 0, 1)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+
+    const prevBtn = screen.getByRole("button", { name: "Năm ngoái" });
+    const nextBtn = screen.getByRole("button", { name: "Năm tới" });
+    await user.click(prevBtn);
+
+    expect(prevBtn).toBeDisabled();
+    expect(document.activeElement).toBe(nextBtn);
   });
 });

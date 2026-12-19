@@ -390,6 +390,11 @@ export default function ModernDateTimePicker({
   const activeMonthCellRef = useRef<HTMLButtonElement | null>(null);
   const activeYearCellRef = useRef<HTMLButtonElement | null>(null);
   const activeDayCellRef = useRef<HTMLButtonElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const prevArrowRef = useRef<HTMLButtonElement>(null);
+  const nextArrowRef = useRef<HTMLButtonElement>(null);
+  const lastArrowClickedRef = useRef<"prev" | "next" | null>(null);
 
   // Month currently shown (left calendar for range).
   const [view, setView] = useState<Date>(startOfMonth(single ?? range[0] ?? new Date()));
@@ -401,13 +406,28 @@ export default function ModernDateTimePicker({
   useEffect(() => {
     if (!open || !focusOnViewChangeRef.current) return;
     focusOnViewChangeRef.current = false;
+    const focusEnabledOrFallback = (preferred: HTMLElement | null) => {
+      if (preferred && !(preferred as HTMLButtonElement).disabled) {
+        preferred.focus();
+        return;
+      }
+      const firstCell = bodyRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      if (firstCell) {
+        firstCell.focus();
+        return;
+      }
+      const firstHeader = headerRef.current?.querySelector<HTMLElement>(
+        "button:not(:disabled), input:not(:disabled)",
+      );
+      firstHeader?.focus();
+    };
     if (calView === "year") {
       const isCoarse =
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(pointer: coarse)").matches;
       if (isCoarse) {
-        activeYearCellRef.current?.focus();
+        focusEnabledOrFallback(activeYearCellRef.current);
       } else {
         const el = yearInputRef.current;
         if (el) {
@@ -416,9 +436,9 @@ export default function ModernDateTimePicker({
         }
       }
     } else if (calView === "month") {
-      activeMonthCellRef.current?.focus();
+      focusEnabledOrFallback(activeMonthCellRef.current);
     } else {
-      activeDayCellRef.current?.focus();
+      focusEnabledOrFallback(activeDayCellRef.current);
     }
   }, [calView, open]);
 
@@ -579,8 +599,13 @@ export default function ModernDateTimePicker({
   const bodyHeight = 240;
   const bodyWidth = cellSx * 7 + 32;
 
-  const calendarBody = (content: React.ReactNode, wide = false) => (
+  const calendarBody = (
+    content: React.ReactNode,
+    wide = false,
+    ref?: React.Ref<HTMLDivElement>,
+  ) => (
     <Box
+      ref={ref}
       sx={{
         width: wide ? bodyWidth * 2 + 1 : bodyWidth,
         height: bodyHeight,
@@ -619,12 +644,13 @@ export default function ModernDateTimePicker({
       >
         {Array.from({ length: 12 }, (_, m) => {
           const d = new Date(y, m, 1);
+          const dis = monthDisabled(y, m);
           const isSelected =
-            mode === "range"
+            !dis &&
+            (mode === "range"
               ? (range[0] && range[0].getFullYear() === y && range[0].getMonth() === m) ||
                 (range[1] && range[1].getFullYear() === y && range[1].getMonth() === m)
-              : single && single.getFullYear() === y && single.getMonth() === m;
-          const dis = monthDisabled(y, m);
+              : single && single.getFullYear() === y && single.getMonth() === m);
           const isCurrentView = !dis && currentMonth === m;
           return (
             <Box
@@ -693,12 +719,13 @@ export default function ModernDateTimePicker({
       >
         {Array.from({ length: 20 }, (_, i) => {
           const y = decadeStart + i;
+          const dis = yearDisabled(y);
           const isSelected =
-            mode === "range"
+            !dis &&
+            (mode === "range"
               ? (range[0] && range[0].getFullYear() === y) ||
                 (range[1] && range[1].getFullYear() === y)
-              : single && single.getFullYear() === y;
-          const dis = yearDisabled(y);
+              : single && single.getFullYear() === y);
           const isCurrentView = !dis && currentYear === y;
           const isThisYear = thisYear === y;
           return (
@@ -1041,6 +1068,7 @@ export default function ModernDateTimePicker({
   );
 
   const stepPrev = () => {
+    lastArrowClickedRef.current = "prev";
     if (calView === "day") setView(addMonths(view, -1));
     else if (calView === "month")
       setView(new Date(clampYear(view.getFullYear() - 1), view.getMonth(), 1));
@@ -1052,6 +1080,7 @@ export default function ModernDateTimePicker({
   };
 
   const stepNext = () => {
+    lastArrowClickedRef.current = "next";
     if (calView === "day") setView(addMonths(view, 1));
     else if (calView === "month")
       setView(new Date(clampYear(view.getFullYear() + 1), view.getMonth(), 1));
@@ -1077,6 +1106,17 @@ export default function ModernDateTimePicker({
         ? decadeStart + 20 > maxBoundYear
         : false;
 
+  useEffect(() => {
+    if (!open || !lastArrowClickedRef.current) return;
+    const which = lastArrowClickedRef.current;
+    lastArrowClickedRef.current = null;
+    if (which === "prev" && prevDisabled && !nextDisabled) {
+      nextArrowRef.current?.focus();
+    } else if (which === "next" && nextDisabled && !prevDisabled) {
+      prevArrowRef.current?.focus();
+    }
+  }, [prevDisabled, nextDisabled, open, view]);
+
   const prevAriaLabel =
     calView === "day"
       ? t("datetimePicker.prevMonth")
@@ -1094,6 +1134,7 @@ export default function ModernDateTimePicker({
   const nav = (
     <Stack direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
       <IconButton
+        ref={prevArrowRef}
         size="small"
         aria-label={prevAriaLabel}
         disabled={prevDisabled}
@@ -1102,6 +1143,7 @@ export default function ModernDateTimePicker({
         <ChevronIcon size={20} sx={{ transform: "rotate(90deg)" }} />
       </IconButton>
       <IconButton
+        ref={nextArrowRef}
         size="small"
         aria-label={nextAriaLabel}
         disabled={nextDisabled}
@@ -1366,6 +1408,7 @@ export default function ModernDateTimePicker({
             </Stack>
             {/* dual nav */}
             <Stack
+              ref={headerRef}
               direction="row"
               sx={{
                 alignItems: "center",
@@ -1387,6 +1430,7 @@ export default function ModernDateTimePicker({
                 </IconButton>
               )}
               <IconButton
+                ref={prevArrowRef}
                 size="small"
                 aria-label={prevAriaLabel}
                 disabled={prevDisabled}
@@ -1405,6 +1449,7 @@ export default function ModernDateTimePicker({
               </Box>
               {calView === "day" && numberOfMonths === 2 && monthTitle(addMonths(view, 1))}
               <IconButton
+                ref={nextArrowRef}
                 size="small"
                 aria-label={nextAriaLabel}
                 disabled={nextDisabled}
@@ -1424,16 +1469,16 @@ export default function ModernDateTimePicker({
             </Stack>
             {calView === "day" ? (
               <Stack direction="row" divider={<Divider orientation="vertical" flexItem />}>
-                {calendarBody(renderMonth(view))}
+                {calendarBody(renderMonth(view), false, bodyRef)}
                 {numberOfMonths === 2 && calendarBody(renderMonth(addMonths(view, 1)))}
               </Stack>
             ) : calView === "month" ? (
               <Box sx={{ display: "flex", justifyContent: "center" }}>
-                {calendarBody(renderMonthGrid(), numberOfMonths === 2)}
+                {calendarBody(renderMonthGrid(), numberOfMonths === 2, bodyRef)}
               </Box>
             ) : (
               <Box sx={{ display: "flex", justifyContent: "center" }}>
-                {calendarBody(renderYearGrid(), numberOfMonths === 2)}
+                {calendarBody(renderYearGrid(), numberOfMonths === 2, bodyRef)}
               </Box>
             )}
             {footer("default")}
@@ -1527,6 +1572,7 @@ export default function ModernDateTimePicker({
               )}
               <Box>
                 <Stack
+                  ref={headerRef}
                   direction="row"
                   sx={{
                     alignItems: "center",
@@ -1548,6 +1594,8 @@ export default function ModernDateTimePicker({
                     : calView === "month"
                       ? renderMonthGrid()
                       : renderYearGrid(),
+                  false,
+                  bodyRef,
                 )}
               </Box>
               {mode === "datetime" && <Divider orientation="vertical" flexItem />}
