@@ -715,8 +715,28 @@ describe("month and year views", () => {
     expect(yearBtn).toHaveAttribute("aria-expanded", "false");
 
     await user.click(monthBtn);
-    expect(monthBtn).toHaveAttribute("aria-expanded", "true");
-    expect(yearBtn).toHaveAttribute("aria-expanded", "false");
+    expect(yearBtn).toHaveAttribute("aria-expanded", "true");
+    // Header month button is hidden in month view; only the grid's "Tháng 12" cell remains.
+    const decButtons = screen.getAllByRole("button", { name: "Tháng 12" });
+    expect(decButtons).toHaveLength(1);
+    expect(decButtons[0]).not.toHaveAttribute("aria-expanded");
+  });
+
+  it("opening year view focuses and selects the prefilled year so typing 1992 replaces it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    const input = screen.getByRole("textbox", { name: "Gõ năm" }) as HTMLInputElement;
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("2026");
+
+    await user.keyboard("1992");
+    expect(screen.getByRole("button", { name: "Tháng 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1992" })).toBeInTheDocument();
   });
 
   it("year view shows 20 years and steps 20 years forward", async () => {
