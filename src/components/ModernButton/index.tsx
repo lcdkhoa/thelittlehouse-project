@@ -42,7 +42,8 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
     return {
       color: p.primary.contrastText,
       backgroundColor: p.primary.main,
-      "&:hover": { backgroundColor: p.primary.dark },
+      boxShadow: "var(--lh-shadow-btn)",
+      "&:hover": { backgroundColor: p.primary.dark, boxShadow: "var(--lh-shadow-btn)" },
       [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.primary.contrastText },
     };
   },
@@ -68,7 +69,8 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
     return {
       color: p.secondary.contrastText,
       backgroundColor: p.secondary.main,
-      "&:hover": { backgroundColor: p.secondary.dark },
+      boxShadow: "var(--lh-shadow-btn)",
+      "&:hover": { backgroundColor: p.secondary.dark, boxShadow: "var(--lh-shadow-btn)" },
       [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.secondary.contrastText },
     };
   },
@@ -77,7 +79,8 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
     return {
       color: p.warning.contrastText,
       backgroundColor: p.warning.main,
-      "&:hover": { backgroundColor: p.warning.dark },
+      boxShadow: "var(--lh-shadow-btn)",
+      "&:hover": { backgroundColor: p.warning.dark, boxShadow: "var(--lh-shadow-btn)" },
       [DISABLED_NOT_LOADING]: { opacity: 0.5, color: p.warning.contrastText },
     };
   },
@@ -89,7 +92,8 @@ const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
     return {
       color: p.error.contrastText,
       backgroundColor: p.error.main,
-      "&:hover": { backgroundColor: p.error.dark },
+      boxShadow: "var(--lh-shadow-btn)",
+      "&:hover": { backgroundColor: p.error.dark, boxShadow: "var(--lh-shadow-btn)" },
       [DISABLED_NOT_LOADING]: {
         opacity: 0.5,
         color: p.error.contrastText,
