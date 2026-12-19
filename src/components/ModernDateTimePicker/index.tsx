@@ -1055,10 +1055,10 @@ export default function ModernDateTimePicker({
         <ModernButton
           buttonVariant="ghost"
           size="small"
-          aria-expanded={calView === "year"}
+          aria-expanded={false}
           onClick={() => {
             setYearDraft("");
-            setCalView(calView === "year" ? "day" : "year");
+            setCalView("year");
           }}
           endIcon={<ChevronIcon size={16} />}
           sx={{ fontWeight: 800, fontSize: "var(--lh-text-md)", px: 1, minWidth: 0 }}
