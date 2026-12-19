@@ -1,6 +1,8 @@
 "use client";
 
 import { CalendarIcon, ChevronDoubleIcon, ChevronIcon, ClockIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
+import ModernTextField from "@/components/ModernTextField";
 import {
   Box,
   Button,
@@ -15,9 +17,7 @@ import {
 import {
   addDays,
   addMonths,
-  eachDayOfInterval,
   endOfMonth,
-  endOfWeek,
   format as fmtDate,
   isAfter,
   isBefore,
@@ -369,6 +369,7 @@ export default function ModernDateTimePicker({
   // `helperId`'s `id`-gating) để 9 site hiện có — cả 9 đều không truyền `id` —
   // vẫn có tên, mà `aria-describedby` không đổi hành vi.
   const autoId = useId();
+  const yearInputId = useId();
   const labelId = label ? `${id ?? autoId}-label` : undefined;
 
   const [val, setVal] = useState<DateTimePickerValue>(
@@ -384,11 +385,62 @@ export default function ModernDateTimePicker({
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const open = Boolean(anchor);
   const snapshot = useRef<DateTimePickerValue>(null);
+  const yearInputRef = useRef<HTMLInputElement>(null);
+  const focusOnViewChangeRef = useRef(false);
+  const activeMonthCellRef = useRef<HTMLButtonElement | null>(null);
+  const activeYearCellRef = useRef<HTMLButtonElement | null>(null);
+  const activeDayCellRef = useRef<HTMLButtonElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const prevArrowRef = useRef<HTMLButtonElement>(null);
+  const nextArrowRef = useRef<HTMLButtonElement>(null);
+  const lastArrowClickedRef = useRef<"prev" | "next" | null>(null);
 
   // Month currently shown (left calendar for range).
   const [view, setView] = useState<Date>(startOfMonth(single ?? range[0] ?? new Date()));
+  const [calView, setCalView] = useState<"day" | "month" | "year">("day");
+  const [yearDraft, setYearDraft] = useState("");
   // Which range endpoint we're setting next.
   const [activeEnd, setActiveEnd] = useState<0 | 1>(0);
+
+  useEffect(() => {
+    if (!open || !focusOnViewChangeRef.current) return;
+    focusOnViewChangeRef.current = false;
+    const focusEnabledOrFallback = (preferred: HTMLElement | null) => {
+      if (preferred && !(preferred as HTMLButtonElement).disabled) {
+        preferred.focus();
+        return;
+      }
+      const firstCell = bodyRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      if (firstCell) {
+        firstCell.focus();
+        return;
+      }
+      const firstHeader = headerRef.current?.querySelector<HTMLElement>(
+        "button:not(:disabled), input:not(:disabled)",
+      );
+      firstHeader?.focus();
+    };
+    if (calView === "year") {
+      const isCoarse =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(pointer: coarse)").matches;
+      if (isCoarse) {
+        focusEnabledOrFallback(activeYearCellRef.current);
+      } else {
+        const el = yearInputRef.current;
+        if (el) {
+          el.focus();
+          el.select();
+        }
+      }
+    } else if (calView === "month") {
+      focusEnabledOrFallback(activeMonthCellRef.current);
+    } else {
+      focusEnabledOrFallback(activeDayCellRef.current);
+    }
+  }, [calView, open]);
 
   const commit = (next: DateTimePickerValue) => {
     setVal(next);
@@ -399,6 +451,8 @@ export default function ModernDateTimePicker({
     if (disabled) return;
     snapshot.current = val;
     setView(startOfMonth(single ?? range[0] ?? new Date()));
+    setCalView("day");
+    setYearDraft("");
     setActiveEnd(0);
     setAnchor(e.currentTarget);
   };
@@ -478,6 +532,42 @@ export default function ModernDateTimePicker({
     const d = p.get();
     commit(d);
     setView(startOfMonth(d));
+    setCalView("day");
+    setYearDraft("");
+  };
+
+  const MIN_YEAR = 1900;
+  const MAX_YEAR = 2100;
+  const clampYear = (y: number) => Math.max(MIN_YEAR, Math.min(MAX_YEAR, y));
+
+  const yearDisabled = (y: number) => {
+    if (y < MIN_YEAR || y > MAX_YEAR) return true;
+    if (minDateTime && y < minDateTime.getFullYear()) return true;
+    if (maxDateTime && y > maxDateTime.getFullYear()) return true;
+    return false;
+  };
+
+  const monthDisabled = (y: number, m: number) => {
+    if (y < MIN_YEAR || y > MAX_YEAR) return true;
+    if (minDateTime && isBefore(endOfMonth(new Date(y, m, 1)), startOfDay(minDateTime)))
+      return true;
+    if (maxDateTime && isAfter(startOfMonth(new Date(y, m, 1)), startOfDay(maxDateTime)))
+      return true;
+    return false;
+  };
+
+  const handleYearInput = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 4);
+    setYearDraft(digits);
+    if (digits.length === 4) {
+      const y = Number(digits);
+      if (y >= MIN_YEAR && y <= MAX_YEAR && !yearDisabled(y)) {
+        focusOnViewChangeRef.current = true;
+        setView(new Date(y, view.getMonth(), 1));
+        setCalView("month");
+        setYearDraft("");
+      }
+    }
   };
 
   const dayDisabled = (day: Date) => {
@@ -500,84 +590,104 @@ export default function ModernDateTimePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStartsOn, locale]);
 
-  const monthDays = (m: Date) =>
-    eachDayOfInterval({
-      start: startOfWeek(startOfMonth(m), { weekStartsOn }),
-      end: endOfWeek(endOfMonth(m), { weekStartsOn }),
-    });
+  const monthDays = (m: Date) => {
+    const start = startOfWeek(startOfMonth(m), { weekStartsOn });
+    return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  };
 
   const cellSx = 34;
+  const bodyHeight = 240;
+  const bodyWidth = cellSx * 7 + 32;
 
-  const renderMonth = (m: Date) => (
-    <Box sx={{ px: 2, pb: 1.5, position: "relative" }}>
-      <Box sx={{ display: "grid", gridTemplateColumns: `repeat(7, ${cellSx}px)` }}>
-        {dow.map((d, i) => (
-          <Typography
-            key={i}
-            sx={{
-              textAlign: "center",
-              fontSize: "var(--lh-text-2xs)",
-              fontWeight: 700,
-              color: "text.disabled",
-              pb: 0.75,
-            }}
-          >
-            {d}
-          </Typography>
-        ))}
-      </Box>
+  const calendarBody = (
+    content: React.ReactNode,
+    wide = false,
+    ref?: React.Ref<HTMLDivElement>,
+  ) => (
+    <Box
+      ref={ref}
+      sx={{
+        width: wide ? bodyWidth * 2 + 1 : bodyWidth,
+        height: bodyHeight,
+        px: 2,
+        pb: 1.5,
+        boxSizing: "border-box",
+        position: "relative",
+      }}
+    >
+      {content}
+    </Box>
+  );
+
+  const monthLabelFor = (m: Date) =>
+    t("datetimePicker.monthLabel", {
+      n: m.getMonth() + 1,
+      name: fmtDate(m, "LLL", { locale: dfLocale }),
+    });
+
+  const decadeStart = Math.floor(view.getFullYear() / 20) * 20;
+  const decadeEnd = decadeStart + 19;
+
+  const renderMonthGrid = () => {
+    const y = view.getFullYear();
+    const currentMonth = view.getMonth();
+    return (
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: `repeat(7, ${cellSx}px)`,
-          gridAutoRows: `${cellSx}px`,
+          gridTemplateColumns: "repeat(3, 1fr)",
+          gridTemplateRows: "repeat(4, 1fr)",
+          gap: 0.75,
+          width: "100%",
+          height: "100%",
         }}
       >
-        {monthDays(m).map((day) => {
-          const s = dayState(day, m, mode, single, range);
-          const dis = dayDisabled(day);
+        {Array.from({ length: 12 }, (_, m) => {
+          const d = new Date(y, m, 1);
+          const dis = monthDisabled(y, m);
+          const isSelected =
+            !dis &&
+            (mode === "range"
+              ? (range[0] && range[0].getFullYear() === y && range[0].getMonth() === m) ||
+                (range[1] && range[1].getFullYear() === y && range[1].getMonth() === m)
+              : single && single.getFullYear() === y && single.getMonth() === m);
+          const isCurrentView = !dis && currentMonth === m;
           return (
             <Box
-              key={day.toISOString()}
+              key={m}
+              ref={currentMonth === m ? activeMonthCellRef : undefined}
               component="button"
               type="button"
               disabled={dis}
-              onClick={() => pickDay(day)}
+              onClick={() => {
+                focusOnViewChangeRef.current = true;
+                setView(d);
+                setCalView("day");
+              }}
               sx={(th: Theme) => ({
                 border: 0,
                 cursor: dis ? "not-allowed" : "pointer",
                 display: "grid",
                 placeItems: "center",
                 fontSize: "var(--lh-text-sm)",
-                fontWeight: s.dim ? 500 : 600,
-                fontVariantNumeric: "tabular-nums",
+                fontWeight: isSelected || isCurrentView ? 700 : 600,
                 fontFamily: "var(--font-body)",
-                color: s.selected
+                borderRadius: "var(--lh-radius-sm)",
+                color: isSelected
                   ? th.palette.primary.contrastText
                   : dis
                     ? "text.disabled"
-                    : s.dim
-                      ? "text.disabled"
-                      : s.today
-                        ? "primary.main"
-                        : "text.primary",
+                    : isCurrentView
+                      ? "primary.main"
+                      : "text.primary",
                 opacity: dis ? 0.4 : 1,
-                background: s.selected
+                background: isSelected
                   ? th.palette.primary.main
-                  : s.inRange
-                    ? alpha(th.palette.primary.main, 0.16)
+                  : isCurrentView
+                    ? alpha(th.palette.primary.main, 0.14)
                     : "transparent",
-                boxShadow:
-                  s.today && !s.selected ? `inset 0 0 0 1.5px ${th.palette.primary.main}` : "none",
-                borderRadius: s.inRange
-                  ? 0
-                  : s.isStart
-                    ? "8px 0 0 8px"
-                    : s.isEnd
-                      ? "0 8px 8px 0"
-                      : "8px",
                 "&:hover": {
-                  background: s.selected
+                  background: isSelected
                     ? th.palette.primary.main
                     : dis
                       ? "transparent"
@@ -585,13 +695,199 @@ export default function ModernDateTimePicker({
                 },
               })}
             >
-              {day.getDate()}
+              {monthLabelFor(d)}
             </Box>
           );
         })}
       </Box>
-    </Box>
-  );
+    );
+  };
+
+  const renderYearGrid = () => {
+    const currentYear = view.getFullYear();
+    const thisYear = new Date().getFullYear();
+    return (
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(4, 1fr)",
+          gridTemplateRows: "repeat(5, 1fr)",
+          gap: 0.75,
+          width: "100%",
+          height: "100%",
+        }}
+      >
+        {Array.from({ length: 20 }, (_, i) => {
+          const y = decadeStart + i;
+          const dis = yearDisabled(y);
+          const isSelected =
+            !dis &&
+            (mode === "range"
+              ? (range[0] && range[0].getFullYear() === y) ||
+                (range[1] && range[1].getFullYear() === y)
+              : single && single.getFullYear() === y);
+          const isCurrentView = !dis && currentYear === y;
+          const isThisYear = thisYear === y;
+          return (
+            <Box
+              key={y}
+              ref={currentYear === y ? activeYearCellRef : undefined}
+              component="button"
+              type="button"
+              disabled={dis}
+              onClick={() => {
+                focusOnViewChangeRef.current = true;
+                setView(new Date(y, view.getMonth(), 1));
+                setCalView("month");
+                setYearDraft("");
+              }}
+              sx={(th: Theme) => ({
+                border: 0,
+                cursor: dis ? "not-allowed" : "pointer",
+                display: "grid",
+                placeItems: "center",
+                fontSize: "var(--lh-text-sm)",
+                fontWeight: isSelected || isCurrentView ? 700 : 600,
+                fontVariantNumeric: "tabular-nums",
+                fontFamily: "var(--font-body)",
+                borderRadius: "var(--lh-radius-sm)",
+                color: isSelected
+                  ? th.palette.primary.contrastText
+                  : dis
+                    ? "text.disabled"
+                    : isCurrentView
+                      ? "primary.main"
+                      : "text.primary",
+                opacity: dis ? 0.4 : 1,
+                background: isSelected
+                  ? th.palette.primary.main
+                  : isCurrentView
+                    ? alpha(th.palette.primary.main, 0.14)
+                    : "transparent",
+                boxShadow:
+                  isThisYear && !isSelected
+                    ? `inset 0 0 0 1.5px ${th.palette.primary.main}`
+                    : "none",
+                "&:hover": {
+                  background: isSelected
+                    ? th.palette.primary.main
+                    : dis
+                      ? "transparent"
+                      : th.palette.action.hover,
+                },
+              })}
+            >
+              {y}
+            </Box>
+          );
+        })}
+      </Box>
+    );
+  };
+
+  const renderMonth = (m: Date) => {
+    const isPrimaryMonth = isSameMonth(m, view);
+    const selectedInView =
+      mode === "range"
+        ? range[0] && isSameMonth(range[0], m)
+          ? range[0]
+          : null
+        : single && isSameMonth(single, m)
+          ? single
+          : null;
+    return (
+      <Box sx={{ position: "relative" }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: `repeat(7, ${cellSx}px)` }}>
+          {dow.map((d, i) => (
+            <Typography
+              key={i}
+              sx={{
+                textAlign: "center",
+                fontSize: "var(--lh-text-2xs)",
+                fontWeight: 700,
+                color: "text.secondary",
+                pb: 0.75,
+              }}
+            >
+              {d}
+            </Typography>
+          ))}
+        </Box>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: `repeat(7, ${cellSx}px)`,
+            gridAutoRows: `${cellSx}px`,
+          }}
+        >
+          {monthDays(m).map((day) => {
+            const s = dayState(day, m, mode, single, range);
+            const dis = dayDisabled(day);
+            const isFocusDay =
+              isPrimaryMonth &&
+              (selectedInView
+                ? isSameDay(day, selectedInView)
+                : day.getDate() === 1 && isSameMonth(day, m));
+            return (
+              <Box
+                key={day.toISOString()}
+                ref={isFocusDay ? activeDayCellRef : undefined}
+                component="button"
+                type="button"
+                disabled={dis}
+                onClick={() => pickDay(day)}
+                sx={(th: Theme) => ({
+                  border: 0,
+                  cursor: dis ? "not-allowed" : "pointer",
+                  display: "grid",
+                  placeItems: "center",
+                  fontSize: "var(--lh-text-sm)",
+                  fontWeight: s.dim ? 500 : 600,
+                  fontVariantNumeric: "tabular-nums",
+                  fontFamily: "var(--font-body)",
+                  color: s.selected
+                    ? th.palette.primary.contrastText
+                    : dis
+                      ? "text.disabled"
+                      : s.dim
+                        ? "text.secondary"
+                        : s.today
+                          ? "primary.main"
+                          : "text.primary",
+                  opacity: dis ? 0.4 : 1,
+                  background: s.selected
+                    ? th.palette.primary.main
+                    : s.inRange
+                      ? alpha(th.palette.primary.main, 0.16)
+                      : "transparent",
+                  boxShadow:
+                    s.today && !s.selected
+                      ? `inset 0 0 0 1.5px ${th.palette.primary.main}`
+                      : "none",
+                  borderRadius: s.inRange
+                    ? 0
+                    : s.isStart
+                      ? "8px 0 0 8px"
+                      : s.isEnd
+                        ? "0 8px 8px 0"
+                        : "8px",
+                  "&:hover": {
+                    background: s.selected
+                      ? th.palette.primary.main
+                      : dis
+                        ? "transparent"
+                        : th.palette.action.hover,
+                  },
+                })}
+              >
+                {day.getDate()}
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
+    );
+  };
 
   // ── time block (12h + AM/PM, ▲▼) ──
   const rowH = mode === "time" ? 44 : 34;
@@ -753,7 +1049,11 @@ export default function ModernDateTimePicker({
           {mode !== "range" && (
             <Button
               size="small"
-              onClick={() => setView(startOfMonth(new Date()))}
+              onClick={() => {
+                setView(startOfMonth(new Date()));
+                setCalView("day");
+                setYearDraft("");
+              }}
               sx={{ color: "text.secondary" }}
             >
               {t("datetimePicker.today")}
@@ -767,24 +1067,172 @@ export default function ModernDateTimePicker({
     </Stack>
   );
 
+  const stepPrev = () => {
+    lastArrowClickedRef.current = "prev";
+    if (calView === "day") setView(addMonths(view, -1));
+    else if (calView === "month")
+      setView(new Date(clampYear(view.getFullYear() - 1), view.getMonth(), 1));
+    else {
+      const nextYear = clampYear(view.getFullYear() - 20);
+      setView(new Date(nextYear, view.getMonth(), 1));
+      setYearDraft(String(nextYear));
+    }
+  };
+
+  const stepNext = () => {
+    lastArrowClickedRef.current = "next";
+    if (calView === "day") setView(addMonths(view, 1));
+    else if (calView === "month")
+      setView(new Date(clampYear(view.getFullYear() + 1), view.getMonth(), 1));
+    else {
+      const nextYear = clampYear(view.getFullYear() + 20);
+      setView(new Date(nextYear, view.getMonth(), 1));
+      setYearDraft(String(nextYear));
+    }
+  };
+
+  const minBoundYear = minDateTime ? Math.max(MIN_YEAR, minDateTime.getFullYear()) : MIN_YEAR;
+  const maxBoundYear = maxDateTime ? Math.min(MAX_YEAR, maxDateTime.getFullYear()) : MAX_YEAR;
+  const prevDisabled =
+    calView === "month"
+      ? yearDisabled(view.getFullYear() - 1)
+      : calView === "year"
+        ? decadeStart - 1 < minBoundYear
+        : false;
+  const nextDisabled =
+    calView === "month"
+      ? yearDisabled(view.getFullYear() + 1)
+      : calView === "year"
+        ? decadeStart + 20 > maxBoundYear
+        : false;
+
+  useEffect(() => {
+    if (!open || !lastArrowClickedRef.current) return;
+    const which = lastArrowClickedRef.current;
+    lastArrowClickedRef.current = null;
+    if (which === "prev" && prevDisabled && !nextDisabled) {
+      nextArrowRef.current?.focus();
+    } else if (which === "next" && nextDisabled && !prevDisabled) {
+      prevArrowRef.current?.focus();
+    }
+  }, [prevDisabled, nextDisabled, open, view]);
+
+  const prevAriaLabel =
+    calView === "day"
+      ? t("datetimePicker.prevMonth")
+      : calView === "month"
+        ? t("datetimePicker.prevYear")
+        : t("datetimePicker.prevYears");
+
+  const nextAriaLabel =
+    calView === "day"
+      ? t("datetimePicker.nextMonth")
+      : calView === "month"
+        ? t("datetimePicker.nextYear")
+        : t("datetimePicker.nextYears");
+
   const nav = (
     <Stack direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
       <IconButton
+        ref={prevArrowRef}
         size="small"
-        aria-label={t("datetimePicker.prevMonth")}
-        onClick={() => setView(addMonths(view, -1))}
+        aria-label={prevAriaLabel}
+        disabled={prevDisabled}
+        onClick={stepPrev}
       >
         <ChevronIcon size={20} sx={{ transform: "rotate(90deg)" }} />
       </IconButton>
       <IconButton
+        ref={nextArrowRef}
         size="small"
-        aria-label={t("datetimePicker.nextMonth")}
-        onClick={() => setView(addMonths(view, 1))}
+        aria-label={nextAriaLabel}
+        disabled={nextDisabled}
+        onClick={stepNext}
       >
         <ChevronIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
       </IconButton>
     </Stack>
   );
+
+  const headerLeft =
+    calView === "year" ? (
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1, height: 32 }}>
+        <ModernTextField
+          id={yearInputId}
+          inputRef={yearInputRef}
+          size="small"
+          value={yearDraft}
+          onChange={(e) => handleYearInput(e.target.value)}
+          placeholder={t("datetimePicker.yearInput")}
+          aria-label={t("datetimePicker.yearInput")}
+          slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 4 } }}
+          sx={{
+            width: 72,
+            "& .MuiInputBase-root": { height: 32, minHeight: 32 },
+            "& .MuiInputBase-input": {
+              py: 0,
+              px: 1,
+              fontSize: "var(--lh-text-sm)",
+              fontVariantNumeric: "tabular-nums",
+              textAlign: "center",
+            },
+          }}
+        />
+        <Typography
+          sx={{
+            fontSize: "var(--lh-text-xs)",
+            fontWeight: 700,
+            color: "text.secondary",
+            fontVariantNumeric: "tabular-nums",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {decadeStart} – {decadeEnd}
+        </Typography>
+      </Stack>
+    ) : (
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.25, height: 32 }}>
+        {calView === "day" && (
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            onClick={() => {
+              focusOnViewChangeRef.current = true;
+              setCalView("month");
+            }}
+            endIcon={<ChevronIcon size={16} />}
+            sx={{ height: 32, fontWeight: 800, fontSize: "var(--lh-text-md)", px: 1, minWidth: 0 }}
+          >
+            {monthLabelFor(view)}
+          </ModernButton>
+        )}
+        <ModernButton
+          buttonVariant="ghost"
+          size="small"
+          onClick={() => {
+            focusOnViewChangeRef.current = true;
+            setYearDraft(String(view.getFullYear()));
+            setCalView("year");
+          }}
+          endIcon={<ChevronIcon size={16} />}
+          sx={(th: Theme) => ({
+            height: 32,
+            fontWeight: 800,
+            fontSize: "var(--lh-text-md)",
+            px: 1,
+            minWidth: 0,
+            ...(calView === "month"
+              ? {
+                  bgcolor: alpha(th.palette.primary.main, 0.12),
+                  color: "primary.main",
+                }
+              : null),
+          })}
+        >
+          {String(view.getFullYear())}
+        </ModernButton>
+      </Stack>
+    );
 
   const monthTitle = (m: Date) => (
     <Typography
@@ -851,7 +1299,7 @@ export default function ModernDateTimePicker({
             fontSize: "var(--lh-text-base)",
             fontFamily: "var(--font-body)",
             fontVariantNumeric: "tabular-nums",
-            color: displayText ? "text.primary" : "text.disabled",
+            color: displayText ? "text.primary" : "text.secondary",
           }}
         >
           {displayText || ph}
@@ -889,7 +1337,7 @@ export default function ModernDateTimePicker({
             mt: 0.5,
             ml: 0.5,
             fontSize: "var(--lh-text-xs)",
-            color: error ? "error.main" : "text.disabled",
+            color: error ? "error.main" : "text.secondary",
           }}
         >
           {helperText}
@@ -959,42 +1407,80 @@ export default function ModernDateTimePicker({
               })}
             </Stack>
             {/* dual nav */}
-            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, px: 2, pt: 1.5, pb: 0.5 }}>
+            <Stack
+              ref={headerRef}
+              direction="row"
+              sx={{
+                alignItems: "center",
+                gap: 0.5,
+                px: 2,
+                pt: 1.5,
+                pb: 0.5,
+                height: 50,
+                boxSizing: "border-box",
+              }}
+            >
+              {calView === "day" && (
+                <IconButton
+                  size="small"
+                  aria-label={t("datetimePicker.prevYear")}
+                  onClick={() => setView(addMonths(view, -12))}
+                >
+                  <ChevronDoubleIcon size={20} sx={{ transform: "rotate(90deg)" }} />
+                </IconButton>
+              )}
               <IconButton
+                ref={prevArrowRef}
                 size="small"
-                aria-label={t("datetimePicker.prevYear")}
-                onClick={() => setView(addMonths(view, -12))}
-              >
-                <ChevronDoubleIcon size={20} sx={{ transform: "rotate(90deg)" }} />
-              </IconButton>
-              <IconButton
-                size="small"
-                aria-label={t("datetimePicker.prevMonth")}
-                onClick={() => setView(addMonths(view, -1))}
+                aria-label={prevAriaLabel}
+                disabled={prevDisabled}
+                onClick={stepPrev}
               >
                 <ChevronIcon size={20} sx={{ transform: "rotate(90deg)" }} />
               </IconButton>
-              {monthTitle(view)}
-              {numberOfMonths === 2 && monthTitle(addMonths(view, 1))}
+              <Box
+                sx={{
+                  flex: 1,
+                  display: "flex",
+                  justifyContent: calView === "year" ? "flex-start" : "center",
+                }}
+              >
+                {headerLeft}
+              </Box>
+              {calView === "day" && numberOfMonths === 2 && monthTitle(addMonths(view, 1))}
               <IconButton
+                ref={nextArrowRef}
                 size="small"
-                aria-label={t("datetimePicker.nextMonth")}
-                onClick={() => setView(addMonths(view, 1))}
+                aria-label={nextAriaLabel}
+                disabled={nextDisabled}
+                onClick={stepNext}
               >
                 <ChevronIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
               </IconButton>
-              <IconButton
-                size="small"
-                aria-label={t("datetimePicker.nextYear")}
-                onClick={() => setView(addMonths(view, 12))}
-              >
-                <ChevronDoubleIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
-              </IconButton>
+              {calView === "day" && (
+                <IconButton
+                  size="small"
+                  aria-label={t("datetimePicker.nextYear")}
+                  onClick={() => setView(addMonths(view, 12))}
+                >
+                  <ChevronDoubleIcon size={20} sx={{ transform: "rotate(-90deg)" }} />
+                </IconButton>
+              )}
             </Stack>
-            <Stack direction="row" divider={<Divider orientation="vertical" flexItem />}>
-              {renderMonth(view)}
-              {numberOfMonths === 2 && renderMonth(addMonths(view, 1))}
-            </Stack>
+            {calView === "day" ? (
+              <Stack direction="row" divider={<Divider orientation="vertical" flexItem />}>
+                {calendarBody(renderMonth(view), false, bodyRef)}
+                {numberOfMonths === 2 && calendarBody(renderMonth(addMonths(view, 1)))}
+              </Stack>
+            ) : calView === "month" ? (
+              <Box sx={{ display: "flex", justifyContent: "center" }}>
+                {calendarBody(renderMonthGrid(), numberOfMonths === 2, bodyRef)}
+              </Box>
+            ) : (
+              <Box sx={{ display: "flex", justifyContent: "center" }}>
+                {calendarBody(renderYearGrid(), numberOfMonths === 2, bodyRef)}
+              </Box>
+            )}
             {footer("default")}
           </Box>
         ) : (
@@ -1086,6 +1572,7 @@ export default function ModernDateTimePicker({
               )}
               <Box>
                 <Stack
+                  ref={headerRef}
                   direction="row"
                   sx={{
                     alignItems: "center",
@@ -1093,12 +1580,23 @@ export default function ModernDateTimePicker({
                     px: 2,
                     pt: 1.75,
                     pb: 1,
+                    height: 54,
+                    boxSizing: "border-box",
+                    gap: 1,
                   }}
                 >
-                  {monthTitle(view)}
+                  {headerLeft}
                   {nav}
                 </Stack>
-                {renderMonth(view)}
+                {calendarBody(
+                  calView === "day"
+                    ? renderMonth(view)
+                    : calView === "month"
+                      ? renderMonthGrid()
+                      : renderYearGrid(),
+                  false,
+                  bodyRef,
+                )}
               </Box>
               {mode === "datetime" && <Divider orientation="vertical" flexItem />}
               {mode === "datetime" && timeBlock(false)}

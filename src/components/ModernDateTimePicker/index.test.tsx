@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { fireEvent } from "@testing-library/dom";
+import { Box } from "@mui/material";
 import { renderWithProviders, screen, userEvent, waitFor, within } from "../../../test/render";
 import ModernDateTimePicker, { type DateRangePreset } from "./index";
 
@@ -204,20 +205,22 @@ describe("<ModernDateTimePicker />", () => {
     await user.click(screen.getByRole("button", { name: "Next month" }));
     await user.click(screen.getByRole("button", { name: "Today" }));
     const now = new Date();
-    const title = now.toLocaleString("en-US", { month: "long", year: "numeric" });
-    expect(screen.getByText(title)).toBeInTheDocument();
+    const shortMonth = now.toLocaleString("en-US", { month: "short" });
+    expect(screen.getByRole("button", { name: shortMonth })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: String(now.getFullYear()) })).toBeInTheDocument();
   });
 
   it("month nav moves the visible month backward and forward", async () => {
     const user = userEvent.setup();
     renderWithProviders(<ModernDateTimePicker mode="date" value={REF} />);
     await user.click(screen.getByRole("button", { name: /15\/06\/2026/i }));
-    expect(screen.getByText("June 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jun" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous month" }));
-    expect(screen.getByText("May 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "May" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next month" }));
     await user.click(screen.getByRole("button", { name: "Next month" }));
-    expect(screen.getByText("July 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jul" })).toBeInTheDocument();
   });
 
   // ── range selection logic ───────────────────────────────────────────────────
@@ -296,12 +299,15 @@ describe("<ModernDateTimePicker />", () => {
     const user = userEvent.setup();
     renderWithProviders(<ModernDateTimePicker mode="range" value={[REF, null]} />);
     await user.click(screen.getByRole("button", { name: /15\/06\/2026/i }));
-    expect(screen.getByText("June 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jun" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous year" }));
-    expect(screen.getByText("June 2025")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jun" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2025" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next year" }));
     await user.click(screen.getByRole("button", { name: "Next year" }));
-    expect(screen.getByText("June 2027")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jun" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2027" })).toBeInTheDocument();
   });
 
   it("range with numberOfMonths=1 renders a single month", async () => {
@@ -310,7 +316,8 @@ describe("<ModernDateTimePicker />", () => {
       <ModernDateTimePicker mode="range" value={[REF, null]} numberOfMonths={1} />,
     );
     await user.click(screen.getByRole("button", { name: /15\/06\/2026/i }));
-    expect(screen.getByText("June 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jun" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
     expect(screen.queryByText("July 2026")).toBeNull();
   });
 
@@ -641,5 +648,431 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
     expect(within(quickPick).getByRole("button", { name: "+3 days" })).toBeInTheDocument();
     expect(within(quickPick).getByRole("button", { name: "+7 days" })).toBeInTheDocument();
     expect(within(quickPick).getByRole("button", { name: "End of month" })).toBeInTheDocument();
+  });
+
+  it("renders 42 day cells for every month (Dec 2026, Nov 2026, Feb 2027)", async () => {
+    const user = userEvent.setup();
+    const months = [
+      new Date(2026, 11, 15), // Dec 2026
+      new Date(2026, 10, 15), // Nov 2026
+      new Date(2027, 1, 15), // Feb 2027 (starts Mon, 28 days)
+    ];
+    for (const m of months) {
+      const { unmount } = renderWithProviders(
+        <ModernDateTimePicker mode="date" value={m} presets={false} />,
+      );
+      await user.click(screen.getByRole("button"));
+      await screen.findByRole("button", { name: "Done" });
+      const dayButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter(
+        (b) =>
+          /^\d{1,2}$/.test(b.textContent ?? "") &&
+          !b.hasAttribute("data-wheel-item") &&
+          !b.getAttribute("aria-label"),
+      );
+      expect(dayButtons).toHaveLength(42);
+      unmount();
+    }
+  });
+
+  it("placeholder, helper text and weekday header use text.secondary", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <Box data-testid="ref-secondary" sx={{ color: "text.secondary" }} />
+        <ModernDateTimePicker
+          mode="date"
+          value={null}
+          placeholder="Pick a date"
+          helperText="Optional helper"
+          presets={false}
+        />
+      </>,
+    );
+    const expectedColor = getComputedStyle(screen.getByTestId("ref-secondary")).color;
+    expect(getComputedStyle(screen.getByText("Pick a date")).color).toBe(expectedColor);
+    expect(getComputedStyle(screen.getByText("Optional helper")).color).toBe(expectedColor);
+
+    await user.click(screen.getByRole("button"));
+    await screen.findByRole("button", { name: "Done" });
+    expect(getComputedStyle(screen.getByText("Mo")).color).toBe(expectedColor);
+  });
+});
+
+describe("month and year views", () => {
+  const DEC_2026 = new Date(2026, 11, 19);
+
+  it("header shows month and year buttons without aria-label or aria-expanded; month button exists only in day view", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    const monthBtn = await screen.findByRole("button", { name: "Tháng 12" });
+    const yearBtn = screen.getByRole("button", { name: "2026" });
+    expect(monthBtn).not.toHaveAttribute("aria-label");
+    expect(yearBtn).not.toHaveAttribute("aria-label");
+    expect(monthBtn).not.toHaveAttribute("aria-expanded");
+    expect(yearBtn).not.toHaveAttribute("aria-expanded");
+
+    await user.click(monthBtn);
+    expect(yearBtn).not.toHaveAttribute("aria-expanded");
+    // Header month button is hidden in month view; only the grid's "Tháng 12" cell remains.
+    expect(screen.getAllByRole("button", { name: "Tháng 12" })).toHaveLength(1);
+  });
+
+  it("focuses the viewed month cell on month view, and the selected or first day on day view", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+
+    const decCell = screen.getByRole("button", { name: "Tháng 12" });
+    expect(document.activeElement).toBe(decCell);
+
+    // Pick Nov 2026 (not the selected month) -> focuses day 1 of Nov
+    await user.click(screen.getByRole("button", { name: "Tháng 11" }));
+    expect(document.activeElement).toBe(dayButton(1));
+
+    // Switch back to Dec 2026 (selected month, 19/12/2026) -> focuses day 19
+    await user.click(screen.getByRole("button", { name: "Tháng 11" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 12" }));
+    expect(document.activeElement).toBe(dayButton(19));
+  });
+
+  it("opening year view focuses and selects the prefilled year so typing 1992 replaces it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    const input = screen.getByRole("textbox", { name: "Gõ năm" }) as HTMLInputElement;
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("2026");
+
+    await user.keyboard("1992");
+    expect(screen.getByRole("button", { name: "Tháng 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1992" })).toBeInTheDocument();
+  });
+
+  it("year view shows 20 years and steps 20 years forward", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    for (let y = 2020; y <= 2039; y++) {
+      expect(screen.getByRole("button", { name: String(y) })).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("button", { name: "20 năm sau" }));
+    for (let y = 2040; y <= 2059; y++) {
+      expect(screen.getByRole("button", { name: String(y) })).toBeInTheDocument();
+    }
+  });
+
+  it("reaches 12/03/1992 via year -> month -> day with 42 day cells", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+    await user.click(screen.getByRole("button", { name: "20 năm trước" }));
+    await user.click(screen.getByRole("button", { name: "20 năm trước" }));
+    for (let y = 1980; y <= 1999; y++) {
+      expect(screen.getByRole("button", { name: String(y) })).toBeInTheDocument();
+    }
+
+    await user.click(screen.getByRole("button", { name: "1992" }));
+    for (let m = 1; m <= 12; m++) {
+      expect(screen.getAllByRole("button", { name: `Tháng ${m}` }).length).toBeGreaterThanOrEqual(
+        1,
+      );
+    }
+
+    await user.click(screen.getByRole("button", { name: "Tháng 3" }));
+    expect(screen.getByRole("button", { name: "Tháng 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1992" })).toBeInTheDocument();
+    const dayButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter(
+      (b) =>
+        /^\d{1,2}$/.test(b.textContent ?? "") &&
+        !b.hasAttribute("data-wheel-item") &&
+        !b.getAttribute("aria-label"),
+    );
+    expect(dayButtons).toHaveLength(42);
+  });
+
+  it("clicking month button opens month grid directly and arrows step one year", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    expect(screen.getByRole("button", { name: "Tháng 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Năm ngoái" }));
+    expect(screen.getByRole("button", { name: "2025" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Năm tới" }));
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
+  });
+
+  it("year input jumps on valid 4-digit year (1992) and ignores partial (199) or out-of-range (3000)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    const input = screen.getByRole("textbox", { name: "Gõ năm" });
+    await user.type(input, "199");
+    expect(screen.getByRole("button", { name: "2020" })).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, "3000");
+    expect(screen.getByRole("button", { name: "2020" })).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, "1992");
+    expect(screen.getByRole("button", { name: "Tháng 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1992" })).toBeInTheDocument();
+  });
+
+  it("disables years and months wholly outside minDateTime", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={DEC_2026}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    const y2025 = screen.getByRole("button", { name: "2025" });
+    expect(y2025).toBeDisabled();
+    await user.click(y2025);
+    // Still in year view
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "2026" }));
+    const novBtn = screen.getByRole("button", { name: "Tháng 11" });
+    const decBtn = screen.getAllByRole("button", { name: "Tháng 12" }).at(-1)!;
+    expect(novBtn).toBeDisabled();
+    expect(decBtn).not.toBeDisabled();
+  });
+
+  it("resets to day view when closed and reopened", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+    expect(screen.getByRole("button", { name: "2020" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Hoàn tất" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Hoàn tất" })).toBeNull());
+
+    await user.click(screen.getByRole("button"));
+    await screen.findByRole("button", { name: "Hoàn tất" });
+    expect(screen.queryByRole("button", { name: "2020" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tháng 12" })).toBeInTheDocument();
+  });
+
+  it("range mode: month/year views replace both grids and picking March 1992 shows March and April 1992", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker mode="range" value={[DEC_2026, null]} numberOfMonths={2} />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+    await user.click(screen.getByRole("button", { name: "20 năm trước" }));
+    await user.click(screen.getByRole("button", { name: "20 năm trước" }));
+    await user.click(screen.getByRole("button", { name: "1992" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 3" }));
+
+    expect(screen.getByRole("button", { name: "Tháng 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1992" })).toBeInTheDocument();
+    expect(screen.getByText(/tháng tư 1992/i)).toBeInTheDocument();
+  });
+
+  it("en locale: month button reads short month name (Dec)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "en",
+    });
+    await user.click(screen.getByRole("button"));
+    expect(await screen.findByRole("button", { name: "Dec" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
+  });
+
+  it("disables prev/next arrows in month and year views when target is out of bounds", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={DEC_2026}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    expect(screen.getByRole("button", { name: "Năm ngoái" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Năm tới" })).not.toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "2026" }));
+    expect(screen.getByRole("button", { name: "20 năm trước" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "20 năm sau" })).not.toBeDisabled();
+  });
+
+  it("disabled month cell gets no current-view tint", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 11, 5)}
+        minDateTime={new Date(2027, 0, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    const decCell = screen.getByRole("button", { name: "Tháng 12" });
+    expect(decCell).toBeDisabled();
+    expect(getComputedStyle(decCell).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("20-year arrows update the year field to the new viewed year", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+      locale: "vi",
+    });
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "2026" }));
+
+    const input = screen.getByRole("textbox", { name: "Gõ năm" });
+    expect(input).toHaveValue("2026");
+    await user.click(screen.getByRole("button", { name: "20 năm sau" }));
+    expect(input).toHaveValue("2046");
+  });
+
+  it("coarse pointer focuses the current year cell instead of the year field", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<ModernDateTimePicker mode="date" value={DEC_2026} presets={false} />, {
+        locale: "vi",
+      });
+      await user.click(screen.getByRole("button"));
+      await user.click(await screen.findByRole("button", { name: "2026" }));
+
+      const yearCell = screen.getByRole("button", { name: "2026" });
+      expect(document.activeElement).toBe(yearCell);
+      expect(screen.getByRole("textbox", { name: "Gõ năm" })).not.toHaveFocus();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it("focuses the selected day when it is enabled (value 15, min 10)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 11, 15)}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 12" }));
+
+    const focused = document.activeElement as HTMLButtonElement;
+    expect(focused.tagName).toBe("BUTTON");
+    expect(Number(focused.textContent)).toBeGreaterThanOrEqual(10);
+  });
+
+  it("skips disabled selected day (5) and focuses first enabled day (10) when picking a month", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 11, 5)}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+    await user.click(screen.getByRole("button", { name: "Tháng 12" }));
+
+    expect(document.activeElement).toBe(dayButton(10));
+  });
+
+  it("focuses first enabled month cell when current month cell is disabled", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={new Date(2026, 10, 15)}
+        minDateTime={new Date(2026, 11, 10)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 11" }));
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tháng 12" }));
+  });
+
+  it("moves focus to next arrow when clicking prev arrow disables it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ModernDateTimePicker
+        mode="date"
+        value={DEC_2026}
+        minDateTime={new Date(2025, 0, 1)}
+        presets={false}
+      />,
+      { locale: "vi" },
+    );
+    await user.click(screen.getByRole("button"));
+    await user.click(await screen.findByRole("button", { name: "Tháng 12" }));
+
+    const prevBtn = screen.getByRole("button", { name: "Năm ngoái" });
+    const nextBtn = screen.getByRole("button", { name: "Năm tới" });
+    await user.click(prevBtn);
+
+    expect(prevBtn).toBeDisabled();
+    expect(document.activeElement).toBe(nextBtn);
   });
 });
