@@ -167,7 +167,17 @@ export const tiaSang: ThemeSkin = {
     },
   },
   shadowRgbLight: "15,30,50",
-  shape: DEFAULT_SHAPE,
+  shape: {
+    ...DEFAULT_SHAPE,
+    radiusScale: 0.55,
+    buttonShape: "radius",
+    inputStyle: "outlined",
+    borderWidth: 1,
+    shadowStyle: "crisp",
+    surface: "outlined",
+    density: "compact",
+    typeRatio: 1.25,
+  },
   fonts: {
     display: "var(--font-space-grotesk), 'Space Grotesk', sans-serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",

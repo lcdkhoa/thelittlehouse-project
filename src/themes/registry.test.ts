@@ -86,7 +86,11 @@ describe("theme registry", () => {
 
     it("every skin carries a shape", () => {
       for (const id of THEME_IDS) {
-        expect(getThemeSkin(id).shape).toEqual(DEFAULT_SHAPE);
+        expect(getThemeSkin(id).shape).toMatchObject({
+          radius: DEFAULT_SHAPE.radius,
+          text: DEFAULT_SHAPE.text,
+          shadowStrength: DEFAULT_SHAPE.shadowStrength,
+        });
       }
     });
 

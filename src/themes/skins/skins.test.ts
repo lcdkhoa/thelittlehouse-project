@@ -188,3 +188,84 @@ describe("text on a tint (D-433)", () => {
     });
   }
 });
+
+const EXPECTED_PRESETS: Record<
+  (typeof THEME_IDS)[number],
+  {
+    radiusScale: number;
+    buttonShape: string;
+    inputStyle: string;
+    borderWidth: number;
+    shadowStyle: string;
+    surface: string;
+    density: string;
+    typeRatio: number;
+  }
+> = {
+  "nha-nho": {
+    radiusScale: 1,
+    buttonShape: "radius",
+    inputStyle: "outlined",
+    borderWidth: 1,
+    shadowStyle: "soft",
+    surface: "outlined",
+    density: "regular",
+    typeRatio: 1.25,
+  },
+  "hoc-vui": {
+    radiusScale: 1.5,
+    buttonShape: "pill",
+    inputStyle: "outlined",
+    borderWidth: 0,
+    shadowStyle: "cloud",
+    surface: "raised",
+    density: "airy",
+    typeRatio: 1.25,
+  },
+  "hop-mau": {
+    radiusScale: 1.3,
+    buttonShape: "pill",
+    inputStyle: "outlined",
+    borderWidth: 2,
+    shadowStyle: "hard",
+    surface: "raised",
+    density: "airy",
+    typeRatio: 1.333,
+  },
+  "muc-tim": {
+    radiusScale: 0.35,
+    buttonShape: "radius",
+    inputStyle: "underline",
+    borderWidth: 1,
+    shadowStyle: "none",
+    surface: "outlined",
+    density: "regular",
+    typeRatio: 1.2,
+  },
+  "bang-xanh": {
+    radiusScale: 0.2,
+    buttonShape: "radius",
+    inputStyle: "outlined",
+    borderWidth: 1,
+    shadowStyle: "none",
+    surface: "filled",
+    density: "compact",
+    typeRatio: 1.2,
+  },
+  "tia-sang": {
+    radiusScale: 0.55,
+    buttonShape: "radius",
+    inputStyle: "outlined",
+    borderWidth: 1,
+    shadowStyle: "crisp",
+    surface: "outlined",
+    density: "compact",
+    typeRatio: 1.25,
+  },
+};
+
+describe("skin shape presets (Theme 2.0 step 4)", () => {
+  it.each(THEME_IDS)("%s ships its preset", (id) => {
+    expect(getThemeSkin(id).shape).toMatchObject(EXPECTED_PRESETS[id]);
+  });
+});

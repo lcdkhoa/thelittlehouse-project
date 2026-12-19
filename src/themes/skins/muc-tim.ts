@@ -167,7 +167,17 @@ export const mucTim: ThemeSkin = {
     },
   },
   shadowRgbLight: "40,28,60",
-  shape: DEFAULT_SHAPE,
+  shape: {
+    ...DEFAULT_SHAPE,
+    radiusScale: 0.35,
+    buttonShape: "radius",
+    inputStyle: "underline",
+    borderWidth: 1,
+    shadowStyle: "none",
+    surface: "outlined",
+    density: "regular",
+    typeRatio: 1.2,
+  },
   fonts: {
     display: "var(--font-literata), 'Literata', serif",
     body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",

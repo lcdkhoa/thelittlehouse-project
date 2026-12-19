@@ -191,7 +191,17 @@ export const hocVui: ThemeSkin = {
   // Cool navy-tinted elevation in light mode.
   shadowRgbLight: "20,30,50",
 
-  shape: DEFAULT_SHAPE,
+  shape: {
+    ...DEFAULT_SHAPE,
+    radiusScale: 1.5,
+    buttonShape: "pill",
+    inputStyle: "outlined",
+    borderWidth: 0,
+    shadowStyle: "cloud",
+    surface: "raised",
+    density: "airy",
+    typeRatio: 1.25,
+  },
 
   // Display: Comfortaa (round, playful — the kid-friendly voice, 100% Vietnamese).
   // Body: Nunito (rounded humanist, sustained reading). Mono shared with the host.

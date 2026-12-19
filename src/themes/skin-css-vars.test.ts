@@ -14,6 +14,6 @@ describe("skinCssVars", () => {
   });
 
   it("emits shape radius vars into subtree overrides", () => {
-    expect(skinCssVars("hop-mau")["--lh-radius-md"]).toBe("18px");
+    expect(skinCssVars("hop-mau")["--lh-radius-md"]).toBe("23px");
   });
 });

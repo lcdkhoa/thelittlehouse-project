@@ -169,7 +169,17 @@ export const hopMau: ThemeSkin = {
     },
   },
   shadowRgbLight: "10,50,45",
-  shape: DEFAULT_SHAPE,
+  shape: {
+    ...DEFAULT_SHAPE,
+    radiusScale: 1.3,
+    buttonShape: "pill",
+    inputStyle: "outlined",
+    borderWidth: 2,
+    shadowStyle: "hard",
+    surface: "raised",
+    density: "airy",
+    typeRatio: 1.333,
+  },
   fonts: {
     display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
     body: "var(--font-nunito), 'Nunito', system-ui, sans-serif",
