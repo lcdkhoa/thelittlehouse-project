@@ -382,6 +382,10 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             paddingInline: 18,
             variants: [
               {
+                props: { size: "medium" },
+                style: { paddingBlock: "calc(var(--lh-density, 1) * 6px)" },
+              },
+              {
                 props: { variant: "outlined", size: "medium" },
                 style: { paddingBlock: "calc(var(--lh-density, 1) * 5px)" },
               },
@@ -390,9 +394,6 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
           contained: {
             boxShadow: "var(--lh-shadow-btn)",
             "&:hover": { boxShadow: "var(--lh-shadow-btn)" },
-          },
-          sizeMedium: {
-            paddingBlock: "calc(var(--lh-density, 1) * 6px)",
           },
         },
       },

@@ -244,18 +244,22 @@ describe("shape CSS variables in theme overrides (Theme 2.0 step 2)", () => {
     const btnRoot = components.MuiButton.styleOverrides?.root as Record<string, unknown>;
     expect(btnRoot.borderRadius).toBe("var(--lh-radius-btn)");
     expect("boxShadow" in btnRoot).toBe(false);
-    expect(btnRoot.variants).toContainEqual({
-      props: { variant: "outlined", size: "medium" },
-      style: { paddingBlock: "calc(var(--lh-density, 1) * 5px)" },
-    });
+    expect(btnRoot.variants).toEqual([
+      {
+        props: { size: "medium" },
+        style: { paddingBlock: "calc(var(--lh-density, 1) * 6px)" },
+      },
+      {
+        props: { variant: "outlined", size: "medium" },
+        style: { paddingBlock: "calc(var(--lh-density, 1) * 5px)" },
+      },
+    ]);
     const btnContained = components.MuiButton.styleOverrides?.contained as Record<string, unknown>;
     expect(btnContained.boxShadow).toBe("var(--lh-shadow-btn)");
     expect((btnContained["&:hover"] as Record<string, unknown>)?.boxShadow).toBe(
       "var(--lh-shadow-btn)",
     );
-    const btnMed = components.MuiButton.styleOverrides?.sizeMedium as Record<string, unknown>;
-    expect(btnMed.paddingBlock).toBe("calc(var(--lh-density, 1) * 6px)");
-    expect(Object.keys(btnMed).every((k) => !k.startsWith("&"))).toBe(true);
+    expect(components.MuiButton.styleOverrides?.sizeMedium).toBeUndefined();
 
     const inputRoot = components.MuiOutlinedInput.styleOverrides?.root as Record<string, unknown>;
     expect(inputRoot.borderRadius).toBe("var(--lh-input-radius)");
