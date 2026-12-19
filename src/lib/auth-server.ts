@@ -333,7 +333,7 @@ export const auth = betterAuth({
       // Personal shape & layout overrides (Theme 2.0, D-505). `input: false`
       // so Better Auth's own update-user cannot write it unvalidated; written
       // via Prisma in /api/account/theme after zod + tier check.
-      themeOverrides: { type: "json", required: false, defaultValue: null, input: false },
+      themeOverrides: { type: "json", required: false, input: false },
       // Mốc chấp nhận điều khoản (D-389). `input: false` là điểm mấu chốt, không
       // phải hình thức: đây là thứ đem ra dùng khi tranh chấp, nên client tuyệt
       // đối không được tự đóng dấu hay tự sửa ngày. Chỉ hook `user.create.before`

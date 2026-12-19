@@ -3,6 +3,7 @@ import { isHttpUrl } from "@/utils/http-url";
 import { CSS_HEX_COLOR_RE, CSS_POSITION_RE } from "@/utils/css-safe";
 import { PATTERN_INTENSITIES } from "@/styles/page-pattern";
 import {
+  BORDER_WIDTHS,
   BUTTON_SHAPES,
   DENSITIES,
   INPUT_STYLES,
@@ -10,6 +11,7 @@ import {
   RADIUS_SCALE_MIN,
   SHADOW_STYLES,
   SURFACES,
+  TYPE_RATIOS,
 } from "@/styles/shape";
 import { LEARN_LAYOUTS } from "@/themes/overrides";
 import { THEME_IDS } from "@/themes/registry";
@@ -71,28 +73,37 @@ function withoutDefaults<S extends z.ZodRawShape>(shape: S): StripDefaults<S> {
   ) as StripDefaults<S>;
 }
 
-// Theme skin preference (D-181). `null` clears it (revert to host default) and
-// is never gated; a non-null value must be a known theme id.
-// Cả hai trường đều OPTIONAL (PATCH bán phần) nhưng KHÔNG trường nào có
-// `.default()`: một default ở đây sẽ khiến PATCH chỉ đổi theme âm thầm ghi đè độ
-// đậm hoa văn về mặc định (đúng bẫy D-279/280 — `.partial()` vẫn giữ `.default()`).
-// `.refine` chặn body rỗng, nếu không route sẽ báo 200 mà không ghi gì.
 // Theme 2.0 personal shape & layout patch (D-505). All fields optional; unknown keys stripped.
+const literalUnion = <T extends readonly [number, number, ...number[]]>(values: T) =>
+  z.union(
+    values.map((v) => z.literal(v)) as unknown as [
+      z.ZodLiteral<T[number]>,
+      z.ZodLiteral<T[number]>,
+      ...z.ZodLiteral<T[number]>[],
+    ],
+  );
+
 export const shapePatchSchema = z.object({
   radiusScale: z.number().finite().min(RADIUS_SCALE_MIN).max(RADIUS_SCALE_MAX).optional(),
   buttonShape: z.enum(BUTTON_SHAPES).optional(),
   inputStyle: z.enum(INPUT_STYLES).optional(),
-  borderWidth: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
+  borderWidth: literalUnion(BORDER_WIDTHS).optional(),
   shadowStyle: z.enum(SHADOW_STYLES).optional(),
   surface: z.enum(SURFACES).optional(),
   density: z.enum(DENSITIES).optional(),
-  typeRatio: z.union([z.literal(1.2), z.literal(1.25), z.literal(1.333)]).optional(),
+  typeRatio: literalUnion(TYPE_RATIOS).optional(),
 });
 
 export const themeOverridesSchema = shapePatchSchema.extend({
   learnLayout: z.enum(LEARN_LAYOUTS).optional(),
 });
 
+// Theme skin preference (D-181). `null` clears it (revert to host default) and
+// is never gated; a non-null value must be a known theme id.
+// Cả hai trường đều OPTIONAL (PATCH bán phần) nhưng KHÔNG trường nào có
+// `.default()`: một default ở đây sẽ khiến PATCH chỉ đổi theme âm thầm ghi đè độ
+// đậm hoa văn về mặc định (đúng bẫy D-279/280 — `.partial()` vẫn giữ `.default()`).
+// `.refine` chặn body rỗng, nếu không route sẽ báo 200 mà không ghi gì.
 export const updateThemeSchema = z
   .object({
     themePreset: z.union([z.enum(THEME_IDS as [string, ...string[]]), z.null()]).optional(),

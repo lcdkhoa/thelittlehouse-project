@@ -43,9 +43,11 @@ export default function ThemeCustomizePanel() {
 
   const overrideSeq = useRef(0);
   const confirmedOverrides = useRef<ThemeOverrides | null>(themeOverrides);
+  const draftOverrides = useRef<ThemeOverrides | null>(themeOverrides);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
-    // Keep confirmed ref aligned when context is seeded initially.
+    draftOverrides.current = themeOverrides;
     if (overrideSeq.current === 0) {
       confirmedOverrides.current = themeOverrides;
     }
@@ -54,52 +56,74 @@ export default function ThemeCustomizePanel() {
   const activeSkinId = resolveSkinId({ themePreset, hostBrandId: brand.id });
   const activeSkin = getThemeSkin(activeSkinId);
   const activeName = isThemeId(themePreset) ? t(THEMES[themePreset].nameKey) : t("themes.default");
-  const resolvedShape = resolveShape(activeSkin.shape, shapePatchOf(themeOverrides));
+  const resolvedShape = resolveShape(
+    activeSkin.shape,
+    allowed ? shapePatchOf(themeOverrides) : null,
+  );
   const activeLayout = learnLayoutOf(themeOverrides, allowed);
   const hasStored = themeOverrides !== null;
 
-  const commitOverrides = async (next: ThemeOverrides | null, isReset = false) => {
+  const commitOverrides = (next: ThemeOverrides | null, isReset = false) => {
     const seq = ++overrideSeq.current;
+    draftOverrides.current = next;
     setErrorBanner(null);
     if (isReset) setResetting(true);
     setThemeOverrides(next);
-    try {
-      const res = await fetch(THEME_ENDPOINT, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ themeOverrides: next }),
-      });
-      if (!res.ok) {
-        if (res.status === 403) {
-          const payload = (await res.json().catch(() => ({}))) as { code?: string };
-          if (overrideSeq.current !== seq) return;
-          setThemeOverrides(confirmedOverrides.current);
-          if (payload.code === "FEATURE_LOCKED") {
-            setErrorBanner(t("themes.customize.lockedHint"));
-            return;
+
+    const task = saveQueue.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const res = await fetch(THEME_ENDPOINT, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ themeOverrides: next }),
+          });
+          if (!res.ok) {
+            if (res.status === 403) {
+              const payload = (await res.json().catch(() => ({}))) as { code?: string };
+              if (overrideSeq.current !== seq) return;
+              draftOverrides.current = confirmedOverrides.current;
+              setThemeOverrides(confirmedOverrides.current);
+              if (payload.code === "FEATURE_LOCKED") {
+                setErrorBanner(t("themes.customize.lockedHint"));
+                return;
+              }
+            }
+            throw new Error("failed");
           }
+          confirmedOverrides.current = next;
+        } catch {
+          if (overrideSeq.current !== seq) return;
+          draftOverrides.current = confirmedOverrides.current;
+          setThemeOverrides(confirmedOverrides.current);
+          snackbar.error(t("errors.generic"));
+        } finally {
+          if (isReset) setResetting(false);
         }
-        throw new Error("failed");
-      }
-      if (overrideSeq.current === seq) {
-        confirmedOverrides.current = next;
-      }
-    } catch {
-      if (overrideSeq.current !== seq) return;
-      setThemeOverrides(confirmedOverrides.current);
-      snackbar.error(t("errors.generic"));
-    } finally {
-      if (isReset) setResetting(false);
-    }
+      });
+
+    saveQueue.current = task;
+    return task;
   };
 
   const handleShapeChange = (patch: ShapePatch) => {
-    const next: ThemeOverrides = { ...(themeOverrides ?? {}), ...patch };
+    const next: ThemeOverrides = { ...(draftOverrides.current ?? {}), ...patch };
+    if (patch.radiusScale !== undefined && Object.keys(patch).length === 1) {
+      draftOverrides.current = next;
+      setThemeOverrides(next);
+      return;
+    }
+    void commitOverrides(next);
+  };
+
+  const handleShapeCommit = (patch: ShapePatch) => {
+    const next: ThemeOverrides = { ...(draftOverrides.current ?? {}), ...patch };
     void commitOverrides(next);
   };
 
   const handleLayoutChange = (layout: LearnLayout) => {
-    const next: ThemeOverrides = { ...(themeOverrides ?? {}), learnLayout: layout };
+    const next: ThemeOverrides = { ...(draftOverrides.current ?? {}), learnLayout: layout };
     void commitOverrides(next);
   };
 
@@ -147,6 +171,7 @@ export default function ThemeCustomizePanel() {
               <ShapeControls
                 value={resolvedShape}
                 onChange={handleShapeChange}
+                onCommit={handleShapeCommit}
                 disabled={!allowed}
                 idPrefix="personal-shape"
               />

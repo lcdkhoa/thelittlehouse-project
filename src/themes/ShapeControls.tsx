@@ -20,6 +20,7 @@ import {
 export interface ShapeControlsProps {
   value: ShapeTokens;
   onChange: (patch: ShapePatch) => void;
+  onCommit?: (patch: ShapePatch) => void;
   disabled: boolean;
   idPrefix: string;
 }
@@ -79,7 +80,13 @@ const ENUM_GROUPS: readonly EnumGroup<keyof Omit<ShapeTokens, "radiusScale">>[] 
 /**
  * Shared shape-token controls (used by `/account/theme` and per-course shape settings).
  */
-export default function ShapeControls({ value, onChange, disabled, idPrefix }: ShapeControlsProps) {
+export default function ShapeControls({
+  value,
+  onChange,
+  onCommit,
+  disabled,
+  idPrefix,
+}: ShapeControlsProps) {
   const { t } = useTranslation();
 
   return (
@@ -117,6 +124,9 @@ export default function ShapeControls({ value, onChange, disabled, idPrefix }: S
           aria-label={t("themes.customize.radius")}
           onChange={(_e, next) => {
             if (typeof next === "number") onChange({ radiusScale: next });
+          }}
+          onChangeCommitted={(_e, next) => {
+            if (typeof next === "number") (onCommit ?? onChange)({ radiusScale: next });
           }}
         />
       </Box>

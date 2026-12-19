@@ -33,10 +33,10 @@ function LargePreviewKit({ skinName }: { skinName: string }) {
     <Box
       data-testid="theme-preview-large"
       sx={{
-        bgcolor: "var(--lh-card-bg, background.paper)",
+        bgcolor: "var(--lh-card-bg, var(--lh-surface-card))",
         borderStyle: "solid",
         borderWidth: "var(--lh-card-border-w, 1px)",
-        borderColor: "var(--lh-card-border-c, divider)",
+        borderColor: "var(--lh-card-border-c, var(--lh-border-subtle))",
         boxShadow: "var(--lh-card-shadow, none)",
         borderRadius: "var(--lh-radius-lg)",
         overflow: "hidden",
@@ -239,10 +239,10 @@ export default function ThemePreviewPanel({ skinName, size = "compact" }: ThemeP
       sx={{
         position: { md: "sticky" },
         top: 16,
-        bgcolor: "var(--lh-card-bg, background.paper)",
+        bgcolor: "var(--lh-card-bg, var(--lh-surface-card))",
         borderStyle: "solid",
         borderWidth: "var(--lh-card-border-w, 1px)",
-        borderColor: "var(--lh-card-border-c, divider)",
+        borderColor: "var(--lh-card-border-c, var(--lh-border-subtle))",
         boxShadow: "var(--lh-card-shadow, none)",
         borderRadius: "var(--lh-radius-lg)",
         overflow: "hidden",
@@ -286,9 +286,9 @@ export default function ThemePreviewPanel({ skinName, size = "compact" }: ThemeP
           sx={{
             borderStyle: "solid",
             borderWidth: "var(--lh-card-border-w, 1px)",
-            borderColor: "var(--lh-card-border-c, divider)",
+            borderColor: "var(--lh-card-border-c, var(--lh-border-subtle))",
             boxShadow: "var(--lh-card-shadow, none)",
-            bgcolor: "var(--lh-card-bg, background.paper)",
+            bgcolor: "var(--lh-card-bg, var(--lh-surface-card))",
             borderRadius: "var(--lh-radius-md)",
             overflow: "hidden",
           }}

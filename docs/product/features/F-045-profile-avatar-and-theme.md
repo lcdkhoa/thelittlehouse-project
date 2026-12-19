@@ -362,7 +362,7 @@ Evidence:
 Role: student, teacher
 Given a `free`-tier user who previously stored a `themeOverrides` patch while on `premium`
 When the app renders (`RootLayout` + `ShapeOverrideVars`) or the user visits `/account/theme`
-Then `personalShapeStyle` returns `{}` (no shape overrides applied), `ShapeOverrideVars` sets no inline shape variables, and `ThemeCustomizePanel` keeps the Restore defaults button enabled
+Then `personalShapeStyle` returns `{}` (no shape overrides applied), `ShapeOverrideVars` sets no inline shape variables, `ThemeCustomizePanel` shows the skin defaults checked in the disabled shape controls and `"desk"` in the layout radiogroup, and the Restore defaults button remains enabled
 Evidence:
 
 - decision: D-505
@@ -371,7 +371,7 @@ Evidence:
 - code: src/app/account/theme/ThemeCustomizePanel.tsx#ThemeCustomizePanel
 - test: src/themes/overrides.test.ts › personalShapeStyle › returns {} when canCustomize is false
 - test: src/themes/ShapeOverrideVars.test.tsx › ShapeOverrideVars (Theme 2.0 step 5) › sets no shape variables when not allowed (downgraded user)
-- test: src/app/account/theme/ThemeCustomizePanel.test.tsx › ThemeCustomizePanel › free user with stored patch: Restore is enabled and sends { themeOverrides: null }
+- test: src/app/account/theme/ThemeCustomizePanel.test.tsx › ThemeCustomizePanel › free user with stored patch: controls show skin defaults, Restore enabled and sends { themeOverrides: null }
 
 ### S-045-22 Any user restores defaults (themeOverrides: null) ungated
 

@@ -4888,12 +4888,7 @@
       "shapePatchSchema": {
         "properties": {
           "borderWidth": {
-            "enum": [
-              0,
-              1,
-              2
-            ],
-            "type": "integer"
+            "type": "object"
           },
           "buttonShape": {
             "enum": [
@@ -4941,12 +4936,7 @@
             "type": "string"
           },
           "typeRatio": {
-            "enum": [
-              1.2,
-              1.25,
-              1.333
-            ],
-            "type": "number"
+            "type": "object"
           }
         },
         "type": "object"
@@ -5106,12 +5096,7 @@
       "themeOverridesSchema": {
         "properties": {
           "borderWidth": {
-            "enum": [
-              0,
-              1,
-              2
-            ],
-            "type": "integer"
+            "type": "object"
           },
           "buttonShape": {
             "enum": [
@@ -5167,12 +5152,7 @@
             "type": "string"
           },
           "typeRatio": {
-            "enum": [
-              1.2,
-              1.25,
-              1.333
-            ],
-            "type": "number"
+            "type": "object"
           }
         },
         "required": [],

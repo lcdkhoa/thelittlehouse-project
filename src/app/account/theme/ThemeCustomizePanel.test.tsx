@@ -1,6 +1,6 @@
 import { ThemeProvider } from "@mui/material/styles";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createThemeSkin } from "@/styles/theme";
 
 vi.mock("@/contexts/LocaleContext", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
@@ -47,8 +47,8 @@ function setup(
   return { setThemeOverrides };
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("ThemeCustomizePanel", () => {
@@ -64,12 +64,25 @@ describe("ThemeCustomizePanel", () => {
     expect(screen.getByRole("button", { name: /themes\.customize\.reset/ })).toBeDisabled();
   });
 
-  it("free user with stored patch: Restore is enabled and sends { themeOverrides: null }", async () => {
+  it("free user with stored patch: controls show skin defaults, Restore enabled and sends { themeOverrides: null }", async () => {
     const { setThemeOverrides } = setup({
       allowed: false,
-      themeOverrides: { radiusScale: 0.5 },
+      themeOverrides: { buttonShape: "pill", learnLayout: "board" },
     });
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
+
+    expect(
+      screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.radius" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "themes.customize.learnLayoutOptions.desk" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "themes.customize.learnLayoutOptions.board" }),
+    ).not.toBeChecked();
 
     const resetBtn = screen.getByRole("button", { name: /themes\.customize\.reset/ });
     expect(resetBtn).not.toBeDisabled();
@@ -114,23 +127,110 @@ describe("ThemeCustomizePanel", () => {
     expect(errorToast).toHaveBeenCalledWith("errors.generic");
   });
 
-  it("sequence guard: slow earlier failure does NOT roll back a newer click", async () => {
+  it("dragging slider updates context without fetch; committing sends one PATCH with final value", async () => {
+    const { setThemeOverrides } = setup({ allowed: true, themeOverrides: null });
+    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
+
+    const sliderRoot = document.getElementById("personal-shape-radiusScale")!;
+    sliderRoot.getBoundingClientRect = () =>
+      ({ left: 0, right: 200, width: 200, top: 0, bottom: 20, height: 20 }) as DOMRect;
+    sliderRoot.hasPointerCapture = () => false;
+    sliderRoot.setPointerCapture = () => {};
+    sliderRoot.releasePointerCapture = () => {};
+
+    fireEvent.pointerDown(sliderRoot, { clientX: 40, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(document, { clientX: 70, clientY: 10, buttons: 1, pointerId: 1 });
+
+    expect(setThemeOverrides).toHaveBeenCalledWith({ radiusScale: 0.4 });
+    expect(setThemeOverrides).toHaveBeenCalledWith({ radiusScale: 0.7 });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(document, { clientX: 70, clientY: 10, pointerId: 1 });
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+    expect(body).toEqual({ themeOverrides: { radiusScale: 0.7 } });
+  });
+
+  it("serialises saves: Restore fetch starts only after in-flight save settles", async () => {
+    setup({ allowed: true, themeOverrides: { density: "regular" } });
+    let resolveFirst!: (res: Response) => void;
+    const first = new Promise<Response>((res) => {
+      resolveFirst = res;
+    });
+    const second = Promise.resolve({ ok: true } as Response);
+    const fetchSpy = vi
+      .spyOn(global, "fetch")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second);
+
+    fireEvent.click(
+      screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
+    );
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: /themes\.customize\.reset/ }));
+    await act(async () => {});
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    resolveFirst({ ok: true } as Response);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    const secondBody = JSON.parse((fetchSpy.mock.calls[1][1] as RequestInit).body as string);
+    expect(secondBody).toEqual({ themeOverrides: null });
+  });
+
+  it("sequence guard: earlier failure before later success does NOT toast or roll back second value", async () => {
     const { setThemeOverrides } = setup({ allowed: true, themeOverrides: null });
     let rejectFirst!: () => void;
+    let resolveSecond!: (res: Response) => void;
     const first = new Promise<Response>((_res, rej) => {
       rejectFirst = () => rej(new Error("fail"));
     });
-    const second = Promise.resolve({ ok: true } as Response);
-    vi.spyOn(global, "fetch").mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const second = new Promise<Response>((res) => {
+      resolveSecond = res;
+    });
+    const fetchSpy = vi
+      .spyOn(global, "fetch")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second);
 
     fireEvent.click(
       screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
     );
     fireEvent.click(screen.getByRole("radio", { name: "themes.customize.densityOptions.airy" }));
 
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
     rejectFirst();
-    await waitFor(() => expect(errorToast).not.toHaveBeenCalled());
+    await act(async () => {});
+
+    expect(errorToast).not.toHaveBeenCalled();
     expect(setThemeOverrides).not.toHaveBeenCalledWith(null);
+
+    resolveSecond({ ok: true } as Response);
+    await act(async () => {});
+
+    expect(errorToast).not.toHaveBeenCalled();
+    expect(setThemeOverrides.mock.calls.at(-1)?.[0]).toEqual({
+      buttonShape: "pill",
+      density: "airy",
+    });
+  });
+
+  it("rolls back to the latest confirmed value after a success then a failure", async () => {
+    const { setThemeOverrides } = setup({ allowed: true, themeOverrides: null });
+    vi.spyOn(global, "fetch")
+      .mockResolvedValueOnce({ ok: true } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 500 } as Response);
+
+    fireEvent.click(
+      screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
+    );
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("radio", { name: "themes.customize.densityOptions.airy" }));
+    await waitFor(() => expect(errorToast).toHaveBeenCalledWith("errors.generic"));
+
+    expect(setThemeOverrides.mock.calls.at(-1)?.[0]).toEqual({ buttonShape: "pill" });
   });
 
   it("shows ModernAlert banner on 403 FEATURE_LOCKED", async () => {
@@ -145,7 +245,9 @@ describe("ThemeCustomizePanel", () => {
       screen.getByRole("radio", { name: "themes.customize.buttonShapeOptions.pill" }),
     );
 
-    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText("themes.customize.lockedHint")).toBeInTheDocument(),
+    );
     expect(setThemeOverrides).toHaveBeenCalledWith(null);
   });
 });

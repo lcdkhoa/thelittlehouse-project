@@ -222,7 +222,7 @@ describe("PATCH /api/account/theme — themeOverrides (Theme 2.0 step 5)", () =>
     });
   });
 
-  it("admin on free tier + non-null themeOverrides → 200", async () => {
+  it("allowed by the gate + non-null themeOverrides → 200 and writes", async () => {
     mockedRequireAuth.mockResolvedValue({
       ...studentUser,
       role: "admin",
