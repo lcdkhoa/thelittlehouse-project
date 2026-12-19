@@ -1293,24 +1293,26 @@ export default function ModernDateTimePicker({
         })}
       >
         {label && !above && (
-          <Typography
-            component="span"
-            id={labelId}
-            sx={(th) => ({
-              position: "absolute",
-              top: 0,
-              left: 10,
-              transform: "translateY(-50%)",
-              px: 0.75,
-              background: th.palette.background.paper,
-              fontSize: "var(--lh-text-xs)",
-              fontWeight: 700,
-              color: error ? "error.main" : open ? "primary.main" : "text.secondary",
-              pointerEvents: "none",
-            })}
-          >
-            {label}
-          </Typography>
+          <>
+            <Typography
+              component="span"
+              id={labelId}
+              sx={(th) => ({
+                position: "absolute",
+                top: 0,
+                left: 10,
+                transform: "translateY(-50%)",
+                px: 0.75,
+                background: th.palette.background.paper,
+                fontSize: "var(--lh-text-xs)",
+                fontWeight: 700,
+                color: error ? "error.main" : open ? "primary.main" : "text.secondary",
+                pointerEvents: "none",
+              })}
+            >
+              {label}
+            </Typography>{" "}
+          </>
         )}
         <Box
           id={valueId}

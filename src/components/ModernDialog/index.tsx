@@ -26,7 +26,7 @@ interface ModernDialogProps {
   children: React.ReactNode;
   /** Footer controls (e.g. Cancel / OK buttons). Hidden when omitted. */
   footer?: React.ReactNode;
-  /** Show the close (×) button in the header. Defaults to true. */
+  /** Show the close (×) button in the header. Defaults to false. */
   showClose?: boolean;
   maxWidth?: Breakpoint;
   /** Optional fixed width in px (clamped to `min(<width>px, 100% - 48px)`). */

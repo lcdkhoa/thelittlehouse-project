@@ -3,6 +3,7 @@ import { act } from "react";
 import { fireEvent } from "@testing-library/dom";
 import { Box } from "@mui/material";
 import { renderWithProviders, screen, userEvent, waitFor, within } from "../../../test/render";
+import { vi as viMessages } from "@/i18n/messages/vi";
 import ModernDateTimePicker, { type DateRangePreset } from "./index";
 
 /**
@@ -555,8 +556,32 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7, #169)", () =
   });
 
   it("nhãn nằm TRONG trigger nhưng không còn nhân đôi vào tên — chỉ một element trả lời tên đó", () => {
-    renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" id="opens-at" />);
-    expect(screen.getAllByRole("button", { name: /^Ngày mở / })).toHaveLength(1);
+    renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" id="opens-at" />, {
+      locale: "vi",
+    });
+    const expectedName = `Ngày mở ${viMessages.datetimePicker.placeholderDate}`;
+    expect(screen.getAllByRole("button", { name: expectedName })).toHaveLength(1);
+  });
+
+  it("notched label có khoảng trắng trước giá trị và placeholder trong textContent (WCAG 2.5.3)", () => {
+    const { rerender } = renderWithProviders(
+      <ModernDateTimePicker mode="date" label="Hạn nộp" id="due-at" />,
+      { locale: "vi" },
+    );
+    const trigger = screen.getByRole("button", {
+      name: `Hạn nộp ${viMessages.datetimePicker.placeholderDate}`,
+    });
+    expect(trigger.textContent).toContain(`Hạn nộp ${viMessages.datetimePicker.placeholderDate}`);
+
+    rerender(
+      <ModernDateTimePicker
+        mode="date"
+        label="Hạn nộp"
+        id="due-at"
+        value={new Date(2026, 7, 12)}
+      />,
+    );
+    expect(trigger.textContent).toContain("Hạn nộp 12/08/2026");
   });
 
   it("labelPlacement='above': nhãn nằm NGOÀI trigger, phía trên, và tên là nhãn + giá trị", () => {

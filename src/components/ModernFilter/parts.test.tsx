@@ -22,6 +22,7 @@ describe("ModernFilter parts", () => {
 
     rerender(<FilterTrigger count={2} open={false} label="Bộ lọc" onClick={vi.fn()} />);
     expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bộ lọc 2" }).textContent).toContain("Bộ lọc 2");
   });
 
   it("reset is disabled when resetDisabled", () => {

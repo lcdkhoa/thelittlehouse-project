@@ -46,6 +46,7 @@ export function FilterTrigger({
       <Box component="span" sx={{ fontWeight: 600, fontSize: "var(--lh-text-sm)" }}>
         {label}
       </Box>
+      {count > 0 && " "}
       {count > 0 && (
         <Box
           component="span"
