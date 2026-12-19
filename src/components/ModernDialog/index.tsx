@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import {
   Box,
   Dialog,
@@ -12,6 +13,7 @@ import {
   type Theme,
 } from "@mui/material";
 import { XIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 interface ModernDialogProps {
   open: boolean;
@@ -57,6 +59,8 @@ export default function ModernDialog({
   contentSx,
 }: ModernDialogProps) {
   const theme = useTheme();
+  const titleId = useId();
+  const { t } = useTranslation();
   const belowBreakpoint = useMediaQuery(theme.breakpoints.down(fullScreenBelow ?? "sm"), {
     noSsr: true,
   });
@@ -66,6 +70,7 @@ export default function ModernDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      aria-labelledby={titleId}
       maxWidth={width ? false : maxWidth}
       fullWidth={!width}
       fullScreen={isFullScreen}
@@ -109,6 +114,7 @@ export default function ModernDialog({
           <Box sx={{ display: "flex", alignItems: "center", color: "primary.main" }}>{icon}</Box>
         )}
         <Typography
+          id={titleId}
           variant="subtitle1"
           component="h2"
           sx={{ fontWeight: 700, letterSpacing: "-0.01em", flex: 1, lineHeight: 1.3 }}
@@ -117,7 +123,7 @@ export default function ModernDialog({
         </Typography>
         {showClose && (
           <IconButton
-            aria-label="close"
+            aria-label={t("common.close")}
             onClick={onClose}
             size="small"
             sx={{ color: "text.secondary", mr: -0.5 }}
