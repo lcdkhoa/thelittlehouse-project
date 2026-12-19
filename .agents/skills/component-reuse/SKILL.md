@@ -30,31 +30,31 @@ the exception and needs the owner's yes.
 | Page inside `/teach`, `/my-learning`, `/admin` | `ModernAppPage` (`variant`: `list` · `form` · `workbench`)                                |
 | Page outside the three shells                  | `ModernPageContainer` (`reading` 720 · `content` 1080 · `wide` 1280) + `ModernPageHeader` |
 | Area shell and navigation rail                 | `AppShell/TeachShell` · `LearnShell` · `AdminShell` (one `rail/AppRail`)                  |
-| Sub-navigation between sibling pages           | `SectionNav`                                                                              |
+| Sub-navigation between sibling pages           | `ModernSectionNav`                                                                        |
 | Breadcrumb                                     | `ModernBreadcrumb`                                                                        |
 | Framed block with title, count, action         | `ModernPanel`                                                                             |
-| Labelled config group                          | `GroupCard`                                                                               |
+| Labelled config group                          | `ModernGroupCard`                                                                         |
 | Sidebar information card                       | `ModernInformationCard`                                                                   |
-| Row with a left margin column                  | `MarginRow`                                                                               |
-| Card with a tear-off stub                      | `StubCard`                                                                                |
-| Row of headline numbers                        | `StatStrip`                                                                               |
+| Row with a left margin column                  | `ModernMarginRow`                                                                         |
+| Card with a tear-off stub                      | `ModernStubCard`                                                                          |
+| Row of headline numbers                        | `ModernStatStrip`                                                                         |
 
 **Actions and status**
 
 | Job                          | Component                                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Button                       | `ModernButton` (`buttonVariant`: primary · secondary · ghost · son · straw · danger; native `loading`) |
-| Copy to clipboard            | `Buttons/ModernCopyButton`                                                                             |
+| Copy to clipboard            | `ModernCopyButton`                                                                                     |
 | Share / favourite            | `ModernShareButton` · `ModernFavoriteButton`                                                           |
-| Chip, tag, status pill       | `ModernChip` (`tone`); order status ⇒ `OrderStatusChip`                                                |
-| Numbered badge               | `NumberBadge`                                                                                          |
+| Chip, tag, status pill       | `ModernChip` (`tone`); order status ⇒ `ModernOrderStatusChip`                                          |
+| Numbered badge               | `ModernNumberBadge`                                                                                    |
 | Help text on hover           | `ModernHelpTooltip` — the only tooltip                                                                 |
 | Inline message               | `ModernAlert`                                                                                          |
 | Toast                        | `useSnackbar()` from `src/contexts/SnackbarContext` (`ModernSnackbar`)                                 |
-| Blocking progress            | `ModernLoadingOverlay`; autosave state ⇒ `SaveStatus`                                                  |
+| Blocking progress            | `ModernLoadingOverlay`; autosave state ⇒ `ModernSaveStatus`                                            |
 | Nothing to show              | `ModernEmptyState`                                                                                     |
 | Icon                         | `import { XIcon } from "@/components/icons"` — load the `icon-design` skill before adding one          |
-| Lesson-type colour and glyph | `LessonTypeIcon`; plan glyph ⇒ `PlanIcon`                                                              |
+| Lesson-type colour and glyph | `ModernLessonTypeIcon`; plan glyph ⇒ `ModernPlanIcon`                                                  |
 
 **Forms and overlays**
 
@@ -82,13 +82,13 @@ the exception and needs the owner's yes.
 
 **Product**
 
-| Job                              | Component                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------- |
-| Hide or lock by plan             | `FeatureGate`, `ModernPremiumFeature`, `UpgradeModal` — load the `entitlements` skill |
-| Any quiz question, any surface   | `src/app/courses/components/QuizQuestionItem.tsx` and its per-type fields             |
-| Lesson body                      | `renderDoc` (`src/components/BlockEditor/render/`)                                    |
-| Text with `$…$` math             | `MathText`                                                                            |
-| String with authored line breaks | `ModernText`                                                                          |
+| Job                              | Component                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| Hide or lock by plan             | `ModernPremiumFeature`, `ModernUpgradeModal` — load the `entitlements` skill |
+| Any quiz question, any surface   | `src/app/courses/components/QuizQuestionItem.tsx` and its per-type fields    |
+| Lesson body                      | `renderDoc` (`src/components/BlockEditor/render/`)                           |
+| Text with `$…$` math             | `MathText`                                                                   |
+| String with authored line breaks | `ModernText`                                                                 |
 
 ## Rules
 
@@ -136,11 +136,14 @@ the exception and needs the owner's yes.
 
 ## Existing debt is not precedent
 
-Measured 2026-11-16 (`D-455`); MUI counts unchanged on 2026-12-19. Neighbouring code that breaks a
-rule is debt; do not copy it.
+Measured 2026-11-16 (`D-455`); MUI counts re-measured 2026-12-19 after `D-502`. Neighbouring code
+that breaks a rule is debt; do not copy it.
 
-- Direct `@mui/material` imports outside wrappers: `Button` in 41 files, `Tooltip` in 20, `Chip` in
-  15, `TextField` in 4.
+- Direct `@mui/material` imports outside `src/components/Modern*`: `Button` in 39 files, `Tooltip`
+  in 18, `Chip` in 13, `TextField` in 4.
+- `ModernCopyButton` (`Button`, `Tooltip`), `ModernCampaignBadge` (`Chip`) and `ModernUpgradeModal`
+  (`Button`) import raw MUI primitives. `test:mui-wrapped` skips `Modern*` folders, so since `D-502`
+  no ratchet counts them.
 - 66 hex and 45 `rgba(` literals outside `src/brands`, `src/themes`, `src/styles`.
 - Feature components that only one area uses still dominate: `src/app/teach/components` (~22k
   lines), `src/app/courses/components` (~16k), `src/app/admin` (~12k).

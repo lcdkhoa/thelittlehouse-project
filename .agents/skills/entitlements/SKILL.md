@@ -52,7 +52,7 @@ route gated by one static boolean uses the `withFeature(key, handler)` HOF (`src
 `export const POST = withFeature(FEATURES.X, async (req, { params }) => {…})`. Quota gates
 (`requireWithin`) stay inline because they need a runtime count.
 
-Client: `<FeatureGate>` (`src/components/FeatureGate/`) and `useFeature` / `useLimit` /
+Client: `useFeature` / `useLimit` /
 `useFeatureValue` from `EntitlementProvider` (actor-scoped). Lock badges use `ModernPremiumFeature`.
 
 ### Owner-tier client gates (D-219)
@@ -133,7 +133,7 @@ Adapters in `src/lib/payments/` (`MOMO`, `VNPAY`, `VIETQR`).
 ## Discounts (D-153/160)
 
 `Discount` backs admin **CODE**s (at checkout) and **AUTO** campaigns (strikethrough price +
-`CampaignBadge`). Pure core `src/lib/discount-core.ts`; no stacking (best for the buyer wins), 1000đ
+`ModernCampaignBadge`). Pure core `src/lib/discount-core.ts`; no stacking (best for the buyer wins), 1000đ
 floor, redemption consumed at PENDING→PAID in `applySubscriptionForOrder`. `Order.amount` is the
 final payable amount; `originalAmount`/`discountAmount`/`discountId` are snapshots. Admin CRUD at
 `/admin/discounts`.

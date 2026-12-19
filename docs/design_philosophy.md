@@ -173,7 +173,7 @@ Bóng **mềm, ám nâu-xanh rừng** `rgba(28,36,28,…)` (light) thay bóng in
 Áp dụng `/admin`, `/teach`, `/account` và mọi khu quản lý sau này (D-83/D-84):
 
 1. **Global Header** (overlay).
-2. **Area SectionNav** (`src/components/SectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; **tab kiểu gạch chân (D-189):** mục active = chữ pine + gạch chân 2px pine nằm trên đường divider đáy bar (không phải pill), active theo longest-prefix; mỗi mục là một route thật. **KHÔNG sticky** — bar sticky nền đặc sẽ cuộn đè che mất tiêu đề trang. (`/help` là ngoại lệ: rail dọc riêng, D-185.)
+2. **Area ModernSectionNav** (`src/components/ModernSectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; **tab kiểu gạch chân (D-189):** mục active = chữ pine + gạch chân 2px pine nằm trên đường divider đáy bar (không phải pill), active theo longest-prefix; mỗi mục là một route thật. **KHÔNG sticky** — bar sticky nền đặc sẽ cuộn đè che mất tiêu đề trang. (`/help` là ngoại lệ: rail dọc riêng, D-185.)
 3. **`ModernPageContainer tier`** — `reading 720` / `content 1080` / `wide 1280`; khu quản lý mặc định `wide`.
 4. **`ModernPageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải. **`subtitle` = một dòng chữ xám mờ (`text.secondary`, ≤68ch) ngay dưới title — KHÔNG phải hộp `ModernAlert` (D-189).** `ModernAlert` chỉ dành cho trạng thái cần hành động (§8.5). _Lưu ý:_ Nếu trang có nhiều nút hành động (như Settings, Classroom, Gradebook, Preview, Published...), để tránh tiêu đề bị ép nhỏ hoặc chồng lấp ở màn hình nhỡ, hãy xếp chồng dọc (`direction="column"`, `alignItems="stretch"`, `gap={2}`) và đặt hàng nút hành động bên dưới tiêu đề, cho phép tự động xuống hàng (`flexWrap="wrap"`, `useFlexGap`).
 5. **Content** — stack dọc, gap 24; mỗi khối lớn gói trong **`ModernPanel`** (§8.5) để nội dung luôn có khung, không phải thẻ trơ nổi trên nền linen (D-189).
@@ -210,7 +210,7 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 ### 8.3 Ngôn ngữ component — object identity (Foundation C, Batch 2, D-162)
 
 - **Course card** — giữ **nguyên layout + thông tin** (yêu cầu owner), chỉ restyle: radius `radius.md`, chip → `ModernChip` (category = tone `brand`), meta icon → bộ icon riêng (`StackIcon`/`BookIcon`/`ClockIcon`/`CheckCircleIcon`), cover fallback = `BookOpenIcon`.
-- **`LessonTypeIcon`** (`src/components/LessonTypeIcon`) — bản sắc "phòng" của loại bài học, **một nguồn** dùng chung editor + player rail (thay các bản `LESSON_TYPE_META` trùng lặp). `tile` (mặc định) = ô vuông bo góc nền nhạt, icon nghiêng/scale khi hover (tắt khi reduced-motion); `tile={false}` = chỉ icon (rail). READING=primary·VIDEO=error·QUIZ=secondary·DISCUSSION=success·ASSIGNMENT=info, mỗi loại một icon riêng.
+- **`ModernLessonTypeIcon`** (`src/components/ModernLessonTypeIcon`) — bản sắc "phòng" của loại bài học, **một nguồn** dùng chung editor + player rail (thay các bản `LESSON_TYPE_META` trùng lặp). `tile` (mặc định) = ô vuông bo góc nền nhạt, icon nghiêng/scale khi hover (tắt khi reduced-motion); `tile={false}` = chỉ icon (rail). READING=primary·VIDEO=error·QUIZ=secondary·DISCUSSION=success·ASSIGNMENT=info, mỗi loại một icon riêng.
 - **Quiz option** — option SINGLE/MULTIPLE là **thẻ bấm được** (cả thẻ là target, bọc `<label>` giữ Radio/Checkbox cho a11y): chọn/chấm tô viền + nền nhạt (pine chọn, leaf đúng, crimson sai); dấu tick reveal **tự vẽ** (`CheckCircleIcon animate="draw"`), sai = `XIcon`. TRUE_FALSE giữ dropdown, chỉ đổi icon reveal.
 
 ### 8.4 Ngôn ngữ component — forms & overlays (Foundation C, Batch 3, D-162)
@@ -243,13 +243,13 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 
 > Trước khi tạo component chung mới dưới `src/components/`, **tìm xem đã có chưa**; gần đúng → mở rộng (thêm prop) và hỏi user, không fork (CLAUDE.md).
 
-Primitive ưu tiên: `ModernPanel` (khối nội dung có khung — không hand-roll `<Paper>` + hàng tiêu đề) · `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `StatStrip`/`Stat` · `SaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `ModernFavoriteButton` (tim yêu thích — tim đầy màu **Son**, optimistic, an toàn trong card có Link) · `ModernShareButton` (share sheet / copy link + toast, có `privateNotice` cho khoá riêng tư) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
+Primitive ưu tiên: `ModernPanel` (khối nội dung có khung — không hand-roll `<Paper>` + hàng tiêu đề) · `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `ModernStatStrip`/`Stat` · `ModernSaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `ModernFavoriteButton` (tim yêu thích — tim đầy màu **Son**, optimistic, an toàn trong card có Link) · `ModernShareButton` (share sheet / copy link + toast, có `privateNotice` cho khoá riêng tư) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
 
 Pattern bắt buộc:
 
 - **Bản sắc màu theo "loại"**: map `*_META = { palette, icon }` dùng chung; render = viền trái 4px + ô icon nền nhạt `alpha(main,.12/.24)` + nhãn in màu. Loại bài học: READING=primary · VIDEO=error · QUIZ=secondary · DISCUSSION=success. Loại câu hỏi: SINGLE=primary · MULTIPLE=info · TRUE_FALSE=secondary · FILL_BLANK=success · MATCHING=error.
 - **Breakdown** = thanh phân đoạn + chú giải chấm màu, không phải dãy chip.
-- **Form drawer**: `DrawerSection` theo nhóm; mọi field có `FieldLabel` phía trên; footer ghim Lưu/Đóng; luôn hiện `SaveStatus`; chặn lưu khi invalid.
+- **Form drawer**: `DrawerSection` theo nhóm; mọi field có `FieldLabel` phía trên; footer ghim Lưu/Đóng; luôn hiện `ModernSaveStatus`; chặn lưu khi invalid.
 - **Card có header**: badge số/icon + tiêu đề màu; hành động phụ hiện khi hover; sort bằng dnd-kit.
 
 ---
@@ -279,7 +279,7 @@ Gate bằng feature **`customize_appearance`** (premium+); màu nhấn lưu ở 
 - **Màu nhấn khoá học** từ **whitelist 7 accent + mặc định** đã kiểm AA (không nhập hex tự do — `src/configs/course-accents.ts`): `pine` (mặc định, không ghi đè) · `son` · `straw` · `lake` · `plum` · `moss` · `rose` · `slate` (mỗi accent có cặp light/dark đầy đủ main/dark/light/contrastText).
 - **Nền player** (bgType color/image — per-user, đã có từ D-121).
 
-Kỹ thuật: `courseAccentCssVars(key, scheme)` trả về bộ ghi đè biến CSS scoped — re-point `--mui-palette-primary-*` (main/dark/light/contrastText/mainChannel), `--mui-palette-action-*`, `--lh-action-*` và `--lh-selection-bg` — áp inline lên root player (`PlayerShell`, kèm drawer portal). Zod validate `accentKey` theo whitelist; `PATCH /api/courses/[id]` `requireFeature(customize_appearance)` khi set khác null (xoá không gate). Ngoài player, accent hiện ở course card qua viền trên 3px (`--card-accent`) để khoá "có màu riêng" ngay từ catalog. UI chọn màu: `CourseAccentPicker` trong drawer cài đặt của Course Editor (lock badge + UpgradeModal khi chưa đủ gói).
+Kỹ thuật: `courseAccentCssVars(key, scheme)` trả về bộ ghi đè biến CSS scoped — re-point `--mui-palette-primary-*` (main/dark/light/contrastText/mainChannel), `--mui-palette-action-*`, `--lh-action-*` và `--lh-selection-bg` — áp inline lên root player (`PlayerShell`, kèm drawer portal). Zod validate `accentKey` theo whitelist; `PATCH /api/courses/[id]` `requireFeature(customize_appearance)` khi set khác null (xoá không gate). Ngoài player, accent hiện ở course card qua viền trên 3px (`--card-accent`) để khoá "có màu riêng" ngay từ catalog. UI chọn màu: `CourseAccentPicker` trong drawer cài đặt của Course Editor (lock badge + ModernUpgradeModal khi chưa đủ gói).
 
 ### Hiệu năng
 
