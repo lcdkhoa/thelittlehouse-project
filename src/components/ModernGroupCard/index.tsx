@@ -22,8 +22,9 @@ export default function ModernGroupCard({
     <Box
       sx={[
         {
-          border: 1,
-          borderColor: "divider",
+          backgroundColor: "var(--lh-card-bg)",
+          border: "var(--lh-card-border-w) solid var(--lh-card-border-c)",
+          boxShadow: "var(--lh-card-shadow)",
           borderRadius: "var(--lh-radius-sm)",
           p: 1.75,
           display: "flex",

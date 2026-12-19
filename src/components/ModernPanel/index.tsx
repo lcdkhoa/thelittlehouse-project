@@ -51,9 +51,9 @@ export default function ModernPanel({
       component={component}
       sx={[
         {
-          backgroundColor: "background.paper",
-          border: "1px solid",
-          borderColor: "divider",
+          backgroundColor: "var(--lh-card-bg)",
+          border: "var(--lh-card-border-w) solid var(--lh-card-border-c)",
+          boxShadow: "var(--lh-card-shadow)",
           borderRadius: "var(--lh-radius-md)",
           overflow: "hidden",
         },
@@ -127,7 +127,15 @@ export default function ModernPanel({
         </Box>
       ) : null}
 
-      <Box sx={bodyPadding ? { p: { xs: 2, sm: 2.5 } } : undefined}>{children}</Box>
+      <Box
+        sx={
+          bodyPadding
+            ? { p: { xs: "calc(var(--lh-density) * 16px)", sm: "calc(var(--lh-density) * 20px)" } }
+            : undefined
+        }
+      >
+        {children}
+      </Box>
     </Box>
   );
 }

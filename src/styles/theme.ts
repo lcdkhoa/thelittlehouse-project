@@ -14,7 +14,7 @@ import { semanticCssVars } from "./semantic";
 interface TypographyVariant extends Record<string, string | number | undefined> {
   fontFamily: string;
   fontSize: string;
-  fontWeight: number;
+  fontWeight: number | string;
   lineHeight?: number;
 }
 
@@ -72,29 +72,29 @@ function buildTypography(skin: ThemeSkin): TypographyConfig {
     // to the body sans.
     h1: {
       fontFamily: display,
-      fontSize: "2.75rem", // 44px
-      fontWeight: 700,
+      fontSize: "var(--lh-h1, 2.75rem)", // 44px
+      fontWeight: "var(--lh-heading-wt-1, 700)",
       lineHeight: 1.15,
       letterSpacing: "-0.015em",
     },
     h2: {
       fontFamily: display,
-      fontSize: "2.125rem", // 34px
-      fontWeight: 600,
+      fontSize: "var(--lh-h2, 2.125rem)", // 34px
+      fontWeight: "var(--lh-heading-wt, 600)",
       lineHeight: 1.2,
       letterSpacing: "-0.01em",
     },
     h3: {
       fontFamily: display,
-      fontSize: "1.6875rem", // 27px
-      fontWeight: 600,
+      fontSize: "var(--lh-h3, 1.6875rem)", // 27px
+      fontWeight: "var(--lh-heading-wt, 600)",
       lineHeight: 1.25,
       letterSpacing: "-0.005em",
     },
     h4: {
       fontFamily: display,
-      fontSize: "1.375rem", // 22px
-      fontWeight: 600,
+      fontSize: "var(--lh-h4, 1.375rem)", // 22px
+      fontWeight: "var(--lh-heading-wt, 600)",
       lineHeight: 1.3,
     },
     h5: {
@@ -377,9 +377,13 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
         styleOverrides: {
           root: {
             textTransform: "none",
-            borderRadius: skin.shape.radius.sm, // 12px
+            borderRadius: "var(--lh-radius-btn)",
+            boxShadow: "var(--lh-shadow-btn)",
             fontWeight: 700, // rounded faces read solid at 700 — lighter than the old 800
             paddingInline: 18,
+          },
+          sizeMedium: {
+            paddingBlock: "calc(var(--lh-density, 1) * 6px)",
           },
         },
       },
@@ -387,12 +391,20 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
       // (Playful-Editorial §6 forms). Global — no per-field edits.
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { borderRadius: skin.shape.radius.sm }, // 12px
+          root: {
+            borderRadius: "var(--lh-input-radius)",
+            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+              borderWidth: "var(--lh-input-bw-focus)",
+            },
+          },
+          notchedOutline: {
+            borderWidth: "var(--lh-input-bw)",
+          },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: skin.shape.radius.xs, fontWeight: 600 }, // 8px
+          root: { borderRadius: "var(--lh-radius-chip)", fontWeight: 600 },
         },
       },
       MuiFormLabel: {
@@ -404,7 +416,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
       },
       MuiPaper: {
         styleOverrides: {
-          rounded: { borderRadius: skin.shape.radius.md },
+          rounded: { borderRadius: "var(--lh-radius-md)" },
         },
       },
       // Unified tooltip surface across the app: white panel with dark text,
@@ -416,7 +428,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             backgroundColor: "var(--lh-tooltip-bg)",
             color: "var(--lh-tooltip-text)",
             border: "1px solid var(--lh-tooltip-border)",
-            borderRadius: skin.shape.radius.sm,
+            borderRadius: "var(--lh-radius-sm)",
             fontSize: "0.78rem",
             fontWeight: 500,
             lineHeight: 1.5,

@@ -224,3 +224,44 @@ describe("token theo vai và hoa văn chừa cột nội dung (D-433)", () => {
     expect(selector).toContain('[data-testid="app-scroll"]');
   });
 });
+
+describe("shape CSS variables in theme overrides (Theme 2.0 step 2)", () => {
+  it("component overrides read shape variables, not numbers", () => {
+    const t = createThemeSkin("nha-nho");
+    expect(t.shape.borderRadius).toBe(18);
+    expect(t.typography.h1.fontSize).toBe("var(--lh-h1, 2.75rem)");
+    expect(t.typography.h1.fontWeight).toBe("var(--lh-heading-wt-1, 700)");
+    expect(t.typography.h2.fontSize).toBe("var(--lh-h2, 2.125rem)");
+    expect(t.typography.h2.fontWeight).toBe("var(--lh-heading-wt, 600)");
+    expect(t.typography.h3.fontSize).toBe("var(--lh-h3, 1.6875rem)");
+    expect(t.typography.h3.fontWeight).toBe("var(--lh-heading-wt, 600)");
+    expect(t.typography.h4.fontSize).toBe("var(--lh-h4, 1.375rem)");
+    expect(t.typography.h4.fontWeight).toBe("var(--lh-heading-wt, 600)");
+
+    const components = t.components as Record<string, { styleOverrides?: Record<string, unknown> }>;
+    const btnRoot = components.MuiButton.styleOverrides?.root as Record<string, unknown>;
+    expect(btnRoot.borderRadius).toBe("var(--lh-radius-btn)");
+    expect(btnRoot.boxShadow).toBe("var(--lh-shadow-btn)");
+    const btnMed = components.MuiButton.styleOverrides?.sizeMedium as Record<string, unknown>;
+    expect(btnMed.paddingBlock).toBe("calc(var(--lh-density, 1) * 6px)");
+
+    const inputRoot = components.MuiOutlinedInput.styleOverrides?.root as Record<string, unknown>;
+    expect(inputRoot.borderRadius).toBe("var(--lh-input-radius)");
+    expect(
+      (inputRoot["&.Mui-focused .MuiOutlinedInput-notchedOutline"] as Record<string, unknown>)
+        ?.borderWidth,
+    ).toBe("var(--lh-input-bw-focus)");
+    const notched = components.MuiOutlinedInput.styleOverrides?.notchedOutline as Record<
+      string,
+      unknown
+    >;
+    expect(notched?.borderWidth).toBe("var(--lh-input-bw)");
+
+    const chipRoot = components.MuiChip.styleOverrides?.root as Record<string, unknown>;
+    expect(chipRoot.borderRadius).toBe("var(--lh-radius-chip)");
+    const paperRounded = components.MuiPaper.styleOverrides?.rounded as Record<string, unknown>;
+    expect(paperRounded.borderRadius).toBe("var(--lh-radius-md)");
+    const tooltip = components.MuiTooltip.styleOverrides?.tooltip as Record<string, unknown>;
+    expect(tooltip.borderRadius).toBe("var(--lh-radius-sm)");
+  });
+});
