@@ -1,4 +1,4 @@
-# a11y fixes in shared components (#164–#166, #168, #169) Implementation Plan
+# a11y fixes in shared components (#164–#166, #168, #169 + close labels) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox
 > (`- [ ]`) syntax for tracking.
@@ -115,7 +115,16 @@ the list below that breaks.
       `src/app/teach/components/classroom/LiveSessionsPanel{,.branches}.test.tsx`.
 - [ ] Commit `fix(a11y): picker name carries its value; (#169)`.
 
-### Task 6 (controller): measure, review, record
+### Task 6: `ModernAlert` and `ModernSnackbar` close labels (owner added 2026-12-19)
+
+**Files:** `src/components/ModernAlert/index.tsx` (~line 80) + `index.test.tsx`; `src/components/ModernSnackbar/index.tsx` (~line 87) + a NEW `src/components/ModernSnackbar/index.test.tsx` (it has none today).
+
+- [ ] Red tests: with `onClose`, the close button is `getByRole("button", { name: "Đóng" })` (vi) and `"Close"` (en), and clicking it calls `onClose`. Today both read the English literal `"close"` in every locale.
+- [ ] Fix: `aria-label={t("common.close")}` in both (`useTranslation` from `@/contexts/LocaleContext`).
+- [ ] After this, `rg -n "aria-label=\"close\"" src` returns nothing.
+- [ ] Commit `fix(a11y): translated close label in ModernAlert and ModernSnackbar (D-504)`.
+
+### Task 7 (controller): measure, review, record
 
 - [ ] Gates: `typecheck`, `lint`, `test:style-literals`, `test:mui-wrapped`, `test:input-labels`,
       full vitest (only known red: `src/brands/no-hardcoded-brand.test.ts`), `build-storybook`.
@@ -124,5 +133,4 @@ the list below that breaks.
       `region` stays (harness noise, D-502).
 - [ ] Reviewer (opus/high, 4 lenses), max 3 rounds. D-504, memory, PR closing #164, #165, #166, #168, #169.
 
-**Out of scope (noted, not fixed here):** `ModernAlert` and `ModernSnackbar` also hard-code
-`aria-label="close"` (English); `region` landmarks; an a11y CI gate.
+**Out of scope:** `region` landmarks; an a11y CI gate.
