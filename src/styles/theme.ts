@@ -380,6 +380,12 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
             borderRadius: "var(--lh-radius-btn)",
             fontWeight: 700, // rounded faces read solid at 700 — lighter than the old 800
             paddingInline: 18,
+            variants: [
+              {
+                props: { variant: "outlined", size: "medium" },
+                style: { paddingBlock: "calc(var(--lh-density, 1) * 5px)" },
+              },
+            ],
           },
           contained: {
             boxShadow: "var(--lh-shadow-btn)",
@@ -387,7 +393,6 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
           },
           sizeMedium: {
             paddingBlock: "calc(var(--lh-density, 1) * 6px)",
-            "&.MuiButton-outlined": { paddingBlock: "calc(var(--lh-density, 1) * 5px)" },
           },
         },
       },
