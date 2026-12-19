@@ -191,7 +191,11 @@ describe("LessonEditor with author prop (Task 4)", () => {
 
   it("sửa lời thoại audio ⇒ bấm bài khác trên rail ⇒ hộp thoại rời trang mở", () => {
     renderEditor(
-      lessonFixture({ type: "AUDIO", audioUrl: "https://example.com/a.mp3", audioTranscript: "Cũ" }),
+      lessonFixture({
+        type: "AUDIO",
+        audioUrl: "https://example.com/a.mp3",
+        audioTranscript: "Cũ",
+      }),
     );
     const transcriptInput = screen.getByLabelText(/Transcript của audio/i);
     fireEvent.change(transcriptInput, { target: { value: "Lời thoại mới" } });
@@ -205,7 +209,11 @@ describe("LessonEditor with author prop (Task 4)", () => {
 
   it("sửa lời thoại + đổi tên trong hộp thoại cấu hình + Bỏ thay đổi ⇒ lời thoại vẫn còn và vẫn chặn rời trang", () => {
     renderEditor(
-      lessonFixture({ type: "AUDIO", audioUrl: "https://example.com/a.mp3", audioTranscript: "Cũ" }),
+      lessonFixture({
+        type: "AUDIO",
+        audioUrl: "https://example.com/a.mp3",
+        audioTranscript: "Cũ",
+      }),
     );
     const transcriptInput = screen.getByLabelText(/Transcript của audio/i) as HTMLInputElement;
     fireEvent.change(transcriptInput, { target: { value: "Lời thoại mới" } });
@@ -214,7 +222,7 @@ describe("LessonEditor with author prop (Task 4)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Cấu hình/i }));
     const titleInput = screen.getByDisplayValue("Bài học 1");
     fireEvent.change(titleInput, { target: { value: "Tên mới" } });
-    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
     fireEvent.click(screen.getByRole("button", { name: /Bỏ thay đổi/i }));
 
     // Lời thoại vẫn còn

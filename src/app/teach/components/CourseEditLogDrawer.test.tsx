@@ -150,9 +150,9 @@ describe("CourseEditLogDrawer", () => {
 
     await screen.findByText("Chưa có lịch sử. Nhật ký bắt đầu từ khi tính năng này được bật.");
 
-    expect(screen.queryByRole("button", { name: /^(Đóng|Close)$/i })).not.toBeInTheDocument();
     const buttons = screen.getAllByRole("button");
     expect(buttons).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Đóng" })).toHaveTextContent("");
 
     const user = userEvent.setup();
     await user.click(buttons[0]);

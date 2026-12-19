@@ -1120,7 +1120,7 @@ describe("QuizEditor — warnings dismiss", () => {
     });
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await screen.findByText(/Imported with 1 note/i);
-    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText(/Imported with 1 note/i)).not.toBeInTheDocument();
   });
 });

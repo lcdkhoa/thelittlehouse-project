@@ -446,7 +446,7 @@ describe("AssignmentSubmit — branch coverage", () => {
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await answerAndSubmit();
     const alertText = await screen.findByText("Server exploded");
-    await userEvent.click(screen.getByRole("button", { name: "close" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(alertText).not.toBeInTheDocument());
   });
 

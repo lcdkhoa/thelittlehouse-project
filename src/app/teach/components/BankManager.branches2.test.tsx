@@ -160,7 +160,7 @@ describe("BankManager — dismiss/close handlers", () => {
     );
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     await screen.findByText("Something went wrong.");
-    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 
