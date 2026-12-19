@@ -1,8 +1,9 @@
 "use client";
 
 import { XIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { Box, Drawer, IconButton, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 /**
  * ModernFormDrawer — the shared right-side form drawer used across course
@@ -38,6 +39,9 @@ export default function ModernFormDrawer({
   /** Drawer width on sm+ screens (px). Defaults to 520. */
   width?: number;
 }) {
+  const titleId = useId();
+  const { t } = useTranslation();
+
   return (
     <Drawer
       anchor="right"
@@ -45,6 +49,7 @@ export default function ModernFormDrawer({
       onClose={onClose}
       slotProps={{
         paper: {
+          "aria-labelledby": titleId,
           sx: {
             width: { xs: "100%", sm: width },
             maxWidth: "100%",
@@ -59,10 +64,12 @@ export default function ModernFormDrawer({
         direction="row"
         sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
       >
-        <Typography variant="h5">{title}</Typography>
+        <Typography id={titleId} variant="h5">
+          {title}
+        </Typography>
         <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexShrink: 0 }}>
           {headerAction}
-          <IconButton onClick={onClose}>
+          <IconButton aria-label={t("common.close")} onClick={onClose}>
             <XIcon />
           </IconButton>
         </Stack>
