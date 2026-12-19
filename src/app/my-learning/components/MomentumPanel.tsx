@@ -213,7 +213,7 @@ function StatTile({
           width: 46,
           height: 46,
           flexShrink: 0,
-          borderRadius: "13px",
+          borderRadius: "var(--lh-radius-sm)",
           display: "grid",
           placeItems: "center",
           bgcolor: `${tone}.50`,

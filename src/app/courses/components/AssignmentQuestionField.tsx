@@ -122,7 +122,8 @@ export default function AssignmentQuestionField({
               bgcolor: "warning.50",
               px: 2,
               py: 1.5,
-              borderRadius: "4px var(--lh-radius-lg) var(--lh-radius-lg) var(--lh-radius-lg)",
+              borderRadius:
+                "calc(var(--lh-radius-xs) / 2) var(--lh-radius-lg) var(--lh-radius-lg) var(--lh-radius-lg)",
             }}
           >
             <Typography

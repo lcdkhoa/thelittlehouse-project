@@ -23,7 +23,7 @@ export default function ModernNumberBadge({
           width: size,
           height: size,
           flexShrink: 0,
-          borderRadius: "999px",
+          borderRadius: "var(--lh-radius-pill)",
           bgcolor: "primary.main",
           color: "primary.contrastText",
           display: "grid",

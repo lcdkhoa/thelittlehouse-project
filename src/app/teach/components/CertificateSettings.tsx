@@ -258,7 +258,12 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
     return (
       <Paper
         variant="outlined"
-        sx={{ p: 4, borderRadius: "16px", textAlign: "center", borderStyle: "dashed" }}
+        sx={{
+          p: 4,
+          borderRadius: "var(--lh-radius-md)",
+          textAlign: "center",
+          borderStyle: "dashed",
+        }}
       >
         <LockIcon size={44} sx={{ color: "warning.main", mb: 1.5 }} />
         <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -331,7 +336,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
                   onClick={() => patch({ templateId: tpl.id })}
                   sx={{
                     cursor: "pointer",
-                    borderRadius: "10px",
+                    borderRadius: "var(--lh-radius-xs)",
                     overflow: "hidden",
                     border: "2px solid",
                     borderColor: selected ? "primary.main" : "divider",
@@ -512,7 +517,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
             height: 420,
             border: "1px solid",
             borderColor: "divider",
-            borderRadius: "10px",
+            borderRadius: "var(--lh-radius-xs)",
           }}
         />
       )}
@@ -530,7 +535,11 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         ) : (
           <Stack
             divider={<Divider />}
-            sx={{ border: "1px solid", borderColor: "divider", borderRadius: "10px" }}
+            sx={{
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "var(--lh-radius-xs)",
+            }}
           >
             {issued.map((c) => (
               <Stack

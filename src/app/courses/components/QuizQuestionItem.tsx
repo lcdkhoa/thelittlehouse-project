@@ -808,7 +808,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
 
   if (container === "plain") return <Box>{body}</Box>;
   return (
-    <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: "var(--lh-radius-sm)" }}>
       {body}
     </Paper>
   );
@@ -855,7 +855,7 @@ function AudioTranscriptBlock({
         sx={{
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: "999px",
+          borderRadius: "var(--lh-radius-pill)",
           px: 1.5,
           py: 0.25,
           fontSize: "var(--lh-text-sm)",

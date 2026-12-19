@@ -911,7 +911,7 @@ function FactsBox({ title, facts }: { title: string; facts: FactItem[] }) {
       sx={{
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: "16px",
+        borderRadius: "var(--lh-radius-md)",
         p: { xs: 1.75, sm: 2 },
         bgcolor: "background.default",
       }}
@@ -939,7 +939,7 @@ function FactsBox({ title, facts }: { title: string; facts: FactItem[] }) {
                 height: 34,
                 display: "grid",
                 placeItems: "center",
-                borderRadius: "10px",
+                borderRadius: "var(--lh-radius-xs)",
                 bgcolor: "background.paper",
                 border: "1px solid",
                 borderColor: "divider",
@@ -999,7 +999,7 @@ function HeroFrame({
   return (
     <Box
       sx={{
-        borderRadius: "22px",
+        borderRadius: "var(--lh-radius-lg)",
         border: "1px solid",
         borderColor: "divider",
         overflow: "hidden",
@@ -1338,7 +1338,7 @@ function CompletedCard({
                 fontWeight: 700,
                 px: 1.25,
                 py: 0.5,
-                borderRadius: "999px",
+                borderRadius: "var(--lh-radius-pill)",
                 bgcolor: passed ? "success.main" : "warning.100",
                 color: passed ? "success.contrastText" : "warning.dark",
               }}

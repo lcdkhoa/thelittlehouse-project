@@ -78,7 +78,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
         elevation={1}
         sx={{
           p: 3,
-          borderRadius: "16px",
+          borderRadius: "var(--lh-radius-md)",
           border: "1px solid",
           borderColor: "divider",
           textAlign: "center",
@@ -104,7 +104,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
         <Paper
           elevation={0}
           sx={{
-            borderRadius: "16px",
+            borderRadius: "var(--lh-radius-md)",
             border: "1px solid",
             borderColor: "divider",
             overflow: "hidden",
@@ -206,7 +206,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
         <Paper
           elevation={0}
           sx={{
-            borderRadius: "16px",
+            borderRadius: "var(--lh-radius-md)",
             border: "1px solid",
             borderColor: "divider",
             overflow: "hidden",

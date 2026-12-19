@@ -160,7 +160,7 @@ function CourseNotesCard({ group, onOpen }: { group: CourseGroup; onOpen: () => 
     <Card
       elevation={0}
       sx={{
-        borderRadius: "16px",
+        borderRadius: "var(--lh-radius-md)",
         border: "1px solid",
         borderColor: "divider",
         transition: "border-color 0.2s, box-shadow 0.2s",

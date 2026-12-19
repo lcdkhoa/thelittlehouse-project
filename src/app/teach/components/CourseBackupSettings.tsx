@@ -88,7 +88,12 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
     return (
       <Paper
         variant="outlined"
-        sx={{ p: 4, borderRadius: "16px", textAlign: "center", borderStyle: "dashed" }}
+        sx={{
+          p: 4,
+          borderRadius: "var(--lh-radius-md)",
+          textAlign: "center",
+          borderStyle: "dashed",
+        }}
       >
         <LockIcon size={44} sx={{ color: "warning.main", mb: 1.5 }} />
         <Typography variant="h6" sx={{ fontWeight: 700 }}>

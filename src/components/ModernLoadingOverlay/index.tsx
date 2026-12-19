@@ -45,7 +45,7 @@ export default function ModernLoadingOverlay({ open, label }: ModernLoadingOverl
           gap: 1.5,
           px: 3,
           py: 2.5,
-          borderRadius: "16px",
+          borderRadius: "var(--lh-radius-md)",
           bgcolor: "background.paper",
           boxShadow: 6,
         }}

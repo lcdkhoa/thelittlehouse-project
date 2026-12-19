@@ -2185,7 +2185,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
                   sx={{
                     width: r.bold ? 9 : 7,
                     height: r.bold ? 9 : 7,
-                    borderRadius: "2px",
+                    borderRadius: "calc(var(--lh-radius-xs) / 2)",
                     bgcolor: r.dot,
                     flexShrink: 0,
                   }}

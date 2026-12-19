@@ -119,7 +119,7 @@ const Header = ({ navCategories }: { navCategories: NavCategoryGroup[] }) => {
                 justifyContent: "center",
                 width: 35,
                 height: 35,
-                borderRadius: "10px",
+                borderRadius: "var(--lh-radius-xs)",
                 color: "primary.main",
                 border: "1px solid",
                 borderColor: "divider",

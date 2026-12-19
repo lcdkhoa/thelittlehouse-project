@@ -63,7 +63,12 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
       />
       <Paper
         elevation={0}
-        sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+        sx={{
+          p: 4,
+          borderRadius: "var(--lh-radius-md)",
+          border: "1px solid",
+          borderColor: "divider",
+        }}
       >
         {rateLimited ? (
           <Stack spacing={1} sx={{ alignItems: "center" }}>

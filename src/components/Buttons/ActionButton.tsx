@@ -13,7 +13,7 @@ interface ActionButtonProps extends Omit<ButtonProps, "variant" | "color"> {
 // Shared, theme-aware action button used across dialogs and controls.
 // All colors derive from the semantic palette so it re-themes with the brand.
 const baseSx: SxProps<Theme> = {
-  borderRadius: "10px",
+  borderRadius: "var(--lh-radius-xs)",
   textTransform: "none",
   fontWeight: 700,
   fontSize: "var(--lh-text-md)",

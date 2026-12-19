@@ -394,7 +394,7 @@ export default function ChartInteractive({
                 sx={{
                   width: 14,
                   height: 14,
-                  borderRadius: "4px",
+                  borderRadius: "calc(var(--lh-radius-xs) / 2)",
                   flexShrink: 0,
                   bgcolor: seriesColor(brand.ramps, i),
                 }}
