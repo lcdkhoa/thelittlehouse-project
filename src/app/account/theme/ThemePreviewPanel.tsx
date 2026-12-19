@@ -29,10 +29,12 @@ export default function ThemePreviewPanel({ skinName }: ThemePreviewPanelProps) 
       sx={{
         position: { md: "sticky" },
         top: 16,
-        bgcolor: "background.paper",
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 1,
+        bgcolor: "var(--lh-card-bg, background.paper)",
+        borderStyle: "solid",
+        borderWidth: "var(--lh-card-border-w, 1px)",
+        borderColor: "var(--lh-card-border-c, divider)",
+        boxShadow: "var(--lh-card-shadow, none)",
+        borderRadius: "var(--lh-radius-lg)",
         overflow: "hidden",
       }}
     >
@@ -56,7 +58,7 @@ export default function ThemePreviewPanel({ skinName }: ThemePreviewPanelProps) 
         {t("themes.page.preview.title")}
       </Stack>
 
-      <Box sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1.5 }}>
+      <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.75 }}>
         <Stack direction="row" sx={{ alignItems: "baseline", gap: 1, flexWrap: "wrap" }}>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             {t("themes.page.preview.inUse")}
@@ -72,9 +74,12 @@ export default function ThemePreviewPanel({ skinName }: ThemePreviewPanelProps) 
         {/* Thẻ khoá học rút gọn — ảnh bìa, tên, tiến độ. */}
         <Box
           sx={{
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 1,
+            borderStyle: "solid",
+            borderWidth: "var(--lh-card-border-w, 1px)",
+            borderColor: "var(--lh-card-border-c, divider)",
+            boxShadow: "var(--lh-card-shadow, none)",
+            bgcolor: "var(--lh-card-bg, background.paper)",
+            borderRadius: "var(--lh-radius-md)",
             overflow: "hidden",
           }}
         >

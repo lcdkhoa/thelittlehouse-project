@@ -3,6 +3,7 @@ import ModernPageContainer from "@/components/ModernPageContainer";
 import ModernPageHeader from "@/components/ModernPageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import ThemeCustomizePanel from "./ThemeCustomizePanel";
 import ThemeGallery from "./ThemeGallery";
 
 export const runtime = "nodejs";
@@ -23,6 +24,7 @@ export default async function AccountThemePage() {
     <ModernPageContainer tier="wide">
       <ModernPageHeader title={t("themes.page.title")} subtitle={t("themes.page.subtitle")} />
       <ThemeGallery />
+      <ThemeCustomizePanel />
     </ModernPageContainer>
   );
 }
