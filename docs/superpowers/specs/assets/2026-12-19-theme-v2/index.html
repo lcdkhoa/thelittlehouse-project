@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Theme 2.0 Nhà Nhỏ</title>
+    <meta
+      name="claude:search"
+      content="Đề xuất hệ theme mới cho một nền tảng học trực tuyến: mỗi bộ giao diện có hình khối riêng (bo góc, viền, bóng, mật độ, thang chữ) chứ không chỉ màu và font. Trang có bảng thử trực tiếp với các nút chỉnh token và bản xem trước trang Góc học tập theo ba kiểu bố cục. Có chế độ xem như gói Free (bị khoá) hoặc Premium (tùy chỉnh được) và nút khôi phục mặc định. Giống một theme playground hay design token editor."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Comfortaa:wght@600;700&family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&family=Nunito:wght@400;600;700;800&family=Roboto+Slab:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #141816);
+        --ink: light-dark(#1b1f1d, #e9ece9);
+        --ink2: light-dark(#5b625e, #a9b0ab);
+        --line: light-dark(#e3e6e3, #2c322f);
+        --soft: light-dark(#f3f5f3, #1c211f);
+        --hi: light-dark(#1f5c43, #8fd3b0);
+        --mark: light-dark(#fff1c7, #3a3218);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-padding-top: 72px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.6 "Be Vietnam Pro",
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.1;
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(32px, 4.4vw, 48px);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-size: clamp(24px, 2.6vw, 32px);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        margin-bottom: 10px;
+      }
+      h3 {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 12px;
+        max-width: 68ch;
+      }
+      code {
+        font:
+          500 0.88em/1.4 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        padding: 1px 5px;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      .band {
+        padding-block: clamp(28px, 4vw, 56px);
+        padding-inline: max(4vw, 16px);
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+      }
+      .lead {
+        font-size: 18px;
+        color: var(--ink2);
+        margin-top: 14px;
+      }
+      .top {
+        border-bottom: 1px solid var(--line);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-top: 28px;
+      }
+      .fact {
+        border-top: 3px solid var(--ink);
+        padding-top: 10px;
+      }
+      .fact b {
+        display: block;
+        font-size: 32px;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+      .fact span {
+        font-size: 14px;
+        color: var(--ink2);
+      }
+      .nav {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-block: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .nav a {
+        flex: none;
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: var(--soft);
+      }
+      .nav a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid var(--hi);
+        outline-offset: 2px;
+      }
+      @media (min-width: 900px) {
+        .nav {
+          position: sticky;
+          top: 0;
+          background: var(--bg);
+          z-index: 5;
+        }
+      }
+
+      /* playground */
+      .play {
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      @media (max-width: 960px) {
+        .play {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .ctl {
+        display: grid;
+        gap: 18px;
+      }
+      @media (min-width: 961px) {
+        .ctl {
+          position: sticky;
+          top: 76px;
+        }
+      }
+      .grp label.t {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink2);
+        margin-bottom: 6px;
+      }
+      .seg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        background: var(--soft);
+        padding: 4px;
+        border-radius: 12px;
+      }
+      .seg button {
+        flex: 1 1 auto;
+        min-height: 36px;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font:
+          600 13px "Be Vietnam Pro",
+          sans-serif;
+        border-radius: 9px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--bg);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+      }
+      .skins {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .skins button {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 10px;
+        font:
+          600 14px "Be Vietnam Pro",
+          sans-serif;
+        cursor: pointer;
+        text-align: left;
+      }
+      .skins button[aria-pressed="true"] {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+      }
+      .skins i {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        flex: none;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--hi);
+        height: 28px;
+      }
+      .rv {
+        float: right;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .seg button:disabled,
+      input:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .lock {
+        font-size: 13px;
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--mark);
+      }
+      .lock[hidden] {
+        display: none;
+      }
+      .dirty {
+        font-size: 13px;
+        color: var(--ink2);
+        min-height: 20px;
+      }
+      .act {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .act button {
+        min-height: 40px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 10px;
+        font:
+          600 14px "Be Vietnam Pro",
+          sans-serif;
+        cursor: pointer;
+      }
+      pre {
+        overflow-x: auto;
+        background: var(--soft);
+        padding: 12px;
+        border-radius: 10px;
+        font:
+          12.5px/1.5 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        margin: 0;
+        max-height: 240px;
+      }
+
+      /* preview: the app is light-only, so the preview stays light in every theme */
+      .pv {
+        color-scheme: light;
+        --ok: #1b7e52;
+        --info: #2e6d95;
+        --err: #be2e44;
+        background: var(--x-bg);
+        color: var(--x-ink);
+        font-family: var(--fb);
+        font-size: 15px;
+        line-height: 1.55;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        transition: none;
+      }
+      .pv * {
+        transition:
+          background-color 0.2s,
+          border-radius 0.25s,
+          box-shadow 0.25s,
+          padding 0.2s;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pv * {
+          transition: none;
+        }
+      }
+      .chrome {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 12px;
+        background: #eceeec;
+        border-bottom: 1px solid #d9dcd9;
+        font:
+          12px "Be Vietnam Pro",
+          sans-serif;
+        color: #555;
+      }
+      .chrome i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #cfd3cf;
+      }
+      .chrome span {
+        margin-left: 8px;
+        background: #fff;
+        border-radius: 6px;
+        padding: 2px 10px;
+        flex: 1;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        min-height: 620px;
+      }
+      .rail {
+        background: var(--x-paper);
+        border-right: var(--bw) solid var(--x-line);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 0;
+      }
+      .rail b {
+        width: 34px;
+        height: 34px;
+        border-radius: var(--r-sm);
+        background: var(--x-p);
+        margin-bottom: 10px;
+      }
+      .rail i {
+        width: 36px;
+        height: 36px;
+        border-radius: var(--r-sm);
+        display: grid;
+        place-items: center;
+      }
+      .rail i.on {
+        background: var(--x-p50);
+        box-shadow: inset 0 0 0 var(--bw) var(--x-p);
+      }
+      .rail i::after {
+        content: "";
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border: 2px solid var(--x-ink2);
+      }
+      .rail i.on::after {
+        border-color: var(--x-p);
+      }
+      .main {
+        padding: var(--pad) calc(var(--pad) + 6px);
+        display: grid;
+        gap: var(--gap);
+        align-content: start;
+      }
+      .ph h4 {
+        font-family: var(--fd);
+        font-size: var(--h1);
+        font-weight: var(--wt);
+        line-height: 1.12;
+        margin: 0;
+        letter-spacing: -0.01em;
+        color: var(--x-ink);
+      }
+      .ph p {
+        margin: 4px 0 0;
+        color: var(--x-ink2);
+        font-size: 14px;
+      }
+      .ph.band2 {
+        background: var(--x-p);
+        color: #fff;
+        padding: var(--pad);
+        border-radius: var(--r-lg);
+        border: var(--bw) solid var(--x-edge);
+        box-shadow: var(--sh);
+      }
+      .ph.band2 h4,
+      .ph.band2 p {
+        color: #fff;
+      }
+      .card {
+        background: var(--x-paper);
+        border-radius: var(--r-md);
+        padding: var(--pad);
+        border: var(--cbw) solid var(--x-edge);
+        box-shadow: var(--csh);
+      }
+      .card.fill {
+        background: var(--x-body);
+      }
+      .ttl {
+        font-family: var(--fd);
+        font-weight: var(--wt);
+        font-size: var(--h3);
+        line-height: 1.2;
+        margin: 0 0 2px;
+        color: var(--x-ink);
+      }
+      .mut {
+        color: var(--x-ink2);
+        font-size: 13px;
+      }
+      .cover {
+        height: 70px;
+        border-radius: var(--r-sm);
+        margin: -6px -6px 10px;
+        background: linear-gradient(120deg, var(--x-p), var(--x-a));
+      }
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: var(--gap);
+      }
+      .bar {
+        height: 6px;
+        border-radius: 999px;
+        background: var(--x-line);
+        overflow: hidden;
+        margin-top: 10px;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--x-p);
+        border-radius: inherit;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .b {
+        height: var(--ctl);
+        padding: 0 calc(var(--ctl) * 0.45);
+        border-radius: var(--r-btn);
+        font: 700 14px var(--fb);
+        border: var(--bw2) solid transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .b.p {
+        background: var(--x-p);
+        color: #fff;
+        border-color: var(--x-edgeb);
+        box-shadow: var(--bsh);
+      }
+      .b.o {
+        background: var(--x-paper);
+        color: var(--x-p);
+        border-color: var(--x-p);
+      }
+      .b.t {
+        background: transparent;
+        color: var(--x-p);
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        height: calc(var(--ctl) * 0.7);
+        padding: 0 12px;
+        border-radius: var(--r-chip);
+        background: var(--x-p50);
+        color: var(--x-p);
+        font-size: 13px;
+        font-weight: 700;
+        border: var(--cbw) solid var(--x-edgec);
+      }
+      .field {
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+        color: var(--x-ink2);
+      }
+      .inp {
+        height: var(--ctl);
+        border-radius: var(--r-sm);
+        border: max(1px, var(--bw)) solid var(--x-line2);
+        background: var(--x-paper);
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        color: var(--x-ink);
+        font-size: 15px;
+      }
+      .inp.u {
+        border-width: 0 0 2px;
+        border-radius: 0;
+        background: transparent;
+        padding-left: 2px;
+      }
+      .opt {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: var(--ctl);
+        padding: 6px 14px;
+        border-radius: var(--r-opt);
+        border: max(1px, var(--bw)) solid var(--x-line2);
+        background: var(--x-paper);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .opt i {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid var(--x-ink2);
+        flex: none;
+      }
+      .opt.ok {
+        border-color: var(--ok);
+        background: #e9f5ef;
+        color: #145c3c;
+      }
+      .opt.ok i {
+        background: var(--ok);
+        border-color: var(--ok);
+      }
+      .opt.sel {
+        border-color: var(--x-p);
+        background: var(--x-p50);
+      }
+      .opt.sel i {
+        background: var(--x-p);
+        border-color: var(--x-p);
+      }
+      .alert {
+        display: flex;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: var(--r-sm);
+        background: #eaf2f8;
+        color: #1d4a68;
+        font-size: 14px;
+        border: var(--cbw) solid var(--x-edgei);
+      }
+      .alert::before {
+        content: "i";
+        flex: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        display: grid;
+        place-items: center;
+        font: 700 12px var(--fb);
+      }
+      .row2 {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: var(--gap);
+      }
+      @media (max-width: 640px) {
+        .row2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .app {
+          grid-template-columns: 44px minmax(0, 1fr);
+        }
+      }
+      .list {
+        display: grid;
+        gap: 8px;
+      }
+      .li {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: var(--r-sm);
+        background: var(--x-paper);
+        border: var(--cbw) solid var(--x-edge);
+        box-shadow: var(--csh);
+      }
+      .li .d {
+        width: 38px;
+        height: 38px;
+        flex: none;
+        border-radius: var(--r-xs);
+        display: grid;
+        place-items: center;
+        font: 700 13px var(--fd);
+        background: var(--x-p50);
+        color: var(--x-p);
+      }
+      .li .d.a {
+        background: #fbede8;
+        color: var(--x-a);
+      }
+      .li > div {
+        flex: 1;
+      }
+      .big {
+        font-family: var(--fd);
+        font-weight: var(--wt);
+        font-size: var(--h2);
+        line-height: 1.1;
+        color: var(--x-ink);
+      }
+      .lbl {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--x-ink2);
+        margin: 0 0 6px;
+      }
+      .kit {
+        border-top: 1px dashed var(--x-line2);
+        padding-top: var(--gap);
+        display: grid;
+        gap: 12px;
+      }
+      .kit .grid2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      .note {
+        font-size: 13px;
+        color: var(--ink2);
+        margin-top: 8px;
+      }
+
+      /* comparison + roadmap */
+      .cmp {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .sk {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        display: grid;
+        gap: 10px;
+        align-content: start;
+      }
+      .sk .mini {
+        padding: 14px;
+        border-radius: 10px;
+      }
+      .sk dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        margin: 0;
+        font-size: 14px;
+      }
+      .sk dt {
+        color: var(--ink2);
+      }
+      .sk dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      .sk button {
+        justify-self: start;
+        min-height: 40px;
+        padding: 0 14px;
+        border: 1px solid var(--ink);
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 10px;
+        font:
+          600 14px "Be Vietnam Pro",
+          sans-serif;
+        cursor: pointer;
+      }
+      .tok {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      .tok th,
+      .tok td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .tok th {
+        font-size: 13px;
+        color: var(--ink2);
+        font-weight: 600;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .steps {
+        display: grid;
+        gap: 0;
+        margin-top: 16px;
+        counter-reset: s;
+      }
+      .st {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        gap: 14px;
+        padding: 14px 0;
+        border-top: 1px solid var(--line);
+      }
+      .st::before {
+        counter-increment: s;
+        content: counter(s);
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: var(--bg);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .st p {
+        margin: 4px 0 0;
+        color: var(--ink2);
+      }
+      .lay {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+      }
+      .lay article {
+        border-top: 3px solid var(--ink);
+        padding-top: 12px;
+      }
+      .lay article.rec {
+        border-color: var(--hi);
+      }
+      .lay svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin: 10px 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--soft);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--mark);
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+      .ask {
+        background: var(--soft);
+      }
+      .ask ol {
+        margin: 12px 0 0;
+        padding-left: 22px;
+        display: grid;
+        gap: 12px;
+        max-width: 80ch;
+      }
+      .ask li::marker {
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="band top">
+      <div class="wrap">
+        <h1>Mỗi bộ giao diện cần một hình khối riêng, không chỉ một bảng màu</h1>
+        <p class="lead">
+          Hệ skin hiện tại đổi màu, font và hoa văn nền; hình khối thì cả sáu bộ dùng chung một bản.
+          Theme 2.0: mỗi bộ có hình khối mặc định riêng. Người dùng gói Premium trở lên tùy chỉnh
+          được từng token và bố cục Góc học tập, và luôn có nút Khôi phục mặc định. Gói Free vẫn đổi
+          bộ giao diện nhưng không tùy chỉnh. Owner đã chốt hướng này ngày 19/12/2026.
+        </p>
+        <div class="facts">
+          <div class="fact">
+            <b>6 / 6</b
+            ><span
+              >skin trỏ cùng
+              <code>shape: DEFAULT_SHAPE</code> (<code>src/styles/default-shape.ts</code>)</span
+            >
+          </div>
+          <div class="fact">
+            <b>~400</b
+            ><span
+              >chỗ bo góc đã đi qua token: 269 <code>var(--lh-radius-*)</code> và ~125 hệ số
+              <code>borderRadius: n</code> của MUI</span
+            >
+          </div>
+          <div class="fact">
+            <b>58</b
+            ><span
+              >chỗ viết cứng <code>"Npx"</code> sẽ không đổi theo skin, cần chuyển sang token
+              trước</span
+            >
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="nav band" style="padding-block: 10px" aria-label="Các phần">
+      <a href="#play">Thử trực tiếp</a><a href="#presets">Sáu tính cách</a
+      ><a href="#tokens">Token mới</a><a href="#layout">Bố cục</a><a href="#plan">Lộ trình</a
+      ><a href="#decisions">Quyết định</a>
+    </nav>
+
+    <section class="band" id="play">
+      <div class="wrap">
+        <h2>Thử trực tiếp</h2>
+        <p>
+          Chọn một bộ, rồi kéo từng token; đổi "Xem như gói" sang Free để thấy trạng thái bị khoá.
+          Bản xem trước là trang Góc học tập của học sinh, kèm các linh kiện trong ảnh chụp trang
+          Giao diện. App chỉ có nền sáng, nên bản xem trước luôn sáng.
+        </p>
+        <div class="play" style="margin-top: 20px">
+          <div class="ctl" role="group" aria-label="Bộ chỉnh token">
+            <div class="grp">
+              <label class="t">Xem như gói</label>
+              <div class="seg" id="tier"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Bộ giao diện</label>
+              <div class="skins" id="skins"></div>
+            </div>
+            <p class="lock" id="lock" hidden>
+              Tùy chỉnh dành cho gói Premium trở lên. Gói Free đổi được bộ giao diện, các nút dưới
+              đây bị khoá.
+            </p>
+            <div class="grp">
+              <label class="t" for="r">Độ bo góc <span class="rv" id="rv"></span></label
+              ><input type="range" id="r" min="0" max="2" step="0.05" />
+            </div>
+            <div class="grp">
+              <label class="t">Nút bấm</label>
+              <div class="seg" id="btn"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Viền</label>
+              <div class="seg" id="bw"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Bóng đổ</label>
+              <div class="seg" id="shadow"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Mặt thẻ</label>
+              <div class="seg" id="card"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Mật độ</label>
+              <div class="seg" id="dens"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Thang chữ tiêu đề</label>
+              <div class="seg" id="ratio"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Ô nhập</label>
+              <div class="seg" id="input"></div>
+            </div>
+            <div class="grp">
+              <label class="t">Bố cục Góc học tập</label>
+              <div class="seg" id="layout"></div>
+            </div>
+            <div class="dirty" id="dirty" aria-live="polite"></div>
+            <div class="act">
+              <button id="reset" type="button">Khôi phục mặc định</button
+              ><button id="copy" type="button">Chép token</button>
+            </div>
+            <pre id="json" aria-label="Token đang chọn"></pre>
+          </div>
+          <div class="pv" id="pv">
+            <div class="chrome">
+              <i></i><i></i><i></i><span>ngoinhanho.com.vn/my-learning</span>
+            </div>
+            <div class="app">
+              <aside class="rail" aria-hidden="true">
+                <b></b><i class="on"></i><i></i><i></i><i></i>
+              </aside>
+              <div class="main" id="main"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="presets" style="border-top: 1px solid var(--line)">
+      <div class="wrap">
+        <h2>Sáu bộ, sáu tính cách</h2>
+        <p>
+          Mỗi bộ lấy hình khối từ chính câu chuyện của nó. Màu và font giữ nguyên như code hiện tại.
+          Đây là giá trị mặc định của từng bộ. Bấm "Thử bộ này" để nạp vào bảng thử phía trên.
+        </p>
+        <div class="cmp" id="cmp"></div>
+      </div>
+    </section>
+
+    <section class="band" id="tokens" style="border-top: 1px solid var(--line)">
+      <div class="wrap">
+        <h2>Token mới nằm ở đâu trong code</h2>
+        <p>
+          Mở rộng <code>SkinShape</code> (<code>src/brands/types.ts:45</code>) thay vì tạo lớp mới.
+          <code>semanticCssVars()</code> đã phát <code>--lh-radius-*</code> theo từng skin, và
+          <code>skinCssVars()</code> đã gắn được biến lên một cây con. Vậy token mới đi cùng đường
+          ống đó, kể cả trang khoá học hiển thị skin của chủ khoá.
+        </p>
+        <div class="scroll">
+          <table class="tok">
+            <thead>
+              <tr>
+                <th>Nhóm</th>
+                <th>Trường trong <code>SkinShape</code></th>
+                <th>Biến CSS</th>
+                <th>Ai đọc</th>
+                <th>Tùy chỉnh (Premium+)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Bo góc</td>
+                <td><code>radius</code> (đã có) + <code>radiusScale</code></td>
+                <td><code>--lh-radius-xs…xl</code></td>
+                <td>
+                  <code>theme.shape.borderRadius</code>, override MUI trong <code>theme.ts</code>
+                </td>
+                <td>Có (thanh trượt 0–2)</td>
+              </tr>
+              <tr>
+                <td>Dáng nút</td>
+                <td><code>control.buttonShape: "radius" | "pill"</code></td>
+                <td><code>--lh-radius-btn</code>, <code>--lh-radius-chip</code></td>
+                <td><code>MuiButton</code>, <code>MuiChip</code>, <code>ModernButton</code></td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Viền</td>
+                <td><code>border.width</code>, <code>border.tone: "line" | "ink"</code></td>
+                <td><code>--lh-border-w</code>, <code>--lh-border-c</code></td>
+                <td>
+                  <code>MuiCard</code>, <code>MuiOutlinedInput</code>, các <code>Modern*</code> có
+                  viền
+                </td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Bóng</td>
+                <td>
+                  <code>shadowStrength</code> (đã có) +
+                  <code>shadowStyle: "none" | "soft" | "cloud" | "hard"</code>
+                </td>
+                <td><code>--lh-shadow-card</code>, <code>--lh-shadow-btn</code></td>
+                <td><code>buildShadows()</code> trong <code>theme.ts</code></td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Mặt thẻ</td>
+                <td><code>surface: "raised" | "outlined" | "filled"</code></td>
+                <td>(chọn bóng/viền/nền)</td>
+                <td><code>MuiCard</code>, <code>MuiPaper</code> variant mặc định</td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Mật độ</td>
+                <td><code>density: "compact" | "regular" | "airy"</code></td>
+                <td><code>--lh-ctl-h</code>, <code>--lh-pad</code>, <code>--lh-gap</code></td>
+                <td>
+                  chiều cao nút/ô nhập, padding thẻ; <b>không</b> đụng <code>theme.spacing</code>
+                </td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Thang chữ</td>
+                <td>
+                  <code>text</code> (đã có) + <code>typeRatio</code>, <code>headingWeight</code>
+                </td>
+                <td><code>--lh-h1…h4</code></td>
+                <td><code>buildTypography()</code> (h1–h4)</td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Ô nhập</td>
+                <td><code>control.input: "outlined" | "underline"</code></td>
+                <td>—</td>
+                <td><code>MuiTextField</code> variant mặc định</td>
+                <td>Có</td>
+              </tr>
+              <tr>
+                <td>Bố cục</td>
+                <td>không thuộc skin: <code>learnLayout: "shelf" | "desk" | "board"</code></td>
+                <td>—</td>
+                <td><code>src/app/my-learning</code></td>
+                <td>Có (mặc định <code>desk</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Bộ mặc định nằm trong file skin (code). Tùy chỉnh của người dùng là một
+          <b>bản vá thưa</b> lưu ở một cột JSON mới trên <code>User</code> (tên dự kiến
+          <code>themeOverrides</code>, <code>null</code> = mặc định). Giá trị hiệu lực = mặc định
+          của bộ đè bởi bản vá. Khôi phục mặc định = ghi <code>null</code>.
+        </p>
+        <p class="note">
+          Mật độ không đổi <code>theme.spacing</code>: đổi spacing là đổi mọi khoảng cách trong mọi
+          file layout chịu lực (D-393), kéo theo phải đo lại <code>test:layout</code> cho từng skin.
+        </p>
+      </div>
+    </section>
+
+    <section class="band" id="layout" style="border-top: 1px solid var(--line)">
+      <div class="wrap">
+        <h2>Bố cục: người dùng chọn, mặc định là Bàn học</h2>
+        <p>
+          Hiện mỗi trang là một tiêu đề cộng một lưới thẻ giống hệt nhau, như chính trang Giao diện.
+          Góc học tập sẽ có ba bố cục. Mặc định là <b>Bàn học</b> cho mọi bộ giao diện: bố cục không
+          đi theo skin, nên mỗi bố cục chỉ cần đo <code>test:layout</code> một lần, không phải sáu.
+          Gói Premium trở lên chọn được bố cục khác; nút Khôi phục mặc định đưa về Bàn học. Xem cả
+          ba ở bảng thử bằng nút "Bố cục Góc học tập".
+        </p>
+        <div class="lay">
+          <article>
+            <h3>Kệ sách</h3>
+            <svg viewBox="0 0 240 150" aria-hidden="true">
+              <rect x="10" y="10" width="120" height="12" rx="3" fill="#9aa39e" />
+              <g fill="#fff" stroke="#c9cfcb">
+                <rect x="10" y="32" width="68" height="52" rx="6" />
+                <rect x="86" y="32" width="68" height="52" rx="6" />
+                <rect x="162" y="32" width="68" height="52" rx="6" />
+                <rect x="10" y="92" width="68" height="52" rx="6" />
+                <rect x="86" y="92" width="68" height="52" rx="6" />
+              </g>
+            </svg>
+            <p>Gần với hiện tại: lưới khoá học. Hợp người học ít khoá, thích nhìn toàn bộ kệ.</p>
+          </article>
+          <article class="rec">
+            <h3>Bàn học <span class="tag">Mặc định</span></h3>
+            <svg viewBox="0 0 240 150" aria-hidden="true">
+              <rect x="10" y="10" width="220" height="50" rx="8" fill="#1F5C43" />
+              <rect x="22" y="22" width="90" height="10" rx="3" fill="#fff" />
+              <rect x="22" y="38" width="50" height="12" rx="6" fill="#C99339" />
+              <g fill="#fff" stroke="#c9cfcb">
+                <rect x="10" y="70" width="134" height="20" rx="5" />
+                <rect x="10" y="96" width="134" height="20" rx="5" />
+                <rect x="10" y="122" width="134" height="20" rx="5" />
+                <rect x="152" y="70" width="78" height="72" rx="6" />
+              </g>
+            </svg>
+            <p>
+              Một dải "Học tiếp" lớn chiếm đầu trang, dẫn thẳng vào bài kế tiếp. Dưới là việc cần
+              làm theo hạn chót, cột phải là tiến độ tuần. Khoá học dời xuống hoặc sang trang riêng.
+            </p>
+          </article>
+          <article>
+            <h3>Bảng tiến độ</h3>
+            <svg viewBox="0 0 240 150" aria-hidden="true">
+              <rect x="10" y="10" width="120" height="12" rx="3" fill="#9aa39e" />
+              <g fill="#fff" stroke="#c9cfcb">
+                <rect x="10" y="32" width="90" height="110" rx="6" />
+                <rect x="108" y="32" width="122" height="34" rx="6" />
+                <rect x="108" y="72" width="122" height="34" rx="6" />
+                <rect x="108" y="112" width="122" height="30" rx="6" />
+              </g>
+              <g fill="#1F5C43">
+                <circle cx="30" cy="52" r="4" />
+                <circle cx="30" cy="76" r="4" />
+                <circle cx="30" cy="100" r="4" />
+              </g>
+            </svg>
+            <p>
+              Cột trái là lịch tuần (hạn nộp, buổi học trực tiếp), cột phải là danh sách khoá kèm
+              tiến độ. Hợp học sinh THPT có nhiều lớp cùng lúc.
+            </p>
+          </article>
+        </div>
+        <p class="note">
+          Ba hình trên là khung phác, không phải số đo. Màn giáo viên (Hôm nay GV, soạn khoá) đã làm
+          lại ở D-450→453, nên đợt này chỉ làm phía học sinh và trang Giao diện.
+        </p>
+      </div>
+    </section>
+
+    <section class="band" id="plan" style="border-top: 1px solid var(--line)">
+      <div class="wrap">
+        <h2>Lộ trình, theo thứ tự phụ thuộc</h2>
+        <div class="steps">
+          <div class="st">
+            <div>
+              <h3>Dọn 58 chỗ bo góc viết cứng</h3>
+              <p>
+                Chuyển sang <code>var(--lh-radius-*)</code>. Chưa đổi gì về hình, chỉ để skin điều
+                khiển được. Cổng <code>test:style-literals</code> đảm bảo con số chỉ giảm.
+              </p>
+            </div>
+          </div>
+          <div class="st">
+            <div>
+              <h3>Mở rộng <code>SkinShape</code> và phát biến CSS</h3>
+              <p>
+                Thêm các trường ở bảng trên, giá trị mặc định đúng bằng hôm nay, nên giao diện chưa
+                đổi. Nối vào override MUI trong <code>theme.ts</code>. Đây là file chịu lực, phải
+                chạy <code>test:layout</code>.
+              </p>
+            </div>
+          </div>
+          <div class="st">
+            <div>
+              <h3>Storybook có thêm hai thanh công cụ</h3>
+              <p>
+                Thanh "Skin" đã có (<code>.storybook/preview.tsx</code>). Thêm "Bo góc" và "Mật độ"
+                để xem mọi <code>Modern*</code> đổi theo, trước khi bật cho người dùng. Câu hỏi của
+                anh: đúng, Storybook sẽ là chỗ duyệt từng linh kiện.
+              </p>
+            </div>
+          </div>
+          <div class="st">
+            <div>
+              <h3>Gán hình khối riêng cho sáu bộ</h3>
+              <p>
+                Theo bảng "Sáu tính cách". Duyệt bằng Storybook và ảnh chụp thật, so với mockup.
+              </p>
+            </div>
+          </div>
+          <div class="st">
+            <div>
+              <h3>Trang Giao diện mới, có tùy chỉnh theo gói</h3>
+              <p>
+                Bản xem trước lớn chiếm nửa trang. Bảng tùy chỉnh khoá theo
+                <code>customize_appearance</code> (Premium+); gói Free thấy bảng kèm ổ khoá. Nút
+                Khôi phục mặc định luôn bấm được. Cột JSON mới trên <code>User</code> + migration
+                viết tay.
+              </p>
+            </div>
+          </div>
+          <div class="st">
+            <div>
+              <h3>Ba bố cục Góc học tập</h3>
+              <p>
+                Kệ sách, Bàn học (mặc định), Bảng tiến độ; chọn trên trang Giao diện. Spec và mockup
+                riêng, đo <code>test:layout</code> từng bố cục.
+              </p>
+            </div>
+          </div>
+          <div class="st">
+            <div>
+              <h3>Hình khối theo khoá học</h3>
+              <p>
+                Giáo viên chỉnh hình khối trong phần giao diện khoá, cùng chỗ với màu nhấn và nền.
+                Gate trên tier của chủ khoá (D-219), như <code>customize_appearance</code> hôm nay.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band ask" id="decisions">
+      <div class="wrap">
+        <h2>Quyết định</h2>
+        <h3 style="margin-top: 8px">Owner chốt, 19/12/2026</h3>
+        <ol>
+          <li>
+            Mỗi bộ giao diện có một bộ hình khối <b>mặc định</b>. Người dùng tùy chỉnh đè lên, và có
+            nút <b>Khôi phục mặc định</b>.
+          </li>
+          <li>
+            <b>Bố cục</b> cũng là một tùy chỉnh có mặc định; Khôi phục mặc định đưa bố cục về mặc
+            định.
+          </li>
+          <li>Góc học tập: người dùng chọn một trong ba bố cục; mặc định do controller chọn.</li>
+          <li>
+            <b>Tùy chỉnh là tính năng trả phí</b>: gói Premium trở lên. Gói Free đổi được bộ giao
+            diện nhưng không tùy chỉnh. Giáo viên tùy chỉnh hình khối khoá học cũng theo gói.
+          </li>
+        </ol>
+        <h3 style="margin-top: 24px">Controller tự quyết, owner có thể đổi</h3>
+        <ol>
+          <li>Bố cục mặc định là <b>Bàn học</b>, chung cho mọi bộ giao diện.</li>
+          <li>
+            Dùng lại khoá <code>customize_appearance</code> (đang bật ở Premium và Ultra, tắt ở Free
+            trong <code>prisma/seed-content/plans.ts</code>), không thêm khoá mới. Trang cá nhân đọc
+            tier của chính người dùng; trang khoá học đọc tier của chủ khoá (D-219).
+          </li>
+          <li>
+            Tùy chỉnh lưu dạng bản vá thưa. Đổi sang bộ khác thì tùy chỉnh vẫn giữ và đè lên bộ mới.
+          </li>
+          <li>
+            Hạ gói xuống Free: tùy chỉnh vẫn được lưu nhưng không áp dụng; nâng gói lại thì hiện
+            lại. Khôi phục mặc định luôn bấm được, kể cả ở Free (đường tắt/xoá luôn mở).
+          </li>
+          <li>
+            Trong trang khoá học, hình khối của khoá (do chủ khoá chọn) thắng tùy chỉnh cá nhân của
+            học sinh: giáo viên là chủ trong lớp của mình.
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <script>
+      {
+        const RAD = { xs: 8, sm: 12, md: 18, lg: 24, xl: 34 };
+        const SK = {
+          "nha-nho": {
+            n: "Nhà nhỏ",
+            p: "#1F5C43",
+            p50: "#EEF5F0",
+            a: "#B93E22",
+            w: "#C99339",
+            bg: "#FAF7F2",
+            body: "#F2EEE6",
+            line: "#E7E1D6",
+            ink: "#211F1B",
+            ink2: "#6B6557",
+            rgb: "60,45,25",
+            fd: "'Bricolage Grotesque'",
+            fb: "'Be Vietnam Pro'",
+            s: {
+              r: 1,
+              btn: "radius",
+              bw: 1,
+              shadow: "soft",
+              card: "raised",
+              dens: "regular",
+              ratio: 1.25,
+              input: "outlined",
+            },
+            why: "Mái nhà gỗ: giữ đúng hình khối hôm nay, làm mốc so sánh.",
+          },
+          "hoc-vui": {
+            n: "Trời xanh",
+            p: "#2563EB",
+            p50: "#EFF6FF",
+            a: "#C2410C",
+            w: "#D9930D",
+            bg: "#F5F9FE",
+            body: "#EBF2FA",
+            line: "#DCE7F2",
+            ink: "#1B222C",
+            ink2: "#57687D",
+            rgb: "37,70,140",
+            fd: "'Comfortaa'",
+            fb: "'Nunito'",
+            s: {
+              r: 1.5,
+              btn: "pill",
+              bw: 0,
+              shadow: "cloud",
+              card: "raised",
+              dens: "airy",
+              ratio: 1.25,
+              input: "outlined",
+            },
+            why: "Mây trắng: góc rất tròn, không viền, bóng loang rộng như mây. Khoảng thở nhiều cho người mới.",
+          },
+          "hop-mau": {
+            n: "Hộp màu",
+            p: "#0C7A6F",
+            p50: "#E8F7F4",
+            a: "#C6421F",
+            w: "#D9930D",
+            bg: "#F7FCFB",
+            body: "#ECF6F4",
+            line: "#DBEAE7",
+            ink: "#16302C",
+            ink2: "#5A7370",
+            rgb: "10,50,45",
+            fd: "'Baloo 2'",
+            fb: "'Nunito'",
+            s: {
+              r: 1.3,
+              btn: "pill",
+              bw: 2,
+              shadow: "hard",
+              card: "raised",
+              dens: "airy",
+              ratio: 1.333,
+              input: "outlined",
+            },
+            why: "Hộp sáp: viền mực 2px và bóng cứng lệch như nhãn dán. Chữ tiêu đề to, đậm. Hợp tiểu học.",
+          },
+          "muc-tim": {
+            n: "Mực tím",
+            p: "#5C3A9E",
+            p50: "#F2EDFA",
+            a: "#C2306B",
+            w: "#C99339",
+            bg: "#FAF7F1",
+            body: "#F2ECE2",
+            line: "#E4DACB",
+            ink: "#241F2B",
+            ink2: "#6B6255",
+            rgb: "40,25,60",
+            fd: "'Literata'",
+            fb: "'Be Vietnam Pro'",
+            s: {
+              r: 0.35,
+              btn: "radius",
+              bw: 1,
+              shadow: "none",
+              card: "outlined",
+              dens: "regular",
+              ratio: 1.2,
+              input: "underline",
+            },
+            why: "Trang vở: góc gần vuông, phẳng, viền mảnh. Ô nhập là dòng kẻ để viết lên.",
+          },
+          "bang-xanh": {
+            n: "Bảng xanh",
+            p: "#123C47",
+            p50: "#E6F0F2",
+            a: "#B4441C",
+            w: "#C99339",
+            bg: "#F7F9F9",
+            body: "#ECF1F1",
+            line: "#DCE4E5",
+            ink: "#16211E",
+            ink2: "#5D6B6E",
+            rgb: "18,40,45",
+            fd: "'Roboto Slab'",
+            fb: "'Be Vietnam Pro'",
+            s: {
+              r: 0.2,
+              btn: "radius",
+              bw: 1,
+              shadow: "none",
+              card: "filled",
+              dens: "compact",
+              ratio: 1.2,
+              input: "outlined",
+            },
+            why: "Bảng đen: khối đặc, góc vuông, gọn. Nhiều thông tin trên một màn cho THPT và đại học.",
+          },
+          "tia-sang": {
+            n: "Tia sáng",
+            p: "#026597",
+            p50: "#F0F9FF",
+            a: "#C2410C",
+            w: "#D97706",
+            bg: "#F8FAFC",
+            body: "#F1F5F9",
+            line: "#E2E8F0",
+            ink: "#0F172A",
+            ink2: "#475569",
+            rgb: "15,23,42",
+            fd: "'Space Grotesk'",
+            fb: "'Be Vietnam Pro'",
+            s: {
+              r: 0.55,
+              btn: "radius",
+              bw: 1,
+              shadow: "crisp",
+              card: "outlined",
+              dens: "compact",
+              ratio: 1.25,
+              input: "outlined",
+            },
+            why: "Giấy toạ độ: góc vừa, bóng sắc và nhỏ, mật độ cao. Gọn như dụng cụ kỹ thuật.",
+          },
+        };
+        const OPT = {
+          tier: [
+            ["free", "Free"],
+            ["premium", "Premium"],
+          ],
+          btn: [
+            ["radius", "Theo góc"],
+            ["pill", "Viên thuốc"],
+          ],
+          bw: [
+            [0, "Không"],
+            [1, "Mảnh"],
+            [2, "Đậm"],
+          ],
+          shadow: [
+            ["none", "Phẳng"],
+            ["crisp", "Sắc"],
+            ["soft", "Mềm"],
+            ["cloud", "Mây"],
+            ["hard", "Nhãn dán"],
+          ],
+          card: [
+            ["raised", "Nổi"],
+            ["outlined", "Viền"],
+            ["filled", "Đặc"],
+          ],
+          dens: [
+            ["compact", "Gọn"],
+            ["regular", "Vừa"],
+            ["airy", "Thoáng"],
+          ],
+          ratio: [
+            [1.2, "1.2"],
+            [1.25, "1.25"],
+            [1.333, "1.333"],
+          ],
+          input: [
+            ["outlined", "Khung"],
+            ["underline", "Dòng kẻ"],
+          ],
+          layout: [
+            ["shelf", "Kệ sách"],
+            ["desk", "Bàn học"],
+            ["board", "Bảng tiến độ"],
+          ],
+        };
+        const NAMES = {
+          r: "radiusScale",
+          btn: "buttonShape",
+          bw: "borderWidth",
+          shadow: "shadowStyle",
+          card: "surface",
+          dens: "density",
+          ratio: "typeRatio",
+          input: "inputStyle",
+        };
+        const DEF_LAYOUT = "desk";
+        const DENS = {
+          compact: { ctl: 36, pad: 14, gap: 12 },
+          regular: { ctl: 40, pad: 18, gap: 16 },
+          airy: { ctl: 46, pad: 24, gap: 22 },
+        };
+        // st.ov is the sparse patch the user saved; the effective look = skin default + patch (Premium+ only).
+        let st = { tier: "premium", skin: "nha-nho", ov: {}, layout: null };
+        let cur = {};
+        const can = () => st.tier !== "free";
+        const eff = () => ({
+          ...SK[st.skin].s,
+          ...(can() ? st.ov : {}),
+          skin: st.skin,
+          layout: (can() && st.layout) || DEF_LAYOUT,
+        });
+        const nOv = () => Object.keys(st.ov).length + (st.layout ? 1 : 0);
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) =>
+          String(s).replace(
+            /[&<>"']/g,
+            (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+          );
+
+        function shadows(k, rgb, ink) {
+          return {
+            none: "none",
+            crisp: `0 1px 2px rgba(${rgb},.14),0 0 0 1px rgba(${rgb},.04)`,
+            soft: `0 2px 4px rgba(${rgb},.05),0 8px 24px rgba(${rgb},.09)`,
+            cloud: `0 14px 40px rgba(${rgb},.13)`,
+            hard: `3px 3px 0 ${ink}`,
+          }[k];
+        }
+        function vars(s) {
+          const k = SK[s.skin],
+            d = DENS[s.dens],
+            r = Object.fromEntries(Object.entries(RAD).map(([a, v]) => [a, Math.round(v * s.r)]));
+          const sh = shadows(s.shadow, k.rgb, k.ink);
+          const edge = s.bw ? (s.shadow === "hard" || s.bw === 2 ? k.ink : k.line) : "transparent";
+          const cbw = s.card === "outlined" ? Math.max(1, s.bw) : s.bw;
+          return {
+            "--x-p": k.p,
+            "--x-p50": k.p50,
+            "--x-a": k.a,
+            "--x-bg": k.bg,
+            "--x-body": k.body,
+            "--x-paper": "#fff",
+            "--x-line": k.line,
+            "--x-line2": s.bw === 2 ? k.ink : k.line,
+            "--x-ink": k.ink,
+            "--x-ink2": k.ink2,
+            "--fd": `${k.fd},${k.fb},system-ui,sans-serif`,
+            "--fb": `${k.fb},system-ui,sans-serif`,
+            "--r-xs": r.xs + "px",
+            "--r-sm": r.sm + "px",
+            "--r-md": r.md + "px",
+            "--r-lg": r.lg + "px",
+            "--r-btn": s.btn === "pill" ? "999px" : r.sm + "px",
+            "--r-chip": s.btn === "pill" ? "999px" : r.xs + "px",
+            "--r-opt": s.btn === "pill" ? "999px" : r.sm + "px",
+            "--bw": s.bw + "px",
+            "--bw2": s.bw === 2 ? "2px" : "0px",
+            "--cbw": cbw + "px",
+            "--x-edge": s.card === "outlined" && !s.bw ? k.line : edge,
+            "--x-edgeb": s.bw === 2 ? k.ink : "transparent",
+            "--x-edgec": s.bw === 2 ? k.ink : "transparent",
+            "--x-edgei": s.bw === 2 ? "#1d4a68" : "transparent",
+            "--sh": sh,
+            "--csh": s.card === "raised" ? sh : "none",
+            "--bsh": s.shadow === "hard" ? `2px 2px 0 ${k.ink}` : "none",
+            "--ctl": d.ctl + "px",
+            "--pad": d.pad + "px",
+            "--gap": d.gap + "px",
+            "--h1": (15 * s.ratio ** 4).toFixed(1) + "px",
+            "--h2": (15 * s.ratio ** 3).toFixed(1) + "px",
+            "--h3": (15 * s.ratio ** 1.5).toFixed(1) + "px",
+            "--wt": s.ratio > 1.3 ? 800 : 700,
+          };
+        }
+        const cardCls = () => (cur.card === "filled" ? "card fill" : "card");
+        const inp = () =>
+          `<div class="inp${cur.input === "underline" ? " u" : ""}">Tìm bài học…</div>`;
+        const COURSES = [
+          ["Ngữ pháp căn bản A2", "Cô Lan · 12 bài", 64],
+          ["Hình học lớp 7", "Thầy Minh · 18 bài", 30],
+          ["Viết đoạn văn nghị luận", "Cô Hà · 9 bài", 85],
+        ];
+        const kit = () => `<div class="kit"><p class="lbl">Linh kiện</p>
+ <div class="btns"><button class="b p" type="button" tabindex="-1">Vào học</button><button class="b o" type="button" tabindex="-1">Lưu lại</button><button class="b t" type="button" tabindex="-1">Xem đáp án</button><span class="chip">Tiếng Anh</span><span class="chip">Lớp 7</span></div>
+ <div class="grid2"><div class="list"><div class="opt ok"><i></i>Đáp án đúng</div><div class="opt sel"><i></i>Lựa chọn của bạn</div><div class="opt"><i></i>Một phương án khác</div></div>
+ <div class="list"><label class="field">Họ và tên${inp()}</label><div class="alert">Bài kiểm tra đóng sau 2 ngày nữa.</div></div></div></div>`;
+        function shelf() {
+          return `<div class="ph"><h4>Góc học tập</h4><p>3 khoá đang học</p></div>${inp()}
+ <div class="grid3">${COURSES.map((c) => `<div class="${cardCls()}"><div class="cover"></div><p class="ttl">${esc(c[0])}</p><div class="mut">${esc(c[1])}</div><div class="bar"><i style="width:${c[2]}%"></i></div></div>`).join("")}</div>${kit()}`;
+        }
+        function desk() {
+          return `<div class="ph band2"><p>Học tiếp · Ngữ pháp căn bản A2</p><h4>Bài 8: Thì hiện tại hoàn thành</h4><div class="btns" style="margin-top:12px"><button class="b o" type="button" tabindex="-1">Vào bài</button><span style="font-size:13px;opacity:.9">Còn 12 phút</span></div></div>
+ <div class="row2"><div><p class="lbl">Cần làm</p><div class="list">
+  <div class="li"><span class="d a">T5</span><div><b>Bài tập: Viết thư</b><div class="mut">Hạn 23:59 thứ năm · Viết đoạn văn</div></div></div>
+  <div class="li"><span class="d">T6</span><div><b>Bài kiểm tra chương 2</b><div class="mut">Hình học lớp 7 · 20 câu</div></div></div>
+  <div class="li"><span class="d">CN</span><div><b>Buổi học trực tiếp</b><div class="mut">19:30 · Cô Lan</div></div></div></div></div>
+  <div class="${cardCls()}"><p class="lbl">Tuần này</p><div class="big">5 / 7</div><div class="mut">bài đã xong</div><div class="bar"><i style="width:71%"></i></div></div></div>${kit()}`;
+        }
+        function board() {
+          return `<div class="ph"><h4>Góc học tập</h4><p>Tuần 16–22 tháng 12</p></div>
+ <div class="row2" style="grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr)"><div class="${cardCls()}"><p class="lbl">Lịch tuần</p><div class="list">
+  ${[
+    ["T5", "Nộp bài viết thư"],
+    ["T6", "Kiểm tra chương 2"],
+    ["CN", "Học trực tiếp 19:30"],
+  ]
+    .map(
+      (x) =>
+        `<div style="display:flex;gap:10px;align-items:center"><span class="chip">${x[0]}</span><span style="font-size:14px;font-weight:600">${x[1]}</span></div>`,
+    )
+    .join("")}</div></div>
+  <div class="list">${COURSES.map((c) => `<div class="li"><span class="d">${c[2]}%</span><div><b>${esc(c[0])}</b><div class="mut">${esc(c[1])}</div><div class="bar"><i style="width:${c[2]}%"></i></div></div></div>`).join("")}</div></div>${kit()}`;
+        }
+
+        function seg(id) {
+          const el = $(id),
+            on = id === "tier" ? st.tier : cur[id],
+            lock = id !== "tier" && !can();
+          if (!el.children.length)
+            el.innerHTML = OPT[id]
+              .map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`)
+              .join("");
+          for (const b of el.children) {
+            b.setAttribute("aria-pressed", String(on) === b.dataset.v);
+            b.disabled = lock;
+          }
+        }
+        function json() {
+          const o = Object.fromEntries(Object.entries(st.ov).map(([k, v]) => [NAMES[k], v]));
+          if (st.layout) o.learnLayout = st.layout;
+          return JSON.stringify(
+            {
+              tier: st.tier,
+              themePreset: st.skin,
+              themeOverrides: Object.keys(o).length ? o : null,
+              appliedOverrides: can(),
+            },
+            null,
+            2,
+          );
+        }
+        function setOv(k, v) {
+          if (String(v) === String(SK[st.skin].s[k])) delete st.ov[k];
+          else st.ov[k] = v;
+        }
+        function render() {
+          cur = eff();
+          const pv = $("pv"),
+            v = vars(cur);
+          for (const k in v) pv.style.setProperty(k, v[k]);
+          $("main").innerHTML = { shelf, desk, board }[cur.layout]();
+          const sk = $("skins");
+          if (!sk.children.length)
+            sk.innerHTML = Object.entries(SK)
+              .map(
+                ([id, k]) =>
+                  `<button type="button" data-s="${id}"><i style="background:${k.p}"></i>${k.n}</button>`,
+              )
+              .join("");
+          for (const b of sk.children) b.setAttribute("aria-pressed", st.skin === b.dataset.s);
+          Object.keys(OPT).forEach(seg);
+          $("r").value = cur.r;
+          $("r").disabled = !can();
+          $("rv").textContent = `×${(+cur.r).toFixed(2)} · thẻ ${Math.round(18 * cur.r)}px`;
+          $("lock").hidden = can();
+          const n = nOv(),
+            name = SK[st.skin].n;
+          $("dirty").textContent = !can()
+            ? n
+              ? `Có ${n} tùy chỉnh đã lưu nhưng không áp dụng ở gói Free; nâng gói thì hiện lại.`
+              : `Đang dùng mặc định của ${name}.`
+            : n
+              ? `Có ${n} tùy chỉnh đè lên mặc định của ${name}.`
+              : `Đang dùng mặc định của ${name}.`;
+          $("reset").disabled = n === 0;
+          $("json").textContent = json();
+          window.claude?.hot?.snapshot?.(() => st);
+        }
+        function cmp() {
+          $("cmp").innerHTML = Object.entries(SK)
+            .map(([id, k]) => {
+              const s = k.s,
+                v = vars({ ...s, skin: id }),
+                style = Object.entries(v)
+                  .map(([a, b]) => `${a}:${b}`)
+                  .join(";");
+              return `<div class="sk"><h3>${k.n}</h3><div class="mini pv" style="${style};border:0"><div class="${s.card === "filled" ? "card fill" : "card"}" style="display:grid;gap:10px"><p class="ttl" style="margin:0">Ngữ pháp A2</p><div class="btns"><span class="b p">Vào học</span><span class="chip">Lớp 7</span></div></div></div>
+  <p style="margin:0;font-size:14px">${k.why}</p>
+  <dl><dt>Bo thẻ</dt><dd>${Math.round(18 * s.r)}px</dd><dt>Nút</dt><dd>${OPT.btn.find((o) => o[0] === s.btn)[1]}</dd><dt>Viền / bóng</dt><dd>${OPT.bw.find((o) => o[0] === s.bw)[1]} / ${OPT.shadow.find((o) => o[0] === s.shadow)[1]}</dd><dt>Mật độ</dt><dd>${OPT.dens.find((o) => o[0] === s.dens)[1]}</dd><dt>Thang chữ</dt><dd>${s.ratio}</dd></dl>
+  <button type="button" data-try="${id}">Thử bộ này</button></div>`;
+            })
+            .join("");
+        }
+        function start(saved) {
+          if (saved && SK[saved.skin] && saved.ov && typeof saved.ov === "object")
+            st = {
+              tier: saved.tier === "free" ? "free" : "premium",
+              skin: saved.skin,
+              ov: { ...saved.ov },
+              layout: saved.layout || null,
+            };
+          cmp();
+          render();
+          document.addEventListener("click", (e) => {
+            const b = e.target.closest("button");
+            if (!b || b.disabled) return;
+            if (b.dataset.s || b.dataset.try) {
+              st.skin = b.dataset.s || b.dataset.try;
+              render();
+              if (b.dataset.try)
+                $("play").scrollIntoView({
+                  behavior: matchMedia("(prefers-reduced-motion:reduce)").matches
+                    ? "auto"
+                    : "smooth",
+                });
+              return;
+            }
+            const g = b.parentElement?.id;
+            if (g && OPT[g]) {
+              const raw = b.dataset.v,
+                val = typeof OPT[g][0][0] === "number" ? +raw : raw;
+              if (g === "tier") st.tier = val;
+              else if (g === "layout") st.layout = val === DEF_LAYOUT ? null : val;
+              else setOv(g, val);
+              render();
+              return;
+            }
+            if (b.id === "reset") {
+              st.ov = {};
+              st.layout = null;
+              render();
+            }
+            if (b.id === "copy") {
+              const t = json();
+              navigator.clipboard
+                ?.writeText(t)
+                .then(
+                  () => {
+                    b.textContent = "Đã chép";
+                  },
+                  () => {
+                    b.textContent = "Không chép được";
+                  },
+                )
+                .finally(() => setTimeout(() => (b.textContent = "Chép token"), 1600));
+            }
+          });
+          $("r").addEventListener("input", (e) => {
+            setOv("r", +e.target.value);
+            render();
+          });
+        }
+        window.claude?.hot?.ready
+          ? window.claude.hot.ready(start)
+          : start(window.claude?.hot?.data);
+      }
+    </script>
+  </body>
+</html>
