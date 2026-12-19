@@ -362,15 +362,17 @@ export default function ModernDateTimePicker({
   // CỐ Ý không đổi: đây là hợp đồng của tầng 1 báo lỗi (D-317/318).
   const helperId = helperText && id ? `${id}-helper-text` : undefined;
 
-  // Đ-7: span nhãn là CON của trigger `role="button"`, nên mặc định tên khả truy
-  // cập tính theo name-from-content — đo được là placeholder DÍNH LIỀN nhãn
-  // ("Pick date & timeHạn nộp") và nó ĐỔI theo giá trị ("12/08/2026Hạn nộp").
-  // aria-labelledby ghim tên về đúng nhãn. Dùng id RIÊNG (không tái dùng
-  // `helperId`'s `id`-gating) để 9 site hiện có — cả 9 đều không truyền `id` —
-  // vẫn có tên, mà `aria-describedby` không đổi hành vi.
+  // Đ-7 + #169 (option B): span nhãn là CON của trigger `role="button"`, nên
+  // name-from-content mặc định ra chuỗi dính liền ("Pick date & timeHạn nộp").
+  // `aria-labelledby` ghép `${labelId} ${valueId}` (hoặc chỉ `valueId` khi
+  // không có nhãn) để tên khả truy cập luôn là "nhãn giá trị" theo đúng thứ tự
+  // đọc, có khoảng trắng ngăn cách, và khớp với nội dung hiển thị (WCAG 2.5.3).
+  // Dùng id RIÊNG (không tái dùng `helperId`'s `id`-gating) để mọi site không
+  // truyền `id` vẫn có tên, mà `aria-describedby` không đổi hành vi.
   const autoId = useId();
   const yearInputId = useId();
   const labelId = label ? `${id ?? autoId}-label` : undefined;
+  const valueId = `${id ?? autoId}-value`;
 
   const [val, setVal] = useState<DateTimePickerValue>(
     value ?? (isRange(mode) ? [null, null] : null),
@@ -1262,7 +1264,7 @@ export default function ModernDateTimePicker({
         id={id}
         role="button"
         tabIndex={disabled ? -1 : 0}
-        aria-labelledby={labelId}
+        aria-labelledby={labelId ? `${labelId} ${valueId}` : valueId}
         aria-invalid={error || undefined}
         aria-describedby={helperId}
         onKeyDown={(e) => {
@@ -1290,25 +1292,6 @@ export default function ModernDateTimePicker({
             : { borderColor: open ? th.palette.primary.main : th.palette.text.disabled },
         })}
       >
-        <Box
-          sx={{
-            flex: 1,
-            // small: py 1 + 15px line + 1.5px borders measured 44px, over the 40px minHeight
-            // that `size="small"` promises — 4px lands the trigger on 40.
-            py: size === "small" ? "4px" : 1,
-            fontSize: "var(--lh-text-base)",
-            fontFamily: "var(--font-body)",
-            fontVariantNumeric: "tabular-nums",
-            color: displayText ? "text.primary" : "text.secondary",
-          }}
-        >
-          {displayText || ph}
-        </Box>
-        {mode === "time" ? (
-          <ClockIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
-        ) : (
-          <CalendarIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
-        )}
         {label && !above && (
           <Typography
             component="span"
@@ -1328,6 +1311,26 @@ export default function ModernDateTimePicker({
           >
             {label}
           </Typography>
+        )}
+        <Box
+          id={valueId}
+          sx={{
+            flex: 1,
+            // small: py 1 + 15px line + 1.5px borders measured 44px, over the 40px minHeight
+            // that `size="small"` promises — 4px lands the trigger on 40.
+            py: size === "small" ? "4px" : 1,
+            fontSize: "var(--lh-text-base)",
+            fontFamily: "var(--font-body)",
+            fontVariantNumeric: "tabular-nums",
+            color: displayText ? "text.primary" : "text.secondary",
+          }}
+        >
+          {displayText || ph}
+        </Box>
+        {mode === "time" ? (
+          <ClockIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
+        ) : (
+          <CalendarIcon size={20} sx={{ color: open ? "primary.main" : "text.secondary" }} />
         )}
       </Box>
       {helperText && (

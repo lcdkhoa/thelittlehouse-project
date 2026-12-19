@@ -506,20 +506,22 @@ describe("<ModernDateTimePicker />", () => {
 });
 
 /**
- * Đ-7 / D-384 — tên khả truy cập của trigger.
- *
- * Trigger là `<Box role="button">` và span nhãn là CON của nó, nên mặc định tên
- * tính theo name-from-content: đo được là `"Pick date & timeDue at"` — placeholder
- * dính liền nhãn — và nó ĐỔI mỗi lần đổi giá trị (`"12/08/2026Due at"`). Screen
- * reader đọc giá trị trước nhãn. aria-labelledby ghim tên về đúng nhãn.
+ * Đ-7 + #169 (option B) — tên khả truy cập của trigger là `nhãn + giá trị`
+ * (hoặc `nhãn + placeholder` khi rỗng), theo đúng thứ tự đó.
+ * `aria-labelledby="${labelId} ${valueId}"` giữ thứ tự nhãn trước giá trị,
+ * có khoảng trắng giữa hai phần, và đồng bộ với thứ tự DOM.
  */
-describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
-  it("tên của trigger là NHÃN, khớp chính xác", () => {
-    renderWithProviders(<ModernDateTimePicker mode="datetime" label="Hạn nộp" id="due-at" />);
-    expect(screen.getByRole("button", { name: "Hạn nộp" })).toBeInTheDocument();
+describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7, #169)", () => {
+  it("tên của trigger là nhãn + placeholder khi chưa có giá trị", () => {
+    renderWithProviders(<ModernDateTimePicker mode="datetime" label="Hạn nộp" id="due-at" />, {
+      locale: "vi",
+    });
+    expect(
+      screen.getByRole("button", { name: "Hạn nộp Vui lòng chọn ngày và giờ" }),
+    ).toBeInTheDocument();
   });
 
-  it("tên KHÔNG đổi khi đã có giá trị", () => {
+  it("tên của trigger là nhãn + giá trị đã chọn", () => {
     renderWithProviders(
       <ModernDateTimePicker
         mode="datetime"
@@ -527,41 +529,55 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
         id="due-at"
         value={new Date(2026, 7, 12, 9, 0)}
       />,
+      { locale: "vi" },
     );
-    expect(screen.getByRole("button", { name: "Hạn nộp" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hạn nộp 12/08/2026 09:00" })).toBeInTheDocument();
   });
 
   it("có nhãn nhưng caller KHÔNG truyền id thì vẫn phải có tên (9/9 site hiện tại đều vậy)", () => {
     renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" />);
-    expect(screen.getByRole("button", { name: "Ngày mở" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Ngày mở / })).toBeInTheDocument();
   });
 
-  it("không có nhãn ⇒ giữ name-from-content (placeholder), không phát aria-labelledby", () => {
+  it("không có nhãn ⇒ tên là text hiển thị (placeholder)", () => {
     renderWithProviders(<ModernDateTimePicker mode="datetime" />);
-    const trigger = screen.getByRole("button", { name: /pick date & time/i });
-    expect(trigger).not.toHaveAttribute("aria-labelledby");
+    const trigger = screen.getByRole("button", { name: "Pick date & time" });
+    expect(trigger).toBeInTheDocument();
   });
 
   it("aria-describedby KHÔNG đổi hành vi: vẫn chỉ nối khi caller truyền id (D-317/318)", () => {
     renderWithProviders(
       <ModernDateTimePicker mode="date" label="Ngày mở" helperText="Trước hạn" />,
     );
-    expect(screen.getByRole("button", { name: "Ngày mở" })).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByRole("button", { name: /^Ngày mở / })).not.toHaveAttribute(
+      "aria-describedby",
+    );
   });
 
   it("nhãn nằm TRONG trigger nhưng không còn nhân đôi vào tên — chỉ một element trả lời tên đó", () => {
     renderWithProviders(<ModernDateTimePicker mode="date" label="Ngày mở" id="opens-at" />);
-    expect(screen.getAllByRole("button", { name: "Ngày mở" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Ngày mở / })).toHaveLength(1);
   });
 
-  it("labelPlacement='above': nhãn nằm NGOÀI trigger, phía trên, và vẫn đặt tên cho trigger", () => {
-    renderWithProviders(
+  it("labelPlacement='above': nhãn nằm NGOÀI trigger, phía trên, và tên là nhãn + giá trị", () => {
+    const { rerender } = renderWithProviders(
       <ModernDateTimePicker mode="datetime" id="due" label="Due date" labelPlacement="above" />,
     );
-    const trigger = screen.getByRole("button", { name: "Due date" });
+    const trigger = screen.getByRole("button", { name: "Due date Pick date & time" });
     const label = document.getElementById("due-label")!;
     expect(trigger.contains(label)).toBe(false);
     expect(label.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(
+      <ModernDateTimePicker
+        mode="datetime"
+        id="due"
+        label="Due date"
+        labelPlacement="above"
+        value={new Date(2026, 7, 12, 9, 0)}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Due date 12/08/2026 09:00" })).toBeInTheDocument();
   });
 
   it("size='small': hộp chữ bên trong gọn hơn để trigger cao 40px (medium giữ nguyên)", () => {
@@ -578,10 +594,15 @@ describe("<ModernDateTimePicker /> — tên khả truy cập (Đ-7)", () => {
     expect(padTop()).not.toBe("4px"); // medium = py 1 (theme spacing)
   });
 
-  it("mặc định vẫn là nhãn nổi trong trigger", () => {
+  it("mặc định vẫn là nhãn nổi trong trigger và đứng trước giá trị trong DOM", () => {
     renderWithProviders(<ModernDateTimePicker mode="datetime" id="due" label="Due date" />);
-    const trigger = screen.getByRole("button", { name: "Due date" });
-    expect(trigger.contains(document.getElementById("due-label"))).toBe(true);
+    const trigger = screen.getByRole("button", { name: /^Due date / });
+    const labelEl = document.getElementById("due-label")!;
+    const valueEl = document.getElementById("due-value")!;
+    expect(trigger.contains(labelEl)).toBe(true);
+    expect(
+      labelEl.compareDocumentPosition(valueEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("range presets replace single presets in the quick-pick rail", async () => {

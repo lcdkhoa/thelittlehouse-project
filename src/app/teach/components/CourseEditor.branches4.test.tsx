@@ -762,7 +762,7 @@ describe("CourseEditor — breadcrumb leave guard", () => {
     const titleField = within(drawer).getByDisplayValue("Đại số 10");
     await user.clear(titleField);
     await user.type(titleField, "Đại số 11");
-    const closeBtn = within(drawer).getByRole("button", { name: "Close" });
+    const closeBtn = within(drawer).getAllByRole("button", { name: "Close" })[0];
     await waitFor(() => expect(closeBtn).toBeEnabled());
     await user.click(closeBtn);
     await waitFor(
@@ -1315,7 +1315,7 @@ describe("CourseEditor — bảng Quản lí khoá tải lại sau khi đóng ng
 
     openSettingsMenu();
     await user.click(await screen.findByRole("button", { name: /Completion certificate/ }));
-    await user.click(await screen.findByRole("button", { name: "Close" }));
+    await user.click((await screen.findAllByRole("button", { name: "Close" }))[0]);
 
     await waitFor(() => expect(opsCalls()).toBe(2));
   });
