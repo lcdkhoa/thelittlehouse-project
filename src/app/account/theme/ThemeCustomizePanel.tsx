@@ -143,14 +143,7 @@ export default function ThemeCustomizePanel() {
               alignItems: "start",
             }}
           >
-            <Stack
-              spacing={2.5}
-              sx={{
-                position: { md: "sticky" },
-                top: { md: "calc(var(--lh-topbar-h) + 16px)" },
-                alignSelf: "start",
-              }}
-            >
+            <Stack spacing={2.5}>
               <ShapeControls
                 value={resolvedShape}
                 onChange={handleShapeChange}
@@ -206,7 +199,15 @@ export default function ThemeCustomizePanel() {
               </Box>
             </Stack>
 
-            <ThemePreviewPanel skinName={activeName} size="large" />
+            <Box
+              sx={{
+                position: { md: "sticky" },
+                top: { md: "calc(var(--lh-topbar-h) + 16px)" },
+                alignSelf: "start",
+              }}
+            >
+              <ThemePreviewPanel skinName={activeName} size="large" />
+            </Box>
           </Box>
         </Stack>
       </ModernPanel>
