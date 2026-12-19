@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
 import { CheckCircleIcon, XIcon, AlertIcon, HelpIcon, type IconProps } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 export type ModernSnackbarSeverity = "success" | "error" | "warning" | "info";
 
@@ -51,6 +52,7 @@ export default function ModernSnackbar({
   showClose = false,
 }: ModernSnackbarProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const palette = theme.palette[severity];
   const Icon = SEVERITY_ICON[severity];
 
@@ -84,7 +86,7 @@ export default function ModernSnackbar({
           action={
             showClose ? (
               <IconButton
-                aria-label="close"
+                aria-label={t("common.close")}
                 size="small"
                 onClick={onClose}
                 sx={{ color: "inherit", ml: 1 }}

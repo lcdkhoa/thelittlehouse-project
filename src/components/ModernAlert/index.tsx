@@ -3,6 +3,7 @@
 import { Box, IconButton, type SxProps, type Theme } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
 import { CheckCircleIcon, XIcon, AlertIcon, InfoIcon, type IconProps } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 export type ModernAlertSeverity = "success" | "error" | "warning" | "info";
 
@@ -47,6 +48,7 @@ export default function ModernAlert({
   id,
   sx,
 }: ModernAlertProps) {
+  const { t } = useTranslation();
   const Icon = SEVERITY_ICON[severity];
 
   return (
@@ -77,7 +79,7 @@ export default function ModernAlert({
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
       {onClose && (
         <IconButton
-          aria-label="close"
+          aria-label={t("common.close")}
           size="small"
           onClick={onClose}
           sx={{ m: -0.5, color: "inherit" }}
