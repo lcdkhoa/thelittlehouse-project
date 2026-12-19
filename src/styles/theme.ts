@@ -249,7 +249,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
     },
     typography: buildTypography(skin),
     shape: {
-      borderRadius: skin.shape.radius.md, // 18px — soft, premium default
+      borderRadius: Math.round(skin.shape.radius.md * skin.shape.radiusScale),
     },
     shadows,
     components: {
@@ -387,6 +387,7 @@ export function buildSkinTheme(skin: ThemeSkin): Theme {
           },
           sizeMedium: {
             paddingBlock: "calc(var(--lh-density, 1) * 6px)",
+            "&.MuiButton-outlined": { paddingBlock: "calc(var(--lh-density, 1) * 5px)" },
           },
         },
       },

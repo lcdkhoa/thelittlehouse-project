@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { getThemeSkin, THEME_IDS } from "@/themes/registry";
 import { CHROME } from "./chrome";
+import { shapeCssVars } from "./shape";
 import { createBrandTheme, createThemeSkin } from "./theme";
 
 describe("skin themes", () => {
@@ -249,6 +251,9 @@ describe("shape CSS variables in theme overrides (Theme 2.0 step 2)", () => {
     );
     const btnMed = components.MuiButton.styleOverrides?.sizeMedium as Record<string, unknown>;
     expect(btnMed.paddingBlock).toBe("calc(var(--lh-density, 1) * 6px)");
+    expect((btnMed["&.MuiButton-outlined"] as Record<string, unknown>)?.paddingBlock).toBe(
+      "calc(var(--lh-density, 1) * 5px)",
+    );
 
     const inputRoot = components.MuiOutlinedInput.styleOverrides?.root as Record<string, unknown>;
     expect(inputRoot.borderRadius).toBe("var(--lh-input-radius)");
@@ -268,5 +273,16 @@ describe("shape CSS variables in theme overrides (Theme 2.0 step 2)", () => {
     expect(paperRounded.borderRadius).toBe("var(--lh-radius-md)");
     const tooltip = components.MuiTooltip.styleOverrides?.tooltip as Record<string, unknown>;
     expect(tooltip.borderRadius).toBe("var(--lh-radius-sm)");
+  });
+
+  it.each(THEME_IDS)("%s: MUI shape radius equals the scaled --lh-radius-md", (id) => {
+    const t = createThemeSkin(id);
+    const expected = shapeCssVars(getThemeSkin(id))["--mui-shape-borderRadius"];
+    expect(`${t.shape.borderRadius}px`).toBe(expected);
+
+    const sheets = t.generateStyleSheets();
+    const sheetJson = JSON.stringify(sheets);
+    const match = sheetJson.match(/"--mui-shape-borderRadius":"([^"]+)"/);
+    expect(match?.[1]).toBe(expected);
   });
 });
