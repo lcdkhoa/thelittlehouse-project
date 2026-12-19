@@ -21,7 +21,7 @@ export function FilterTrigger({
     <Box
       component="button"
       type="button"
-      aria-label={label}
+      aria-label={count > 0 ? `${label} ${count}` : label}
       aria-expanded={open}
       aria-haspopup="dialog"
       onClick={onClick}
