@@ -81,6 +81,11 @@ describe("<ModernDropzone />", () => {
     expect(zone).toBeDisabled();
   });
 
+  it("names the busy progressbar in Vietnamese", () => {
+    renderWithProviders(<ModernDropzone onFiles={() => {}} busy />, { locale: "vi" });
+    expect(screen.getByRole("progressbar", { name: "Đang xử lý…" })).toBeInTheDocument();
+  });
+
   it("still renders correctly under a legacy (non-cssVariables) theme", () => {
     // Exercises the `theme.vars || theme` fallback used to read the palette —
     // the shared `renderWithProviders` theme always has `.vars` set.
