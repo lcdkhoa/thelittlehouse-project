@@ -999,7 +999,7 @@ describe("month and year views", () => {
     }
   });
 
-  it("skips disabled target cell and focuses first enabled day (>= 10) when picking a month", async () => {
+  it("focuses the selected day when it is enabled (value 15, min 10)", async () => {
     const user = userEvent.setup();
     renderWithProviders(
       <ModernDateTimePicker
