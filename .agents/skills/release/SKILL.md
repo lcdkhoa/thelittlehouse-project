@@ -5,7 +5,7 @@ description: Use when deploying, releasing, tagging a version, merging master in
 
 # Release (littlehouse-project)
 
-Moved from `CLAUDE.md` (doctor, 2026-12-08). The `deploy/*` branch rules stay in `CLAUDE.md` → Conventions.
+The `deploy/*` branch rules stay in `CLAUDE.md` → Conventions.
 
 **Deploy.** Oracle Cloud (Docker Compose) via GitHub Actions, fired by a **tag matching `*-v*`**
 (e.g. `prod-v1.12.0-2026`) or `workflow_dispatch` — **pushing a branch never deploys**. The workflow
@@ -18,3 +18,15 @@ machine's `npm run memory:restore` gets it. Then merge `master` → `deploy/orac
 commit, and push **master + deploy/oracle + the tag** together. Never tag without the pack. This
 is the one sanctioned commit made directly on `master` (the work-branch rule in Conventions does not
 apply): `release:prep` commits only `.memory-backup/{memory.zip,manifest.json}` by pathspec.
+
+**Before the tag.** Run a clean `npm run build` on `master`. If a file listed in
+`scripts/check-layout-guard.ts` changed since the previous tag, run `npm run test:layout` (D-393) —
+the `layout-smoke` job after deploy only alarms.
+
+**Migrations are not in the deploy.** `deploy/deploy.sh` applies none. A release that carries a
+migration tells the owner to run `npm run db:migrate:deploy`, before or after the deploy as its
+Decision Log entry says (a backfill that old code would undo runs after). The release is closed
+only when the owner confirms it ran.
+
+**After the push.** Watch the `Deploy to Oracle` run for the tag (`gh run list`): `verify`,
+`deploy` and `layout-smoke` must all be green.

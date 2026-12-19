@@ -69,7 +69,10 @@ required, so sign-up creates **no** session. Verification must prove the sign-up
     only an early redirect; `AuthGuard` validates the session, runs the role-choice gate, then
     checks roles — in that order (D-326). `/onboarding` is the one area that must not use it.
 11. **API routes are outside the proxy matcher.** Nothing protects `/api/*` except the guard inside
-    the handler.
+    the handler. Better Auth endpoints that our own routes wrap (admin writes, `/change-password`,
+    `/update-user`) are in `DISABLED_AUTH_PATHS` (`auth-server.ts`, D-495): 404 over HTTP, while
+    in-process `auth.api.*` calls still work. A new plugin endpoint that bypasses our guards or audit
+    log goes on that list.
 12. **Post-auth navigation lands on `/`** and the server picks `homeFor(role)` (D-437). A `?next=`
     value goes through `safe-next.ts` before use.
 
@@ -92,13 +95,16 @@ required, so sign-up creates **no** session. Verification must prove the sign-up
 
 ### Abuse controls
 
-18. **Rate limits on credential paths stay** (5/min sign-in and sign-up, 3/min password reset). A
-    new unauthenticated auth-like endpoint gets its own limit keyed on `clientIp(req)`.
+18. **Rate limits on credential paths stay** (5/min sign-in and sign-up, 3/min password reset). The
+    reset limit comes from Better Auth's default rule on `/request-password-reset`; our
+    `"/forget-password"` custom rule matches no endpoint (F-041 BR-041-3). A new unauthenticated
+    auth-like endpoint gets its own limit keyed on `clientIp(req)`.
 19. **Duplicate sign-up returns the same response as a new one** (no account enumeration). The
     existing owner is told by email through `onExistingUserSignUp`. Keep both halves.
-20. **Device limit** is the `device_limit` feature, enforced in `session.create.after` by evicting
-    the oldest sessions. Impersonated sessions (`impersonatedBy`) do not count as a first login and
-    are not recorded as login events.
+20. **Device limit** is the `device_limit` feature, enforced in `session.create.after` through the
+    pure rule `sessionsToEvict` (`src/lib/device-limit.ts`, D-500): admin is exempt; a limit below 1
+    or not a number counts as 1; the session just created is never evicted; impersonation sessions
+    (`impersonatedBy`) neither count nor evict, and are not login events.
 
 ## Changing `auth-server.ts`
 
@@ -125,7 +131,6 @@ required, so sign-up creates **no** session. Verification must prove the sign-up
 - **Trusted origins and the brand list are fixed at boot** from code (`src/brands/registry.ts`). A
   host added at runtime cannot sign in.
 - **Google OAuth redirect URIs exist for the default brand's domain only** (`flags.socialLogin`).
-- `expo()` is in the plugin list and the repo has no mobile app. Leave it until the owner decides.
 
-A self-serve white-label platform needs all four changed (`D-455`). That is an owner decision, not
+A self-serve white-label platform needs all three changed (`D-455`). That is an owner decision, not
 a task to start from a route.

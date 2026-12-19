@@ -50,6 +50,9 @@ bypass (D-263); and class seats stay capped on the owner's plan even when an adm
 Pages use `<AuthGuard roles={[…]}>` in the segment `layout.tsx`. `src/proxy.ts` only checks that a
 session cookie exists; it authorizes nothing.
 
+**Which guard each handler runs today** is generated in `docs/api/permission-matrix.md`; the
+per-role behaviour is in the feature specs (`docs/product/features/`).
+
 ## Rules for every route handler
 
 1. **Shape.** `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`. The
@@ -72,8 +75,9 @@ session cookie exists; it authorizes nothing.
    write. Simulation mode (`simulate=1`, D-349) sends no write to the server.
 8. **A new privileged or abusable endpoint has a rate limit**: `enforceRateLimit(user.id, …)` for
    signed-in callers, `enforceRateLimit("<name>:" + clientIp(req), …)` for unauthenticated callers.
-   **`clientIp(req)` from `src/lib/client-ip.ts` is the only way to read the caller's IP.** The first
-   entry of `X-Forwarded-For` is whatever the client typed.
+   **`clientIp(req)` (`clientIpFromHeaders(h)` in a Server Component) from `src/lib/client-ip.ts`
+   is the only way to read the caller's IP**: `cf-connecting-ip`, else the **last**
+   `X-Forwarded-For` entry (`pickClientIp`, D-497). The first entry is whatever the client typed.
 9. **Webhooks and IPNs** verify a signature over the raw body with `crypto.timingSafeEqual`, check
    freshness, and are idempotent (the order's own status, or `claimIdempotencyKey`). **Cron routes**
    require `Authorization: Bearer ${CRON_SECRET}` and refuse when the secret is unset.
@@ -123,10 +127,9 @@ Assert status and payload, not mock calls. Two roles that must agree share one t
 Measured 2026-11-16 (`D-455`); fixes are tracked in
 `docs/superpowers/specs/2026-11-16-hardening-wave-1-design.md`.
 
-- The CSP has `frame-src` and `frame-ancestors` only; no `script-src` (needs nonce plumbing).
-- URLs typed by users render without a scheme check outside `renderDoc`: live-session links
-  (`ClassWorkPanel`, `TeacherToday`, `ScheduleList`, `LiveSessionsPanel` — zod allows https only),
-  and submission / attachment links (`AssignmentSubmit`, `AttachmentList`,
-  `SubmissionContentView`) — unchecked. Use `safeHref` (`src/utils/safe-href.ts`) when you touch them.
-- `src/proxy.ts` logs the first `X-Forwarded-For` entry in the visit log (logging only).
-- `enforceRateLimit` does nothing when the Upstash env vars are missing.
+- The enforced CSP is `frame-src` + `frame-ancestors` only (`src/lib/csp.ts`); `script-src` runs
+  Report-Only (D-457).
+- Submission file links (`AssignmentSubmit`, `SubmissionContentView`) render without `safeHref`
+  (`src/utils/safe-href.ts`); add it when you touch them.
+- Without the Upstash env vars `enforceRateLimit` counts in process memory: per instance, reset on
+  restart.
