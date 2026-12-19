@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import NextTopLoader from "nextjs-toploader";
 import { ALL_FONT_CLASSES } from "./fonts";
 import { getRequestBrand } from "@/brands/server";
+import { FEATURES } from "@/configs/features";
 import { getLocale } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getEntitlementSnapshot } from "@/lib/entitlements";
 import { getNavCategories } from "@/lib/nav-categories";
 import { PATTERN_INTENSITY } from "@/styles/page-pattern";
+import { personalShapeStyle } from "@/themes/overrides";
+import { resolveSkinId } from "@/themes/registry";
 import { getThemePreference } from "@/themes/server";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
@@ -55,11 +58,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     getNavCategories(),
   ]);
 
+  const canCustomize = entitlements.values[FEATURES.CUSTOMIZE_APPEARANCE] === true;
+  const activeSkinId = resolveSkinId({
+    themePreset: themePreference.themePreset,
+    hostBrandId: brand.id,
+  });
+
   return (
-    // `--lh-page-pattern-opacity` in ra ngay ở lượt render đầu (D-360): hoa văn
-    // là thứ nhìn thấy được ngay khi trang xuất hiện, nên nếu chờ effect phía
-    // client ghi biến thì người chọn "Nền phẳng" vẫn thấy hoa văn nhấp nháy một
-    // nhịp. `PagePatternVars` (trong Providers) chỉ lo phần đổi TẠI CHỖ sau đó.
+    // `--lh-page-pattern-opacity` and personal shape overrides inlined on <html>
+    // at SSR so the first paint matches the user's preferences with no flash.
     <html
       lang={locale}
       className={ALL_FONT_CLASSES}
@@ -67,6 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       style={
         {
           "--lh-page-pattern-opacity": PATTERN_INTENSITY[themePreference.patternIntensity],
+          ...personalShapeStyle(activeSkinId, themePreference.themeOverrides, canCustomize),
         } as React.CSSProperties
       }
     >
