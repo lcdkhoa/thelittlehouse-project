@@ -27,10 +27,10 @@ import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFilter, { type FilterGroup } from "@/components/ModernFilter";
 import ModernSearchBar from "@/components/ModernSearchBar";
-import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernCopyButton from "@/components/ModernCopyButton";
 import ModernPagination from "@/components/ModernPagination";
 import { parsePageSize } from "@/components/ModernTable";
-import OrderStatusChip from "@/components/OrderStatusChip";
+import ModernOrderStatusChip from "@/components/ModernOrderStatusChip";
 import { CheckIcon, XIcon } from "@/components/icons";
 import { apiFilterParams, type FilterValues } from "@/lib/filter-params";
 import { apiFetch } from "@/lib/api-fetch";
@@ -538,7 +538,7 @@ function AdminOrdersInner() {
                             <Typography variant="body2">{order.provider}</Typography>
                           </TableCell>
                           <TableCell sx={{ whiteSpace: "nowrap" }}>
-                            <OrderStatusChip status={order.status} />
+                            <ModernOrderStatusChip status={order.status} />
                           </TableCell>
                           <TableCell
                             align="right"
@@ -627,7 +627,7 @@ function AdminOrdersInner() {
                   {t("admin.orders.colStatus")}
                 </Typography>
                 <Box sx={{ mt: 0.5 }}>
-                  <OrderStatusChip status={detailOrder.status} />
+                  <ModernOrderStatusChip status={detailOrder.status} />
                 </Box>
               </Box>
 

@@ -4474,7 +4474,7 @@ export const en: Messages = {
         seriesHint:
           "Each row is one chart part with its label and correct value. Students rebuild this chart. For pie/area charts, values must total 100% (per column).",
         partLabelPlaceholder: "Part name (e.g. Agriculture)",
-        // Đ-7: hàng LẶP ⇒ tên phải mang chỉ số. GroupCard chỉ vẽ nhãn, nó KHÔNG
+        // Đ-7: hàng LẶP ⇒ tên phải mang chỉ số. ModernGroupCard chỉ vẽ nhãn, nó KHÔNG
         // dựng role="group" nên không cấp ngữ cảnh nhóm cho screen reader.
         partItem: "Part {n} name",
         addSeries: "Add part",
@@ -5082,6 +5082,10 @@ export const en: Messages = {
     nextMonth: "Next month",
     prevYear: "Previous year",
     nextYear: "Next year",
+    monthLabel: "{name}",
+    yearInput: "Type a year",
+    prevYears: "Previous 20 years",
+    nextYears: "Next 20 years",
     placeholderDate: "Pick a date",
     placeholderTime: "Pick a time",
     placeholderDateTime: "Pick date & time",

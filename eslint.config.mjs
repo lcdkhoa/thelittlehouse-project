@@ -14,6 +14,8 @@ export default tseslint.config(
       "public/**",
       "tsconfig.tsbuildinfo",
       ".superpowers/**",
+      // Brief/probe nháp của controller (gitignored) — từng làm `npm run lint` đỏ.
+      ".docs-tmp/**",
       "*.local/**",
       "design-review.local/**",
       // Mã spike đo Cloudflare Workers (D-367, đã dừng epic). Chạy trên runtime

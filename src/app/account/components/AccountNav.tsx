@@ -1,20 +1,20 @@
 "use client";
 
 import { useBrand } from "@/brands/BrandContext";
-import SectionNav from "@/components/SectionNav";
+import ModernSectionNav from "@/components/ModernSectionNav";
 import { CreditCardIcon, GearIcon, LockIcon, MegaphoneIcon, PaletteIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const ICON_SIZE = 16;
 
-/** Account area sub-nav. Mirrors AdminNav: binds the shared SectionNav
+/** Account area sub-nav. Mirrors AdminNav: binds the shared ModernSectionNav
  *  to the /account sub-routes + their i18n labels. */
 export default function AccountNav() {
   const { t } = useTranslation();
   const { flags } = useBrand();
 
   return (
-    <SectionNav
+    <ModernSectionNav
       scope={t("account.tabs.account")}
       items={[
         {

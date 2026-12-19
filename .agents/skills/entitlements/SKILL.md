@@ -1,89 +1,160 @@
 ---
 name: entitlements
-description: Load before touching subscription tiers, the feature registry/gates, plans & prices, billing/payments (VietQR/MoMo/VNPay, IPN, proration), discounts, or any of the Phase 11-15 capabilities (assignments & gradebook, question bank, co-teachers & live sessions, certificates, course backup/restore). Carries the full gate catalog and the owner-tier vs actor-tier rules.
+description: Use when touching tiers, the feature registry or a gate, plans and prices, checkout, orders or payments (VietQR, MoMo/VNPay IPN, proration, downgrade), discounts, or a paid capability — assignments and gradebook, question bank, co-teachers, live sessions, certificates, course backup/restore. Carries the gate catalog and the owner-tier vs actor-tier rule.
 ---
 
-# Entitlements, billing & platform capabilities
+# Entitlements, billing & paid capabilities
 
-> Moved out of the root `AGENTS.md` so it loads only when relevant. The invariants that must
-> never be missed (never read `user.tier` directly; always gate through a `FEATURES` key;
-> owner-tier vs actor-tier) stay in `AGENTS.md` — this file is the detail behind them.
+`CLAUDE.md`/`AGENTS.md` keep the invariants (gate through an accessor, admin bypass, owner-tier vs
+actor-tier, the disable path is open). This file is the detail behind them. As-is behaviour per
+role: `docs/product/features/` F-051…F-060 (commercial), F-013…F-020 (assessment), F-035…F-038
+(certificates).
 
 ## Subscription / entitlements
 
-Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks. Three hierarchical plans (`free` → `premium` → `ultra`) are stored in `Plan`/`Feature`/`PlanFeature` (DB-driven, 60s TTL cache). Features are **typed** — each has a `valueType` of `boolean | number | enum`, and per-plan values live in `PlanFeature` (`enabled` for booleans, `value` for number/enum), all admin-editable. The **single source of truth in code** is the registry `FEATURE_REGISTRY` in `src/configs/features.ts` (key + type + fail-closed default + `category`); `FEATURES` string keys derive from it.
+Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks.
+Three hierarchical plans (`free` → `premium` → `ultra`) live in `Plan`/`Feature`/`PlanFeature`
+(DB-driven, 60 s TTL cache). Features are **typed** (`valueType` `boolean | number | enum`); per-plan
+values live in `PlanFeature` (`enabled` for booleans, `value` for number/enum), admin-editable. The
+**single source of truth in code** is `FEATURE_REGISTRY` in `src/configs/features.ts` (key + type +
+fail-closed default + `category`); `FEATURES` string keys derive from it.
 
-Feature **display metadata is code-owned**: `category` is a typed **`FeatureCategory` enum** (Teaching/Authoring/Learning/Account/Customize/Support, ordered by `FEATURE_CATEGORY_ORDER`) and user-facing names/group labels live in **i18n** (`features.names.*`, `features.category.*`) — the DB `Feature` row's `name/icon/order/category` columns are legacy/unused by the UI. Accordingly `/admin/plans` has **no Add/Edit/Delete-feature UI** (features are code-defined): it shows a **read-only, category-grouped value matrix** that only edits per-plan values.
+**Per-plan numbers are data, not code.** Read them from the seed (`prisma/seed-content/plans.ts`) or
+`/admin/plans`; never quote a limit from memory.
 
-The catalog's feature **set** is built from `FEATURE_REGISTRY` (not the DB rows) in `getCatalog`, so a feature that is deleted/disabled/renamed in the DB degrades to its registry default (the free baseline) instead of vanishing and failing a numeric gate to `0`. The DB owns only per-plan values + display metadata; the admin API (`DELETE /api/admin/features/[id]`) **refuses to delete a feature whose key is in the registry** (409), and `npm run test:features` (`scripts/check-feature-sync.ts`) guards registry↔seed drift.
+Display metadata is code-owned: `category` is the typed `FeatureCategory` (order in
+`FEATURE_CATEGORY_ORDER`); names and group labels live in i18n (`features.names.*`,
+`features.category.*`). The DB `Feature` row's `name/icon/order/category` columns are legacy. So
+`/admin/plans` has no add/edit/delete-feature UI — a read-only, category-grouped matrix that edits
+per-plan values only.
+
+`getCatalog` builds the feature **set** from `FEATURE_REGISTRY`, not from DB rows, so a feature
+deleted or renamed in the DB degrades to its registry default instead of failing a numeric gate to
+`0`. `DELETE /api/admin/features/[id]` refuses a registry key (409); `npm run test:features`
+(`scripts/check-feature-sync.ts`) guards registry↔seed drift — no workflow runs it yet (#121).
+
+### Plan lifecycle (D-499)
+
+- `catalog.plans` lists **active** plans only; entitlement cells cover **every** plan. Deactivating
+  a plan stops selling it; its subscribers keep the features until expiry + grace.
+- `free` is always active and cannot be deleted. A plan key never changes (409 `keyImmutable`).
+  `DELETE` needs the plan switched off first (409 `deactivateFirst`) and no user or order on its key
+  (409 `inUse`).
+- Downgrade accepts only an active plan key (`errors.subscription.downgradeInvalidPlan`).
 
 ### Accessors
 
-The pure resolver is `src/lib/entitlements-core.ts` (`resolveValue`/`hasFeature`, admin gets the most-generous value). Server accessors in `src/lib/entitlements.ts`: `requireFeature` (boolean gate), `getLimit` (number), `getFeatureValue` (enum), `requireWithin(req, key, current)` (quota gate → `FEATURE_LOCKED` with `limit`/`current`), plus `getLimitForTier(tier, key)` for Better Auth hooks. For a route gated by a single static boolean feature, prefer the `withFeature(key, handler)` HOF (`src/lib/with-feature.ts`) — it runs the gate before the handler and routes errors through `handleApiError`, e.g. `export const POST = withFeature(FEATURES.X, async (req, { params }) => {…})`. Quota gates (`requireWithin`) stay inline since they need a runtime count.
+Pure resolver: `src/lib/entitlements-core.ts` (`resolveValue`/`hasFeature`; admin gets the
+most-generous value). Server accessors in `src/lib/entitlements.ts`: `requireFeature` (boolean),
+`getLimit` (number), `getFeatureValue` (enum), `requireWithin(req, key, current)` (quota →
+`FEATURE_LOCKED` with `limit`/`current`), and `getLimitForTier(tier, key)` for Better Auth hooks. A
+route gated by one static boolean uses the `withFeature(key, handler)` HOF (`src/lib/with-feature.ts`):
+`export const POST = withFeature(FEATURES.X, async (req, { params }) => {…})`. Quota gates
+(`requireWithin`) stay inline because they need a runtime count.
 
-Client: `<FeatureGate>` (`src/components/FeatureGate/`) and `useFeature` / `useLimit` / `useFeatureValue` from `EntitlementProvider` (actor-scoped). Client lock badges use the shared `ModernPremiumFeature` (`src/components/ModernPremiumFeature/`) + `useFeature`/`useLimit`.
+Client: `useFeature` / `useLimit` /
+`useFeatureValue` from `EntitlementProvider` (actor-scoped). Lock badges use `ModernPremiumFeature`.
 
 ### Owner-tier client gates (D-219)
 
-Any authoring gate the server resolves on the course-**OWNER's** tier (`requireFeatureForTier`) must use `useOwnerFeature`/`useOwnerLimit` from **`OwnerEntitlementContext`**, NOT the actor's `useFeature` — else a co-teacher whose tier differs from the owner sees the wrong padlock (locked though the server would accept, or unlocked then 403 on save). The four `/teach` pages (lesson, course, classroom gradebook, classroom schedule) seed it with `buildOwnerSnapshot(catalog, ownerTier, viewerRole)` (`src/lib/entitlements-core.ts`).
+An authoring gate the server resolves on the course **owner's** tier (`requireFeatureForTier`) uses
+`useOwnerFeature`/`useOwnerLimit` from `OwnerEntitlementContext` on the client, never the actor's
+`useFeature` — otherwise a co-teacher on another tier sees the wrong padlock. The four `/teach`
+pages (lesson, course, classroom gradebook, classroom schedule) seed it with
+`buildOwnerSnapshot(catalog, ownerTier, viewerRole)`.
 
-**Admin bypasses owner-tier gates (D-487).** On the server every `requireFeatureForTier(tier, key, { isAdmin })` / `requireWithinForTier(tier, key, current, { isAdmin })` call passes `isAdmin: <actor role> === "admin"` (or sits inside an existing `if (role !== "admin")`); `isAdmin` is opt-in, so a new call that omits it blocks admin — always pass it. On the client the bypass lives only in `buildOwnerSnapshot` (admin viewer ⇒ most-generous values); never add a per-component `|| role === "admin"` (existing debt, not precedent: `GradebookView.tsx` and `LiveSessionsPanel.tsx` still carry one, now redundant). **Exception: class seats** (`src/lib/class-seats.ts`, rule S8) stay capped on the owner plan even for admin. The other `*ForTier` helpers (`getLimitForTier`, `hasFeatureForTier`, `getFeatureValueForTier`) take no flag: they serve auth hooks, transfer eligibility, upload caps and certificates.
+**Admin bypasses owner-tier gates (D-487).** Every `requireFeatureForTier(tier, key, { isAdmin })` /
+`requireWithinForTier(…, { isAdmin })` call passes `isAdmin: <actor role> === "admin"` (or sits
+inside an `if (role !== "admin")`). `isAdmin` is opt-in: a call that omits it blocks admin. On the
+client the bypass lives only in `buildOwnerSnapshot`; add no per-component `|| role === "admin"`
+(`GradebookView.tsx` and `LiveSessionsPanel.tsx` still carry a redundant one — debt). **Exception:
+class seats** (`src/lib/class-seats.ts`, rule S8) stay capped on the owner's plan even for admin.
+`getLimitForTier`, `hasFeatureForTier`, `getFeatureValueForTier` take no flag; they serve auth
+hooks, transfer eligibility, upload caps.
 
-Currently owner-scoped in the client: QuizEditor's `quiz_media`/`interactive_chart`/`interactive_classification`/`question_groups`/`quiz_random_pool`/`quiz_import_docx` (lesson `.docx`/JSON import, D-489 — a co-teacher may import, so the gate cannot sit on the actor) and CourseEditor's `module_access_lock`. Actor-scoped by design: CourseEditor's two `customize_appearance` controls (accent picker + background picker) — those edits are owner-only server-side, so the actor is the owner; and `BankManager`'s `quiz_import_docx` (bank import) — the question bank belongs to the actor, not to a course.
+Owner-scoped on the client today: QuizEditor's `quiz_media`, `interactive_chart`,
+`interactive_classification`, `question_groups`, `quiz_random_pool`, `quiz_import_docx` (lesson
+import, D-489) and CourseEditor's `module_access_lock`. Actor-scoped by design: CourseEditor's
+`customize_appearance` controls (owner-only route ⇒ actor is the owner) and BankManager's
+`quiz_import_docx` (the bank belongs to the actor).
 
 ### Gate catalog
 
-The device-session limit (`device_limit`, free 2 / premium 5 / ultra 10) is a numeric feature resolved through this system (`src/lib/auth-server.ts`).
+Resolved on the course **owner's** tier via `requireFeatureForTier` unless noted.
 
-Phase 2 gates:
-
-- `max_students_per_course` — enrollment cap by **course-owner** tier; a plain 403, not an upsell (`enroll` route).
-- `quiz_retries` — per-plan attempts, backed by `QuizAttempt`, enforced in `quiz/submit` for QUIZ lessons only.
+- `device_limit` — number, resolved in `src/lib/auth-server.ts` (see the `auth` skill).
+- `max_students_per_course` — enrollment cap; a plain 403, not an upsell (`enroll` route).
+- `quiz_retries` — attempts per QUIZ lesson, enforced in `quiz/submit`.
 - `autosave` — boolean, client `LessonEditor`.
-- `quiz_import_docx` — boolean, `.docx`/JSON import. Lesson import routes + QuizEditor buttons gate on the course OWNER tier (D-489); bank import routes + BankManager buttons on the ACTOR tier.
+- `quiz_import_docx` — `.docx`/JSON import: lesson import on the owner tier (D-489), bank import on
+  the **actor** tier.
 - `priority_support` — display-only.
-- `max_private_courses` — number, free **0** / premium 30 / ultra 1000; `requireWithin` when a course flips **into** `PRIVATE` (`POST /api/courses` + `PATCH /api/courses/[id]`).
-- `module_access_lock` — boolean, premium+; `requireFeature` when a module, section or lesson sets a password or scheduled window (module/section/lesson create/update routes, via `resolveLockWrite` in `src/lib/access-lock-write.ts`; owner-tier, D-410). Clearing is never gated.
-- `customize_appearance` — boolean, premium+, category **Customize**. Gates the course accent **and** the player's content background. Both are **owner-only** columns on `Course` (`accentKey`, `bgType`/`bgColor`/`bgImage` — the background moved off the per-learner `CourseSetting` row in D-278), both written through `PATCH /api/courses/[id]`, and both gated on the **actor** via `requireFeature` + `useFeature` — safe precisely because the route restricts the change to the owner, so actor tier _is_ owner tier (admin bypasses both). Turning a background on is gated; setting `bgType: "none"` never is, so a lapsed owner can always clear it. Learners cannot set a background at all — `PUT /api/courses/[id]/settings` carries no gated field and is plain free reading prefs.
+- `max_private_courses` — number; `requireWithin` when a course flips **into** `PRIVATE`
+  (`POST /api/courses`, `PATCH /api/courses/[id]`).
+- `module_access_lock` — password or scheduled window on a module, section or lesson, through
+  `resolveLockWrite` (`src/lib/access-lock-write.ts`, D-410). Clearing is never gated.
+- `customize_appearance` — course accent **and** player background (`accentKey`, `bgType`/`bgColor`/
+  `bgImage` on `Course`, D-278), both through `PATCH /api/courses/[id]`, gated on the **actor** —
+  safe because only the owner may change them. `bgType: "none"` is never gated. Learners set no
+  background; `PUT /api/courses/[id]/settings` carries no gated field.
+- `quiz_media` (D-140), `interactive_chart` (D-141).
+- `course_certificate` — gated on the **actor** via `requireFeature` in `src/lib/cert-config.ts`:
+  the routes are owner-only, so actor tier = owner tier (D-124). Do not "fix" it to owner-tier.
+- `max_assignments_per_course` + `grading_rubric` + `gradebook_export`.
+- `question_bank_size` + `quiz_random_pool`.
+- `co_teachers_per_course` + `live_sessions` + `announcement_email`.
+- `course_backup_restore` — owner-only, not co-teachers.
+- `quiz_proctoring` (D-182) — per-course `CourseProctorConfig`. Gated **only when enabling**;
+  `getProctorPolicy` does not re-check the tier, so an enabled course stays proctored until the
+  owner disables it.
 
-Also in the registry, all resolved on the course-OWNER's tier via `requireFeatureForTier` unless noted:
+`ai_generations_per_month` (D-135) is specced but **not in the registry**.
 
-- `quiz_media` (bool — media on quiz Q/A, D-140), `interactive_chart` (bool — CHART questions, D-141).
-- `course_certificate` (bool — issue completion certificates).
-- `max_assignments_per_course` (number 2/20/∞) + `grading_rubric` (bool) + `gradebook_export` (bool, Ultra) [Phase 11].
-- `question_bank_size` (number 50/500/5000) + `quiz_random_pool` (bool) [Phase 12].
-- `co_teachers_per_course` (number 0/1/5) + `live_sessions` (bool) + `announcement_email` (bool, Ultra) [Phase 13].
-- `course_backup_restore` (bool, Ultra-only, owner-only — not co-teachers).
-- `quiz_proctoring` (bool, premium+; D-182) — per-course `CourseProctorConfig` enabling clipboard poisoning + tab-away tracking + a retyped-pledge overlay + per-question timing, reported in the gradebook. Gated **only when enabling** — the disable path is never gated so a downgraded owner can always turn it off — and `getProctorPolicy` does not re-check the owner's tier, so already-enabled courses stay proctored until the owner disables them.
+`/pricing` renders typed values, monthly prices only (from `PlanPrice`).
 
-Phase 14's `ai_generations_per_month` is specced but **not yet in the registry**. `src/configs/features.ts` is the authoritative list.
+## Billing
 
-Public pricing page at `/pricing` renders typed values (monthly prices only — the yearly toggle was deferred; prices sourced from `PlanPrice`).
+Adapters in `src/lib/payments/` (`MOMO`, `VNPAY`, `VIETQR`).
 
-## Billing integration
-
-Three provider adapters exist in `src/lib/payments/` (`MOMO`, `VNPAY`, `VIETQR`). **The live flow is `VIETQR`: a self-rendered VietQR QR on the internal `/order` page + manual admin confirmation via `PATCH /api/admin/orders/[orderCode]/status` (D-114). MoMo/VNPay (signed gateway redirect + verified IPN) are implemented but hidden in the UI pending business registration.**
-
-Checkout requests (`POST /api/payments/checkout`) generate a signed gateway redirect URL for MoMo/VNPay, or an `/order` redirect + admin email for VietQR. Gateways communicate status asynchronously via verified IPN webhooks (`POST /api/payments/[provider]/ipn`), which act as the source of truth, updating `Order` status atomically within a transaction to prevent double-fulfillment.
-
-The user's tier is extended (`tierExpiresAt`) with proration logic (Google Play `IMMEDIATE_WITH_TIME_PRORATION` rules converting leftover value to bonus days at daily rate `monthly / 30`) or immediately downgraded (non-payment, credit-converting days extension). Daily cron (`GET /api/cron/subscriptions`, called by the host crontab in `deploy/crontab.oracle` with `CRON_SECRET`) expires user tiers and alerts them 7 days prior. Active plan info, proration previews, and order history render under `/account/payment` (detail at `/account/subscription`).
-
-An admin may grant a tier without an order **only** via `PATCH /api/admin/users/[id]/tier` (`{ tier, months }` → `grantTierByAdmin`, audited); `tier` is deliberately **not** in `adminUpdateUserSchema`, so a grant always sets `tierExpiresAt` and can never be perpetual (D-184).
-
-The payment specs (`2026-06-30-payment-integration-design.md`, `2026-07-01-payment-integration-fe-design.md`) were removed from the tree on 2026-11-16; read one with `git show 0043196f:docs/superpowers/specs/<file>`. The code and the Decision Log are the live source.
+- **Live flow = VietQR:** a self-rendered QR on `/order` + admin confirmation via
+  `PATCH /api/admin/orders/[orderCode]/status` (D-114). The VietQR webhook stores only
+  `{ amount, orderCode, timestamp }` from the bank notification (D-499, legal R-12).
+- **MoMo/VNPay are off** unless named in `PAYMENT_GATEWAYS_ENABLED` (`src/lib/payments/config.ts`,
+  D-497): unset ⇒ IPN 404 before the body is read, checkout 400 `PAYMENT_PROVIDER_DISABLED`. When
+  on, `POST /api/payments/checkout` returns a signed redirect and the verified IPN
+  (`POST /api/payments/[provider]/ipn`) updates `Order` in one transaction.
+- Payment extends `tierExpiresAt` with proration (leftover value → bonus days at `monthly / 30`).
+  Daily cron `GET /api/cron/subscriptions` (host crontab `deploy/crontab.oracle`, `CRON_SECRET`)
+  expires tiers and warns 7 days ahead. Account pages: `/account/payment`, `/account/subscription`.
+- An admin grants a tier without an order **only** via `PATCH /api/admin/users/[id]/tier`
+  (`{ tier, months }` → `grantTierByAdmin`, audited). `tier` is not in `adminUpdateUserSchema`, so a
+  grant always sets `tierExpiresAt` (D-184).
 
 ## Discounts (D-153/160)
 
-The `Discount` model backs both admin-managed **CODE**s (applied at checkout) and **AUTO** campaigns (auto-applied, strikethrough pricing + `CampaignBadge` countdown). Pure core `src/lib/discount-core.ts`; **no stacking** (best-for-buyer wins), 1000đ floor, redemption consumed at PENDING→PAID inside `applySubscriptionForOrder`. `Order.amount` stays the final payable amount (VietQR/IPN exact-match untouched); `originalAmount`/`discountAmount`/`discountId` are snapshot columns. Admin CRUD at `/admin/discounts`.
+`Discount` backs admin **CODE**s (at checkout) and **AUTO** campaigns (strikethrough price +
+`ModernCampaignBadge`). Pure core `src/lib/discount-core.ts`; no stacking (best for the buyer wins), 1000đ
+floor, redemption consumed at PENDING→PAID in `applySubscriptionForOrder`. `Order.amount` is the
+final payable amount; `originalAmount`/`discountAmount`/`discountId` are snapshots. Admin CRUD at
+`/admin/discounts`.
 
-## Platform capabilities beyond the core (Phases 11–15)
+## Paid capabilities
 
-Shipped since the original roadmap (see the Decision Log for each; original specs in git history: `git show 0043196f:docs/superpowers/specs/2026-07-04-phase-<n>-….md`):
+Each has a Decision Log entry; original specs: `git show 0043196f:docs/superpowers/specs/<file>`.
 
-- **Assignments & gradebook (Phase 11, D-136):** `ASSIGNMENT` lesson type with text/file submissions in R2 (`Assignment`/`Submission`), teacher grading + rubric + feedback, per-course gradebook (teacher matrix; `.xlsx` export in the UI, CSV via the API only; no student gradebook view). Since **D-256** an assignment may instead carry a list of writing questions (`Assignment.questions`: prompt + short/long box + word limits + points + sample answer), which **replace** the rubric as the grading breakdown (the two are mutually exclusive) and are scored per question via `Submission.rubricScores` matched on `questionId`. The R2 body is then `{ answers: { [questionId]: string | doc } }` — the legacy bare-doc shape still reads fine. Sample answers never travel with the config: they come from `GET /api/lessons/[id]/assignment/hints`, unlocked only once the student has submitted or submissions are permanently closed. Pure helpers (word count, both body shapes, hint stripping, unlock rule) live in `src/lib/assignment-questions.ts`. Every `ASSIGNMENT` lesson is guaranteed an `Assignment` row (**D-255**) — without one the player used to hide the submit form silently.
-- **Question bank & exams (Phase 12, D-137):** teacher-owned cross-course bank (`BankQuestion`/`BankQuestionOption`, copy-on-use snapshots), quiz random pool + shuffle + time limit, docx→bank import.
-- **Class & communication (Phase 13, D-139):** per-course announcements (COURSE-audience notifications), **co-teachers** (`CourseTeacher` + team-aware `requirePermission` — owner-only allowlist to invite, `courseTeamRole` gates on `status==="ACCEPTED"`), live-session schedule (`LiveSession`, `publishAt` reminders).
-- **Course overview & series (Phase 15, D-147):** Coursera-style overview landing at `/courses/[slug]` (hero + Enroll CTA, tabs, instructor card); the **player moved to `/courses/[slug]/learn`**. PUBLIC-course overview + `/instructor/[id]` profile are anonymous-accessible (middleware allowlist + loader RBAC). `CourseSeries` is a light owner-only shelf.
-- **Certificates:** owner-issued branded completion certificates (`CourseCertConfig`/`Certificate`/`CertRevocationRequest`), gated by `course_certificate` on the owner's tier.
-- **Course backup & restore (D-155, Ultra, owner-only):** owner downloads a single JSON snapshot of authored content (no learner data) and restores via **ID-preserving diff-sync in one transaction** (`src/lib/course-backup-*.ts`) — never delete-then-recreate (would cascade-wipe `LessonProgress`/`QuizAttempt`/`Submission`). Rate-limited; audited into `AdminAuditLog` (`resource="course_backup"`), viewable at `/admin/audits`.
-- **AI-assisted authoring (Phase 14, D-135):** specced (draft-only quiz/summary generation via `src/lib/ai/` + Anthropic API, `ai_generations_per_month` quota) but **not yet implemented**.
+- **Assignments & gradebook (D-136):** `ASSIGNMENT` lesson with text/file submissions in R2,
+  grading + rubric + feedback, per-course gradebook (`.xlsx` in the UI, CSV via API; no student
+  gradebook). Since **D-256** an assignment may carry writing questions (`Assignment.questions`),
+  which **replace** the rubric and are scored per question via `Submission.rubricScores` by
+  `questionId`; the R2 body is then `{ answers: { [questionId]: string | doc } }`. Sample answers
+  come only from `GET /api/lessons/[id]/assignment/hints`, after submission or final close. Helpers:
+  `src/lib/assignment-questions.ts`. Every `ASSIGNMENT` lesson has an `Assignment` row (**D-255**).
+- **Question bank & exams (D-137):** teacher-owned cross-course bank, copy-on-use snapshots, random
+  pool + shuffle + time limit, docx→bank import.
+- **Co-teachers, announcements, live sessions (D-139):** `CourseTeacher` + team-aware
+  `requirePermission` (`status === "ACCEPTED"`), COURSE-audience notifications, `LiveSession`.
+- **Certificates:** `CourseCertConfig`/`Certificate`/`CertRevocationRequest`, owner-issued.
+- **Course backup & restore (D-155):** JSON snapshot of authored content (no learner data),
+  restored by **ID-preserving diff-sync in one transaction** (`src/lib/course-backup-*.ts`) — never
+  delete-then-recreate, which would cascade-wipe progress, attempts and submissions. Rate-limited;
+  audited as `resource="course_backup"`.

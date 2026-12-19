@@ -15,9 +15,9 @@ import {
   LockIcon,
   PencilIcon,
 } from "@/components/icons";
-import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
+import ModernLessonTypeIcon, { type LessonType } from "@/components/ModernLessonTypeIcon";
 import ModernChip from "@/components/ModernChip";
-import NumberBadge from "@/components/NumberBadge";
+import ModernNumberBadge from "@/components/ModernNumberBadge";
 import { hoverScrollbarSx, PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import type { PlayerGroup, PlayerModule } from "@/utils/get-course-player";
 
@@ -249,7 +249,7 @@ export default function PlayerRail({
                 }}
               >
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                  <NumberBadge
+                  <ModernNumberBadge
                     n={i + 1}
                     size={24}
                     sx={mod.lock.locked ? { bgcolor: "text.disabled" } : undefined}
@@ -478,7 +478,7 @@ export default function PlayerRail({
                                     ràng buộc "không mã hoá hai hệ bằng hue trên cùng một
                                     màn hình" cấm. Màu loại bài đã có ở đầu bài (LessonPane)
                                     và ở PlayerProgressBar. Có test chốt trạng thái này. */}
-                                <LessonTypeIcon
+                                <ModernLessonTypeIcon
                                   type={lesson.type as LessonType}
                                   tile={false}
                                   size={13}
@@ -527,7 +527,7 @@ export default function PlayerRail({
 }
 
 /** A tinted icon square for rail nav entries — same treatment as the course
- * overview stat card (`Stat` in `src/components/StatStrip/index.tsx`), reused
+ * overview stat card (`Stat` in `src/components/ModernStatStrip/index.tsx`), reused
  * here instead of a bare icon (D-222). */
 function RailIconTile({
   icon,

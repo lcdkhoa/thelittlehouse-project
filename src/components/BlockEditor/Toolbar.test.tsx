@@ -14,7 +14,7 @@ import Toolbar from "./Toolbar";
  * fast while still exercising the toolbar's editor.chain()/isActive() branches.
  * The Toolbar pulls in SymbolPicker/MathButton, which read `useFeature` — wrap
  * in a real EntitlementProvider so those don't throw (same pattern as
- * FeatureGate/index.test.tsx).
+ * src/contexts/EntitlementContext.test.tsx).
  *
  * Each icon button is `<Tooltip title={...}><span><IconButton/></span></Tooltip>`
  * — MUI's Tooltip clones the `aria-label` onto the immediate child, which here
@@ -24,7 +24,7 @@ import Toolbar from "./Toolbar";
  * is actually rendered).
  */
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => ({ flags: { billing: true } }) }));
-vi.mock("@/components/UpgradeModal", () => ({ default: () => null }));
+vi.mock("@/components/ModernUpgradeModal", () => ({ default: () => null }));
 
 const snapshot = {
   planKey: "ultra",

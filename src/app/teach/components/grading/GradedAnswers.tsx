@@ -3,7 +3,7 @@
 import { Box, Typography } from "@mui/material";
 import { orphanAnswerIds, readAnswers, type AssignmentQuestion } from "@/lib/assignment-questions";
 import AssignmentAnswerView from "@/app/courses/components/AssignmentAnswerView";
-import GroupCard from "@/components/GroupCard";
+import ModernGroupCard from "@/components/ModernGroupCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 export default function GradedAnswers({
@@ -30,11 +30,11 @@ export default function GradedAnswers({
             emptyLabel={t("teach.grading.noText")}
           />
           {q.sample || q.explanation ? (
-            <GroupCard label={t("teach.grading.sampleForGrading")} sx={{ mt: 1 }}>
+            <ModernGroupCard label={t("teach.grading.sampleForGrading")} sx={{ mt: 1 }}>
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
                 {[q.sample, q.explanation].filter(Boolean).join("\n\n")}
               </Typography>
-            </GroupCard>
+            </ModernGroupCard>
           ) : null}
         </Box>
       ))}

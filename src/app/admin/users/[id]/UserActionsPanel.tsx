@@ -24,7 +24,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import ModernAppPage from "@/components/ModernAppPage";
 import AdminEmptyState from "../../components/AdminEmptyState";
 import TimeMargin, { timeMarginCellSx } from "../../components/TimeMargin";
@@ -644,7 +644,7 @@ export default function UserActionsPanel({
               </ModernAlert>
             ) : null}
 
-            <MarginRow margin={t("admin.detail.name")}>
+            <ModernMarginRow margin={t("admin.detail.name")}>
               <ModernTextField
                 aria-label={t("admin.detail.name")}
                 size="small"
@@ -662,9 +662,9 @@ export default function UserActionsPanel({
                 required
                 fullWidth
               />
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow margin={t("admin.detail.email")}>
+            <ModernMarginRow margin={t("admin.detail.email")}>
               <ModernTextField
                 aria-label={t("admin.detail.email")}
                 size="small"
@@ -685,9 +685,9 @@ export default function UserActionsPanel({
                 required
                 fullWidth
               />
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow margin="">
+            <ModernMarginRow margin="">
               <Box sx={{ py: 0.5 }}>
                 <ModernButton
                   buttonVariant="primary"
@@ -699,9 +699,9 @@ export default function UserActionsPanel({
                   {t("admin.detail.saveProfile")}
                 </ModernButton>
               </Box>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow
+            <ModernMarginRow
               margin={t("admin.detail.role")}
               action={
                 <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
@@ -731,9 +731,9 @@ export default function UserActionsPanel({
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
                 {roleLabel(user.role)}
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
 
-            <MarginRow
+            <ModernMarginRow
               margin={t("admin.detail.password")}
               action={
                 <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
@@ -765,7 +765,7 @@ export default function UserActionsPanel({
               <Typography variant="body2" color="text.secondary">
                 {t("admin.detail.passwordHint")}
               </Typography>
-            </MarginRow>
+            </ModernMarginRow>
           </Box>
         )}
 

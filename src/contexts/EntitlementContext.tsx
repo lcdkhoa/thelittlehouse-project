@@ -12,14 +12,14 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { EntitlementSnapshot, FeatureCatalogEntry } from "@/lib/entitlements-core";
-import UpgradeModal from "@/components/UpgradeModal";
+import ModernUpgradeModal from "@/components/ModernUpgradeModal";
 import { useBrand } from "@/brands/BrandContext";
 
 /**
  * EntitlementContext — client view of the user's resolved feature values. The
  * snapshot is resolved server-side (src/lib/entitlements.ts) and injected via
  * Providers, so SSR and the first client render agree (no mounted guard needed).
- * Also owns the global UpgradeModal and listens for "feature-locked" events
+ * Also owns the global ModernUpgradeModal and listens for "feature-locked" events
  * dispatched by the apiFetch wrapper when the server returns FEATURE_LOCKED.
  */
 
@@ -157,7 +157,7 @@ export function EntitlementProvider({
   return (
     <EntitlementContext.Provider value={value}>
       {children}
-      <UpgradeModal
+      <ModernUpgradeModal
         open={target !== null}
         feature={target?.feature ?? null}
         requiredPlan={target?.requiredPlan ?? null}

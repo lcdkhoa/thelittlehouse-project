@@ -93,3 +93,8 @@ export const FieldError: Story = {
 export const Disabled: Story = {
   args: { id: "dt-disabled", disabled: true, value: FIXED_DATETIME },
 };
+
+/** Use when the date is far from today (birth dates): the year view reaches any year fast. */
+export const BirthDate: Story = {
+  args: { id: "dt-birth-date", mode: "date", label: "Ngày sinh", presets: false, value: null },
+};

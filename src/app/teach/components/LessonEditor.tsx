@@ -17,7 +17,7 @@ import {
   Zoom,
 } from "@mui/material";
 import ModernAppPage from "@/components/ModernAppPage";
-import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
+import ModernLessonTypeIcon, { type LessonType } from "@/components/ModernLessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import {
   ChevronIcon,
@@ -2117,7 +2117,7 @@ export default function LessonEditor({
                   flexShrink: 0,
                 }}
               >
-                <LessonTypeIcon type={type as LessonType} size={18} />
+                <ModernLessonTypeIcon type={type as LessonType} size={18} />
               </Box>
 
               <Box sx={{ flex: 1, minWidth: 0 }}>

@@ -18,7 +18,7 @@ import Toolbar from "./Toolbar";
  * SymbolPicker/MathButton đọc useFeature nên cần EntitlementProvider thật.
  */
 vi.mock("@/brands/BrandContext", () => ({ useBrand: () => ({ flags: { billing: true } }) }));
-vi.mock("@/components/UpgradeModal", () => ({ default: () => null }));
+vi.mock("@/components/ModernUpgradeModal", () => ({ default: () => null }));
 
 const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));

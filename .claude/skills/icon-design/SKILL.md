@@ -5,7 +5,7 @@ description: Load before adding, redrawing or reviewing any icon in `src/compone
 
 # Icon design — Nhà Nhỏ line set
 
-82 glyphs on **one** grid (bản soát 02, D-336). Before this, the set was drawn one glyph at a
+Every glyph sits on **one** grid (bản soát 02, D-336). Before this, the set was drawn one glyph at a
 time and ended up with two parallel keyline circles (r=9 and r=8.5) and four different tick
 marks. Keep it to one.
 
@@ -128,6 +128,6 @@ beforeAll(() => {
 
 ## Reference
 
-Full before/after of the 82 glyphs, with the keyline overlay and the reason each one changed,
+Full before/after of the D-336 set, with the keyline overlay and the reason each one changed,
 is the bản soát 02 sheet (an Artifact, not in the repo) — linked from the
 `icon-set-redesign-ban-soat-02` memory entry. Decision: **D-336** in `docs/changelogs.html`.

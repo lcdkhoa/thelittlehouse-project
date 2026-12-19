@@ -3,7 +3,7 @@
 import { Box, Divider, IconButton, MenuItem, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import ChartInteractive from "@/components/quiz/ChartInteractive";
-import GroupCard from "@/components/GroupCard";
+import ModernGroupCard from "@/components/ModernGroupCard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -240,7 +240,7 @@ export default function ChartQuestionFields({
 
   return (
     <Stack spacing={1.5}>
-      <GroupCard label={t("teach.quiz.chart.groupAxis")}>
+      <ModernGroupCard label={t("teach.quiz.chart.groupAxis")}>
         <ModernTextField
           size="small"
           fullWidth
@@ -307,17 +307,17 @@ export default function ChartQuestionFields({
             <MenuItem value="zero">{t("teach.quiz.chart.initialZero")}</MenuItem>
           </ModernTextField>
         </Stack>
-      </GroupCard>
+      </ModernGroupCard>
 
       {/* AREA x-axis points. */}
       {chart.kind === "AREA" ? (
-        <GroupCard label={t("teach.quiz.chart.xLabelsLabel")}>
+        <ModernGroupCard label={t("teach.quiz.chart.xLabelsLabel")}>
           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
             {(chart.xLabels ?? []).map((x, j) => (
               <Stack key={j} direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
                 <ModernTextField
                   size="small"
-                  // Hàng LẶP ⇒ tên mang chỉ số. GroupCard chỉ vẽ nhãn, KHÔNG
+                  // Hàng LẶP ⇒ tên mang chỉ số. ModernGroupCard chỉ vẽ nhãn, KHÔNG
                   // dựng role="group", nên chỉ số phải nằm trong tên của ô.
                   aria-label={t("teach.quiz.chart.xLabelItem", { n: j + 1 })}
                   value={x}
@@ -344,11 +344,11 @@ export default function ChartQuestionFields({
               {t("teach.quiz.chart.addXLabel")}
             </ModernButton>
           </Stack>
-        </GroupCard>
+        </ModernGroupCard>
       ) : null}
 
       {/* Part rows: label text; correct values are edited on the preview below. */}
-      <GroupCard
+      <ModernGroupCard
         label={t("teach.quiz.chart.seriesLabel")}
         hint={
           <ModernHelpTooltip
@@ -393,10 +393,10 @@ export default function ChartQuestionFields({
             </ModernButton>
           </Box>
         </Stack>
-      </GroupCard>
+      </ModernGroupCard>
 
       {/* Distractor labels (chip list). */}
-      <GroupCard
+      <ModernGroupCard
         label={t("teach.quiz.chart.distractorsLabel")}
         hint={
           <ModernHelpTooltip
@@ -443,10 +443,10 @@ export default function ChartQuestionFields({
             {t("teach.quiz.chart.addDistractor")}
           </ModernButton>
         </Stack>
-      </GroupCard>
+      </ModernGroupCard>
 
       {/* Student tasks + grading config. */}
-      <GroupCard label={t("teach.quiz.chart.groupGrading")}>
+      <ModernGroupCard label={t("teach.quiz.chart.groupGrading")}>
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={1.5}
@@ -506,7 +506,7 @@ export default function ChartQuestionFields({
             }
           />
         </Stack>
-      </GroupCard>
+      </ModernGroupCard>
 
       {issues.length > 0 ? (
         <ModernAlert severity="warning">

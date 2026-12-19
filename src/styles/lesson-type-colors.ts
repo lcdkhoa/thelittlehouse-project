@@ -56,7 +56,7 @@ export const LESSON_TYPE_WASH_VAR = varMap("-wash");
  */
 export const LESSON_TYPE_RGB_VAR = varMap("-rgb");
 
-/** Độ mờ của tile trong `LessonTypeIcon` — wash phải khớp con số này. */
+/** Độ mờ của tile trong `ModernLessonTypeIcon` — wash phải khớp con số này. */
 const WASH_ALPHA = 0.12;
 const AA = 4.5;
 /** Kẹp độ sáng: dưới 0.42 thì skin tối (Bảng Xanh L 0.333) ra cả 6 màu gần ĐEN. */

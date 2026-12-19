@@ -14,7 +14,7 @@ import {
 } from "@mui/material";
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernCopyButton from "@/components/ModernCopyButton";
 import {
   CheckIcon,
   HeadphonesIcon,

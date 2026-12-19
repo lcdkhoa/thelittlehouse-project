@@ -260,7 +260,7 @@ Evidence:
 Role: student
 Given an authenticated `student` visiting `/account/subscription`
 When `AccountSubscriptionPage` checks `user.role === "student"`
-Then it renders a `StubCard` notice pointing to `/courses` without `PlanTicket`, `PlanBenefits`, `PlanSummaryStrip`, or `PaymentSection`
+Then it renders a `ModernStubCard` notice pointing to `/courses` without `PlanTicket`, `PlanBenefits`, `PlanSummaryStrip`, or `PaymentSection`
 Evidence:
 
 - code: src/app/account/subscription/page.tsx#AccountSubscriptionPage
@@ -472,7 +472,7 @@ Evidence:
   - code: src/app/account/components/AccountNav.tsx#AccountNav
   - code: src/app/teach/page.tsx#TeachPage
   - code: src/app/teach/components/today/SubscriptionBanner.tsx#SubscriptionBanner
-- **student:** `/account/subscription` renders a student-only `StubCard` directing back to `/courses`.
+- **student:** `/account/subscription` renders a student-only `ModernStubCard` directing back to `/courses`.
   Evidence:
   - code: src/app/account/subscription/page.tsx#AccountSubscriptionPage
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, LinearProgress, Stack, Typography } from "@mui/material";
-import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernCopyButton from "@/components/ModernCopyButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 export interface CourseMetaRowProps {

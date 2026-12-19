@@ -281,7 +281,7 @@ Evidence:
 Role: student, teacher, admin
 Given an authenticated `teacher` or `admin` visiting `/account/subscription` on a billing-enabled brand (`student` sees a stub without `PaymentSection`; `flags.billing: false` redirects to `/courses`)
 When `AccountSubscriptionPage` queries the user's latest 10 `Order` rows (`rawPayload` omitted)
-Then `PaymentSection` renders `ModernTable` with date, mono `orderCode`, uppercased `planKey`, formatted VND `amount`, `provider`, and `OrderStatusChip`, or an empty message when none exist
+Then `PaymentSection` renders `ModernTable` with date, mono `orderCode`, uppercased `planKey`, formatted VND `amount`, `provider`, and `ModernOrderStatusChip`, or an empty message when none exist
 Evidence:
 
 - decision: D-446

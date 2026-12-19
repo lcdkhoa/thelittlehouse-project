@@ -2,7 +2,7 @@
 
 import { Box, Stack, Typography } from "@mui/material";
 import { useState } from "react";
-import MarginRow from "@/components/MarginRow";
+import ModernMarginRow from "@/components/ModernMarginRow";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernPanel from "@/components/ModernPanel";
@@ -179,7 +179,7 @@ export default function ChangePasswordSection({
               </ModernAlert>
             </Box>
           )}
-          <MarginRow
+          <ModernMarginRow
             component="div"
             margin={
               <Box component="label" htmlFor={fieldProps("currentPassword").id}>
@@ -198,8 +198,8 @@ export default function ChangePasswordSection({
               size="small"
               slotProps={{ htmlInput: { "aria-label": t("account.password.current") } }}
             />
-          </MarginRow>
-          <MarginRow
+          </ModernMarginRow>
+          <ModernMarginRow
             component="div"
             margin={
               <Box component="label" htmlFor={fieldProps("newPassword").id}>
@@ -218,8 +218,8 @@ export default function ChangePasswordSection({
               size="small"
               slotProps={{ htmlInput: { "aria-label": t("account.password.newPassword") } }}
             />
-          </MarginRow>
-          <MarginRow
+          </ModernMarginRow>
+          <ModernMarginRow
             component="div"
             margin={
               <Box component="label" htmlFor={fieldProps("confirm").id}>
@@ -238,7 +238,7 @@ export default function ChangePasswordSection({
               size="small"
               slotProps={{ htmlInput: { "aria-label": t("account.password.confirm") } }}
             />
-          </MarginRow>
+          </ModernMarginRow>
         </Box>
 
         <Stack

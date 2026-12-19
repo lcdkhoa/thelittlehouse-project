@@ -5,7 +5,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { memo, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import ModernAlert from "@/components/ModernAlert";
-import SaveStatus from "@/components/SaveStatus";
+import ModernSaveStatus from "@/components/ModernSaveStatus";
 import { TrashedMediaProvider } from "@/components/content/TrashedMediaContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -351,7 +351,7 @@ function BlockEditor({
               </Button>
             </span>
           </Tooltip>
-          <SaveStatus dirty={dirty} savedAt={savedAt} />
+          <ModernSaveStatus dirty={dirty} savedAt={savedAt} />
         </Stack>
       )}
     </Box>

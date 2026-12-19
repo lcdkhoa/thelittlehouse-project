@@ -12,7 +12,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernText from "@/components/ModernText";
 import ModernPageContainer from "@/components/ModernPageContainer";
 import ModernPageHeader from "@/components/ModernPageHeader";
-import StubCard from "@/components/StubCard";
+import ModernStubCard from "@/components/ModernStubCard";
 import { BookOpenIcon } from "@/components/icons";
 import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
 import { getT } from "@/i18n/server";
@@ -59,7 +59,7 @@ export default async function AccountSubscriptionPage() {
           title={t("account.tabs.payment")}
           subtitle={t("account.payment.studentSubtitle")}
         />
-        <StubCard
+        <ModernStubCard
           tone="plain"
           aria-label={t("account.payment.studentTitle")}
           stub={
@@ -92,7 +92,7 @@ export default async function AccountSubscriptionPage() {
               {t("account.payment.browseCourses")}
             </ModernButton>
           </Box>
-        </StubCard>
+        </ModernStubCard>
       </ModernPageContainer>
     );
   }

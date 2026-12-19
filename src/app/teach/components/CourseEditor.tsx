@@ -96,7 +96,7 @@ import CourseActionMenu, { type CourseOpsSummary } from "./CourseActionMenu";
 import CourseEditLogDrawer from "./CourseEditLogDrawer";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
-import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
+import ModernLessonTypeIcon, { LESSON_TYPE_META } from "@/components/ModernLessonTypeIcon";
 import CourseBackgroundPicker from "./CourseBackgroundPicker";
 import type { CourseAccentKey } from "@/configs/course-accents";
 import type { CourseBackground } from "@/lib/course-settings";
@@ -134,7 +134,7 @@ type Section = Module["sections"][number];
 type LessonType = (typeof LESSON_TYPES)[number];
 type PaletteKey = "primary" | "secondary" | "success" | "error" | "info" | "warning";
 
-// Lesson-type identity (icon + palette per "room") is the shared LessonTypeIcon
+// Lesson-type identity (icon + palette per "room") is the shared ModernLessonTypeIcon
 // primitive, imported above — one source across the editor and the player rail.
 
 /** Drag handle wired to a dnd-kit sortable; shared by every reorderable row. */
@@ -1876,7 +1876,7 @@ function SortableLessonRow({
           bgcolor: incomplete ? "action.disabled" : "success.main",
         }}
       />
-      <LessonTypeIcon type={lesson.type} />
+      <ModernLessonTypeIcon type={lesson.type} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
           {lesson.title}
@@ -2296,7 +2296,7 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
         <Stack spacing={1.5}>
           {LESSON_TYPES.map((lt) => (
             <Stack key={lt} direction="row" spacing={1.25} sx={{ alignItems: "flex-start" }}>
-              <LessonTypeIcon type={lt} size={30} />
+              <ModernLessonTypeIcon type={lt} size={30} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
@@ -2802,7 +2802,7 @@ function LessonDialog({
                     },
                   }}
                 >
-                  <LessonTypeIcon type={lt} size={40} />
+                  <ModernLessonTypeIcon type={lt} size={40} />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 650 }}>
